@@ -11,16 +11,17 @@ DATA_ROOT="${RUNNER_TEMP:-/tmp}/vtt-data"
 mkdir -p "$DATA_ROOT/bin" "$DATA_ROOT/seaweedfs" "$DATA_ROOT/logs"
 
 rand() { openssl rand -hex "$1"; }
-PG_DEV_PW="$(rand 24)"; PG_TEST_PW="$(rand 24)"
+PG_DEV_PW="$(rand 24)"; PG_TEST_PW="$(rand 24)"; PG_RESTORE_PW="$(rand 24)"
 S3_DEV_KEY="VTTCI$(rand 8 | tr 'a-f' 'A-F')"; S3_DEV_SECRET="$(rand 32)"
 S3_TEST_KEY="VTTCI$(rand 8 | tr 'a-f' 'A-F')"; S3_TEST_SECRET="$(rand 32)"
+S3_RESTORE_KEY="VTTCI$(rand 8 | tr 'a-f' 'A-F')"; S3_RESTORE_SECRET="$(rand 32)"
 AUTH_SECRET="$(rand 32)"
-for v in PG_DEV_PW PG_TEST_PW S3_DEV_SECRET S3_TEST_SECRET AUTH_SECRET; do
+for v in PG_DEV_PW PG_TEST_PW PG_RESTORE_PW S3_DEV_SECRET S3_TEST_SECRET S3_RESTORE_SECRET AUTH_SECRET; do
   echo "::add-mask::${!v}"
 done
 
 echo "== PostgreSQL roles and databases"
-for env in dev test; do
+for env in dev test restore; do
   role="vtt_${env}_app"; db="vtt_${env}"
   pw_var="PG_$(echo "$env" | tr a-z A-Z)_PW"; pw="${!pw_var}"
   psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres <<SQL
@@ -45,7 +46,9 @@ cat > "$DATA_ROOT/s3.json" <<JSON
  {"name":"vtt_dev_app","credentials":[{"accessKey":"$S3_DEV_KEY","secretKey":"$S3_DEV_SECRET"}],
   "actions":["Read:vtt-local-dev","Write:vtt-local-dev","List:vtt-local-dev","Tagging:vtt-local-dev"]},
  {"name":"vtt_test_app","credentials":[{"accessKey":"$S3_TEST_KEY","secretKey":"$S3_TEST_SECRET"}],
-  "actions":["Read:vtt-local-test","Write:vtt-local-test","List:vtt-local-test","Tagging:vtt-local-test"]}
+  "actions":["Read:vtt-local-test","Write:vtt-local-test","List:vtt-local-test","Tagging:vtt-local-test"]},
+ {"name":"vtt_restore_app","credentials":[{"accessKey":"$S3_RESTORE_KEY","secretKey":"$S3_RESTORE_SECRET"}],
+  "actions":["Read:vtt-local-restore","Write:vtt-local-restore","List:vtt-local-restore","Tagging:vtt-local-restore"]}
 ]}
 JSON
 
@@ -55,7 +58,7 @@ WEED_JWT_FILER_SIGNING_KEY="$(rand 32)" WEED_JWT_FILER_SIGNING_READ_KEY="$(rand 
 WEED_ACCESS_UI=false WEED_FILER_EXPOSE_DIRECTORY_METADATA_ENABLED=false \
 WEED_CORS_ALLOWED_ORIGINS_VALUES="http://localhost:3000,http://127.0.0.1:3000" \
 nohup "$WEED" -logdir="$DATA_ROOT/logs" server -ip=127.0.0.1 -ip.bind=127.0.0.1 \
-  -dir="$DATA_ROOT/seaweedfs" -master.volumeSizeLimitMB=1024 -filer \
+  -dir="$DATA_ROOT/seaweedfs" -master.volumeSizeLimitMB=1024 -volume.max=0 -filer \
   -s3 -s3.port=8333 -s3.config="$DATA_ROOT/s3.json" -s3.port.iceberg=0 -s3.port.lance=0 \
   -s3.allowedOrigins=http://localhost:3000,http://127.0.0.1:3000 >/dev/null 2>&1 &
 
@@ -67,7 +70,7 @@ done
 [ "$code" = "403" ] || { echo "SeaweedFS S3 did not come up (last status $code)"; exit 1; }
 echo "anonymous S3 request refused: $code"
 
-printf 's3.bucket.create -name vtt-local-dev\ns3.bucket.create -name vtt-local-test\nexit\n' \
+printf 's3.bucket.create -name vtt-local-dev\ns3.bucket.create -name vtt-local-test\ns3.bucket.create -name vtt-local-restore\nexit\n' \
   | "$WEED" shell -master=127.0.0.1:9333
 
 echo "== App env files (git-ignored)"
@@ -86,6 +89,7 @@ ENV
 }
 write_api_env apps/game-api/.env.local dev
 write_api_env apps/game-api/.env.test.local test
+write_api_env apps/game-api/.env.restore.local restore
 cat > apps/web/.env.local <<ENV
 DATABASE_URL=postgres://vtt_dev_app:${PG_DEV_PW}@127.0.0.1:5432/vtt_dev
 BETTER_AUTH_SECRET=${AUTH_SECRET}

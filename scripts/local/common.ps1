@@ -20,6 +20,16 @@ $script:LogDir = Join-Path $DataRoot 'logs'
 $script:SeaweedDataDir = Join-Path $DataRoot 'seaweedfs'
 $script:WeedExe = Join-Path $DataRoot 'bin\seaweedfs\weed.exe'
 $script:WeedPidFile = Join-Path $RunDir 'seaweedfs.pid'
+$script:BackupDir = Join-Path $DataRoot 'backups'
+
+# Restrict a data folder to the current user, Administrators and SYSTEM (C:\vtt-data
+# itself inherits read access for every local account).
+function Protect-Folder([string]$Path) {
+  if (-not (Test-Path $Path)) { New-Item -ItemType Directory -Force -Path $Path | Out-Null }
+  $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+  $out = & icacls $Path /inheritance:r /grant:r "${me}:(OI)(CI)F" '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' 2>&1
+  if ($LASTEXITCODE -ne 0) { throw "icacls failed for ${Path}: $out" }
+}
 
 $script:PgBin = 'C:\Program Files\PostgreSQL\17\bin'
 $script:PgHost = '127.0.0.1'
@@ -33,6 +43,8 @@ $script:S3Region = 'us-east-1'
 $script:Envs = @{
   dev  = @{ Database = 'vtt_dev';  Role = 'vtt_dev_app';  Bucket = 'vtt-local-dev';  Resettable = $false }
   test = @{ Database = 'vtt_test'; Role = 'vtt_test_app'; Bucket = 'vtt-local-test'; Resettable = $true }
+  # Disposable restore target for the backup/restore drill (P0-07). Restores never target dev.
+  restore = @{ Database = 'vtt_restore'; Role = 'vtt_restore_app'; Bucket = 'vtt-local-restore'; Resettable = $true }
 }
 
 # Ports SeaweedFS is expected to listen on (all must be loopback-only).
@@ -86,7 +98,7 @@ function Get-LocalSecrets {
       $s | Add-Member -NotePropertyName $name -NotePropertyValue ([pscustomobject]@{}); $changed = $true
     }
   }
-  foreach ($envName in @('dev', 'test')) {
+  foreach ($envName in @('dev', 'test', 'restore')) {
     if (-not (Test-Prop $s.postgres $envName)) {
       $s.postgres | Add-Member -NotePropertyName $envName -NotePropertyValue (New-RandomHex 24); $changed = $true
     }

@@ -58,7 +58,15 @@ One-time browser install for E2E: `pnpm exec playwright install chromium`. E2E u
 
 CI (`.github/workflows/ci.yml`) runs the same commands on Linux with throwaway credentials and no repository secrets. It cannot run until the owner-approved Git promotion (Gate B).
 
-Further commands (backup/restore) are added by their Phase 0 work packages and documented here when they actually work.
+### Backup and restore (P0-07)
+
+```powershell
+pnpm backup              # dev database + dev files -> C:\vtt-data\backups\<timestamp>-vtt_dev
+pnpm backups:list
+pnpm restore:latest      # into the isolated vtt_restore + vtt-local-restore, then verify + reconcile
+```
+
+Restores never target dev data. Targets, retention and the manual owner-approved procedure for replacing dev data are in [`docs/LOCAL_RECOVERY.md`](docs/LOCAL_RECOVERY.md).
 
 ## Local services (P0-03)
 
@@ -71,6 +79,7 @@ Further commands (backup/restore) are added by their Phase 0 work packages and d
 |---|---|---|---|
 | dev (working data) | `vtt_dev` / `vtt_dev_app` | `vtt-local-dev` | **Never** by any script |
 | test (disposable) | `vtt_test` / `vtt_test_app` | `vtt-local-test` | Yes: `pnpm services:reset-test` |
+| restore (disposable) | `vtt_restore` / `vtt_restore_app` | `vtt-local-restore` | Yes: overwritten by every restore |
 
 Security properties (verified by `pnpm test:integration`): each app role can connect only to its own database and has no superuser/createdb/createrole rights; each S3 key is scoped to one bucket; there is no anonymous S3 identity, and the filer/volume HTTP ports require signed JWTs, so files cannot be read around S3 auth; all listeners are loopback-only. Secrets are generated once into `C:\vtt-data\secrets\local-services.json`; the only copies inside the repo folder are the git-ignored `apps/game-api/.env.local` / `.env.test.local`. Outside `NODE_ENV=production` the API refuses to start if `DATABASE_URL` or `S3_ENDPOINT` is not on this machine.
 

@@ -26,7 +26,12 @@
     "db:migrate": "pnpm --filter @vtt/db db:migrate",
     "db:migrate:test": "pnpm --filter @vtt/db db:migrate:test",
     "auth:generate": "pnpm --filter @vtt/web auth:generate",
-    "test:e2e": "pnpm build && playwright test"
+    "test:e2e": "pnpm build && playwright test",
+    "backup": "pnpm --filter @vtt/game-api ops backup dev",
+    "backup:test": "pnpm --filter @vtt/game-api ops backup test",
+    "backups:list": "pnpm --filter @vtt/game-api ops list",
+    "restore:latest": "pnpm --filter @vtt/game-api ops restore latest",
+    "restore": "pnpm --filter @vtt/game-api ops restore"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

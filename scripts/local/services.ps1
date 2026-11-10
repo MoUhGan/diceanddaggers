@@ -64,6 +64,9 @@ function Start-Weed {
     '-ip=127.0.0.1', '-ip.bind=127.0.0.1',
     "-dir=$SeaweedDataDir",
     '-master.volumeSizeLimitMB=1024',
+    # The default cap is 8 volumes in total and every bucket needs its own, so size the
+    # cap from free disk instead (volumes are 1 GB max and grow lazily, no preallocation).
+    '-volume.max=0',
     '-filer',
     '-s3', '-s3.port=8333', "-s3.config=$S3IdentityFile",
     '-s3.port.iceberg=0', '-s3.port.lance=0',

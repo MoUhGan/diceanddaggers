@@ -16,7 +16,7 @@ $secrets = Get-LocalSecrets
 
 Write-Host '== SeaweedFS S3 identities'
 $identities = @()
-foreach ($name in @('dev', 'test')) {
+foreach ($name in @('dev', 'test', 'restore')) {
   $e = $Envs[$name]; $k = $secrets.s3.$name
   $identities += [ordered]@{
     name        = $e.Role
@@ -25,12 +25,20 @@ foreach ($name in @('dev', 'test')) {
     actions     = @("Read:$($e.Bucket)", "Write:$($e.Bucket)", "List:$($e.Bucket)", "Tagging:$($e.Bucket)")
   }
 }
-Write-TextNoBom $S3IdentityFile ((@{ identities = $identities } | ConvertTo-Json -Depth 6))
+$identityJson = (@{ identities = $identities } | ConvertTo-Json -Depth 6)
+$identityChanged = -not (Test-Path $S3IdentityFile) -or ((Get-Content -Raw $S3IdentityFile) -ne $identityJson)
+Write-TextNoBom $S3IdentityFile $identityJson
 Write-Host "  wrote $S3IdentityFile (identities: $(($identities | ForEach-Object { $_.name }) -join ', '); no anonymous access)"
+
+Write-Host '== Data folder permissions'
+foreach ($dir in @($SeaweedDataDir, $BackupDir, $LogDir)) {
+  Protect-Folder $dir
+  Write-Host "  $dir -> owner, Administrators, SYSTEM only"
+}
 
 Write-Host '== PostgreSQL roles and databases'
 $su = Get-SuperuserPassword
-foreach ($name in @('dev', 'test')) {
+foreach ($name in @('dev', 'test', 'restore')) {
   $e = $Envs[$name]; $pw = $secrets.postgres.$name
   $sql = @"
 DO `$`$ BEGIN
@@ -53,12 +61,17 @@ Invoke-Psql -Sql 'REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;' -User 'postg
 Write-Host '  postgres maintenance DB: public CONNECT revoked'
 
 Write-Host '== SeaweedFS process'
+if ($identityChanged) {
+  # The S3 gateway reads its identity file at startup; restart so new keys apply.
+  Write-Host '  identity file changed - restarting SeaweedFS (data kept)'
+  & (Join-Path $PSScriptRoot 'services.ps1') stop
+}
 & (Join-Path $PSScriptRoot 'services.ps1') start
 if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'services.ps1 start reported an unhealthy state' }
 
 Write-Host '== Buckets'
 $list = Invoke-WeedShell 's3.bucket.list'
-foreach ($name in @('dev', 'test')) {
+foreach ($name in @('dev', 'test', 'restore')) {
   $b = $Envs[$name].Bucket
   if ($list -match "^\s*$([regex]::Escape($b))(\s|$)") {
     Write-Host "  $b exists"
@@ -72,7 +85,7 @@ Write-Host "  all buckets: $((Invoke-WeedShell 's3.bucket.list' | Where-Object {
 
 Write-Host '== App environment files (git-ignored)'
 $apiDir = Join-Path $RepoRoot 'apps\game-api'
-foreach ($pair in @(@('dev', '.env.local'), @('test', '.env.test.local'))) {
+foreach ($pair in @(@('dev', '.env.local'), @('test', '.env.test.local'), @('restore', '.env.restore.local'))) {
   $name = $pair[0]; $file = Join-Path $apiDir $pair[1]
   $e = $Envs[$name]; $k = $secrets.s3.$name; $pw = $secrets.postgres.$name
   if (Test-Path $file) { Write-Host "  $($pair[1]) already exists - left unchanged"; continue }

@@ -74,6 +74,19 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — P0-07 local data protection
+
+**Status:** Implemented and verified (LOCAL)
+**Phase/work package:** P0-07
+**Task IDs:** T0.33–T0.37
+**Files changed:** `apps/game-api/src/ops/{common,object-store,backup,restore,reconcile,cli}.ts`, `src/ops/recovery-drill.int.test.ts`, `apps/game-api/package.json` (`ops`), root `package.json` (`backup`, `backup:test`, `backups:list`, `restore`, `restore:latest`), `scripts/local/{common,bootstrap,services}.ps1` (restore environment, restricted data folders, SeaweedFS restart on identity change, `-volume.max=0`), `scripts/ci/setup-services.sh` + `.github/workflows/ci.yml` (restore env, PostgreSQL 17 client), `docs/LOCAL_RECOVERY.md` (new), `README.md`, `TASKS.md`.
+**Summary:** Two-part backups (pg_dump + object export) with checksummed manifests; restore only into an isolated `vtt_restore`/`vtt-local-restore` target with pre-restore integrity checks; report-only reconciliation; proposed recovery targets documented.
+**Fixed:** SeaweedFS's default 8-volume cap prevented writes to any newly created bucket (found by the drill; would have affected the dev bucket in Phase 2).
+**Verification:** drill 6/6 (backup, restore, confinement, missing/mismatched/orphan detection, guard refusals, corrupted-backup refusal); real dev backup → restore with identical counts and dev unchanged; lint/format/typecheck/test/test:integration (22)/test:e2e (5) exit 0.
+**Data/migrations:** none new. New local database `vtt_restore` and bucket `vtt-local-restore` (disposable).
+**Git commit:** local only; not pushed.
+**Deployment environment:** none (local).
+
 ### 2026-11-10 — P0-06 quality gates
 
 **Status:** Implemented; verified locally (remote CI pending Gate B)

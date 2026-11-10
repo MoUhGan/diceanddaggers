@@ -65,6 +65,14 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - name: Install PostgreSQL 17 client (pg_dump/pg_restore must match the server)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo "PG_BIN=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
+
       - name: Start local services (PostgreSQL roles/DBs, SeaweedFS, env files)
         run: bash scripts/ci/setup-services.sh
 
