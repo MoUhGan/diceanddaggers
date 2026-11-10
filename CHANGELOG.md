@@ -74,6 +74,20 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — Contract Amendment Set 1 approved and applied
+
+**Decision:** Owner approved all 12 items ("Approve all") → ADR-028…ADR-039 in `DECISIONS.md`.
+**Changed — documentation:**
+- A-01: `MASTER_PLAN.md` §7, `REALTIME_PROTOCOL.md` §4.1 — single issuer `POST /api/game-access` on web.
+- A-02: `ARCHITECTURE.md` §6.3 (per-resource `expectedVersion`, ACK/rejection shapes aligned with `REALTIME_PROTOCOL.md` §6.2); `DATABASE_SCHEMA.md` §10.1 token-move example.
+- A-03/A-04/A-05: `RAILWAY_DEPLOYMENT.md` §2.3 and §5.3 (web `BETTER_AUTH_URL`, web `DATABASE_URL` for auth only, game-access JWT variables).
+- A-05/A-06/A-09: `AUTH_AND_PERMISSIONS.md` §3.1 (profile creation), §4.2 (EdDSA/`jose`, variable names, local keys), §12 (`audit_log`).
+- A-07/A-08/A-09/A-12: `DATABASE_SCHEMA.md` §0.1 (PostgreSQL 17), §3.3–3.4 (`version` columns), new §3.8 `http_idempotency_keys`, §3.9 `audit_log`, §11 M1 row; `API_CONTRACTS.md` §2.5, §5.4, §5.7.
+- A-10: `CLAUDE.md` §2, `PHASES.md` §6 — `SECURITY.md` references removed.
+- A-11: 16 specs + `TASKS.md` — Docker/MinIO wording replaced with the native local stack (PostgreSQL 17 service, SeaweedFS, `pnpm services:*`); `CLAUDE.md` version notes v1.2. Historical records (DECISIONS, CHANGELOG, IMPLEMENTATION_PLAN, task evidence) unchanged.
+- `.env.example`: game-access issuer/audience names on web; `docs/CONTRACT_AMENDMENT_SET_1.md` marked APPROVED.
+**Implementation status:** none yet — the new tables/columns and the JWT bridge are Phase 1 work.
+
 ### 2026-11-10 — Contract Amendment Set 1 proposed
 
 **Status:** Added — documentation (PROPOSED, awaiting owner review; nothing applied)

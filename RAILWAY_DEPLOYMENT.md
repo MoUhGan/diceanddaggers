@@ -21,7 +21,7 @@ The project owner explicitly changed the rollout strategy after the original pla
 4. **Railway staging:** Provision `web`, `game-api`, Railway PostgreSQL, and a **private Railway Bucket** in staging. Deploy code from the approved Git repository; apply reviewed migrations exactly once. Confirm staging with disposable data and a restore drill.
 5. **Railway production:** Create an independent production database and private bucket, deploy the tested commit, perform smoke tests, and retain tested rollback/recovery options.
 
-**Interpretation of “Railway database”:** The **hosted/final database is Railway PostgreSQL**. Local PostgreSQL in Docker is only a temporary development instance, not a change to the chosen hosting/database platform. Never silently substitute a hosted competitor.
+**Interpretation of “Railway database”:** The **hosted/final database is Railway PostgreSQL**. Local local PostgreSQL is only a temporary development instance, not a change to the chosen hosting/database platform. Never silently substitute a hosted competitor.
 
 **Important document conflict to resolve later (one file per user request):** `PHASES.md` currently lists Railway provisioning as `P0-03`, backup/recovery as `P0-07`, and staging deployment as `P0-08`; `TASKS.md` and `CLAUDE.md` inherit that sequence. When the user asks to revise those files, move the cloud-specific gates to the final release phase or a dedicated *Railway Release* stage, and replace early gates with equivalent **local** readiness checks. **Do not mark existing Railway-specific P0 tasks complete** on the strength of local work. Keep a clear exception/decision note until the source documents are aligned.
 
@@ -31,11 +31,11 @@ The project owner explicitly changed the rollout strategy after the original pla
 |---|---|---|
 | UI | Next.js + React on localhost | `web` service on Railway |
 | Authoritative REST/Socket.IO | Node.js + Fastify on localhost | `game-api` service on Railway |
-| Persistent database | Local Docker PostgreSQL | **Railway PostgreSQL**, one DB per hosted environment |
+| Persistent database | Local PostgreSQL | **Railway PostgreSQL**, one DB per hosted environment |
 | DB access | Server-only local connection string | Server-only Railway private-network `DATABASE_URL` reference |
 | ORM | Drizzle ORM + committed migrations | Same migration history, run by one designated release migrator |
 | Auth | Better Auth with local PostgreSQL | Same auth provider with Railway PostgreSQL; separate session secrets |
-| Maps/tokens/handouts | Local S3-compatible emulator (e.g., MinIO) | **Railway private S3-compatible Bucket** |
+| Maps/tokens/handouts | Local S3-compatible emulator (SeaweedFS locally, ADR-026) | **Railway private S3-compatible Bucket** |
 | Media calls | Mock/disabled by default or optionally self-hosted local LiveKit test instance | LiveKit Cloud initially; only short-lived backend-issued room tokens |
 | AI DM preparation | Stub/disabled unless test credentials are authorized | Optional backend adapter; secrets only on server |
 | Git | Local commits only until approved | Approved private Git remote, branch-controlled deploys |
@@ -48,7 +48,7 @@ The project owner explicitly changed the rollout strategy after the original pla
 
 - Current supported Node.js LTS version appropriate for the repository; pin it using `.node-version` or the repository's chosen version manager. Record the exact tested version.
 - `pnpm` via Corepack (or another documented, reproducible installation); commit `pnpm-lock.yaml`.
-- Docker Engine/Desktop with Docker Compose for local PostgreSQL and local S3-compatible storage.
+- PostgreSQL 17 (Windows service, localhost only) and SeaweedFS 4.52 (local S3-compatible storage), managed with `pnpm services:*` — no Docker (ADR-023/026).
 - Git installed for **local version history**; a remote is not yet required.
 - A modern Chromium-based browser plus at least one additional browser/profile for simultaneous player testing.
 - Optional: local LiveKit server or authorized LiveKit Cloud sandbox for voice/video integration; the default local app must start without paid third-party credentials.
@@ -64,7 +64,7 @@ vtt/
 │   ├── db/                   # Drizzle schema, migrations, database client
 │   └── shared/               # Shared contracts, validation, game types
 ├── docs/
-├── docker-compose.yml       # Development-only Postgres + local S3 emulator
+├── scripts/local/       # Development-only Postgres + local S3 emulator
 ├── .env.example             # Placeholders only; never a real secret
 ├── .gitignore
 ├── pnpm-workspace.yaml
@@ -81,10 +81,10 @@ Actual build scripts/package names must be verified once the repository is creat
 
 ### 2.2 Local infrastructure
 
-Use one development-only Docker Compose project with:
+Use one development-only local services setup with:
 
 - `postgres`: PostgreSQL, named persistent local volume, health check, TCP bound to **127.0.0.1** only (if ports are published).
-- `object-store`: S3-compatible emulator such as MinIO, private local bucket named for development, named persistent data volume, loopback-only published ports and console.
+- `object-store`: S3-compatible emulator SeaweedFS (ADR-026), private local bucket named for development, named persistent data volume, loopback-only published ports and console.
 - Optional local LiveKit: only when testing media; isolate credentials and document local requirements.
 
 Local object storage is a **protocol-compatible test stand-in**, not Railway production storage. Test presigned upload/download, content-type handling, CORS where applicable, object deletion, and expiration **again in Railway staging** because S3 implementations differ.
@@ -93,7 +93,7 @@ Recommended development commands (create the scripts before using them):
 
 ```bash
 # Local-only infrastructure; NOT a Railway deployment
-docker compose up -d
+pnpm services:start
 
 # Install dependencies exactly from lockfile
 corepack enable
@@ -112,7 +112,7 @@ pnpm test
 pnpm test:e2e
 ```
 
-Use `docker compose down` to stop local infrastructure **without deleting volumes**. Use `docker compose down -v` **only for disposable local test data after explicit confirmation**; it erases local database/object-store volumes and may destroy campaign progress.
+Use `pnpm services:stop` to stop local infrastructure **without deleting volumes**. Use deleting the local data folders **only for disposable local test data after explicit confirmation**; it erases local database/object-store volumes and may destroy campaign progress.
 
 ### 2.3 Local configuration, no hosted credentials needed
 
@@ -125,7 +125,7 @@ WEB_ORIGIN=http://localhost:3000
 API_ORIGIN=http://localhost:4000
 DATABASE_URL=<local-postgres-connection-url>
 BETTER_AUTH_SECRET=<locally-generated-random-secret>
-BETTER_AUTH_URL=http://localhost:4000
+BETTER_AUTH_URL=http://localhost:3000   # the WEB origin (ADR-030)
 S3_ENDPOINT=<local-s3-endpoint>
 S3_REGION=<local-s3-region>
 S3_BUCKET=<local-dev-bucket>
@@ -139,7 +139,7 @@ AI_PROVIDER_API_KEY=<optional-opt-in-secret>
 
 Map these app-specific `S3_*` names to the actual S3 client interface via one typed environment parser. Browser-exposed configuration must include only nonsecret safe values. Add `.env`, `.env.*.local`, dumps, local volumes, and upload directories to `.gitignore`; **do not ignore `.env.example`**.
 
-- A local `DATABASE_URL` points to local Docker Postgres; it must **not** point to a Railway private hostname.
+- A local `DATABASE_URL` points to the local PostgreSQL service; it must **not** point to a Railway private hostname.
 - Do not use `railway run` as the standard local workflow; it imports cloud variables, potentially connecting a developer process to staging/production. Only use with an explicit, isolated, approved test target.
 - Never expose `DATABASE_URL`, Better Auth secrets, S3 credentials, LiveKit signing credentials, or AI credentials through `NEXT_PUBLIC_*`, frontend bundles, socket events, or logs.
 - Local auth redirects/cookies/CORS must match localhost ports. The deployment environment will use different secure cookie settings and origins.
@@ -179,7 +179,7 @@ A feature can be feature-complete locally even if hosted-provider integration is
 **Only proceed with the owner's approval.** Local Git commits can happen throughout development; remote pushes start at this gate.
 
 1. Make sure documentation, migration files, lockfile, env example, tests, build scripts, and license/asset permissions are in version control.
-2. Confirm `.gitignore` excludes `.env*` secrets (while allowing `.env.example`), logs, dumps, local uploaded files, `.next`, `node_modules`, and Docker volumes.
+2. Confirm `.gitignore` excludes `.env*` secrets (while allowing `.env.example`), logs, dumps, local uploaded files, `.next`, `node_modules`, and local data folders.
 3. Scan repository history and working tree for leaked API keys or connection strings. If secrets were ever committed, rotate them; simply deleting a file from the latest commit does not remove it from history.
 4. Ensure CI can run without Railway infrastructure, using temporary PostgreSQL/object storage services where appropriate.
 5. Create/connect an **approved private Git remote** (GitHub is compatible with Railway Git integration; the actual repository/organization is an owner choice).
@@ -245,9 +245,12 @@ These names describe **our application interface**; Railway native variables may
 
 | App variable | Railway source | Service | Exposure |
 |---|---|---|---|
-| `DATABASE_URL` | Railway Postgres `DATABASE_URL` variable reference | `game-api` / designated migrator | Server-only; private-network string |
-| `BETTER_AUTH_SECRET` | Unique Railway secret for each environment | Authentication owner service | Server-only |
-| `BETTER_AUTH_URL` | Canonical public auth endpoint | Auth service | Nonsecret URL |
+| `DATABASE_URL` | Railway Postgres `DATABASE_URL` variable reference | `game-api` / designated migrator / `web` (Better Auth tables only, ADR-031) | Server-only; private-network string |
+| `BETTER_AUTH_SECRET` | Unique Railway secret for each environment | `web` (Better Auth) | Server-only |
+| `BETTER_AUTH_URL` | Public **web** HTTPS origin | `web` | Nonsecret URL |
+| `GAME_ACCESS_JWT_PRIVATE_KEY`, `GAME_ACCESS_JWT_KID` | Unique per-environment Ed25519 key (ADR-032) | `web` | Server-only |
+| `GAME_ACCESS_JWT_PUBLIC_KEYS` | JWKS with the current (and previous) public key | `game-api` | Nonsecret, but environment-specific |
+| `GAME_ACCESS_JWT_ISSUER`, `GAME_ACCESS_JWT_AUDIENCE` | Web origin / `dnd-vtt-game-api` | `web`, `game-api` | Nonsecret |
 | `WEB_ORIGIN` | Actual public web HTTPS origin | `game-api` | Nonsecret origin |
 | `API_ORIGIN` | Actual public API HTTPS origin | `web`, API config | Nonsecret URL |
 | `S3_BUCKET` | Bucket's **`BUCKET`** reference | `game-api` | Server-only |
@@ -406,4 +409,4 @@ Until documents are updated, **the latest explicit owner instruction and this ru
 
 ---
 
-**Immediate next action for Claude:** Stay entirely **local**. Begin at the first unverified repository task, scaffold the pnpm monorepo plus Docker PostgreSQL and local S3-compatible storage, and prove local startup/migrations/tests. **Do not push to remote Git, provision Railway, or deploy** until the project owner approves the corresponding later gate.
+**Immediate next action for Claude:** Stay entirely **local**. Begin at the first unverified repository task, scaffold the pnpm monorepo plus local PostgreSQL and local S3-compatible storage, and prove local startup/migrations/tests. **Do not push to remote Git, provision Railway, or deploy** until the project owner approves the corresponding later gate.

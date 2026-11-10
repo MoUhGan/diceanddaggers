@@ -18,7 +18,7 @@ Build a secure, persistent, browser-based D&D-style virtual tabletop (VTT) for a
 3. After a separate approval, deploy that commit to **Railway staging** and test again.
 4. After a separate approval, deploy the staging-tested commit to **Railway production**.
 
-Railway is the **final** app host, PostgreSQL provider, and private asset storage provider. During local development use **Docker PostgreSQL and local S3-compatible object storage** (for example MinIO). The application must use the same database schema/migrations and the same object-storage interface across local and hosted environments. **Do not introduce Supabase services or SDKs.**
+Railway is the **final** app host, PostgreSQL provider, and private asset storage provider. During local development use **local PostgreSQL and local S3-compatible object storage** (SeaweedFS locally, ADR-026). The application must use the same database schema/migrations and the same object-storage interface across local and hosted environments. **Do not introduce Supabase services or SDKs.**
 
 **Never interpret “Railway is our database” to mean that local development should connect to Railway PostgreSQL.** Do not provision Railway services, spend on hosted resources, push to a Git remote, or deploy before the respective owner-approved release gate. Local Git initialization and commits are allowed.
 
@@ -28,11 +28,11 @@ At the start of each work session, read the actual files present in the reposito
 
 1. `CLAUDE.md` — operating instructions (this file).
 2. `MASTER_PLAN.md` — feature scope, architecture and product goals.
-3. `PHASES.md` — **authoritative phase sequence and exit gates**; currently v1.1 local-first.
-4. `TASKS.md` — **authoritative granular checklist and task IDs**; currently v1.1 local-first.
+3. `PHASES.md` — **authoritative phase sequence and exit gates**; currently v1.2 local-first.
+4. `TASKS.md` — **authoritative granular checklist and task IDs**; currently v1.2 local-first.
 5. `DATABASE_SCHEMA.md` — canonical relational data model and migration intent.
 6. `RAILWAY_DEPLOYMENT.md` — **authoritative local → Git → Railway release runbook**, including approval gates.
-7. Specific design documents, when created: `ARCHITECTURE.md`, `AUTH_AND_PERMISSIONS.md`, `REALTIME_PROTOCOL.md`, `API_CONTRACTS.md`, `MAP_ENGINE.md`, `GAME_RULES.md`, `TEST_PLAN.md`, `ASSET_STORAGE.md`, `SECURITY.md`, `AI_DM_SPEC.md`, and `DECISIONS.md`.
+7. Specific design documents, when created: `ARCHITECTURE.md`, `AUTH_AND_PERMISSIONS.md`, `REALTIME_PROTOCOL.md`, `API_CONTRACTS.md`, `MAP_ENGINE.md`, `GAME_RULES.md`, `TEST_PLAN.md`, `ASSET_STORAGE.md`, `AI_DM_SPEC.md`, `CHARACTER_SHEETS.md`, `UI_UX_SPEC.md`, `DECISIONS.md` and `CHANGELOG.md`. There is deliberately no `SECURITY.md` (ADR-011); security requirements live in `AUTH_AND_PERMISSIONS.md` and `TEST_PLAN.md`.
 
 If a document is missing, say so; **do not invent its contents**. Create or update a companion Markdown file only when the owner asks or when the active work explicitly requires it. When producing requested planning files, change **one file at a time** and do not assemble the final ZIP until the owner requests it.
 
@@ -51,7 +51,7 @@ If a document is missing, say so; **do not invent its contents**. Create or upda
 
 | Stage | Scope | Permitted infrastructure/actions | Requirement to advance |
 | --- | --- | --- | --- |
-| **LOCAL — Phases 0–7** | Build features and tests | Local Next.js/Node services; Docker PostgreSQL; local private S3-compatible storage; local Git commits | Each phase's acceptance criteria actually pass |
+| **LOCAL — Phases 0–7** | Build features and tests | Local Next.js/Node services; local PostgreSQL; local private S3-compatible storage; local Git commits | Each phase's acceptance criteria actually pass |
 | **Gate A — Phase 8 local release candidate** | Full regression, restore, security, performance and game-night rehearsal | Still **local only**; no Git remote push or Railway provisioning | Recorded results plus **explicit owner approval** |
 | **Gate B — Git promotion** | Publish tested source commit to approved remote | Remote Git push, remote CI/clean-checkout checks | Approved destination/visibility, secret scan, tested SHA and approval to proceed |
 | **Gate C — Railway staging** | Provision and test hosted staging | Railway staging `web`, `game-api`, PostgreSQL and private Bucket | Staging integration, security, migrations, backup/asset restore, owner approval |
@@ -73,7 +73,7 @@ If a document is missing, say so; **do not invent its contents**. Create or upda
 | Repository | `pnpm` monorepo + strict TypeScript | Local Git initialized; remote remains unconfigured or unused until Gate B |
 | Frontend | Next.js + React | Run on localhost until final release |
 | Game backend | Node.js + Fastify | Server-authoritative REST and game logic; run locally |
-| PostgreSQL | **Docker PostgreSQL locally → Railway PostgreSQL at Gate C/D** | Same Drizzle migrations; no browser DB credentials |
+| PostgreSQL | **local PostgreSQL locally → Railway PostgreSQL at Gate C/D** | Same Drizzle migrations; no browser DB credentials |
 | ORM/migrations | Drizzle ORM + Drizzle Kit | Versioned, reviewed and tested against clean and populated local DBs |
 | Authentication | Better Auth + PostgreSQL | Server-validated sessions; never Supabase Auth |
 | Multiplayer | Socket.IO | Rooms, authorization, acknowledgements, resync and restart handling |
@@ -84,7 +84,7 @@ If a document is missing, say so; **do not invent its contents**. Create or upda
 | Testing | Vitest, Playwright, API/socket integration tests | Run locally; CI validates approved Git remote later |
 | Hosting | Railway `web` and `game-api` services | **Deployment in Phase 8 only** |
 
-**Local topology:** The Next.js frontend and Fastify/Socket.IO API run on localhost; Docker Compose starts **local PostgreSQL** and a local private S3-compatible store. Use distinct local dev and disposable test databases/buckets. Persist developer data with named volumes; never destroy them casually.
+**Local topology:** The Next.js frontend and Fastify/Socket.IO API run on localhost; local service scripts (`pnpm services:*`) starts **local PostgreSQL** and a local private S3-compatible store. Use distinct local dev and disposable test databases/buckets. Persist developer data with data folders; never destroy them casually.
 
 **Final Railway topology:** Staging and production each contain independent `web`, `game-api`, Railway PostgreSQL and a private S3-compatible Bucket. API-to-database communication uses appropriate private runtime connectivity; browser access is through HTTPS/WSS application endpoints only. Plan one game API replica initially; scaling Socket.IO across replicas requires a deliberate coordination design.
 
@@ -105,7 +105,7 @@ If a document is missing, say so; **do not invent its contents**. Create or upda
 ├── TASKS.md
 ├── RAILWAY_DEPLOYMENT.md
 ├── README.md                       # local setup first
-├── docker-compose.yml              # local PostgreSQL + S3-compatible storage
+├── scripts/local/              # local PostgreSQL + S3-compatible storage
 ├── .env.example                     # placeholders only
 ├── pnpm-workspace.yaml
 ├── apps/
@@ -177,7 +177,7 @@ Do not build empty future-phase modules merely to fill out this structure. Add a
 - Preserve cross-week campaigns: scenes, positions, fog state, encounters, HP, turn order, equipment, journals and progress must persist as their features are introduced.
 - Maintain versioned migrations, exercise both fresh and already-populated **local** databases, and forbid destructive test resets against valuable developer data.
 - Test local PostgreSQL dump/restore **and** local asset export/restore into isolated disposable destinations. At Gate C/D repeat recovery verification for Railway PostgreSQL and private Railway Bucket assets; never claim it passed merely because backups were enabled.
-- Do not run destructive migrations, reset scripts, `docker compose down -v` on valued data, or database wipes without informed approval and a recovery plan.
+- Do not run destructive migrations, reset scripts, deleting the local data folders on valued data, or database wipes without informed approval and a recovery plan.
 
 ## 9. Game rules, assets and AI boundaries
 
@@ -285,7 +285,7 @@ These are **planning defaults**, not claims about code or cloud resources. Inspe
 | Active phase | **Phase 0 — local repository and development foundation; not yet verified complete** |
 | First work package | **`P0-01` — repository structure** |
 | First task | **`T0.01` — inspect the repository** |
-| Local database | **Docker PostgreSQL** |
+| Local database | **local PostgreSQL** |
 | Local assets | **Local private S3-compatible store** |
 | Future database/assets | **Railway PostgreSQL / Railway private Bucket**, only at Gate C/D |
 | Git remote push | **Not authorized or verified** |

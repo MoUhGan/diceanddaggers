@@ -7,7 +7,7 @@
 > **Phase:** 7 (`P7-03`, `P7-04`, `P7-06`) — after the fully playable local VTT works  
 > **Scope:** Optional, DM-controlled creation of *editable drafts*, not an autonomous Dungeon Master  
 > **Environment:** Build and test locally first; owner-approved Git push and Railway staging/production are Phase 8 only  
-> **Database:** Docker PostgreSQL locally → Railway PostgreSQL after approval  
+> **Database:** local PostgreSQL locally → Railway PostgreSQL after approval  
 > **Assets:** Local private S3-compatible storage → Railway private bucket after approval  
 > **Supabase:** Not used
 

@@ -5,7 +5,7 @@
 > **Audience:** Claude / Claude Code, project owner, future contributors  
 > **Project status:** Planning only. No running application, passed tests, Git remote push, Railway resources, or deployment are asserted.  
 > **Required workflow:** Build and verify locally → owner-approved Git push → owner-approved Railway staging → owner-approved Railway production.  
-> **Local persistence:** Docker PostgreSQL and a private local S3-compatible object store (such as MinIO).  
+> **Local persistence:** local PostgreSQL and a private local S3-compatible object store (SeaweedFS (ADR-026)).  
 > **Hosted persistence (final release only):** **Railway PostgreSQL** and **Railway private S3-compatible Buckets**.  
 > **Non-negotiable:** **NO Supabase** database, authentication, storage, realtime, SDK, or hosting.
 
@@ -35,7 +35,7 @@ Read it with the six established files:
 2. The group can finish a session, close browsers, stop the local server, and resume the **last committed campaign state** weeks later.
 3. Accepted game commands are authenticated, permission-checked, validated, persisted, and then broadcast to authorized viewers.
 4. Secrets stay secret: unrevealed enemies, DM notes, private dice rolls, whispers, restricted files and fog data must **not** be transmitted to unauthorized browsers.
-5. The exact same game code and committed Drizzle migrations should work against local Docker PostgreSQL now and Railway PostgreSQL later.
+5. The exact same game code and committed Drizzle migrations should work against local PostgreSQL now and Railway PostgreSQL later.
 6. Render and animate maps efficiently without putting gameplay authority in the browser or requiring a GPU for server-side rules.
 7. Optional AV and AI integrations must never prevent core map, character, chat and dice gameplay.
 8. Avoid premature microservices. Initially deploy only **`web`** and **`game-api`** app services, with a single `game-api` replica and private state services.
@@ -61,7 +61,7 @@ flowchart TB
       ENGINE[Pure game engine / permissions / visibility]
       STORAGE[Asset storage adapter]
     end
-    subgraph State[Local Docker / future Railway state services]
+    subgraph State[Local services / future Railway state services]
       PG[(PostgreSQL: canonical state)]
       OBJ[(Private S3-compatible bucket: file bytes)]
     end
@@ -92,8 +92,8 @@ Browser
                                          │
                           ┌──────────────┴─────────────────┐
                           ▼                                ▼
-             Docker PostgreSQL (127.0.0.1)       local private S3 endpoint
-             named persistent volume             (e.g., MinIO), named volume
+             local PostgreSQL (127.0.0.1)       local private S3 endpoint
+             persistent data folder             (SeaweedFS locally, ADR-026), data folder
 
 Optional, explicitly configured: local/test LiveKit and AI provider.
 Default startup requires neither paid AV nor paid AI keys.
@@ -101,7 +101,7 @@ Local Git initialization and local commits are permitted.
 NO remote Git push and NO Railway services, database, bucket, or credentials yet.
 ```
 
-Local **test** PostgreSQL and local test bucket must be isolated from the developer's working campaign data. `docker compose down` should preserve named volumes; destructive `down -v`, data resets, and restores need clear safeguards.
+Local **test** PostgreSQL and local test bucket must be isolated from the developer's working campaign data. `pnpm services:stop` should preserve data folders; destructive `down -v`, data resets, and restores need clear safeguards.
 
 ### 2.2 Final hosting topology (only after distinct owner approvals)
 
@@ -139,7 +139,7 @@ Railway staging and production get **separate** app services, PostgreSQL databas
 | Canonical state | PostgreSQL; Drizzle ORM/Kit | Durable relations, transactions, command receipts, events, snapshots |
 | Map | PixiJS | Client-only scene graph, camera, textures, tokens, visuals and overlays |
 | Rules/game logic | `packages/game-engine` | Pure deterministic movement, grids, dice rules, combat transitions |
-| File content | Private S3-compatible adapter | Local MinIO-like store now, Railway private Bucket at final deployment |
+| File content | Private S3-compatible adapter | Local S3-compatible store now, Railway private Bucket at final deployment |
 | Audio/video | LiveKit, optional | WebRTC voice/video; backend-issued campaign/room-scoped grants |
 | DM AI | Optional LLM provider adapter | Private draft generation, cost limits, explicit publish step |
 | Testing | Vitest, API/integration tests, Playwright | Permissions, transactions, multiplayer, persistence, UI |
@@ -160,7 +160,7 @@ Railway staging and production get **separate** app services, PostgreSQL databas
 ├── ARCHITECTURE.md
 ├── .env.example                     # placeholder values only
 ├── .gitignore
-├── docker-compose.yml              # local Postgres + private S3 emulator
+├── scripts/local/              # local Postgres + private S3 emulator
 ├── pnpm-workspace.yaml
 ├── pnpm-lock.yaml
 ├── apps/
@@ -314,22 +314,21 @@ The `web` app additionally hosts Better Auth routes and `/api/game-access` for t
   "commandId": "client-generated-uuid",
   "campaignId": "campaign-uuid",
   "sceneId": "scene-uuid",
-  "expectedStateVersion": "184",
-  "type": "token.move",
-  "payload": {"tokenId":"token-uuid","to":{"x":6,"y":3}}
+  "expectedVersion": "7",
+  "payload": {"tokenId":"token-uuid","destination":{"x":6,"y":3},"snapToGrid":true}
 }
 ```
 
-`stateVersion` is represented as a decimal string over the wire to avoid JavaScript integer precision loss if a PostgreSQL `bigint` grows beyond the safe integer range. All externally supplied IDs and payloads are validated against Zod schemas. `sceneId` is optional only for legitimately campaign-wide actions; validate it belongs to the stated campaign when present.
+The event name (`token.move`) is the Socket.IO event, not a payload field. `expectedVersion` is the version of the **resource being changed** (here `tokens.version`; `actors.version` for sheet/HP edits, `encounters.version` for turn changes) — ADR-029; `REALTIME_PROTOCOL.md` §6.1 is the wire-contract authority. Versions are represented as decimal strings over the wire to avoid JavaScript integer precision loss if a PostgreSQL `bigint` grows beyond the safe integer range. All externally supplied IDs and payloads are validated against Zod schemas. `sceneId` is optional only for legitimately campaign-wide actions; validate it belongs to the stated campaign when present.
 
 **Acknowledgement example:**
 
 ```json
 {
+  "ok": true,
   "commandId": "client-generated-uuid",
-  "status": "accepted",
-  "stateVersion": "185",
-  "eventId": "event-uuid"
+  "committedVersion": "185",
+  "resourceVersion": "8"
 }
 ```
 
@@ -337,15 +336,13 @@ The `web` app additionally hosts Better Auth routes and `/api/game-access` for t
 
 ```json
 {
+  "ok": false,
   "commandId": "client-generated-uuid",
-  "status": "rejected",
-  "code": "STATE_VERSION_CONFLICT",
-  "currentStateVersion": "186",
-  "resyncRequired": true
+  "error": { "code": "STALE_VERSION", "message": "That token moved; showing its current position.", "retryable": false }
 }
 ```
 
-Never expose stack traces, private entity details, hidden combat state, or other players' messages in error responses. Decide and document the authoritative version scope (initially one monotonic **per-campaign** state version as defined in `DATABASE_SCHEMA.md`).
+Never expose stack traces, private entity details, hidden combat state, or other players' messages in error responses. Version scope (ADR-029): conflicts are detected per resource; `campaign_state.state_version` is the monotonic per-campaign **commit order** used for events, receipts and snapshots, and is not exposed raw to players (they receive an opaque `viewCursor`).
 
 ### 6.4 Transactional command pipeline
 
@@ -376,7 +373,7 @@ Implementation requirements:
 4. In one PostgreSQL transaction, **serialize conflicting mutations** (row lock and/or optimistic version check), validate state, update relevant tables, increment `campaign_state.state_version`, append `game_events`, and store `command_receipts`.
 5. **Commit before notifying others.** Never broadcast an uncommitted move/roll. Return an acknowledgement carrying the accepted version and event identity.
 6. Broadcast **per-viewer authorized projections** to applicable room recipients. If fanout fails after commit, clients still reconcile from saved events or a fresh snapshot on reconnect. A separate reliable outbox/dispatcher is an optional future improvement if tested broadcast reliability demands it; do not claim transactional exactly-once network delivery.
-7. On version conflict, send safe `STATE_VERSION_CONFLICT` and trigger canonical resync. Do not apply stale client state as an overwrite.
+7. On version conflict, send a safe `STALE_VERSION` rejection (REALTIME_PROTOCOL.md §6.2) and trigger canonical resync. Do not apply stale client state as an overwrite.
 
 **High-frequency exception:** cursor positions, transient token drag previews, hover, ping animation and presence may use ephemeral throttled messages without committing each frame. The final accepted token position **must** use the durable command path.
 
@@ -475,7 +472,7 @@ interface AssetStore {
 
 The actual production API/types should be adjusted after testing the SDK and its presigned POST/PUT support. The example is **conceptual**, not a claim of an already implemented interface.
 
-**Development:** private local S3-compatible bucket on Docker, persistent local volume. **After release approval:** Railway private S3-compatible Bucket in staging and a separate private bucket in production. The `assets` table stores logical bucket/object keys and metadata, not a permanent public download link.
+**Development:** private local S3-compatible bucket (SeaweedFS), persistent local data folder. **After release approval:** Railway private S3-compatible Bucket in staging and a separate private bucket in production. The `assets` table stores logical bucket/object keys and metadata, not a permanent public download link.
 
 ### 8.2 Upload flow
 
@@ -650,8 +647,8 @@ AI is a **Phase 7 opt-in service** for draft NPCs, encounters, recap suggestions
 
 ### 12.1 Local environment requirements (now)
 
-- Local `apps/web` and `apps/game-api` run as normal developer processes; Docker Compose hosts **PostgreSQL** and private S3-compatible **asset storage**.
-- Keep database and object-store ports bound to localhost unless a test explicitly requires more; use persistent **named volumes** for working data and disposable test volumes separately.
+- Local `apps/web` and `apps/game-api` run as normal developer processes; local service scripts (`pnpm services:*`) hosts **PostgreSQL** and private S3-compatible **asset storage**.
+- Keep database and object-store ports bound to localhost unless a test explicitly requires more; use persistent **data folders** for working data and disposable test volumes separately.
 - Use `.env.example` with names/placeholders only. Keep actual `.env.local` or equivalent ignored; validate required configuration at startup.
 - Separate server-only env (`DATABASE_URL`, auth signing credentials, S3 secret, AI/media service API secrets) from explicitly public browser config (`NEXT_PUBLIC_GAME_API_URL`, etc.).
 - No hosted Railway URLs, accounts, resources, keys, or public Git remote are required during Phases 0–7.
@@ -755,7 +752,7 @@ The following are **required future tests**; none are marked complete by this do
 
 | Phase | Primary architectural output | No early shortcuts |
 |---|---|---|
-| **0** | Local monorepo, Next/Fastify skeleton, Drizzle and Better Auth skeleton, Docker PG/objects, test harness | No Railway, no hosted credentials, no remote push |
+| **0** | Local monorepo, Next/Fastify skeleton, Drizzle and Better Auth skeleton, local PostgreSQL + SeaweedFS, test harness | No Railway, no hosted credentials, no remote push |
 | **1** | Identity bridge, campaign domain, role ACL, invite service, dashboards | No client-trusted roles |
 | **2** | Pixi basic maps, square grid, token commands, Socket.IO, transactional events/snapshots, reconnect | No browser-as-source-of-truth |
 | **3** | Sheets, dice, combat, DM fog, ruler/drawing | No client-generated authoritative rolls |
@@ -789,7 +786,7 @@ These questions do not block starting **P0-01**. Resolve them through owner deci
 
 ## 16. Claude's first implementation instruction (do not skip ahead)
 
-> **Current work starts at local Phase 0 / P0-01 only.** Read the six companion files and this architecture specification. State which exact task IDs and source files are being addressed. Create the smallest pnpm + strict TypeScript monorepo skeleton and required empty package boundaries; stub health checks and Zod/Drizzle interfaces as specified in `TASKS.md`. The next Phase 0 packages introduce Docker PostgreSQL and private local object storage. Run actual checks, record observed outcomes, and update task/phase status only after verification. **Do not push to a remote, use any Supabase component, create Railway services, connect to Railway PostgreSQL, provision a Railway Bucket, purchase AV/AI services, or move into Phase 1 without the required gate.**
+> **Current work starts at local Phase 0 / P0-01 only.** Read the six companion files and this architecture specification. State which exact task IDs and source files are being addressed. Create the smallest pnpm + strict TypeScript monorepo skeleton and required empty package boundaries; stub health checks and Zod/Drizzle interfaces as specified in `TASKS.md`. The next Phase 0 packages introduce local PostgreSQL and private local object storage. Run actual checks, record observed outcomes, and update task/phase status only after verification. **Do not push to a remote, use any Supabase component, create Railway services, connect to Railway PostgreSQL, provision a Railway Bucket, purchase AV/AI services, or move into Phase 1 without the required gate.**
 
 At end of every Claude work session report: current phase/task ID, files changed, tests actually run/passed/failed, any migrations, risks and blockers, next smallest local task, and whether any external approval is needed. Use `CLAUDE.md`'s established handoff template.
 
@@ -806,7 +803,7 @@ At end of every Claude work session report: current phase/task ID, files changed
 - Railway private S3-compatible Buckets: https://docs.railway.com/storage-buckets
 - Railway file upload/serving patterns: https://docs.railway.com/storage-buckets/uploading-serving
 - Railway pre-deploy commands: https://docs.railway.com/deployments/pre-deploy-command
-- Docker Compose: https://docs.docker.com/compose/
+- SeaweedFS (local S3-compatible store, ADR-026): https://github.com/seaweedfs/seaweedfs
 
 ---
 

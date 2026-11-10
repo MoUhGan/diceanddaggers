@@ -5,7 +5,7 @@
 > **For:** Claude Code — custom multiplayer virtual tabletop (VTT)  
 > **Primary decision:** The Dungeon Master (DM) can **turn individual gameplay rules ON or OFF**, choose an automation mode, and save different configurations for different campaigns.  
 > **Edition decision:** **NOT SELECTED.** No 2014 or 2024 mechanics may be silently assumed.  
-> **Development order:** Fully build/test on local machine with Docker PostgreSQL and local private S3-compatible storage → owner-approved Git push → owner-approved Railway staging → owner-approved Railway production.  
+> **Development order:** Fully build/test on local machine with local PostgreSQL and local private S3-compatible storage → owner-approved Git push → owner-approved Railway staging → owner-approved Railway production.  
 > **Provider constraint:** Railway is the eventual hosting, PostgreSQL and private object-storage provider; **no Supabase**.  
 > **Status:** Design only; do not mark milestones, integrations, or tests complete by creating this file.
 
@@ -449,7 +449,7 @@ packages/db/                   # existing schema and reviewed migrations only
 
 | Phase | Deliverable | Acceptance gate |
 |---|---|---|
-| **0 — local foundation** | Establish package boundaries, typing, migrations, fixtures and test harness; do **not** implement all rule modules. | Tests and local Docker PostgreSQL operate, no Railway resources. |
+| **0 — local foundation** | Establish package boundaries, typing, migrations, fixtures and test harness; do **not** implement all rule modules. | Tests and local PostgreSQL operate, no Railway resources. |
 | **1 — roles/campaigns** | Keep `ruleset_id` nullable; allow creating a campaign without an edition. Prepare safe settings schema if needed. | DM cannot access another DM's settings; unauthorized writes fail. |
 | **2 — map realtime** | Token movement and grids work without a mandatory rules pack. | Server-authorized positions survive reload, reconnect and restart. |
 | **3 — playable combat** | Dice, initiative, HP/conditions, resource fields and **initial rules toggle editor** (Freeform/Custom baseline, targeted M3 switches, advisory/enforcement if supported); manual override. | Turn order, movement and slot-tracking switches independently change permitted behavior; tests pass. |
@@ -463,7 +463,7 @@ packages/db/                   # existing schema and reviewed migrations only
 
 ## 14. Required test matrix
 
-Automate the following against a **disposable local Docker PostgreSQL database** and synthetic fixtures. Store test evidence in project code/CI when implementation begins; do not represent planned tests as passed.
+Automate the following against a **disposable local PostgreSQL database** and synthetic fixtures. Store test evidence in project code/CI when implementation begins; do not represent planned tests as passed.
 
 ### 14.1 Rule evaluation and configuration (unit tests)
 
@@ -541,7 +541,7 @@ These are intentionally open until the related implementation milestone:
 
 - At the start of each coding session read `CLAUDE.md`, `TASKS.md`, `PHASES.md`, `MASTER_PLAN.md`, this file, and the documents governing the current task.
 - Make **only the currently approved work-package changes**. Record design decisions and contradictions explicitly; never invent permission to change sibling docs or deploy.
-- Use Drizzle versioned migrations, Docker PostgreSQL and local private object storage throughout Phases 0–7; Railway is a later host only at approved Phase 8 gates. The initial game must run without any hosted database connection.
+- Use Drizzle versioned migrations, local PostgreSQL and local private object storage throughout Phases 0–7; Railway is a later host only at approved Phase 8 gates. The initial game must run without any hosted database connection.
 - After implementation, report exact modified files, commands run, results, outstanding tests, local restart/resume proof, and the next unstarted task. Leave unchecked tasks unchecked until verifiably complete.
 - This document does **not** create an edition decision and does **not** authorize use of proprietary D&D content.
 

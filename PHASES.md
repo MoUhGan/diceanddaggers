@@ -6,7 +6,7 @@
 > **Status:** Planning — no phases marked complete  
 > **Implementation assistant:** Claude / Claude Code  
 > **Final infrastructure decision:** **Railway hosts the web app, game API, PostgreSQL, and private asset buckets after local development and validation. Do not use Supabase.**  
-> **Local development:** Docker PostgreSQL + local S3-compatible object storage; localhost web/API.  
+> **Local development:** local PostgreSQL + local S3-compatible object storage; localhost web/API.  
 > **Mandatory promotion order:** **Build/test locally → owner-approved Git remote push → Railway staging → owner-approved Railway production.**  
 > **Companion files:** [`MASTER_PLAN.md`](./MASTER_PLAN.md), [`DATABASE_SCHEMA.md`](./DATABASE_SCHEMA.md), [`CLAUDE.md`](./CLAUDE.md), [`TASKS.md`](./TASKS.md), [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md), [`CHARACTER_SHEETS.md`](./CHARACTER_SHEETS.md)
 
@@ -24,7 +24,7 @@ This document is the **execution tracker** for building the VTT in controlled, t
 4. After each work package: run the applicable format/lint/typecheck/tests; summarize changes; list commands and outcomes; call out anything unverified. Never mark a checkbox complete solely because code was written.
 5. Before moving to the next phase, complete **all exit criteria** and a realistic browser/API smoke test. Ask for user approval if the user wants to control phase transitions.
 6. Follow migrations committed to **local Git history** while building. Verify migrations on a clean local PostgreSQL instance and a populated local test DB. Later verify on Railway staging before production. Never reset, drop, or overwrite a live hosted database to solve migration problems.
-7. All persistent authoritative game state resides in **PostgreSQL**: **local Docker PostgreSQL while developing**, then **Railway PostgreSQL when deployed**. Store assets in a local S3-compatible test store while developing, then in **Railway private S3-compatible buckets** after promotion. The DB stores asset keys/metadata, not raw binaries or persistent signed URLs.
+7. All persistent authoritative game state resides in **PostgreSQL**: **local PostgreSQL while developing**, then **Railway PostgreSQL when deployed**. Store assets in a local S3-compatible test store while developing, then in **Railway private S3-compatible buckets** after promotion. The DB stores asset keys/metadata, not raw binaries or persistent signed URLs.
 8. **No Supabase SDK, Auth, Realtime, Storage, or database services**. Authentication is Better Auth with PostgreSQL; real-time gameplay uses the application's Socket.IO server.
 9. Protect DM-only state on the server at every boundary (API, sockets, asset access, snapshots, event replay). Never fetch hidden content into an unauthorized browser and merely conceal it visually.
 10. The game rules edition is **undecided**. Keep ruleset/version abstractions; implement basic edition-neutral mechanics first. Do not bundle copyrighted rulebooks, monsters, artwork, or official assets without permission/licensing. Use the owner-provided two-page 2024 blank character-sheet PDF as a **functional field reference only**, not as a template to copy its art, layout, or branding.
@@ -55,8 +55,8 @@ This document is the **execution tracker** for building the VTT in controlled, t
 ```text
 LOCAL DEVELOPMENT — Phases 0–8, Gate A
   localhost web (Next.js) ─┐
-  localhost game-api        ├─ local Docker PostgreSQL
-                            └─ local S3-compatible store (for example MinIO)
+  localhost game-api        ├─ local PostgreSQL
+                            └─ local S3-compatible store (SeaweedFS locally, ADR-026)
   optional local/test LiveKit for media validation
 
 FINAL DEPLOYMENT — only after owner approval of Gate A and Git Gate B
@@ -104,13 +104,13 @@ pnpm build
 
 **Dependencies:** None.  
 **Primary database changes:** Better Auth-generated schema, `profiles`, `rulesets`, and migration infrastructure, applied to **local PostgreSQL**.  
-**Deliverables:** Local Next.js web and Fastify API, local Docker PostgreSQL, local object store, local Git history, env validation, health checks, CI-ready scripts, and local backup/restore drill.
+**Deliverables:** Local Next.js web and Fastify API, local PostgreSQL, local object store, local Git history, env validation, health checks, CI-ready scripts, and local backup/restore drill.
 
 ### Work packages
 
 - [x] **P0-01 — Repo structure:** Configure TypeScript monorepo, `pnpm`, local Git repository, and folders `apps/web`, `apps/game-api`, `packages/db`, `packages/shared`, and `docs`. Commit a starter `.gitignore` and lockfile locally; **do not push to a remote**.
 - [x] **P0-02 — Base apps:** Create working Next.js and Fastify projects, `/health` routes, safe runtime config loading, and shared schemas. Start both on localhost.
-- [ ] **P0-03 — Local infrastructure:** Add Docker Compose for local PostgreSQL and local S3-compatible storage (e.g., MinIO); use persistent named volumes, localhost-only published ports where required, health checks, and a documented setup/reset policy.
+- [ ] **P0-03 — Local infrastructure:** Add local service scripts (`pnpm services:*`) for local PostgreSQL and local S3-compatible storage (SeaweedFS locally, ADR-026); use persistent data folders, localhost-only published ports where required, health checks, and a documented setup/reset policy.
 - [x] **P0-04 — Environment safety:** Add `.env.example` with placeholder-only values, `.gitignore` rules for credentials/uploads/volumes, server-side secrets, and scoped local CORS/auth origins. Keep Railway credentials out of local development.
 - [x] **P0-05 — Database foundation:** Add Drizzle + Better Auth adapter; generate auth schema, `profiles`, basic `rulesets`; commit migrations. Run them on clean and previously initialized **local databases**.
 - [x] **P0-06 — Quality gates:** Configure lint, typecheck, unit test runner, minimal API tests, browser E2E harness, build scripts, structured logs, and CI workflow files (without needing a remote CI run yet).
@@ -123,7 +123,7 @@ pnpm build
 - [x] Local PostgreSQL accepts migrations and round-trip test records; a fresh database and a populated local test database both work.
 - [x] A dummy uploaded map file round-trips through the local private S3-compatible adapter with authorization-aware access.
 - [ ] Local restart preserves DB rows and stored files; local backup/restore drill succeeds against disposable isolated data.
-- [x] Local environment variables are validated and no secrets are committed; Docker ports are restricted appropriately.
+- [x] Local environment variables are validated and no secrets are committed; local service ports are bound to 127.0.0.1 only.
 - [x] Lint, typecheck, unit/integration tests, and build run locally; E2E harness launches and basic local smoke test passes.
 - [x] Local Git history exists; **no remote Git push, Railway service, or hosted deployment is required or authorized by this phase**.
 
@@ -470,10 +470,11 @@ These are **not** replacements for canonical specifications. Existing docs shoul
 11. `UI_UX_SPEC.md` — screen behavior, navigation, layout, accessibility.
 12. `TEST_PLAN.md` — full test matrix and fixtures.
 13. `ASSET_STORAGE.md` — Railway bucket upload, access, deletion, security policy.
-14. `SECURITY.md` — threat model, private data handling, security controls.
-15. `AI_DM_SPEC.md` — optional AI capabilities, privacy and guardrails.
-16. `DECISIONS.md` — architecture decision log.
-17. `CHANGELOG.md` — release history.
+14. `AI_DM_SPEC.md` — optional AI capabilities, privacy and guardrails.
+15. `DECISIONS.md` — architecture decision log.
+16. `CHANGELOG.md` — release history.
+
+There is no `SECURITY.md` (ADR-011): the threat model and security controls live in `AUTH_AND_PERMISSIONS.md`, `ASSET_STORAGE.md` and `TEST_PLAN.md`.
 
 ## 7. Current official technical references
 

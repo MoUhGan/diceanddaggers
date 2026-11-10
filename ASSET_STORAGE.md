@@ -6,7 +6,7 @@
 > **Primary implementer:** Claude / Claude Code  
 > **Status:** Design specification; no feature is claimed implemented or tested  
 > **Scope:** Maps, tokens, portraits, props, handouts, and their private files  
-> **Development:** Local Docker PostgreSQL + local private S3-compatible object storage (MinIO recommended)  
+> **Development:** Local PostgreSQL + local private S3-compatible object storage (SeaweedFS locally, ADR-026)  
 > **Deployment, only after explicit approval:** Railway PostgreSQL + separate private Railway Storage Buckets for staging and production  
 > **Forbidden:** Supabase of any kind; storing upload bytes in PostgreSQL; public storage buckets
 
@@ -66,11 +66,11 @@ Phases 0–7 — on developer's machine only
            |
            | authenticated REST: upload intent / confirm / asset access
            v
-  game-api (Fastify localhost:4000) ─── Docker PostgreSQL
+  game-api (Fastify localhost:4000) ─── local PostgreSQL
            |
            | server-side @aws-sdk/client-s3
            v
-  local private MinIO bucket (Docker named volume)
+  local private SeaweedFS bucket (local data folder)
 
       Direct browser PUT/GET via short-lived signed URLs only
       when local CORS and provider behavior pass tests.
@@ -139,18 +139,18 @@ Implementation requirements:
 - Prefer an immutable, newly generated object key for every successful new version. **Do not overwrite old objects in place** to simulate versioning.
 - Include request timeouts, bounded retry/backoff for transient storage faults, and precise error mapping to `API_CONTRACTS.md`.
 - Never log full presigned URLs, private object content, access tokens, signing credentials, or hidden asset filenames.
-- Storage tests must run against local MinIO, and later be repeated against actual Railway staging (S3-compatible does not imply identical browser/CORS/metadata behavior).
+- Storage tests must run against local SeaweedFS, and later be repeated against actual Railway staging (S3-compatible does not imply identical browser/CORS/metadata behavior).
 - The adapter is a **byte service**. It does not decide whether a person may see a scene, monster, portrait, or handout; the domain service performs that authorization first.
 
-## 5. Configuration and Docker setup
+## 5. Configuration and local setup
 
-Use the existing `docker-compose.yml` for **local PostgreSQL + MinIO-like private object storage**. Name and document persistent Docker volumes and the separate disposable storage used by tests. Avoid destructive `docker compose down -v` during normal development.
+Use the existing `scripts/local/` for **local PostgreSQL + S3-compatible private object storage**. Name and document persistent local data folders and the separate disposable storage used by tests. Avoid destructive deleting the local data folders during normal development.
 
 Suggested **server-only** keys in `.env.example` (placeholder values only):
 
 ```dotenv
 # LOCAL DEVELOPMENT ONLY; actual secrets belong in ignored .env files
-S3_ENDPOINT=http://127.0.0.1:9000
+S3_ENDPOINT=http://127.0.0.1:8333
 S3_REGION=us-east-1
 S3_BUCKET=vtt-local-dev
 S3_ACCESS_KEY_ID=SET_LOCAL_KEY
@@ -299,7 +299,7 @@ Use **existing** relationships from `DATABASE_SCHEMA.md`: `scenes.background_ass
 
 ### 11.1 Local (Phases 0–7)
 
-- Preserve developer PostgreSQL and object-store named volumes during ordinary stop/restart.
+- Preserve developer PostgreSQL and object-store data folders during ordinary stop/restart.
 - Export a local database backup with `pg_dump` and a separate object-store copy/export plus a manifest including `assetId`, logical bucket, key, byte size, and SHA-256 where available.
 - Restore into **disposable isolated PostgreSQL + object store**. Verify all referenced objects can be read through the authorized API; verify secret handouts remain secret.
 - Test missing-object handling, checksum mismatch, and one deliberately orphaned object; reconciliation must report without deleting by default.
@@ -352,7 +352,7 @@ Recheck official docs and plan limits **during Phase 8**; platform features and 
 
 | Phase | Minimum storage work | Completion evidence |
 |---|---|---|
-| **0 — Local foundation** | S3 adapter, Docker local private store, test bucket, env parser, bucket health check | Local container tests, no Railway use |
+| **0 — Local foundation** | S3 adapter, local private store (SeaweedFS), test bucket, env parser, bucket health check | Local container tests, no Railway use |
 | **1 — Accounts/campaigns** | Campaign/role authorization primitives that later asset service will use | Unauthorized actor cannot request another campaign's asset permissions |
 | **2 — Maps/onboarding** | Map, PC portrait and token upload → validate → store → access; safe scene background; basic asset browse | Two browsers see correct shared map/token art after restart |
 | **3 — Sheet/combat/fog** | NPC art, portrait sharing, hidden map/test cases, render/cache behavior | Hidden imagery not exposed through player asset list/access |
@@ -414,7 +414,7 @@ Follow the detailed tasks and acceptance gates in `PHASES.md`, `TASKS.md`, and `
 **Recommended implementation sequence:**
 
 1. Start with `CLAUDE.md` and the current active task in `TASKS.md`; do not skip phases.
-2. Implement Docker local private storage + isolated test storage and a typed S3 adapter.
+2. Implement local private storage (SeaweedFS) + isolated test storage and a typed S3 adapter.
 3. Confirm `assets` and all FK consumers remain consistent with `DATABASE_SCHEMA.md`.
 4. Resolve the upload-intent persistence design **with a reviewed schema/API change** before writing the confirm handler.
 5. Implement server-side authorization, upload intent, byte transfer, confirmation, and short-lived access.

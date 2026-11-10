@@ -4,7 +4,7 @@
 > **Date:** 2026-11-09  
 > **Primary implementer:** Claude Code  
 > **Architecture:** Next.js/React/TypeScript browser + PixiJS 8 map renderer; Fastify/Socket.IO authoritative game server; Drizzle/PostgreSQL persistence.  
-> **Development/deployment:** Local Docker PostgreSQL + private local S3-compatible object storage for Phases 0–7 and Phase 8 Gate A. Only after explicit owner approval: remote Git push, Railway staging, Railway production (Railway PostgreSQL and private Railway Bucket). **No Supabase.**
+> **Development/deployment:** Local PostgreSQL + private local S3-compatible object storage for Phases 0–7 and Phase 8 Gate A. Only after explicit owner approval: remote Git push, Railway staging, Railway production (Railway PostgreSQL and private Railway Bucket). **No Supabase.**
 
 ## 1. Purpose, document hierarchy, and implementation rules
 
@@ -87,7 +87,7 @@ PixiJS displays **already authorized** scene information and handles local camer
 ### 3.3 Database and storage responsibilities
 
 - **PostgreSQL** stores campaigns, scene metadata, grid transforms, ordered layer metadata, token placements, objects, walls, lights, fog actions, effects, scene versions, game events and receipts. Do not store images or render textures in relational columns.
-- **Private object storage** stores uploaded map backgrounds, token art, props, portraits, and any generated map export, keyed by server-assigned opaque IDs. Development uses a local S3-compatible service such as MinIO; approved release uses private Railway Buckets through the same adapter.
+- **Private object storage** stores uploaded map backgrounds, token art, props, portraits, and any generated map export, keyed by server-assigned opaque IDs. Development uses a local S3-compatible service SeaweedFS (ADR-026); approved release uses private Railway Buckets through the same adapter.
 - Signed asset URLs are ephemeral and **never** persisted as permanent DB values. Clients refresh authorization after expiry; never expose storage credentials.
 
 ### 3.4 Module organization (proposed; align with existing monorepo)

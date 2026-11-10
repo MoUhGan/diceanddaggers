@@ -2,9 +2,9 @@
 
 > **Status:** Domain schema specification, v1.1 — local-first aligned; no implementation or migration claimed complete  
 > **Prepared:** 2026-11-09  
-> **Development database:** PostgreSQL in local Docker Compose (development and disposable test instances)  
+> **Development database:** PostgreSQL in local local service scripts (`pnpm services:*`) (development and disposable test instances)  
 > **Final hosted database:** Railway PostgreSQL (isolated staging and production; **only after owner approval at Phase 8**)  
-> **Asset storage:** Local private S3-compatible store (e.g., MinIO) during development → separate Railway private Buckets after approved release  
+> **Asset storage:** Local private S3-compatible store (SeaweedFS locally, ADR-026) during development → separate Railway private Buckets after approved release  
 > **ORM / migration approach:** Drizzle ORM + Drizzle Kit; **same committed migrations** for local and Railway  
 > **Authentication:** Better Auth (generates its own tables)  
 > **Release order:** Local build/test → approved remote Git push → approved Railway staging → approved Railway production  
@@ -15,11 +15,11 @@
 
 This is a **Claude implementation specification**, not an instruction to create all tables in milestone M0. Implement tables incrementally in the milestone where they become necessary, using committed, versioned Drizzle migrations. Sections 3–8 define the target relational model; section 9 supplies a foundational SQL reference. The source of truth for implemented schema in **every environment** will be the **same versioned migrations** in `packages/db`, not a hand-edited production database.
 
-**Development timing:** All schema design, coding, migrations, fixture loading, automated tests, and recovery rehearsals in Phases 0–7 are performed against **local Docker PostgreSQL**. Phase 8 starts with a local release candidate and approval Gate A. Only afterward may Claude push to a Git remote (Gate B), provision/migrate Railway **staging** (Gate C), and provision/migrate Railway **production** (Gate D), each under the explicit approvals in `PHASES.md` and `RAILWAY_DEPLOYMENT.md`. Railway is the final database provider, **not** the default local development connection.
+**Development timing:** All schema design, coding, migrations, fixture loading, automated tests, and recovery rehearsals in Phases 0–7 are performed against **local PostgreSQL**. Phase 8 starts with a local release candidate and approval Gate A. Only afterward may Claude push to a Git remote (Gate B), provision/migrate Railway **staging** (Gate C), and provision/migrate Railway **production** (Gate D), each under the explicit approvals in `PHASES.md` and `RAILWAY_DEPLOYMENT.md`. Railway is the final database provider, **not** the default local development connection.
 
 **Rules**
 
-1. **Local development:** Docker PostgreSQL stores durable game state, and a local private S3-compatible store holds map/token/handout bytes. **Final deployment only:** separate Railway PostgreSQL and private Railway Buckets store that same logical data in staging and production. Preserve one schema and one asset-storage abstraction; never use Supabase.
+1. **Local development:** local PostgreSQL stores durable game state, and a local private S3-compatible store holds map/token/handout bytes. **Final deployment only:** separate Railway PostgreSQL and private Railway Buckets store that same logical data in staging and production. Preserve one schema and one asset-storage abstraction; never use Supabase.
 2. Better Auth owns auth-related `user`, `session`, `account`, verification, and any configured plugin tables. **Generate its schema from the chosen adapter; do not manually overwrite it.** The app's `profiles.auth_user_id` maps to the generated user ID.
 3. All client access goes through an authorized server API/game server. No public Postgres credentials, no direct browser DB queries.
 4. Every campaign-scoped data access filters by `campaign_id` **and** active membership/role, with ownership/visibility checks where applicable. Never rely on UI hiding or client-supplied `campaign_id` alone.
@@ -34,19 +34,20 @@ This is a **Claude implementation specification**, not an instruction to create 
 
 | Environment | PostgreSQL target | Asset bytes | May contain real player data? | When allowed |
 |---|---|---|---|---|
-| Local development | Docker PostgreSQL, persisted named volume | Local private S3-compatible bucket / named volume | Only owner-approved local data | Phases 0–7 and Phase 8 Gate A |
+| Local development | local PostgreSQL, persisted data folder | Local private S3-compatible bucket / data folder | Only owner-approved local data | Phases 0–7 and Phase 8 Gate A |
 | Local automated tests | Separate disposable PostgreSQL database/container | Separate disposable local bucket | **No**; use deterministic synthetic fixtures | Every local phase |
 | Railway staging | **Railway PostgreSQL, staging only** | **Railway private staging Bucket** | Prefer synthetic data; no production copy by default | Phase 8 Gate C after Gate B approval |
 | Railway production | **Independent Railway PostgreSQL** | **Independent Railway private production Bucket** | Yes, after launch | Phase 8 Gate D after Gate C approval |
 
-- Keep **database major versions** and required extensions compatible between Docker and the selected Railway PostgreSQL image. Verify the hosted versions at Gate C; never assume them in advance.
-- Define a single server-only `DATABASE_URL` contract for the game API and auth adapter. During local work, resolve it **only to Docker PostgreSQL**. At Railway, configure separate protected values per environment using Railway service references/runtime configuration. Do **not** commit live URLs or connect local processes to hosted databases.
+- **PostgreSQL major version: 17** locally (ADR-026/ADR-039); confirm Railway runs a compatible major at Gate C.
+- Keep **database major versions** and required extensions compatible between the local PostgreSQL service and the selected Railway PostgreSQL image. Verify the hosted versions at Gate C; never assume them in advance.
+- Define a single server-only `DATABASE_URL` contract for the game API and auth adapter. During local work, resolve it **only to local PostgreSQL**. At Railway, configure separate protected values per environment using Railway service references/runtime configuration. Do **not** commit live URLs or connect local processes to hosted databases.
 - Example placeholders only (the definitive setup and variable names are in `RAILWAY_DEPLOYMENT.md`):
 
   ```dotenv
   # Ignored local .env; illustrative placeholders, NOT live credentials
   DATABASE_URL=postgresql://LOCAL_USER:LOCAL_PASSWORD@127.0.0.1:5432/vtt_dev
-  S3_ENDPOINT=http://127.0.0.1:9000
+  S3_ENDPOINT=http://127.0.0.1:8333
   S3_BUCKET=vtt-local-dev
   S3_ACCESS_KEY_ID=LOCAL_ONLY_KEY
   S3_SECRET_ACCESS_KEY=LOCAL_ONLY_SECRET
@@ -142,13 +143,13 @@ Rulesets are versioned and should not be silently overwritten once campaigns dep
 
 ### 3.3 `campaigns`
 
-`id uuid PK`, `owner_profile_id uuid FK profiles`, `ruleset_id uuid NULL FK rulesets`, `name text`, `description text`, `status text CHECK (draft|active|archived)`, `settings jsonb`, `created_at`, `updated_at`, `archived_at NULL`, `deleted_at NULL`.
+`id uuid PK`, `owner_profile_id uuid FK profiles`, `ruleset_id uuid NULL FK rulesets`, `name text`, `description text`, `status text CHECK (draft|active|archived)`, `settings jsonb`, `created_at`, `updated_at`, `archived_at NULL`, `deleted_at NULL`, `version bigint NOT NULL DEFAULT 0` (ADR-035: incremented by every update; REST `If-Match` / `412` on mismatch).
 
 The owner must always have an active `dm` membership (enforced in application transaction and integration tests). A campaign belongs to one profile but can have multiple co-DMs.
 
 ### 3.4 `campaign_members`
 
-Composite PK `(campaign_id, profile_id)`; columns `role text`, `is_active boolean`, `permissions jsonb`, `joined_at`, `last_seen_at NULL`. FKs to campaign and profile.
+Composite PK `(campaign_id, profile_id)`; columns `role text`, `is_active boolean`, `permissions jsonb`, `joined_at`, `last_seen_at NULL`, `version bigint NOT NULL DEFAULT 0` (ADR-035). FKs to campaign and profile.
 
 Permissions override fine-grained co-DM/spectator grants; **never** interpret arbitrary JSON as an unconditional allow. Add indexes `(profile_id, is_active)` and `(campaign_id, role)`.
 
@@ -171,6 +172,24 @@ Persist the *current pointer* here. Actual scenes, combats, and events live in t
 `id uuid PK`, `campaign_id FK`, `session_number int NULL`, `title text`, `status text` (`planned|live|ended`), `started_at NULL`, `ended_at NULL`, `summary text`, `dm_private_notes jsonb`, `created_by_profile_id FK`, `created_at`, `updated_at`.
 
 This is a tabletop **game session**, not an authentication session. Index `(campaign_id, started_at DESC)`; enforce a partial unique constraint for non-null session numbers if numbering is used.
+
+### 3.8 `http_idempotency_keys` (Phase 1, ADR-034)
+
+Retry protection for non-idempotent REST operations that require an `Idempotency-Key` (campaign create, invite create/redeem, upload intent, session create). Separate from `command_receipts`, which serves realtime commands.
+
+`id uuid PK`, `profile_id uuid FK profiles`, `route_key text` (e.g. `POST /api/campaigns`), `idempotency_key uuid`, `request_hash text` (SHA-256 of the canonical body), `status text CHECK (in_progress|completed|failed)`, `response_status int NULL`, `response_json jsonb NULL`, `created_at`, `expires_at` (default now() + 24 h); UNIQUE `(profile_id, route_key, idempotency_key)`; index `(expires_at)`.
+
+- Same key + same body → replay the stored response. Same key + different body → `422 IDEMPOTENCY_KEY_REUSED`. Concurrent duplicates serialize on the unique constraint.
+- `response_json` **never** stores secrets: an invite-create replay returns metadata with `codeUnavailable: true` (`API_CONTRACTS.md` §5.9).
+- Expired rows are removed by a dry-run-by-default cleanup task.
+
+### 3.9 `audit_log` (Phase 1, ADR-036)
+
+Append-only record of account, membership and security events (`AUTH_AND_PERMISSIONS.md` §12). Gameplay history stays in `game_events`.
+
+`id uuid PK`, `occurred_at timestamptz`, `actor_profile_id uuid NULL FK profiles` (NULL for anonymous/failed attempts), `campaign_id uuid NULL FK campaigns`, `action text` (e.g. `invite.create`, `member.role_change`), `target_type text NULL`, `target_id text NULL`, `outcome text CHECK (success|denied|error)`, `request_id uuid NULL`, `metadata jsonb` (safe facts only — never codes, tokens or bodies); indexes `(campaign_id, occurred_at DESC)`, `(actor_profile_id, occurred_at DESC)`.
+
+No UPDATE or DELETE paths exist in the application. Visible to the owning DM for their own campaign only. Proposed retention: 1 year (confirm with NEW-G).
 
 ## 4. Maps, assets, realtime-visible scene state (M2, M3, M5, M6, M7)
 
@@ -369,7 +388,7 @@ Whenever the same child holds both `campaign_id` and `scene_id`, `actor_id`, or 
 
 ### 8.4 Backup, retention and restore
 
-**Local, before Git or Railway:** preserve working Docker volumes and define a tested backup procedure using `pg_dump`/`pg_restore` or a documented equivalent. Test restores into a **separate disposable local PostgreSQL destination**, not over the working database. Back up/export the private local S3-compatible bucket separately and reconcile restored object keys/checksums against `assets`. Verify representative campaigns, characters, scene locations, private DM fields, authorized file access, and clean reconnect after restart. Document actual evidence; a command listed in a runbook is not a successful restore.
+**Local, before Git or Railway:** preserve working local data folders and define a tested backup procedure using `pg_dump`/`pg_restore` or a documented equivalent. Test restores into a **separate disposable local PostgreSQL destination**, not over the working database. Back up/export the private local S3-compatible bucket separately and reconcile restored object keys/checksums against `assets`. Verify representative campaigns, characters, scene locations, private DM fields, authorized file access, and clean reconnect after restart. Document actual evidence; a command listed in a runbook is not a successful restore.
 
 **Railway staging/production, only in Phase 8 after approval:** configure the backup/recovery capabilities **actually available** on the selected Railway PostgreSQL service/plan (including point-in-time recovery only if confirmed). Recovery configuration is operational, **not** a domain `backups` table. Rehearse a staging restore to isolated non-production resources and independently test a Railway private Bucket object recovery/reconciliation procedure. Keep production and staging DBs, buckets and credentials isolated. Never run a destructive restore against the only production copy. Document recovery objectives and the option to run compatible migrations forward rather than assuming a database rollback is always safe.
 
@@ -664,9 +683,9 @@ ALTER TABLE campaign_state
 BEGIN;
   SELECT * FROM campaign_state WHERE campaign_id = :c FOR UPDATE;
   -- verify active member, token scene/campaign, token ownership, movement rules
-  -- compare expectedVersion to state_version; reject if stale
+  -- compare expectedVersion to tokens.version (per-resource, ADR-029); reject if stale
   UPDATE tokens SET position_x=:x, position_y=:y, version=version+1,
-    updated_at=now() WHERE id=:token AND campaign_id=:c;
+    updated_at=now() WHERE id=:token AND campaign_id=:c AND version=:expectedVersion;
   UPDATE campaign_state SET state_version=state_version+1,
     updated_at=now() WHERE campaign_id=:c RETURNING state_version;
   INSERT INTO game_events (... event_type='token.moved', state_version=...);
@@ -697,7 +716,7 @@ Both transactions must roll back fully on validation failure or partial write er
 | Milestone | Introduce / extend |
 |---|---|
 | M0 | Better Auth generated schema, `profiles`, `rulesets`, migration runner, seed infrastructure |
-| M1 | `campaigns`, `campaign_members`, `campaign_invites`, baseline `campaign_state`, invite constraints |
+| M1 | `campaigns` (+`version`), `campaign_members` (+`version`), `campaign_invites`, baseline `campaign_state`, invite constraints, `http_idempotency_keys`, `audit_log` |
 | M2 | `assets`, `scenes`, `scene_layers`, `actors` minimal, `tokens`, `game_events`, `command_receipts`, `game_snapshots` |
 | M3 | Detailed actors, `actor_conditions`, `actor_items`, `actor_spells`, `actor_spell_slots`, `actor_abilities`, `encounters`, `encounter_combatants`, `dice_rolls`, `fog_regions` |
 | M4 | `game_sessions`, chat tables, `journal_entries`, `journal_grants`, `quests`, `quest_objectives`, `media_rooms` |
@@ -710,7 +729,7 @@ Both transactions must roll back fully on validation failure or partial write er
 
 **Environment promotion order (separate from M0–M8 schema work):**
 
-1. **Local phases 0–7:** Generate and apply each milestone's committed migration to the local development database; repeatedly test the entire migration history on fresh and populated disposable local Docker databases. Take and restore local DB **and** object backups into isolated targets.
+1. **Local phases 0–7:** Generate and apply each milestone's committed migration to the local development database; repeatedly test the entire migration history on fresh and populated disposable local databases. Take and restore local DB **and** object backups into isolated targets.
 2. **Phase 8 Gate A — local candidate:** Lock/review migration IDs, test data preservation, private-data access, extension compatibility, restore/reconnect, full automated test suite, and feature completeness. Obtain the owner's explicit approval to proceed.
 3. **Gate B — Git:** Push only the approved tested commit after approval; from a clean checkout, verify its migrations/tests. **No Railway provisioning merely because code was pushed.**
 4. **Gate C — Railway staging:** After separate approval, create an isolated Railway PostgreSQL staging DB and private staging Bucket, run **the exact committed migrations once** via the designated migration step, seed synthetic data, test app/database and asset authorization, then test **isolated DB and asset recovery**. Obtain production approval.
@@ -728,14 +747,14 @@ Do not manually re-create tables in Railway; deployment must replay the same mig
 - Two stale competing movement commands cannot silently diverge game state.
 - Committed scene, token, combat, and quest state survives service restart and reconnect.
 - An orphaned asset cannot be accessed after its referencing handout/campaign is deleted.
-- **Before any remote deployment:** the full migration chain passes on a clean local Docker database and a populated disposable local database **without destroying campaign history**. A local PostgreSQL backup and a separate local object backup restore correctly into isolated local targets.
+- **Before any remote deployment:** the full migration chain passes on a clean local database and a populated disposable local database **without destroying campaign history**. A local PostgreSQL backup and a separate local object backup restore correctly into isolated local targets.
 - **After authorized Gate C deployment only:** the same committed migrations pass against Railway staging PostgreSQL; an isolated staging database **and asset** recovery drill yields a consistent campaign with authorized file access. No staging result is claimed before it is executed.
 - Queries for a campaign's scenes/actors/events use indexed paths under a realistic seed dataset.
 
 ## 13. Next steps for Claude
 
 1. Read `CLAUDE.md`, `MASTER_PLAN.md`, `PHASES.md`, `TASKS.md`, `RAILWAY_DEPLOYMENT.md`, and this file. Start with **local Phase 0 / P0-01**; do not push to a remote, provision Railway, or deploy.
-2. Bring up **local Docker PostgreSQL** with a named development volume, a separate disposable test DB, and local private S3-compatible storage. Confirm `DATABASE_URL` resolves to local Docker and no hosted credentials are present.
+2. Bring up **local PostgreSQL** with a named development volume, a separate disposable test DB, and local private S3-compatible storage. Confirm `DATABASE_URL` resolves to the local PostgreSQL service and no hosted credentials are present.
 3. Generate Better Auth's PostgreSQL schema with its supported adapter and reconcile `profiles.auth_user_id` type/FK.
 4. Implement only the tables necessary for the **current phase**: M0 foundations first, then M1 campaign tables in Phase 1. Build/review Drizzle migrations locally; never apply every table from the reference SQL at once.
 5. Create a focused `docs/AUTH_AND_PERMISSIONS.md` and `docs/REALTIME_PROTOCOL.md` before implementing privileged scene commands, if those files have been approved/requested for creation.
@@ -744,7 +763,7 @@ Do not manually re-create tables in Railway; deployment must replay the same mig
 
 ## 14. Reference documentation
 
-- Local Docker PostgreSQL reference: https://hub.docker.com/_/postgres
+- PostgreSQL 17 documentation: https://www.postgresql.org/docs/17/
 - PostgreSQL backup/restore: https://www.postgresql.org/docs/current/backup-dump.html
 - Railway Postgres: https://docs.railway.com/databases/postgresql
 - Railway private networking: https://docs.railway.com/networking/private-networking

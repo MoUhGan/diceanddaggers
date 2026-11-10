@@ -5,7 +5,7 @@
 > **Audience:** Claude / Claude Code and project maintainers  
 > **Status:** Planning only. Nothing in this document asserts that services, tests, Git remotes, or Railway resources exist.  
 > **Workflow:** Build and test locally → obtain owner approval → push to Git → obtain owner approval → Railway staging → obtain owner approval → Railway production.  
-> **Persistence:** Docker PostgreSQL + private local S3-compatible storage for development; **Railway PostgreSQL + private Railway Buckets only after approved deployment**.  
+> **Persistence:** local PostgreSQL + private local S3-compatible storage for development; **Railway PostgreSQL + private Railway Buckets only after approved deployment**.  
 > **Forbidden:** Supabase database, Auth, Realtime, Storage, hosting or SDKs.
 
 ## 1. Purpose and document authority
@@ -67,7 +67,7 @@ GAME-API (single process for initial group)
   └─ Socket room subscription / post-commit fanout
 
 LOCAL ONLY through Phases 0–7:
-  Docker PostgreSQL + private local S3-compatible object store
+  local PostgreSQL + private local S3-compatible object store
 
 ONLY AFTER OWNER-APPROVED PHASE 8 GATES:
   Railway web + Railway game-api + Railway PostgreSQL + private Railway Bucket
@@ -82,7 +82,7 @@ Do not expose PostgreSQL connection strings, S3 credentials, LiveKit secrets or 
 
 Use the exact contract from `AUTH_AND_PERMISSIONS.md`:
 
-- The **web** service authenticates via Better Auth and provides a short-lived, **asymmetrically signed** game-access JWT through a same-origin protected endpoint, e.g. `POST /api/campaigns/:campaignId/socket-token`.
+- The **web** service authenticates via Better Auth and provides a short-lived, **asymmetrically signed** game-access JWT through the same-origin protected endpoint `POST /api/game-access` on web — the single issuer for both REST and Socket.IO (ADR-028). The token is campaign-agnostic; campaign membership is checked by game-api on every join and command.
 - The game API verifies fixed `iss`, `aud`, `sub`, `sid`, `iat`, `nbf`, `exp`, allowed signing algorithm and recognized `kid`; reject wrong environment, unsigned, expired or malformed tokens.
 - Target defaults: **5-minute JWT**, refresh around one minute before expiry, maximum 30-second skew. Token is kept **in memory only** in the browser.
 - `sub` resolves to a Better Auth account, then its `profiles` row. **Never accept a user ID/profile ID or role supplied in a command as identity.**
@@ -572,7 +572,7 @@ Log `correlationId`, safe command type, campaign/actor pseudonymous IDs as appro
 
 | Phase | Required behavior | Proof before next phase |
 |---|---|---|
-| **0 — Local setup** | Socket.IO/Fastify skeleton; shared Zod and env validation; Docker PostgreSQL | Local startup, isolated DB migrations, health checks |
+| **0 — Local setup** | Socket.IO/Fastify skeleton; shared Zod and env validation; local PostgreSQL | Local startup, isolated DB migrations, health checks |
 | **1 — Identity** | JWT bridge, membership and role-check foundation; authorized socket handshake/joins | Anonymous, revoked and cross-campaign joins rejected |
 | **2 — Live maps** | Scene/tokens, drag, snap, ACKs, versioned movement, presence, snapshots and restart recovery | 1 DM + 4–5 clients; conflicts, disconnects, restart, saved scene |
 | **3 — Playable tabletop** | Server dice, combat state, HP, initiative, fog and ruler/drawing tools | Private rolls, turn collision, hidden-token privacy, mid-combat restart |
@@ -586,7 +586,7 @@ Log `correlationId`, safe command type, campaign/actor pseudonymous IDs as appro
 
 ## 13. Example automated test matrix
 
-Use Vitest for pure/handler logic, integration tests against **isolated Docker PostgreSQL**, real Socket.IO client instances for protocol tests and Playwright for browser flows. Fixtures must be synthetic and private, not real player records.
+Use Vitest for pure/handler logic, integration tests against **isolated local PostgreSQL**, real Socket.IO client instances for protocol tests and Playwright for browser flows. Fixtures must be synthetic and private, not real player records.
 
 | Test ID | Scenario | Required result |
 |---|---|---|

@@ -3,7 +3,7 @@
 > **Status:** Specification v1.0, 2026-11-09. **No tests have been executed; no features or phases are claimed complete.**  
 > **Audience:** Claude / Claude Code, project owner (DM), and a small private group of 4–5 players.  
 > **Implementation order:** Build and test **locally** (Phases 0–7 and Phase 8 Gate A) → **owner-approved** Git remote push (Gate B) → **owner-approved** Railway staging (Gate C) → **owner-approved** Railway production (Gate D).  
-> **Local infrastructure:** Next.js `web`, Fastify/Socket.IO `game-api`, Docker PostgreSQL, local private S3-compatible bucket (e.g. MinIO); LiveKit mock or self-hosted local/test setup when appropriate.  
+> **Local infrastructure:** Next.js `web`, Fastify/Socket.IO `game-api`, local PostgreSQL, local private S3-compatible bucket (SeaweedFS locally, ADR-026); LiveKit mock or self-hosted local/test setup when appropriate.  
 > **Final hosted infrastructure:** Railway `web` + `game-api` + **independent Railway PostgreSQL** and private Railway asset bucket per staging/production environment. **Never use Supabase.**  
 > **Scope:** Test planning and evidence standards only. This file does not add new endpoints, tables, protocol messages, mechanics, or features; their canonical specifications remain in the companion documents.
 
@@ -54,7 +54,7 @@ Follow, in order when conflicts arise, the precedence and conflict-handling proc
 
 | Environment | When | Database and assets | Allowed tests and restrictions |
 |---|---|---|---|
-| Local development | Phases 0–7 and 8 Gate A | Persistent **local Docker PostgreSQL** and local private bucket | Manual feature work; do not erase developer data without approval |
+| Local development | Phases 0–7 and 8 Gate A | Persistent **local PostgreSQL** and local private bucket | Manual feature work; do not erase developer data without approval |
 | Local automated testing | Every phase | **Disposable independent** local PostgreSQL DB/container and bucket | Seed synthetic accounts/campaigns; migrations, integration and browser E2E; safe reset only here |
 | Local release rehearsal | Phase 8 Gate A | Persistent nonproduction local data, intentionally backed up | DM + 4–5 players; restart and restore without deleting volumes |
 | Railway staging | Phase 8 Gate C, after Gates A and B approvals | Staging Railway PostgreSQL + **staging private bucket** | Synthetic data; verify hosted-specific behavior and restore to isolated destination |
@@ -65,7 +65,7 @@ Follow, in order when conflicts arise, the precedence and conflict-handling proc
 ### 3.1 Preconditions for a reliable local test run
 
 - Local services run from a documented `pnpm` workspace/monorepo; no undeclared hosted dependency required to exercise the baseline game.
-- Docker is available; local Postgres and private S3-compatible storage can be started reproducibly.
+- The local PostgreSQL 17 service and SeaweedFS are available (`pnpm services:status`); local Postgres and private S3-compatible storage can be started reproducibly.
 - A test-specific `DATABASE_URL` and test bucket are clearly distinct from development and Railway credentials.
 - Better Auth test accounts are generated using the chosen adapter; **never hardcode or hand-edit its authoritative schema**.
 - Latest versioned Drizzle migrations have been applied to a clean disposable database.
@@ -78,12 +78,12 @@ Follow, in order when conflicts arise, the precedence and conflict-handling proc
 |---|---|---|---|
 | Typechecking and lint | Safe TypeScript contracts, general code quality | `tsc`, ESLint, formatter | Every change |
 | Unit | Geometry, rule registry, formulas, validators, readiness state machine, safe projections | Vitest or chosen workspace runner | Every change |
-| Database integration | Drizzle migrations, constraints, transactions, dedupe, rollback/restore | Docker PostgreSQL, fixtures | Each schema/logic change |
+| Database integration | Drizzle migrations, constraints, transactions, dedupe, rollback/restore | local PostgreSQL, fixtures | Each schema/logic change |
 | REST/API integration | Auth, roles, validated request/response, resource ownership | Fastify inject or HTTP client | Each route change |
 | Socket.IO integration | Room permissions, ACK timing, commit order, reconnect, privacy | Real test socket clients + game-api | Each realtime change |
 | Browser E2E | Actual DM/player flows, map controls, sheet edits, error states | Playwright, isolated browser contexts | Each user-facing milestone |
 | Multi-client manual | Group experience, voice/video, large maps, polish | Local browsers/devices, network throttling | Phase exit and Gate A |
-| Storage/recovery | Expiring asset links, asset isolation, DB + bucket restores | MinIO/local S3 adapter, `pg_dump`/restore drill | Phase 2 onward, Gate A, then staging |
+| Storage/recovery | Expiring asset links, asset isolation, DB + bucket restores | SeaweedFS/local S3 adapter, `pg_dump`/restore drill | Phase 2 onward, Gate A, then staging |
 | Hosted smoke | Railway configuration and real TLS/WSS/storage differences | Small nondestructive test suite | Only Gates C and D |
 
 Commands are **intended package-script contracts**, not a claim that the scripts exist today. In Phase 0 Claude must implement or reconcile the scripts with actual repository structure:
@@ -149,7 +149,7 @@ Allowed statuses: `NOT RUN`, `PASS`, `FAIL`, `BLOCKED`, `DEFERRED (owner-approve
 | ID | Scenario and expected result | Level |
 |---|---|---|
 | `T0-01` | Clean clone/install and documented local startup work with no hosted credentials | Manual + CI |
-| `T0-02` | Docker PostgreSQL and private local S3 store start/stop without deleting persistent developer volumes | Integration |
+| `T0-02` | local PostgreSQL and private local S3 store start/stop without deleting persistent developer volumes | Integration |
 | `T0-03` | Disposable test DB and bucket are isolated from developer data, and cleanup targets only disposables | Integration |
 | `T0-04` | Generated Better Auth schema + app Drizzle migrations apply to **clean** disposable DB | DB |
 | `T0-05` | A later migration applies against **populated** local fixture DB preserving rows and FK constraints | DB |
@@ -350,7 +350,7 @@ Use a real browser walkthrough with **one DM + 4–5 distinct player accounts** 
 | 8 | Text chat, session notes, quests, optional media work or fail gracefully | Role-based traces |
 | 9 | Turn gameplay rule settings off/on; nonessential automation follows configured mode | Registry/API/UI assertions |
 | 10 | Simulate dropout and conflicting commands; retries don't duplicate effects | Socket logs/DB assertions |
-| 11 | Stop/restart local app and Docker containers **without deleting persistent volumes** | Startup log + exact-state comparison |
+| 11 | Stop/restart local apps and services **without deleting persistent data folders** | Startup log + exact-state comparison |
 | 12 | Restore a separate local DB **plus bucket** from backup; recovered characters, maps, history match expected | Restore manifest + integrity check |
 
 **Gate A is not passed** until the owner sees results, known limitations and explicit deferrals, then gives approval. This rehearsal is the last **local** checkpoint; no Railway provisioning or Git remote push is part of it.
@@ -378,7 +378,7 @@ Use a real browser walkthrough with **one DM + 4–5 distinct player accounts** 
 - [ ] One designated migrator applies reviewed migrations; startup and health probes pass.
 - [ ] HTTPS/WSS, Better Auth cookies/origins, Socket.IO reconnect and allowed role projections tested from external browser.
 - [ ] New user → campaign invite → ready/approved character → game entry → map/combat/saving/restart workflow passes.
-- [ ] Hosted bucket signed-URL access, expiry renewal and DM-only visibility tested independently from local MinIO.
+- [ ] Hosted bucket signed-URL access, expiry renewal and DM-only visibility tested independently from local SeaweedFS.
 - [ ] Staging voice/video access and fallback behavior checked where configured.
 - [ ] Isolated **staging backup/recovery** drill covers both database and private asset bytes; store evidence.
 - [ ] **Owner explicitly approves production Gate D.**

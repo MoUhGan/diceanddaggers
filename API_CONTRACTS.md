@@ -3,7 +3,7 @@
 > **Project:** Custom D&D Virtual Tabletop (VTT)  
 > **Document version:** 1.0 — design specification, **not implemented or tested**  
 > **Prepared:** 2026-11-09  
-> **Local development:** Next.js web at `http://localhost:3000`, Fastify game API at `http://localhost:4000`, **Docker PostgreSQL**, private local S3-compatible object storage  
+> **Local development:** Next.js web at `http://localhost:3000`, Fastify game API at `http://localhost:4000`, **local PostgreSQL**, private local S3-compatible object storage  
 > **Approved final hosting:** Railway `web` + `game-api` + isolated Railway PostgreSQL + private Railway Bucket per environment (staging and production)  
 > **Release sequence:** Build and test locally → owner-approved remote Git push → owner-approved Railway staging → owner-approved Railway production  
 > **Prohibited:** Supabase database/Auth/Storage/Realtime, premature Git pushes, hosted provisioning before Phase 8 approval  
@@ -15,7 +15,7 @@ This document is the **implementation contract for HTTP/REST routes** used by th
 
 - **Authoritative documents:** `DATABASE_SCHEMA.md` defines tables; `AUTH_AND_PERMISSIONS.md` defines exact identity and permissions; `REALTIME_PROTOCOL.md` defines live commands/event fanout; `PHASES.md` and `TASKS.md` define ordering and gate checks. This file defines HTTP routes, request/response shape, pagination, errors, and REST-to-realtime interactions. If a discrepancy arises, **stop, document the conflict, and reconcile before coding**. Do not create a competing data model.
 - **No code or service is claimed to exist.** Endpoint names and example bodies below are proposed v1 contracts, not evidence of a running API.
-- **Build locally first.** Phases 0–7 and Phase 8 Gate A use only local Docker PostgreSQL and a private local S3-compatible bucket (such as MinIO). No Railway or external Git actions until separately authorized in Phase 8. The very same Drizzle migrations and typed service code later run against Railway PostgreSQL.
+- **Build locally first.** Phases 0–7 and Phase 8 Gate A use only local PostgreSQL and a private local S3-compatible bucket (SeaweedFS (ADR-026)). No Railway or external Git actions until separately authorized in Phase 8. The very same Drizzle migrations and typed service code later run against Railway PostgreSQL.
 - REST handles **account/session exchange, campaign administration, querying and editing content, assets, character preparation, and history**. Socket.IO handles **live token movement, dice, combat, fog changes, scene activation, live chat, in-session journal publication and quest updates**, according to `REALTIME_PROTOCOL.md`. Do not create uncoordinated REST and socket write paths for the same live operation.
 - Game API is **server-authoritative**. Every campaign-scoped endpoint validates current user identity, active session, membership, role/grants, target ownership, target campaign ancestry, and data visibility. Never expose a complete DM object and hide fields only in the browser.
 - Do not implement a separate account table or custom password API. Better Auth owns its generated user/session/account/verification tables, and app profiles link through `profiles.auth_user_id`.
@@ -140,7 +140,7 @@ For `204 No Content`, return **no body**. For authorized binary/S3 redirects, th
 ### 2.5 API errors, retries and transactional integrity
 
 - Safe GET may be retried with backoff. POST/PATCH/DELETE retries require operation-specific idempotency guarantees; never assume a network timeout means failure. For admin create operations requiring `Idempotency-Key`, store an equivalent server-side request/receipt record or a clearly documented transactional uniqueness strategy.
-- Do **not** reuse `game_events` or `command_receipts` blindly for HTTP CRUD without reconciling transaction and replay semantics; `command_receipts` in the domain schema is the authoritative log for realtime durable commands. A REST idempotency table/strategy, if needed, requires a **reviewed migration**, documented in `DATABASE_SCHEMA.md`, rather than inventing a hidden table.
+- Do **not** reuse `game_events` or `command_receipts` blindly for HTTP CRUD without reconciling transaction and replay semantics; `command_receipts` in the domain schema is the authoritative log for realtime durable commands. REST idempotency uses the approved `http_idempotency_keys` table (ADR-034, `DATABASE_SCHEMA.md` §3.8): scoped to profile + route + key, request-hash checked (same key, different body → `422 IDEMPOTENCY_KEY_REUSED`), stored responses never contain secrets.
 - Cross-campaign FK/ownership checks happen within the same transaction as the write. On unsuccessful validation, do not partially persist a campaign change.
 - Do not return a successful mutation response until persistence is committed. Post-commit fanout may fail; authoritative REST read/snapshot still reflects the change.
 
@@ -282,7 +282,7 @@ Return a role-projected `CampaignDetail` and safe campaign settings. DM gets own
 { "name": "The Worst Heroes in History — Chapter Two", "status": "active" }
 ```
 
-**Schema note:** The current `campaigns` table defines no numeric `version` column. To use the proposed HTTP `If-Match`, add a reviewed `campaigns.version` Drizzle migration **in Phase 1** and update `DATABASE_SCHEMA.md`, or derive a safe strong revision from a checked `updated_at` with precisely documented collision handling. **Do not pretend this column exists already.** Prefer adding an explicit integer revision during implementation.
+**Schema note (ADR-035):** `campaigns.version` (`bigint`) is created by the Phase 1 migration and incremented on every update; the ETag is `"<version>"` and a mismatch returns `412 PRECONDITION_FAILED`.
 
 ### 5.5 `DELETE /api/campaigns/:campaignId` and `POST /restore`
 
@@ -304,7 +304,7 @@ Authorized active members may view minimal published profile details: `profileId
 }
 ```
 
-Do not permit normal route to transfer ownership, remove/downgrade owner, self-promote co-DM or grant unknown capabilities. Require If-Match/current expected membership version where practical; **the schema currently lacks a membership revision column**, so add a reviewed migration or use validated transactional compare-and-set conditions and document the exact approach. On changes, force token/socket permission refresh and invalidate restricted subscriptions.
+Do not permit normal route to transfer ownership, remove/downgrade owner, self-promote co-DM or grant unknown capabilities. Require `If-Match` against `campaign_members.version` (ADR-035). On changes, force token/socket permission refresh and invalidate restricted subscriptions.
 
 ### 5.8 `DELETE /api/campaigns/:campaignId/members/:profileId`
 
@@ -660,7 +660,7 @@ Browser ◄─ 200 safe CampaignDetail / ETag ───────────�
 
 ## 15. Testing and acceptance checklist
 
-All tests first run **locally** against isolated Docker PostgreSQL and private test buckets. No production data, external Railway credentials or hosted services are required for Phases 0–7.
+All tests first run **locally** against isolated local PostgreSQL and private test buckets. No production data, external Railway credentials or hosted services are required for Phases 0–7.
 
 ### 15.1 Minimum tests by category
 
@@ -732,7 +732,7 @@ Document adopted resolutions in `DECISIONS.md` once that file is created, and re
 ## 17. Claude implementation order
 
 1. **Read `CLAUDE.md`, `PHASES.md`, `TASKS.md` before changes.** Check the current assigned task ID; start at **local Phase 0 / P0-01**, not by implementing every endpoint here.
-2. Set up only the local repository, apps, shared schema package, and local Docker dependencies as the assigned Phase 0 tasks permit.
+2. Set up only the local repository, apps, shared schema package, and local services as the assigned Phase 0 tasks permit.
 3. Implement Better Auth-generated schema and secure token exchange in Phase 1; then campaign/member/invitation routes with negative authorization tests.
 4. Implement safe scene/snapshot/asset CRUD in Phase 2; actor/encounter/roll-read APIs in Phase 3; journals/chat history/media in Phase 4; scene geometry in Phase 5; licensed content/loot in Phase 6; AI drafts in Phase 7.
 5. For each route: define Zod schema → validate bearer + current session → authorize campaign/resource → execute transactional service → safe projection → test success/denials/concurrency → record task evidence.

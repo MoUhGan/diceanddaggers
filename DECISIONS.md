@@ -285,6 +285,28 @@ Rules for Claude:
 - **Consequences:** Any Better Auth option that changes tables (plugins, additional fields) must be followed by `auth:generate` + `db:generate`. Better Auth's generated timestamps are `timestamp` (without time zone); both databases run with `timezone=UTC` and all writes go through Drizzle (ISO/UTC), so values are UTC. Domain tables use `timestamptz`.
 - **Related files:** `DATABASE_SCHEMA.md` §3.1, `AUTH_AND_PERMISSIONS.md` §3.1, `packages/db`.
 
+### ADR-028 … ADR-039 — Contract Amendment Set 1 (pre-Phase 1)
+- **Date:** 2026-11-10
+- **Status:** **Accepted — owner** ("Approve all", in conversation, 2026-11-10)
+- **Source:** `docs/CONTRACT_AMENDMENT_SET_1.md` (full reasoning, DDL and alternatives).
+
+| ADR | Item | Decision |
+|---|---|---|
+| ADR-028 | A-01 (C-01) | `POST /api/game-access` on **web** is the only game-access token issuer; `/api/campaigns/:id/socket-token` is removed from the specs. Media tokens (`/media-token`, Phase 4) are unaffected. |
+| ADR-029 | A-02 (C-02) | Live commands carry a **per-resource** `expectedVersion` (`tokens/actors/encounters.version`); `campaign_state.state_version` is commit order only; players see an opaque `viewCursor`. |
+| ADR-030 | A-03 (C-04) | `BETTER_AUTH_URL` is the **web** origin (local `http://localhost:3000`). |
+| ADR-031 | A-04 (C-05) | web also receives a server-only `DATABASE_URL`, used only by Better Auth; gameplay writes stay in game-api. |
+| ADR-032 | A-05 (G-06) | Game-access JWT: `jose`, **EdDSA/Ed25519 only**, claims `iss aud sub sid jti iat nbf exp` (no roles), 300 s, refresh T-60 s, ±30 s skew; env `GAME_ACCESS_JWT_PRIVATE_KEY`, `GAME_ACCESS_JWT_KID` (web), `GAME_ACCESS_JWT_PUBLIC_KEYS` (game-api, JWKS current + previous), `GAME_ACCESS_JWT_ISSUER`, `GAME_ACCESS_JWT_AUDIENCE` (both); keys generated locally by bootstrap; `sid` re-checked per sensitive request and every 15 s on idle sockets. |
+| ADR-033 | A-06 (G-08) | Profiles are created by a Better Auth `databaseHooks.user.create.after` hook (idempotent upsert on `auth_user_id`), with the same upsert as a safety net in `POST /api/game-access`. |
+| ADR-034 | A-07 (G-02) | New table `http_idempotency_keys` (profile + route + key unique; request hash; stored response without secrets; 24 h expiry; key reuse with a different body → 422). |
+| ADR-035 | A-08 (G-03) | `campaigns.version` and `campaign_members.version` (`bigint`, incremented on every update); `If-Match` mismatch → 412. Later editable tables add `version` in their own phases. |
+| ADR-036 | A-09 (G-11) | New append-only table `audit_log` for account, membership and security events (never codes, tokens or bodies); gameplay history stays in `game_events`. Retention proposal 1 year (confirm with NEW-G). |
+| ADR-037 | A-10 (C-10) | All `SECURITY.md` references removed (ADR-011). |
+| ADR-038 | A-11 (C-11, C-15) | Specs reworded for the native local stack (PostgreSQL 17 service, SeaweedFS, `pnpm services:*`) and corrected version/timing notes. Railway text unchanged. |
+| ADR-039 | A-12 (G-10) | PostgreSQL major version = 17 (ADR-026), re-verified against Railway at Gate C. |
+
+- **Consequences:** Owning documents are edited to match (see `CHANGELOG.md`); the new tables and columns are created by Phase 1 migrations, not before.
+
 ---
 
 ## 4. Pending owner decisions — do not invent answers

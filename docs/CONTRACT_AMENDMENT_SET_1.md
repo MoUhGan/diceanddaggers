@@ -1,6 +1,6 @@
 # Contract Amendment Set 1 — before Phase 1 coding
 
-> **Status:** PROPOSED — awaiting owner review. Nothing here is applied to the specs or implemented yet.
+> **Status:** **APPROVED by the owner 2026-11-10 ("Approve all")** — recorded as ADR-028…ADR-039 and applied to the owning specs. The new tables and columns are created by Phase 1 migrations.
 > **Prepared:** 2026-11-10 by Claude
 > **Why now:** `IMPLEMENTATION_PLAN.md` §5 requires these conflicts and gaps to be settled before Phase 1 (accounts, campaigns, roles, invitations). Phase 1 code depends on every item below.
 > **How to approve:** reply with "approve Set 1" (everything as recommended), or name items to change (e.g. "approve all except A-07, use HS256"). After approval I record each as an ADR, edit the owning documents **one file at a time**, and only then start Phase 1.

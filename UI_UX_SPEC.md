@@ -3,7 +3,7 @@
 > **Document status:** Design specification v1.0 — planning only, not an implemented feature  
 > **Primary implementer:** Claude / Claude Code  
 > **Scope:** A private, friends-and-fun browser VTT; four campaign roles; persistent characters/campaigns; no commercial marketplace requirement  
-> **Development environment:** Local Next.js + Fastify + Socket.IO + PixiJS, Docker PostgreSQL, local private S3-compatible object storage  
+> **Development environment:** Local Next.js + Fastify + Socket.IO + PixiJS, local PostgreSQL, local private S3-compatible object storage  
 > **Final deployment only after approval:** Git remote → Railway staging → Railway production (Railway PostgreSQL + private Railway Buckets)  
 > **Feature ownership:** This document specifies **presentation, navigation, accessibility, and user interaction**, not new database tables, new REST endpoints, or new Socket.IO messages.
 
@@ -575,7 +575,7 @@ Reuse `campaigns`, `campaign_members`, `campaign_invites`, `actors`, `actors.she
 
 **Game Rules UI delivery note:** Basic campaign/ruleset choice can exist as a visible placeholder or initial freeform selection as early as Phase 1, but individual automated rule controls must only be functional after their server modules, typed settings validation, and documented API change contract exist. Avoid implying every 2024 ruleset rule is automated in Phase 2 or Phase 3. Coordinate implementation with `GAME_RULES.md` and approved phase tasks; never invent a new phase by editing this file alone.
 
-All Phase 0–7 work stays **local** (Docker PostgreSQL and local private object store). No hosted Railway PostgreSQL or Railway assets for routine development. Phase 8 promotes only with separate owner approval for local release candidate, Git remote push, Railway staging and Railway production. No Supabase anywhere.
+All Phase 0–7 work stays **local** (local PostgreSQL and local private object store). No hosted Railway PostgreSQL or Railway assets for routine development. Phase 8 promotes only with separate owner approval for local release candidate, Git remote push, Railway staging and Railway production. No Supabase anywhere.
 
 ---
 

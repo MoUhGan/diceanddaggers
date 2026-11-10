@@ -5,7 +5,7 @@
 > **Status:** Design only. No UI, migrations, tests, or deployment are claimed to exist.  
 > **Reference supplied by project owner:** `Character-Sheet(1).pdf`, a two-page Dungeons & Dragons character sheet (2024). This specification maps its *functional fields*, not its protected typography, branding, ornamental layout, or artwork.  
 > **Required delivery order:** Build + verify locally → owner-approved Git push → owner-approved Railway staging → owner-approved Railway production.  
-> **Local infrastructure:** Docker PostgreSQL + private local S3-compatible storage. **Hosted infrastructure (after approval):** Railway PostgreSQL + private Railway Buckets. **No Supabase.**
+> **Local infrastructure:** local PostgreSQL + private local S3-compatible storage. **Hosted infrastructure (after approval):** Railway PostgreSQL + private Railway Buckets. **No Supabase.**
 
 ## 1. Why this file exists
 
@@ -477,7 +477,7 @@ Use numeric/boolean bounded validation. These are **examples**, not grounds to r
 - [ ] New player registers and accepts invite, sees a clear "Create Character" next step.
 - [ ] Without a selected ready PC, player cannot enter the active game through UI, direct URL, REST API, or Socket.IO join.
 - [ ] Draft can be partially completed, saved, browser closed, and resumed with fields identical.
-- [ ] After local API and Docker PostgreSQL restart, draft and approved sheet reload correctly.
+- [ ] After local API and local PostgreSQL restart, draft and approved sheet reload correctly.
 - [ ] Required-field validation is based on the selected completeness profile and version; missing fields return actionable errors.
 - [ ] Player submits a valid character, sees server-confirmed Ready status, and joins when approval is OFF.
 - [ ] With approval ON, submitting enters awaiting-review state and cannot bypass review unaided.
@@ -511,7 +511,7 @@ Use numeric/boolean bounded validation. These are **examples**, not grounds to r
 
 ### 11.4 Deployment gate
 
-- [ ] Feature suite passes with disposable Docker PostgreSQL and private local S3-compatible storage first.
+- [ ] Feature suite passes with disposable local PostgreSQL and private local S3-compatible storage first.
 - [ ] No automatic remote Git push, Railway provisioning or deployment happens during Phases 0–7.
 - [ ] After explicit owner approval, identical Drizzle migrations run safely in separate Railway staging and production databases; no local test points at production.
 - [ ] Staging data/asset restore verified before promoting; final rollout follows `RAILWAY_DEPLOYMENT.md`.

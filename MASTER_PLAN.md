@@ -3,7 +3,7 @@
 > **Status:** Planning baseline, v1.2 — local-first + character-onboarding aligned (no implementation claimed complete)  
 > **Prepared:** 2026-11-09  
 > **Primary implementer:** Claude / Claude Code  
-> **Development:** Local web/API + Docker PostgreSQL + private local S3-compatible object storage  
+> **Development:** Local web/API + local PostgreSQL + private local S3-compatible object storage  
 > **Final deployment (after approval):** Railway web, game API, PostgreSQL, and private asset bucket — **no Supabase**  
 > **Required order:** Build/test locally → owner-approved Git remote push → owner-approved Railway staging → owner-approved Railway production  
 > **Companions:** [`DATABASE_SCHEMA.md`](./DATABASE_SCHEMA.md) · [`PHASES.md`](./PHASES.md) · [`TASKS.md`](./TASKS.md) · [`CLAUDE.md`](./CLAUDE.md) · [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md) · [`CHARACTER_SHEETS.md`](./CHARACTER_SHEETS.md) · [`GAME_RULES.md`](./GAME_RULES.md)
@@ -16,7 +16,7 @@ This document is authoritative for **product scope and overall architecture**. U
 
 1. Begin with **Phase 0 / P0-01** on the developer's computer. Complete and test one small work package at a time, then verify each phase's exit criteria before moving forward.
 2. Before coding, state the active phase/task IDs, affected files, database changes, test plan, and acceptance criteria. After coding, run applicable checks and report actual evidence, including failures and unrun tests.
-3. **Phases 0–7 and Phase 8 Gate A are local-only.** Run Next.js and the game server on localhost, PostgreSQL in Docker, and private S3-compatible object storage locally (for example MinIO). Do not need a Railway account, Railway database, or production credentials to build the game.
+3. **Phases 0–7 and Phase 8 Gate A are local-only.** Run Next.js and the game server on localhost, local PostgreSQL, and private S3-compatible object storage locally (SeaweedFS locally, ADR-026). Do not need a Railway account, Railway database, or production credentials to build the game.
 4. Local Git initialization and local commits are allowed. **Do not push to any remote, provision hosted infrastructure, incur Railway costs, or deploy** until the appropriate explicit owner approval at Phase 8 Gate A/B/C/D. A Git push is not permission to deploy.
 5. For final hosting use **Railway** for `web`, `game-api`, PostgreSQL, and private S3-compatible buckets (isolated staging and production). **Never use Supabase** Auth, database, Realtime, Storage, or SDKs.
 6. Keep the server authoritative. Check authorization on every API/socket operation and asset access. Never ship private DM notes, unrevealed tokens, hidden rolls, or private whispers to unauthorized clients.
@@ -43,7 +43,7 @@ Build a persistent, live D&D-style tabletop where a DM creates a campaign, invit
 
 **Hard requirements**
 
-- Persistent, transactional **local Docker PostgreSQL during development**, migrated to **Railway PostgreSQL only at approved hosted release**; no Supabase.
+- Persistent, transactional **local PostgreSQL during development**, migrated to **Railway PostgreSQL only at approved hosted release**; no Supabase.
 - Real-time updates across browsers, with reconnection and canonical resync.
 - Authoritative server; no browser-to-database access.
 - DM/private information must never be included in player/spectator payloads, even if hidden in UI.
@@ -65,7 +65,7 @@ Build a persistent, live D&D-style tabletop where a DM creates a campaign, invit
 | Visual map | PixiJS | High-performance 2D rendering; use DOM for accessible controls |
 | Game API | Node.js + Fastify (or similarly small framework) | Authoritative commands, validation, snapshots |
 | Realtime | Socket.IO | Room broadcasts, acknowledgements, reconnect support |
-| Database | **Docker PostgreSQL locally → Railway PostgreSQL after approval** | Same schema/migrations, server-only connection; never hosted DB for routine local work |
+| Database | **local PostgreSQL locally → Railway PostgreSQL after approval** | Same schema/migrations, server-only connection; never hosted DB for routine local work |
 | ORM / migrations | Drizzle ORM + Drizzle Kit | Typed query layer, explicit migrations |
 | Authentication | Better Auth + PostgreSQL (local, then Railway) | Password/session management; generated auth tables; no Supabase Auth |
 | User media/assets | **Local private S3-compatible store → Railway private S3-compatible Bucket** | Same storage adapter, object keys, expiring authorized URLs; no Supabase Storage |
@@ -82,8 +82,8 @@ Build a persistent, live D&D-style tabletop where a DM creates a campaign, invit
 LOCAL — Phases 0–7 and Phase 8 Gate A (no hosted services)
   Browser → http://localhost:3000   web (Next.js, Better Auth UI/API)
           → http://localhost:4000   game-api (Fastify + Socket.IO)
-  web/game-api → Docker PostgreSQL (private/local, server-only)
-               → private local S3-compatible object store (e.g. MinIO)
+  web/game-api → local PostgreSQL (private/local, server-only)
+               → private local S3-compatible object store (SeaweedFS locally, ADR-026)
   optional local/approved test LiveKit; AI stubbed/disabled unless approved
   local Git commits only; NO remote push, Railway provisioning, or deployment
 
@@ -98,7 +98,7 @@ AFTER OWNER APPROVAL — Phase 8 Gates B/C/D
 **Operational constraints (mandatory when hosting is approved):**
 
 - Use one Railway `web` service and one `game-api` service initially, plus Railway PostgreSQL and a **private S3-compatible Railway Bucket** in each environment. Keep staging and production **isolated**: different DB, buckets, credentials, domains, and appropriate backup policies.
-- Use Railway service variable references for server-only `DATABASE_URL` configuration, e.g. `${{Postgres.DATABASE_URL}}` entered in Railway's service settings, never embedded into code or exposed to browsers. Local `DATABASE_URL` points **only** to Docker PostgreSQL.
+- Use Railway service variable references for server-only `DATABASE_URL` configuration, e.g. `${{Postgres.DATABASE_URL}}` entered in Railway's service settings, never embedded into code or exposed to browsers. Local `DATABASE_URL` points **only** to local PostgreSQL.
 - Railway private networking works for runtime service-to-service access, **not** browser connectivity or image-build migration steps. Expose correct HTTPS/WSS app endpoints for browsers.
 - Use a **single designated migrator** at hosted release time, after build and on reachable private networking; test versioned migrations and a populated-data upgrade locally before Git promotion, then on Railway staging before production.
 - The web service authenticates users and issues audience-scoped, short-lived socket tokens; the game API validates them and rechecks active campaign membership and role for every sensitive command and after reconnect.
@@ -117,7 +117,7 @@ AFTER OWNER APPROVAL — Phase 8 Gates B/C/D
   TASKS.md
   CLAUDE.md
   RAILWAY_DEPLOYMENT.md
-  docker-compose.yml            # Docker PostgreSQL + local S3-compatible store only
+  scripts/local/            # local PostgreSQL + local S3-compatible store only
   .env.example                  # placeholders; actual secrets ignored by Git
   .gitignore
   pnpm-workspace.yaml
@@ -137,7 +137,7 @@ AFTER OWNER APPROVAL — Phase 8 Gates B/C/D
   docs/                         # focused design documents, one at a time
 ```
 
-Keep one canonical domain schema in `packages/db` and one runtime command validator in `packages/shared`. Use a storage adapter to hide local-vs-Railway object store differences. Docker Compose volumes persist between normal stop/start; **never run destructive volume removal against important local campaign data**. Deployment/hosting configuration can be drafted locally but is not executed before release approval.
+Keep one canonical domain schema in `packages/db` and one runtime command validator in `packages/shared`. Use a storage adapter to hide local-vs-Railway object store differences. local service scripts (`pnpm services:*`) volumes persist between normal stop/start; **never run destructive volume removal against important local campaign data**. Deployment/hosting configuration can be drafted locally but is not executed before release approval.
 
 ## 3. Role and permission model
 
@@ -275,16 +275,16 @@ Authenticated player → campaign membership/invite → My Characters
 
 ## 5. Milestones and definition of done
 
-### M0 — Local repository, Docker infrastructure, quality gates (Phase 0)
+### M0 — Local repository, local infrastructure, quality gates (Phase 0)
 
-**Build locally only:** `pnpm` monorepo; Next.js web and Fastify/Socket.IO game API; Docker Compose **local PostgreSQL** with persistent named volume and loopback-only ports; a **local private S3-compatible object store** (for example MinIO) with persistent volume; Drizzle migrations; Better Auth skeleton with generated auth schema; typed environment validation; health/readiness routes; structured logs; local Git history; reusable test/build scripts; local DB/asset backup and restore instructions. Staging/production deployment configuration may be *documented* but **not provisioned or executed**.
+**Build locally only:** `pnpm` monorepo; Next.js web and Fastify/Socket.IO game API; local service scripts (`pnpm services:*`) **local PostgreSQL** with persistent data folder and loopback-only ports; a **local private S3-compatible object store** (SeaweedFS locally, ADR-026) with persistent volume; Drizzle migrations; Better Auth skeleton with generated auth schema; typed environment validation; health/readiness routes; structured logs; local Git history; reusable test/build scripts; local DB/asset backup and restore instructions. Staging/production deployment configuration may be *documented* but **not provisioned or executed**.
 
 **Acceptance**
 
 - A clean checkout can start local PostgreSQL, object store, web, and game API with documented commands; no Railway credentials are needed.
 - Health/readiness endpoints behave correctly, including when the local database is unavailable; all DB access stays on the server.
 - Versioned migrations apply to a clean local DB, and a compatible upgrade path is tested against populated local fixtures. Better Auth's tables come from its supported schema generation/migration flow.
-- Local asset upload/read/delete tests enforce private access; DB and object-store content survive normal stop/start without dropping Docker volumes.
+- Local asset upload/read/delete tests enforce private access; DB and object-store content survive normal stop/start without dropping local data folders.
 - A **local disposable** database-and-assets backup/restore drill passes; local credentials are ignored by Git and `.env.example` contains placeholders only.
 - Local formatting, lint, type checks, unit/integration tests, and build succeed; the basic browser smoke-test harness can run.
 - **No Git remote push, Railway services, Railway connection strings, cloud staging deployments, or paid resources are used.**
@@ -458,7 +458,7 @@ POST   /api/campaigns/:campaignId/invites
 POST   /api/invites/redeem
 GET    /api/campaigns/:campaignId/snapshot
 POST   /api/campaigns/:campaignId/assets/upload-intent
-POST   /api/campaigns/:campaignId/socket-token
+POST   /api/game-access                         (on web; the single game-access token issuer, ADR-028)
 POST   /api/campaigns/:campaignId/media-token
 ```
 
@@ -553,11 +553,11 @@ Update checkboxes only after actually observed results; never claim a Git push, 
 
 ## 13. First Claude coding assignment — local P0-01 only
 
-> Read `CLAUDE.md`, `PHASES.md`, `TASKS.md`, `MASTER_PLAN.md`, `DATABASE_SCHEMA.md`, `CHARACTER_SHEETS.md`, `GAME_RULES.md`, and the local setup sections of `RAILWAY_DEPLOYMENT.md`. Work on **P0-01 only**: initialize the **local** `pnpm` + strict TypeScript monorepo, local Git history, Next.js `web` and Fastify/Socket.IO `game-api` skeleton, shared Zod contracts, `packages/db` Drizzle skeleton, `.gitignore`, `.env.example` (placeholders only), and baseline local scripts/tests. Follow `TASKS.md` for exact subtask boundaries; bring up Docker PostgreSQL and the private local S3-compatible storage in the subsequent designated Phase 0 tasks, not by prematurely provisioning hosted resources. Generate Better Auth schema with its supported adapter/CLI rather than inventing auth tables. Run only the relevant existing checks and accurately record results. **Do not push code to any Git remote, create Railway services, connect to a Railway DB, deploy staging, fabricate secrets, or start Phase 1.** Report next smallest local task and update the applicable checklist only when tested.
+> Read `CLAUDE.md`, `PHASES.md`, `TASKS.md`, `MASTER_PLAN.md`, `DATABASE_SCHEMA.md`, `CHARACTER_SHEETS.md`, `GAME_RULES.md`, and the local setup sections of `RAILWAY_DEPLOYMENT.md`. Work on **P0-01 only**: initialize the **local** `pnpm` + strict TypeScript monorepo, local Git history, Next.js `web` and Fastify/Socket.IO `game-api` skeleton, shared Zod contracts, `packages/db` Drizzle skeleton, `.gitignore`, `.env.example` (placeholders only), and baseline local scripts/tests. Follow `TASKS.md` for exact subtask boundaries; bring up local PostgreSQL and the private local S3-compatible storage in the subsequent designated Phase 0 tasks, not by prematurely provisioning hosted resources. Generate Better Auth schema with its supported adapter/CLI rather than inventing auth tables. Run only the relevant existing checks and accurately record results. **Do not push code to any Git remote, create Railway services, connect to a Railway DB, deploy staging, fabricate secrets, or start Phase 1.** Report next smallest local task and update the applicable checklist only when tested.
 
 ## 14. Verified reference links (consult latest docs when implementing)
 
-- Docker Compose: https://docs.docker.com/compose/
+- SeaweedFS (local S3-compatible store, ADR-026): https://github.com/seaweedfs/seaweedfs
 - Railway Postgres (later release only): https://docs.railway.com/databases/postgresql
 - Railway private networking: https://docs.railway.com/networking/private-networking
 - Railway reference variables: https://docs.railway.com/variables/reference
