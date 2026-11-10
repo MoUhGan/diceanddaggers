@@ -173,6 +173,18 @@ Persist the *current pointer* here. Actual scenes, combats, and events live in t
 
 This is a tabletop **game session**, not an authentication session. Index `(campaign_id, started_at DESC)`; enforce a partial unique constraint for non-null session numbers if numbering is used.
 
+### 3.7a Implemented Phase 1 constraints (migration `0003_phase1_campaigns`)
+
+Database-level guards for rules stated elsewhere in the specs:
+
+- `campaigns`: name 1–120 characters, description ≤ 5000, status `draft|active|archived` (default `draft`), `version ≥ 0`; owner and ruleset FKs `ON DELETE RESTRICT`.
+- `campaign_members`: role `dm|co_dm|player|spectator`; **at most one `dm` per campaign** (partial unique index — the protected owner, AUTH §5.1); co-DMs use `co_dm`.
+- `campaign_invites`: `token_hash` must be 64 lowercase hex characters (a SHA-256, never a raw code) and unique; `invited_role` cannot be `dm`; `max_uses` 1–50; `0 ≤ uses_count ≤ max_uses`.
+- `campaign_state`: one row per campaign; `state_version ≥ 0`; scene/session/encounter pointers stay FK-less until their tables exist.
+- `http_idempotency_keys`: unique `(profile_id, route_key, idempotency_key)`; `request_hash` is hex SHA-256; default expiry 24 h.
+- `audit_log`: `outcome` `success|denied|error`; `action` is dotted lowercase (`invite.create`).
+- Every FK uses `ON DELETE RESTRICT`: campaigns and profiles are soft-deleted, never cascade-deleted.
+
 ### 3.8 `http_idempotency_keys` (Phase 1, ADR-034)
 
 Retry protection for non-idempotent REST operations that require an `Idempotency-Key` (campaign create, invite create/redeem, upload intent, session create). Separate from `command_receipts`, which serves realtime commands.

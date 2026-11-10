@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import type { S3Client } from '@aws-sdk/client-s3';
+import { EXPECTED_MIGRATIONS } from '@vtt/db';
 import { runMigrations } from '@vtt/db/migrate';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -132,7 +133,7 @@ describe('local backup (T0.34, T0.35)', () => {
     expect(m.database.name).toBe('vtt_test');
     expect(m.database.tableCounts['public.profiles']).toBeGreaterThanOrEqual(2);
     expect(m.database.tableCounts['public.recovery_drill_assets']).toBe(3);
-    expect(m.database.tableCounts['drizzle.__drizzle_migrations']).toBe(3);
+    expect(m.database.tableCounts['drizzle.__drizzle_migrations']).toBe(EXPECTED_MIGRATIONS.length);
     expect(m.objects.bucket).toBe('vtt-local-test');
     expect(m.objects.count).toBe(3);
     for (const s of seeded) {

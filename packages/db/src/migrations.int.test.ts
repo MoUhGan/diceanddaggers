@@ -74,6 +74,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0000_better_auth',
       '0001_profiles_rulesets',
       '0002_seed_manual_core_ruleset',
+      '0003_phase1_campaigns',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -86,6 +87,12 @@ describe('migrations on a fresh database (T0.26)', () => {
     );
     expect(tables.rows.map((r) => r.t)).toEqual([
       'account',
+      'audit_log',
+      'campaign_invites',
+      'campaign_members',
+      'campaign_state',
+      'campaigns',
+      'http_idempotency_keys',
       'profiles',
       'rulesets',
       'session',

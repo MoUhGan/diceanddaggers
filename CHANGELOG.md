@@ -74,6 +74,15 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — Phase 1 started: task breakdown and schema (T1.01)
+
+**Status:** Implemented and verified (LOCAL)
+**Task IDs:** T1.01 (new Phase 1 task list T1.01–T1.21 in `TASKS.md` §4A)
+**Files changed:** `packages/db/src/schema/campaigns.ts` (new), `src/schema/index.ts`, `drizzle/0003_phase1_campaigns.sql` + meta, `src/phase1-schema.int.test.ts` (new), `src/migrations.int.test.ts`, `apps/game-api/src/ops/recovery-drill.int.test.ts`, `DATABASE_SCHEMA.md` (§3.7a implemented constraints), `TASKS.md`.
+**Data/migrations:** `0003_phase1_campaigns` — `campaigns`, `campaign_members`, `campaign_invites`, `campaign_state`, `http_idempotency_keys`, `audit_log`; applied to vtt_test (fresh + populated) and vtt_dev (applied 1, re-run 0).
+**Verification:** lint/format/typecheck exit 0; unit 48; integration 38; E2E 5.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-10 — Phase 0 VERIFIED (LOCAL)
 
 **Status:** Verified (LOCAL)

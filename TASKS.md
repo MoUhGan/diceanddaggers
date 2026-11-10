@@ -65,11 +65,11 @@ Local `git init` and **local commits** are allowed throughout development. **No 
 
 **Persist authoritative gameplay in PostgreSQL**, not browser local storage or transient Socket.IO memory. Store upload metadata and object keys in the database, binaries in object storage. Test DM-only data isolation server-side on HTTP, socket, asset, snapshot, and replay paths.
 
-## 3. ACTIVE: Phase 0 — detailed, local-only tasks
+## 3. Phase 0 — detailed, local-only tasks (VERIFIED 2026-11-10)
 
 The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task ID `T0.01` through `T0.43` is retained. If an original hosted activity no longer belongs in Phase 0, its hosted responsibility is **also** listed in the Phase 8 relocation ledger, not silently dropped.
 
-### P0-01 — Repository structure (ACTIVE)
+### P0-01 — Repository structure
 
 **Outcome:** Clean, reproducible workspace and local Git history, without an online repository or deployment.
 
@@ -177,6 +177,58 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 | **No remote push or Railway service provisioning performed** | `git remote -v` empty; no Railway account, CLI or variables used | VERIFIED |
 
 **Phase 0 advance rule:** Verify **P0-01 through P0-08** and all local Phase 0 exit criteria in `PHASES.md` before starting Phase 1. **Do not gate Phase 1 on a Railway account, hosted database, deployment, or remote CI run.**
+
+## 4A. ACTIVE: Phase 1 — accounts, campaigns, roles, invitations (local only)
+
+**Authority:** `PHASES.md` P1-01…P1-07 and exit criteria; `IMPLEMENTATION_PLAN.md` Phase 1; Contract Amendment Set 1 (ADR-028…ADR-039); `AUTH_AND_PERMISSIONS.md`; `API_CONTRACTS.md` §4–§5. Defaults in force: OPEN-003 (co-DM sensitive grants off), NEW-A (Mailpit), NEW-B (verified email before invite redemption). Task IDs are stable; unchecked = not verified.
+
+### P1-00 — Phase 1 schema
+
+- [x] **T1.01 — Phase 1 migrations.** `campaigns` (+`version`), `campaign_members` (+`version`, one owner DM per campaign), `campaign_invites` (hashed token, bounded uses), `campaign_state` (pointers nullable, FKs added when targets exist), `http_idempotency_keys` (ADR-034), `audit_log` (ADR-036). Verify on fresh and populated `vtt_test`, constraints by negative tests, then `vtt_dev`. *Evidence 2026-11-10 (LOCAL): migration `0003_phase1_campaigns` (Drizzle-generated, reviewed). vtt_test: fresh chain 0000→0003 and populated upgrade from 0000 PASS; 8 constraint tests prove each rule by its SQLSTATE (one DM per campaign 23505, invalid role/status/name 23514, hash-only invites + use bounds 23514, duplicate hash 23505, one state row 23505, idempotency scope 23505 + 24 h default, audit outcome/action format 23514, RESTRICT deletes 23503). vtt_dev (populated): applied 1 (`0003_phase1_campaigns`), re-run 0. Full suite: unit 48, integration 38, E2E 5 — all pass.*
+
+### P1-01 — Accounts
+
+- [ ] **T1.02 — Mount Better Auth on web.** `/api/auth/[...all]` route; trusted origins; sign-up profile hook (ADR-033); server-validated session helper for protected pages.
+- [ ] **T1.03 — Local email (Mailpit).** Install/run Mailpit on 127.0.0.1 (owner install step), `services:*` integration, verification and password-reset emails; links point at the web origin; nothing logged.
+- [ ] **T1.04 — Account pages.** `/register`, `/login`, `/forgot-password`, `/reset-password`, `/profile`; generic errors; accessible forms; Playwright flows.
+- [ ] **T1.05 — Protected routes.** Server-side session check on every protected page/route (no client-only redirects); sign-out clears the session.
+
+### P1-01b — Game-access token bridge (ADR-028, ADR-032)
+
+- [ ] **T1.06 — Local Ed25519 keys.** Bootstrap generates the key pair into `C:\vtt-data\secrets` and writes `GAME_ACCESS_JWT_*` into git-ignored env files; env validation on web and game-api.
+- [ ] **T1.07 — `POST /api/game-access` (web).** Fresh session check, profile upsert safety net, rate limit 10/min/account, 300 s EdDSA JWT with `iss aud sub sid jti iat nbf exp kid`.
+- [ ] **T1.08 — game-api verifier.** EdDSA-only, issuer/audience/time/kid checks, ±30 s skew, current + previous key, active-session (`sid`) check; principal resolution to `profiles.id`; REST + Socket.IO handshake use it (replaces the Phase 0 stub).
+- [ ] **T1.09 — Browser token client.** Memory-only token, refresh at T-60 s, never localStorage/URL; key-rotation test.
+
+### P1-02 — Dashboards
+
+- [ ] **T1.10 — `GET/PATCH /api/me`.** Own profile only; allowlisted fields; display-name rules.
+- [ ] **T1.11 — App shell and campaign dashboard.** Role-aware navigation, campaign cards per role, empty/loading/error states (`UI_UX_SPEC.md` §5.2).
+
+### P1-03 — Campaign lifecycle
+
+- [ ] **T1.12 — Campaign REST.** `GET/POST /api/campaigns`, `GET/PATCH/DELETE /api/campaigns/:id`, `POST …/restore`; create = campaign + owner DM membership + `campaign_state` in one transaction with `Idempotency-Key`; `If-Match`/412; archive; soft delete with 30-day restore; strict versioned settings schema (character-readiness placeholders).
+
+### P1-04 — Memberships
+
+- [ ] **T1.13 — Member REST.** `GET/PATCH/DELETE …/members/:profileId`; allowlisted typed grants (AUTH §5.3); owner cannot be removed/demoted/leave; co-DM limited management; deactivate, never delete.
+
+### P1-05 — Invitations
+
+- [ ] **T1.14 — Invite create/list/revoke.** 256-bit code, SHA-256 hash stored, code shown once (`codeUnavailable` on replay), defaults 7 days / 1 use / `player`, role limits by inviter, rate limits.
+- [ ] **T1.15 — Invite redemption.** One transaction with `SELECT … FOR UPDATE`; verified email required (NEW-B); already-active members consume nothing and cannot escalate; generic failures; signed-out link → login → resume.
+
+### P1-06 — Server authorization
+
+- [ ] **T1.16 — Policy library.** `apps/game-api/src/security/`: `requireCampaignAccess`, capability evaluator, resource-ancestry resolver; 401/403/404 rules (AUTH §7); used by every route.
+- [ ] **T1.17 — Revocation and audit.** Membership/role change and logout → future requests denied, sockets evicted; 15 s idle-socket revalidation scaffold; `audit_log` writes for account/invite/membership events.
+
+### P1-07 — Security tests and phase gate
+
+- [ ] **T1.18 — Fixture identities.** Alice/Bob/Carmen/Drew/Erin builders (AUTH §13.1), isolated by run ID.
+- [ ] **T1.19 — Authorization matrix.** AUTH §13.2 identity/roles/invitation checklist; API-002…API-009, API-026, API-027, API-029; direct-request denials independent of UI.
+- [ ] **T1.20 — Concurrency and persistence.** 10 parallel redemptions of a 3-use invite → exactly 3 memberships; duplicate creates → one campaign; data survives refresh, sign-out, API and PostgreSQL restart.
+- [ ] **T1.21 — Phase 1 gate.** Map evidence to `PHASES.md` Phase 1 exit criteria; two-browser demo (DM + invited player); owner approval before Phase 2.
 
 ## 5. Future-phase checkpoints (not active)
 
