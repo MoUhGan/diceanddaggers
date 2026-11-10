@@ -62,17 +62,23 @@ describe('env validation (T0.15 / T0.19)', () => {
           S3_ENDPOINT: 'https://storage.example.com',
         }),
       ).toThrowError(/S3_ENDPOINT/);
+      expect(() =>
+        loadEnv({ ...BASE_TEST_ENV, NODE_ENV: nodeEnv, WEB_ORIGIN: 'https://evil.example' }),
+      ).toThrowError(/WEB_ORIGIN/);
     }
   });
 
-  it('allows hosted endpoints only in production', () => {
-    const env = loadEnv({
+  it('allows hosted endpoints only in production, and then requires an https web origin', () => {
+    const hosted = {
       ...BASE_TEST_ENV,
       NODE_ENV: 'production',
       DATABASE_URL: 'postgres://u:p@postgres.railway.internal:5432/railway',
       S3_ENDPOINT: 'https://storage.example.com',
-    });
+    };
+    expect(() => loadEnv(hosted)).toThrowError(/WEB_ORIGIN/); // http://localhost:3000
+    const env = loadEnv({ ...hosted, WEB_ORIGIN: 'https://vtt.example.com' });
     expect(env.databaseUrl).toContain('railway.internal');
+    expect(env.webOrigin).toBe('https://vtt.example.com');
   });
 
   it('defaults to localhost:4000, honours Railway-style PORT, path-style S3', () => {

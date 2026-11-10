@@ -18,10 +18,21 @@ blob-report/
 .env.*
 !.env.example
 
+# Keys, certificates and credential stores (game-access JWT keys from Phase 1, etc.)
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+local-services.json
+
 # Local data, dumps, uploads (never commit)
 backups/
 *.dump
 *.sql.gz
+*.sql.bak
+*.backup
+*.pgdump
 uploads/
 .local-data/
 

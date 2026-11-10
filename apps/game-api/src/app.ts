@@ -82,6 +82,10 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
 
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-request-id', req.id);
+    // Baseline hardening (T0.20). Responses are personalized by default, so they must
+    // never land in a shared cache (API_CONTRACTS.md s2.4); routes may opt in explicitly.
+    reply.header('x-content-type-options', 'nosniff');
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'private, no-store');
   });
 
   app.get('/health/live', async (): Promise<LivenessResponse> => ({

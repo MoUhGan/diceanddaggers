@@ -74,6 +74,18 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — P0-04 environment safety
+
+**Status:** Implemented and verified (LOCAL)
+**Phase/work package:** P0-04
+**Task IDs:** T0.17–T0.21
+**Files changed:** `.env.example` (new), `.gitignore`, `apps/game-api/src/env.ts` (WEB_ORIGIN loopback/https guard, exported key lists), `src/app.ts` (nosniff + private/no-store), `src/env.test.ts`, `src/env-example.test.ts` (new), `src/app.test.ts`, `apps/web/next.config.ts` (security headers), `README.md`, `TASKS.md`.
+**Summary:** Placeholder-only env template kept in sync by tests; canonical local origin `http://localhost:3000`; startup refuses missing, malformed or non-local config naming variables only; baseline security headers on web and API; cookie/session and later HTTPS defaults documented. Decisions C-04/C-05 (Better Auth on web) reflected in the template.
+**Verification:** lint/typecheck/test (30)/format/build/test:integration (8) exit 0; live failure runs; live header/CORS checks; browser-bundle and full-history secret scans with 0 real hits.
+**Data/migrations:** none.
+**Git commit:** local only; not pushed.
+**Deployment environment:** none (local).
+
 ### 2026-11-10 — P0-03 local infrastructure (no Docker)
 
 **Status:** Implemented; mostly verified (LOCAL)

@@ -60,6 +60,15 @@ reference/        Owner reference material — git-ignored, never committed
 *.md (root)       The 19 authoritative specs + IMPLEMENTATION_PLAN.md
 ```
 
+## Configuration, origins and cookies (P0-04)
+
+- **Template:** `.env.example` (placeholders only) documents every variable, which app reads it, and whether it is `[server]`-only or `[public]` (browser-visible). A unit test fails if it falls out of sync with the API's config schema or gains a real-looking secret.
+- **Fail fast:** the API exits on startup with the *names* of missing/malformed variables, never their values. Outside production it also refuses a non-local `DATABASE_URL`, `S3_ENDPOINT` or `WEB_ORIGIN`; in production `WEB_ORIGIN` must be `https://`.
+- **One local origin:** open the app at **`http://localhost:3000`**. The API's CORS allows exactly that origin (not `127.0.0.1:3000`), with no credentialed CORS; auth to the API will be a bearer token, not cookies.
+- **Headers:** web pages send `nosniff`, `X-Frame-Options: DENY`, a strict referrer policy and a permissions policy; API responses send `nosniff` and `Cache-Control: private, no-store`.
+- **Cookie/session defaults for Better Auth (implemented in P0-05/Phase 1):** session cookie HttpOnly, `SameSite=Lax`, host-only (no `Domain`), never in localStorage; `BETTER_AUTH_URL` = the web origin; `Secure` comes from the https origin at Gate C (plain http locally); cookie caching off for game-token issuance. Game-access JWTs are kept in memory only.
+- **Later, hosted (Gate C, not now):** HTTPS/WSS public domains, `WEB_ORIGIN`/`BETTER_AUTH_URL` set to those https origins in Railway variables, Fastify `trustProxy` for Railway's proxy, and a full Content-Security-Policy once script/connect sources are known.
+
 ## Data safety
 
 Never delete the development database or the SeaweedFS data folder without explicit approval. Only the disposable `vtt_test` database and `vtt-local-test` bucket may be reset (`pnpm services:reset-test`, which connects as the test role and cannot reach dev data).

@@ -113,4 +113,26 @@ describe('CORS', () => {
     });
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('does not allow credentials or the 127.0.0.1 alias of the web origin', async () => {
+    app = await buildApp({ env, logger: false });
+    const alias = await app.inject({
+      method: 'OPTIONS',
+      url: '/health/live',
+      headers: { origin: 'http://127.0.0.1:3000', 'access-control-request-method': 'GET' },
+    });
+    expect(alias.headers['access-control-allow-origin']).toBeUndefined();
+    expect(alias.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+});
+
+describe('security headers (T0.20)', () => {
+  it('sends nosniff and private/no-store on every response, including errors', async () => {
+    app = await buildApp({ env, logger: false });
+    for (const url of ['/health/live', '/does-not-exist']) {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['cache-control']).toBe('private, no-store');
+    }
+  });
 });

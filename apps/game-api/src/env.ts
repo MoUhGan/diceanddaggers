@@ -30,6 +30,12 @@ const EnvSchema = z.object({
     .transform((v) => v === 'true'),
 });
 
+/** Every variable game-api reads; .env.example must document each one (env-example.test.ts). */
+export const ENV_KEYS = Object.keys(EnvSchema.shape);
+
+/** Variables whose values are secret: .env.example may only hold <placeholders> for them. */
+export const SECRET_ENV_KEYS = ['DATABASE_URL', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
+
 export type Env = {
   nodeEnv: 'development' | 'test' | 'production';
   host: string;
@@ -74,10 +80,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
 
   // Guard against "local dev process pointed at hosted data" (ARCHITECTURE.md §12.3):
   // outside production, the database and object store must be on this machine.
+  // The browser origin allowed by CORS follows the same rule (T0.20).
   if (e.NODE_ENV !== 'production') {
     const remote = [
       ...(isLoopbackUrl(e.DATABASE_URL) ? [] : ['DATABASE_URL']),
       ...(isLoopbackUrl(e.S3_ENDPOINT) ? [] : ['S3_ENDPOINT']),
+      ...(isLoopbackUrl(e.WEB_ORIGIN) ? [] : ['WEB_ORIGIN']),
     ];
     if (remote.length > 0) {
       throw new EnvValidationError(
@@ -85,6 +93,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
         'Outside production these must point to 127.0.0.1/localhost',
       );
     }
+  } else if (new URL(e.WEB_ORIGIN).protocol !== 'https:') {
+    // Hosted (Gate C/D) browsers must reach the app over TLS only.
+    throw new EnvValidationError(['WEB_ORIGIN'], 'In production this must be an https:// origin');
   }
 
   return {
