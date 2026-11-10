@@ -9,6 +9,7 @@
     "pnpm": ">=12"
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @vtt/web --filter @vtt/game-api run dev",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

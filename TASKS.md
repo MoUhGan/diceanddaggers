@@ -84,11 +84,11 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 
 ### P0-02 — Base web app and game API
 
-- [ ] **T0.07 — Bootstrap web.** Working Next.js app with placeholder homepage, error handling, and safe local/server-side environment validation.
-- [ ] **T0.08 — Bootstrap API.** Fastify server with liveness/readiness endpoints, graceful shutdown, and structured JSON errors.
-- [ ] **T0.09 — Shared contracts.** Add `packages/shared` with Zod schemas/types (e.g., health response) and establish a shared validation approach.
-- [ ] **T0.10 — Local integration.** Configure localhost web/API URLs and CORS; document later Railway HTTPS/WSS requirements **without creating hosted domains or resources**.
-- [ ] **T0.11 — Verify P0-02.** Run both apps locally and observe webpage, API health response, and graceful shutdown; record test evidence.
+- [x] **T0.07 — Bootstrap web.** Working Next.js app with placeholder homepage, error handling, and safe local/server-side environment validation. *Evidence 2026-11-10: Next.js 16.4.5 / React 19.3; `/` (homepage + browser API-status widget), `error.tsx`, `not-found.tsx`, `/api/health/live`; public config validated by Zod (2 tests); `X-Powered-By` disabled; `next build` exit 0.*
+- [x] **T0.08 — Bootstrap API.** Fastify server with liveness/readiness endpoints, graceful shutdown, and structured JSON errors. *Evidence: Fastify 5.12; `/health/live`, `/health/ready` (pluggable probes, 503 + no error leakage on failure, 503 during shutdown); standard error envelope (404/400/500 generic); request IDs; auth/cookie log redaction; env validation reports names only; SIGINT/SIGTERM drain with 10 s timeout. 10 Vitest tests via `fastify.inject`; `tsup` build exit 0.*
+- [x] **T0.09 — Shared contracts.** Add `packages/shared` with Zod schemas/types (e.g., health response) and establish a shared validation approach. *Evidence: `ErrorResponse` (strict — rejects leaked `stack`), `LivenessResponse`, `ReadinessResponse`, `ERROR_CODES`; 6 tests. `@vtt/shared` uses bundler resolution (consumed via Next.js/tsup/Vitest).*
+- [x] **T0.10 — Local integration.** Configure localhost web/API URLs and CORS; document later Railway HTTPS/WSS requirements **without creating hosted domains or resources**. *Evidence: web 127.0.0.1:3000, API 127.0.0.1:4000 (`NEXT_PUBLIC_GAME_API_URL`, `WEB_ORIGIN`); CORS allows only `WEB_ORIGIN` (test + live check); API honours Railway `PORT` (test). HTTPS/WSS remains a Gate C item (RAILWAY_DEPLOYMENT.md §8).*
+- [ ] **T0.11 — Verify P0-02.** Run both apps locally and observe webpage, API health response, and graceful shutdown; record test evidence. *Partial 2026-11-10 (LOCAL): built apps started; observed web `/` 200 with title + status widget, web `/api/health/live` 200, API `/health/live` 200, `/health/ready` 200, CORS header for web origin, both bound to 127.0.0.1 only, JSON logs with request IDs. **NOT RUN:** real-signal graceful shutdown (cannot send Ctrl+C to a background process on Windows; code path unit-tested) and in-browser "Connected" render (needs Playwright, P0-06). Will close both in P0-06/P0-08.*
 
 **Package gate:** Real localhost web/API start and health checks pass.
 

@@ -5,3 +5,4 @@ coverage
 pnpm-lock.yaml
 reference
 *.md
+next-env.d.ts

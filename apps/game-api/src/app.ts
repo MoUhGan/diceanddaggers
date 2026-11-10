@@ -1,0 +1,140 @@
+import { randomUUID } from 'node:crypto';
+import cors from '@fastify/cors';
+import Fastify, { type FastifyInstance } from 'fastify';
+import {
+  ERROR_CODES,
+  type ErrorResponse,
+  type LivenessResponse,
+  type ReadinessResponse,
+} from '@vtt/shared';
+import type { Env } from './env.js';
+
+const SERVICE = 'game-api';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A dependency probe for /health/ready (database, object store, ... added in later WPs). */
+export type ReadinessProbe = {
+  name: string;
+  check: () => Promise<{ ok: boolean; detail?: string }>;
+};
+
+export type BuildAppOptions = {
+  env: Env;
+  readinessProbes?: ReadinessProbe[];
+  /** Returns true once graceful shutdown has begun (readiness then reports not_ready). */
+  isShuttingDown?: () => boolean;
+  /** Pino logger options override (tests pass `false`). */
+  logger?: boolean;
+};
+
+function errorBody(requestId: string, code: string, message: string): ErrorResponse {
+  return { error: { code, message, details: [] }, meta: { requestId } };
+}
+
+function statusCodeOf(err: unknown): number {
+  if (typeof err === 'object' && err !== null && 'statusCode' in err) {
+    const code = (err as { statusCode: unknown }).statusCode;
+    if (typeof code === 'number') return code;
+  }
+  return 500;
+}
+
+export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> {
+  const { env, readinessProbes = [], isShuttingDown = () => false } = opts;
+
+  const app = Fastify({
+    logger:
+      opts.logger === false
+        ? false
+        : {
+            level: env.logLevel,
+            // Never log credentials or session material (AUTH_AND_PERMISSIONS.md §12).
+            redact: {
+              paths: [
+                'req.headers.authorization',
+                'req.headers.cookie',
+                'res.headers["set-cookie"]',
+              ],
+              censor: '[REDACTED]',
+            },
+          },
+    // Accept a caller correlation ID only if it is a UUID; otherwise generate one.
+    genReqId: (req) => {
+      const supplied = req.headers['x-request-id'];
+      return typeof supplied === 'string' && UUID_RE.test(supplied) ? supplied : randomUUID();
+    },
+    bodyLimit: 1024 * 1024,
+  });
+
+  await app.register(cors, {
+    origin: [env.webOrigin],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      'X-Request-Id',
+      'If-Match',
+      'Idempotency-Key',
+    ],
+    exposedHeaders: ['X-Request-Id', 'ETag'],
+    credentials: false,
+  });
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('x-request-id', req.id);
+  });
+
+  app.get('/health/live', async (): Promise<LivenessResponse> => ({
+    status: 'ok',
+    service: SERVICE,
+  }));
+
+  app.get('/health/ready', async (_req, reply): Promise<ReadinessResponse> => {
+    if (isShuttingDown()) {
+      reply.code(503);
+      return {
+        status: 'not_ready',
+        service: SERVICE,
+        checks: [{ name: 'process', status: 'fail', detail: 'shutting down' }],
+      };
+    }
+    const checks = await Promise.all(
+      readinessProbes.map(async (p) => {
+        try {
+          const r = await p.check();
+          return {
+            name: p.name,
+            status: r.ok ? ('ok' as const) : ('fail' as const),
+            ...(r.detail ? { detail: r.detail } : {}),
+          };
+        } catch {
+          return { name: p.name, status: 'fail' as const, detail: 'check failed' };
+        }
+      }),
+    );
+    const ready = checks.every((c) => c.status === 'ok');
+    reply.code(ready ? 200 : 503);
+    return { status: ready ? 'ready' : 'not_ready', service: SERVICE, checks };
+  });
+
+  app.setNotFoundHandler((req, reply) => {
+    reply.code(404).send(errorBody(req.id, ERROR_CODES.NOT_FOUND, 'Not found.'));
+  });
+
+  app.setErrorHandler((err: unknown, req, reply) => {
+    const status = statusCodeOf(err);
+    if (status >= 500) {
+      req.log.error({ err }, 'unhandled error');
+      reply.code(500).send(errorBody(req.id, ERROR_CODES.INTERNAL_ERROR, 'Something went wrong.'));
+      return;
+    }
+    if (status === 413) {
+      reply.code(413).send(errorBody(req.id, 'PAYLOAD_TOO_LARGE', 'Request body is too large.'));
+      return;
+    }
+    // Client errors: generic message, no schema paths or internals echoed back.
+    reply.code(400).send(errorBody(req.id, ERROR_CODES.BAD_REQUEST, 'The request was not valid.'));
+  });
+
+  return app;
+}

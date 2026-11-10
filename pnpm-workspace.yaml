@@ -4,3 +4,7 @@ packages:
 
 # Supply-chain guard: only install package versions published at least 7 days ago.
 minimumReleaseAge: 10080
+
+# Install scripts are blocked by default; allow only reviewed packages.
+allowBuilds:
+  esbuild: true

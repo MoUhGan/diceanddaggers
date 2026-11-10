@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN_ROLES, PROTOCOL_VERSION, isCampaignRole } from './index.js';
+import { CAMPAIGN_ROLES, PROTOCOL_VERSION, isCampaignRole } from './index';
 
 describe('@vtt/shared baseline', () => {
   it('pins protocol version 1', () => {

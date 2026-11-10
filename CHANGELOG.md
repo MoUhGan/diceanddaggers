@@ -74,6 +74,21 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — P0-02 base web app and game API
+
+**Status:** Implemented; mostly verified (LOCAL)
+**Phase/work package:** P0-02
+**Task IDs:** T0.07–T0.10 verified; T0.11 partial (real-signal shutdown + browser render pending P0-06)
+**Files changed:** `apps/web/*` (Next.js app), `apps/game-api/*` (Fastify app, env, server, tests, tsup), `packages/shared/src/http.ts` (+tests), root `dev` script, `pnpm-workspace.yaml` (`allowBuilds: esbuild`), `.gitignore`/`.prettierignore` (`next-env.d.ts`).
+**Verification:** lint 0, typecheck 0 (web via `next typegen` from clean state), test 0 (18/18), build 0 (web + game-api), format:check 0; live run of built apps against localhost.
+**Data/migrations:** none.
+**Git commit:** local only; not pushed.
+**Deployment environment:** none (local).
+
+### 2026-11-10 — Local services installed
+
+**Status:** Documentation of environment (LOCAL) — PostgreSQL 17.11 service (localhost only), SeaweedFS 4.52 (MinIO unavailable). See ADR-026.
+
 ### 2026-11-10 — P0-01 repository structure
 
 **Status:** Verified (LOCAL)
