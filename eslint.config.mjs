@@ -1,4 +1,6 @@
 import js from '@eslint/js';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import importX from 'eslint-plugin-import-x';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
@@ -10,15 +12,41 @@ export default tseslint.config(
       '**/coverage/**',
       'reference/**',
       '**/next-env.d.ts',
+      'playwright-report/**',
+      'test-results/**',
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
+    plugins: { 'import-x': importX },
+    settings: {
+      // Lets import-x parse the TypeScript files it follows (needed for no-cycle).
+      'import-x/parsers': { '@typescript-eslint/parser': ['.ts', '.tsx', '.mts', '.cts'] },
+      'import-x/extensions': ['.ts', '.tsx', '.mts', '.js', '.mjs'],
+      'import-x/resolver-next': [
+        createTypeScriptImportResolver({
+          project: ['apps/*/tsconfig.json', 'packages/*/tsconfig.json', 'tests/tsconfig.json'],
+          noWarnOnMultipleProjects: true,
+        }),
+      ],
+    },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
+      // Circular imports are banned, across and within packages (CLAUDE.md §4, T0.04).
+      'import-x/no-cycle': ['error', { ignoreExternal: true }],
+      // Browser-facing web code must never pull in the database layer.
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['@vtt/db', '@vtt/db/*', 'pg'], message: 'Server-only.' }] },
+      ],
     },
+  },
+  {
+    // Server-only places that legitimately use the database layer.
+    files: ['apps/game-api/**', 'packages/db/**', 'apps/web/src/lib/auth.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
 );

@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm -r --if-present run typecheck",
+    "typecheck": "pnpm -r --if-present run typecheck && tsc --noEmit -p tests/tsconfig.json",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm -r --if-present run build",
     "test:integration": "pnpm -r --if-present run test:integration",
@@ -25,12 +25,16 @@
     "db:generate": "pnpm --filter @vtt/db db:generate",
     "db:migrate": "pnpm --filter @vtt/db db:migrate",
     "db:migrate:test": "pnpm --filter @vtt/db db:migrate:test",
-    "auth:generate": "pnpm --filter @vtt/web auth:generate"
+    "auth:generate": "pnpm --filter @vtt/web auth:generate",
+    "test:e2e": "pnpm build && playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.6",
     "eslint": "^10.14.0",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-plugin-import-x": "^4.17.1",
     "prettier": "^3.9.10",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",

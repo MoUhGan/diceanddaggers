@@ -43,7 +43,22 @@ pnpm db:generate         # after changing packages/db/src/schema: write a new ve
 
 Migrations live in `packages/db/drizzle/` and are committed. They are forward-only: there is no `push` or reset command for the dev database, and the runner refuses a non-local database unless `NODE_ENV=production` (the single Railway migrator at Gate C/D). Current migrations: `0000_better_auth`, `0001_profiles_rulesets`, `0002_seed_manual_core_ruleset`.
 
-Further commands (`test:e2e`, backup/restore) are added by their Phase 0 work packages and documented here when they actually work.
+### Quality gates (P0-06)
+
+```powershell
+pnpm format:check        # Prettier
+pnpm lint                # ESLint: strict TS, no `any`, no import cycles, no DB imports in browser code
+pnpm typecheck           # every package + tests/
+pnpm test                # unit tests (no services)
+pnpm test:integration    # real PostgreSQL + SeaweedFS, test environment only
+pnpm test:e2e            # builds both apps, starts them, runs Playwright (Chromium) smoke tests
+```
+
+One-time browser install for E2E: `pnpm exec playwright install chromium`. E2E uses the dev env (`apps/game-api/.env.local`); stop any `pnpm dev` on ports 3000/4000 first or Playwright reuses it.
+
+CI (`.github/workflows/ci.yml`) runs the same commands on Linux with throwaway credentials and no repository secrets. It cannot run until the owner-approved Git promotion (Gate B).
+
+Further commands (backup/restore) are added by their Phase 0 work packages and documented here when they actually work.
 
 ## Local services (P0-03)
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
   ERROR_CODES,
   type ErrorResponse,
@@ -25,7 +25,35 @@ export type BuildAppOptions = {
   isShuttingDown?: () => boolean;
   /** Pino logger options override (tests pass `false`). */
   logger?: boolean;
+  /** Test hook: write JSON logs to this stream instead of stdout. */
+  logStream?: { write(msg: string): void };
 };
+
+/**
+ * Log only the path of a request URL. Query strings will carry signed asset URLs,
+ * invite codes and similar bearer secrets (API_CONTRACTS.md §2.1), so they are never
+ * logged; their presence is recorded as a boolean for debugging.
+ */
+export function safeLogUrl(url: string): { path: string; hasQuery: boolean } {
+  const i = url.indexOf('?');
+  return i === -1 ? { path: url, hasQuery: false } : { path: url.slice(0, i), hasQuery: true };
+}
+
+// Field names that must never appear in logs, wherever they occur (one level deep in
+// bound objects such as err/req/body). AUTH_AND_PERMISSIONS.md §12, CLAUDE.md §7.
+const REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'res.headers["set-cookie"]',
+  '*.password',
+  '*.token',
+  '*.accessToken',
+  '*.secret',
+  '*.inviteCode',
+  '*.databaseUrl',
+  '*.connectionString',
+  '*.secretAccessKey',
+];
 
 function errorBody(requestId: string, code: string, message: string): ErrorResponse {
   return { error: { code, message, details: [] }, meta: { requestId } };
@@ -48,14 +76,16 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
         ? false
         : {
             level: env.logLevel,
+            ...(opts.logStream ? { stream: opts.logStream } : {}),
             // Never log credentials or session material (AUTH_AND_PERMISSIONS.md §12).
-            redact: {
-              paths: [
-                'req.headers.authorization',
-                'req.headers.cookie',
-                'res.headers["set-cookie"]',
-              ],
-              censor: '[REDACTED]',
+            redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+            serializers: {
+              // Allowlist: no headers, no query string, no body.
+              req: (req: FastifyRequest) => ({
+                method: req.method,
+                ...safeLogUrl(req.url),
+                remoteAddress: req.ip,
+              }),
             },
           },
     // Accept a caller correlation ID only if it is a UUID; otherwise generate one.

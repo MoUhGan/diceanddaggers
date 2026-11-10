@@ -1,0 +1,91 @@
+# Continuous integration (T0.30). Written in Phase 0 but it can only run after the
+# owner-approved Git promotion (Gate B, T8.03): this repository has no remote yet.
+#
+# - Uses NO repository secrets and never contacts Railway. All credentials are
+#   throwaway values generated inside the job by scripts/ci/setup-services.sh.
+# - Mirrors the local stack: PostgreSQL 17 + SeaweedFS 4.52 with the same roles,
+#   buckets, JWT protection and loopback binding. (PostgreSQL runs as a GitHub service
+#   container on the CI machine only; local development stays Docker-free, ADR-023.)
+# - A green run is NOT permission to deploy (RAILWAY_DEPLOYMENT.md §4).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-postgres
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      PGPASSWORD: ci-only-postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version comes from package.json "packageManager"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Start local services (PostgreSQL roles/DBs, SeaweedFS, env files)
+        run: bash scripts/ci/setup-services.sh
+
+      - name: Migrate dev database
+        run: pnpm db:migrate
+
+      - name: Integration tests (vtt_test + vtt-local-test only)
+        run: pnpm test:integration
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build + browser E2E
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

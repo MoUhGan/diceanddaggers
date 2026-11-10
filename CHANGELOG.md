@@ -74,6 +74,18 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — P0-06 quality gates
+
+**Status:** Implemented; verified locally (remote CI pending Gate B)
+**Phase/work package:** P0-06 (also closes T0.11 from P0-02)
+**Task IDs:** T0.28, T0.29, T0.31, T0.32 verified; T0.30 partial (CI written, not run remotely); T0.11 verified
+**Files changed:** `playwright.config.ts`, `tests/e2e/smoke.spec.ts`, `tests/tsconfig.json`, `eslint.config.mjs` (import cycles, server-only DB imports), `.github/workflows/ci.yml`, `scripts/ci/setup-services.sh`, `apps/game-api/src/app.ts` (log serializer + redaction, log stream hook), `src/server.ts` (IPC shutdown request), `src/logging.test.ts`, `src/shutdown.int.test.ts`, root `package.json` (+`@playwright/test`, `eslint-plugin-import-x`, `eslint-import-resolver-typescript`; `test:e2e`, typecheck of `tests/`), `README.md`, `TASKS.md`.
+**Summary:** Real browser smoke tests, real-process graceful-shutdown test, secret-safe structured logging, import-cycle and DB-import lint rules, CI workflow mirroring the local stack.
+**Verification:** install/lint/format/typecheck/test (36)/db:migrate/test:integration (16)/test:e2e (5) all exit 0; deliberate cycle and deliberate web→DB import both rejected by lint.
+**Data/migrations:** none new.
+**Git commit:** local only; not pushed.
+**Deployment environment:** none (local).
+
 ### 2026-11-10 — P0-05 database foundation
 
 **Status:** Implemented and verified (LOCAL)

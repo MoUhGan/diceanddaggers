@@ -52,6 +52,12 @@ async function main(): Promise<void> {
   };
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  // Windows cannot deliver SIGINT/SIGTERM to another process (Node terminates it
+  // outright), so a parent that spawned us with an IPC channel - process managers,
+  // the graceful-shutdown test - can request the same drain path explicitly.
+  process.on('message', (msg) => {
+    if (msg === 'shutdown') void shutdown('ipc');
+  });
 
   await app.listen({ host: env.host, port: env.port });
 }
