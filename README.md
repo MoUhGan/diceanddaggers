@@ -14,8 +14,8 @@ A persistent, browser-based virtual tabletop for one DM and ~4–5 players. **St
 | Node.js | 26.13.0 (see `.node-version`) | `winget install OpenJS.NodeJS.LTS` |
 | pnpm | 12.x | `npm install -g pnpm` |
 | Git | 2.56+ | `winget install Git.Git` |
-| PostgreSQL | *added in P0-03* | — |
-| MinIO | *added in P0-03* | — |
+| PostgreSQL | 17.11 (Windows service, localhost only) | `winget install PostgreSQL.PostgreSQL.17`; superuser secret kept in `C:\vtt-data\secrets\` |
+| SeaweedFS (S3-compatible) | 4.52 | GitHub release `windows_amd64.zip` → `C:\vtt-data\bin\seaweedfs` (MinIO binaries are no longer distributed — ADR-026). Start/stop scripts arrive in P0-03. |
 
 ## Getting started
 

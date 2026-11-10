@@ -268,6 +268,15 @@ Rules for Claude:
 - **Decision:** Pin `typescript@~6.0` (6.0.3). Revisit when typescript-eslint and Next.js support 7.x.
 - **Related files:** root `package.json`.
 
+### ADR-026 — Local PostgreSQL 17 and SeaweedFS (MinIO unavailable)
+- **Date:** 2026-11-10
+- **Status:** **Accepted — owner**
+- **Context:** MinIO prebuilt binaries are no longer distributed (winget and dl.min.io return HTTP 410). Railway's docs don't state the default PostgreSQL major.
+- **Decision:** Local object store = **SeaweedFS 4.52** (Apache-2.0, official Windows build, S3 API), installed at `C:\vtt-data\bin\seaweedfs`, data in `C:\vtt-data\seaweedfs`, bound to 127.0.0.1 (S3 on :8333). Local DB = **PostgreSQL 17.11** Windows service, `listen_addresses='localhost'`. Superuser secret stored outside the repo at `C:\vtt-data\secrets\`.
+- **Why:** SeaweedFS was the planned fallback; the S3 adapter stays provider-neutral. PG 17 is the conservative choice (forward-compatible if Railway runs 18); re-verify at Gate C.
+- **Consequences:** "MinIO" in specs means "local S3-compatible store (SeaweedFS)". P0-03 must configure SeaweedFS S3 identities — it currently allows **anonymous** access, which must be denied (AS-20) before any asset code.
+- **Owner approval:** Given in conversation, 2026-11-10.
+
 ---
 
 ## 4. Pending owner decisions — do not invent answers
