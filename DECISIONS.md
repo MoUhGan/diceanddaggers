@@ -1,0 +1,323 @@
+# D&D Virtual Tabletop — Decision Register
+
+> **File:** `DECISIONS.md`  
+> **Version:** 1.0  
+> **Prepared:** 2026-11-09  
+> **Project:** Private, persistent, multiplayer D&D-style virtual tabletop built with Claude / Claude Code  
+> **State:** Planning record, not an implementation report  
+> **Development sequence:** **Local build and testing → explicit owner approval → Git remote push → separately approved Railway staging → separately approved Railway production**
+
+## 1. Purpose
+
+This is the team's **decision record**, not a replacement for the build specifications. It helps Claude avoid reopening settled choices, inventing unstated requirements, switching providers, or treating a proposal as an owner-approved decision. It also lists the choices still requiring the owner's input.
+
+Use it alongside the latest repository versions of:
+
+- `CLAUDE.md` — daily working rules and approval gates.
+- `MASTER_PLAN.md` — product scope, feature inventory and primary user journeys.
+- `PHASES.md` — authoritative phase order and phase-exit criteria.
+- `TASKS.md` — actionable task IDs and verified completion status.
+- `DATABASE_SCHEMA.md` — database table definitions and relationships.
+- `ARCHITECTURE.md` — service and dependency boundaries.
+- `RAILWAY_DEPLOYMENT.md` — approved Git → Railway release procedure.
+- `AUTH_AND_PERMISSIONS.md`, `REALTIME_PROTOCOL.md`, `API_CONTRACTS.md` — detailed behavior contracts.
+- `MAP_ENGINE.md`, `GAME_RULES.md`, `CHARACTER_SHEETS.md`, `UI_UX_SPEC.md` — gameplay and interface contracts.
+- `TEST_PLAN.md`, `ASSET_STORAGE.md`, `AI_DM_SPEC.md` — tests, private media, and optional AI.
+- `CHANGELOG.md` — to be created separately; records file/code changes, not the justification for a decision.
+
+**Document authority:** Product scope and owner preferences come from `MASTER_PLAN.md` and the explicit owner decisions in this register; `PHASES.md` controls execution order; specialized specifications control their domains. If two documents disagree, **do not resolve the conflict by silently modifying code or declaring one file obsolete**. Identify the conflict, propose the smallest documented correction, ask for owner approval if it changes scope or behavior, and update only the file authorized for that work step.
+
+## 2. Status vocabulary and change control
+
+| Status | Meaning | May Claude implement it? |
+|---|---|---|
+| **Accepted — owner** | Explicit preference or direction given by the project owner. | Yes, within the phase plan and permissions. |
+| **Accepted — baseline** | Documented technical baseline of the existing project specifications, not necessarily a separately debated owner choice. | Yes; do not replace without a reviewed change. |
+| **Proposed** | Sensible documented default or implementation suggestion, not yet explicitly ratified. | Use only when a task legitimately requires it and no owner decision is needed; flag material choices. |
+| **Pending — owner** | A product decision the owner has not made. | Do not invent an answer; use edition-neutral, reversible defaults where allowed. |
+| **Superseded** | Replaced by a later decision, retained for context. | No. Follow its replacement. |
+
+**New decision template (append; do not overwrite history):**
+
+```markdown
+### ADR-XXX — Short title
+- **Date:** YYYY-MM-DD
+- **Status:** Accepted — owner | Accepted — baseline | Proposed | Pending — owner | Superseded
+- **Context:** What problem or conflict prompted the decision?
+- **Decision:** The precise choice and its boundaries.
+- **Why:** Reasoning and tradeoffs.
+- **Consequences:** How code, docs, data, testing, or phases change.
+- **Alternatives considered:** What was not selected, and why.
+- **Related files:** Relative Markdown paths.
+- **Supersedes / superseded by:** ADR IDs, if applicable.
+- **Owner approval:** Recorded approval, or 'not requested / pending'.
+```
+
+Rules for Claude:
+
+1. Never change an **Accepted — owner** choice because another provider or framework looks easier.
+2. Record a new entry when a meaningful architectural, scope, or data-behavior choice is approved. Preserve old entries and mark them superseded with a reference.
+3. Distinguish **proposals**, **future work**, and **verified implementation**. Nothing in this document means a feature or deployment already exists.
+4. Do not change phase order, incur hosted costs, push code, deploy, loosen DM-data privacy, or omit an owner-selected feature without explicit permission.
+5. During the one-file-at-a-time documentation process, edit **only the file explicitly requested**. Cross-document sync items belong in Section 5, not silent edits to other files.
+
+---
+
+## 3. Accepted decisions
+
+### ADR-001 — Private friends-only VTT
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Make a persistent online tabletop primarily for the owner's friends, with a Dungeon Master and approximately 4–5 players. Keep multiple campaigns, player accounts, invited participants, and separate campaign roles.
+- **Why:** The goal is recurring game nights, not a public VTT marketplace.
+- **Consequences:** No public discovery, billing system, subscriptions, or marketplace in the first release. Invitations and membership protect private campaigns; players can return weeks later.
+- **Alternatives considered:** Open public SaaS registration and public campaign browsing — not selected.
+- **Related files:** `MASTER_PLAN.md`, `PHASES.md`, `AUTH_AND_PERMISSIONS.md`.
+
+### ADR-002 — Claude Code builds against human-readable project specifications
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Maintain a series of focused Markdown specifications and have Claude implement them phase by phase. Keep `MASTER_PLAN.md`, `PHASES.md`, `TASKS.md` and `CLAUDE.md` authoritative for their stated purposes.
+- **Why:** Prevent scope drift across many development sessions and simplify handoff.
+- **Consequences:** Work in small verified packages; update task status only after tests run. Create/change one documentation file per user request; package the agreed docs into a ZIP when requested.
+- **Related files:** `CLAUDE.md`, `TASKS.md`, `PHASES.md`.
+
+### ADR-003 — All development and the game-night rehearsal happen locally first
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Build and test the complete selected feature set locally before remote Git pushes or Railway provisioning. Phases **0–7 and Phase 8 Gate A** are local-only.
+- **Why:** Make the game playable and testable without paying for or debugging hosted infrastructure during early development.
+- **Consequences:** Local web/API servers, Docker PostgreSQL, and local S3-compatible storage; local automated tests, database restores, and multi-browser game-night rehearsal. Local Git initialization and commits are allowed.
+- **Alternatives considered:** Hosting a database and app on Railway in Phase 0 — **superseded** by this decision.
+- **Related files:** `PHASES.md` v1.2, `TASKS.md` v1.2, `MASTER_PLAN.md` v1.2, `RAILWAY_DEPLOYMENT.md`.
+
+### ADR-004 — Railway is the *final* deployment platform, not a development prerequisite
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** After the local release passes and the owner approves, push reviewed code to Git; deploy to **Railway staging** following its own approval, then **Railway production** after separate approval.
+- **Why:** A controlled path from working local builds to a persistent hosted game.
+- **Consequences:** Deploy independent `web` and `game-api` services with isolated staging/production PostgreSQL databases and private asset buckets. Reuse migrations and storage adapters. **Do not automatically deploy on commit.** Follow Phase 8 Gate A → B → C → D.
+- **Related files:** `RAILWAY_DEPLOYMENT.md`, `PHASES.md`, `MASTER_PLAN.md`.
+
+### ADR-005 — No Supabase products or SDKs
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Do **not** use Supabase for authentication, PostgreSQL, storage, or real-time messaging. During development use local PostgreSQL; in production use Railway PostgreSQL.
+- **Why:** Explicit owner preference for the Railway hosting/database stack.
+- **Consequences:** Auth lives in the application/PostgreSQL, Socket.IO handles game messaging, and storage uses an S3-compatible adapter. Avoid introducing Supabase environment variables or packages.
+- **Related files:** `MASTER_PLAN.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `RAILWAY_DEPLOYMENT.md`.
+
+### ADR-006 — Persistent PostgreSQL is the source of truth
+- **Date:** 2026-11-09
+- **Status:** **Accepted — baseline**
+- **Decision:** Use Docker PostgreSQL locally and Railway PostgreSQL when deployed, with Drizzle ORM/Kit migrations. Persist campaign, character, map, inventory, rules, chat, and committed gameplay state.
+- **Why:** A campaign must resume correctly after a week, disconnect, browser refresh, or server restart.
+- **Consequences:** Authoritative transactional mutations and schema migrations; no client-only save source. Database backups and restore verification are required. Store file bytes separately in private object storage.
+- **Related files:** `DATABASE_SCHEMA.md`, `REALTIME_PROTOCOL.md`, `TEST_PLAN.md`.
+
+### ADR-007 — Technology baseline: TypeScript monorepo and two app services
+- **Date:** 2026-11-09
+- **Status:** **Accepted — baseline**
+- **Decision:** Use pnpm workspaces, TypeScript, Next.js/React for `web`, Node.js/Fastify for `game-api`, PixiJS for the map, and shared type/validation packages.
+- **Why:** Shared typed contracts, a responsive browser UI, and a distinct authoritative multiplayer service.
+- **Consequences:** Keep game logic on the server, maps and graphical interaction in the client, and REST/socket contracts consistent across both.
+- **Related files:** `ARCHITECTURE.md`, `MASTER_PLAN.md`, `CLAUDE.md`, `MAP_ENGINE.md`.
+
+### ADR-008 — Socket.IO for realtime, PostgreSQL for durability
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner** (Socket.IO use agreed); **Accepted — baseline** (transaction/sync design)
+- **Decision:** Use Socket.IO for room membership, live moves, dice, combat, chat, scene changes, acknowledgements, and reconnect. The authoritative game server validates and **commits** durable commands to PostgreSQL before notifying eligible viewers.
+- **Why:** Everyone must see the same board without refreshing, and accepted moves cannot vanish after a crash.
+- **Consequences:** Event IDs, idempotency, canonical snapshots/deltas, and permission-filtered broadcasts. Socket.IO itself is **not** the campaign database.
+- **Related files:** `REALTIME_PROTOCOL.md`, `ARCHITECTURE.md`, `API_CONTRACTS.md`.
+
+### ADR-009 — REST for management; Socket.IO for live gameplay
+- **Date:** 2026-11-09
+- **Status:** **Accepted — baseline**
+- **Decision:** Use REST for campaign management, invitations, saved actors, map metadata, journals, private assets, history and account-adjacent operations. Keep accepted live game actions (movement, initiative, rolls, combat effects, chat) on the agreed Socket.IO command channel.
+- **Why:** Avoid competing mutation paths and inconsistent board state.
+- **Consequences:** Maintain shared validation and authority across transports; do not invent undocumented socket events or duplicate writes in REST handlers.
+- **Related files:** `API_CONTRACTS.md`, `REALTIME_PROTOCOL.md`.
+
+### ADR-010 — Four campaign roles and private DM data remain protected
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Support Dungeon Master, co-DM, player, and spectator roles with campaign-scoped permissions. Hidden notes, unrevealed monsters, secret rolls, unshared handouts and private chat must never be sent to unauthorized clients.
+- **Why:** Hidden information is essential to mystery, exploration, and gameplay, even among friends.
+- **Consequences:** Enforce authorization in the server, asset reads, REST, socket commands, joins, and reconnect snapshots. Co-DM gets specifically granted powers; spectator remains view-only by default.
+- **Related files:** `AUTH_AND_PERMISSIONS.md`, `REALTIME_PROTOCOL.md`, `ASSET_STORAGE.md`.
+
+### ADR-011 — No standalone SECURITY.md; keep essential safeguards
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Do not create a separate `SECURITY.md` document for this friends-only project.
+- **Why:** Minimize unnecessary documentation and complexity for a hobby project.
+- **Consequences:** **This does not remove** login protections, secure password handling, campaign isolation, DM secrets, asset authorization, or secret management; those are already required in `AUTH_AND_PERMISSIONS.md`, `CLAUDE.md`, and `TEST_PLAN.md`.
+- **Related files:** `AUTH_AND_PERMISSIONS.md`, `TEST_PLAN.md`, `CLAUDE.md`.
+
+### ADR-012 — Players create/select a character before live play
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** After login and campaign invitation, a player fills out a character sheet, saves drafts, selects an eligible PC, and only then joins the live game. DM approval can be configured; only an authorized, auditable DM waiver may bypass incomplete readiness.
+- **Why:** Players should arrive at the table with usable, persistent characters.
+- **Consequences:** Basic onboarding/readiness **Phase 2**, complete editable sheet **Phase 3**, optional guided wizard **Phase 6**. Validate eligibility server-side for live joins and reconnects, not just by hiding a button.
+- **Related files:** `CHARACTER_SHEETS.md`, `PHASES.md` v1.2, `TASKS.md` v1.2, `MASTER_PLAN.md` v1.2.
+
+### ADR-013 — Use the supplied two-page 2024 character-sheet PDF as a field reference
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Use the owner's uploaded `Character-Sheet.pdf` / `Character-Sheet(1).pdf` to identify fields such as abilities, saving throws, skills, attacks, feats, spell slots, equipment, currency, appearance, and backstory.
+- **Why:** Preserve a familiar, practical character creation workflow.
+- **Consequences:** Build an **original digital UI**, not a reproduction of the copyrighted PDF layout, logos or illustrations. The existence of a 2024 sheet **does not settle the campaign's rules edition**.
+- **Related files:** `CHARACTER_SHEETS.md`, `UI_UX_SPEC.md`, `GAME_RULES.md`.
+
+### ADR-014 — Gameplay rules are optional and configurable per campaign
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Give DMs per-campaign rules presets (Freeform, Rules-Light, Standard, Strict, Custom) and individual ON/OFF or advisory/enforced controls **for supported gameplay mechanics**.
+- **Why:** Different groups prefer different amounts of automation and house rules.
+- **Consequences:** Version, validate, and persist rule configuration. Unsupported mechanics must show as unsupported, not be faked. Changing a gameplay toggle **never** bypasses authentication, character ownership/readiness, hidden-data access, or server authority.
+- **Related files:** `GAME_RULES.md`, `UI_UX_SPEC.md`, `MASTER_PLAN.md`.
+
+### ADR-015 — Rules edition remains unselected
+- **Date:** 2026-11-09
+- **Status:** **Accepted — baseline** (explicit non-assumption; owner choice pending)
+- **Decision:** Do **not** assume 2014 or 2024 D&D rules solely from the supplied PDF. Keep ruleset packs/versioning flexible and begin with lawful edition-neutral primitives and manual/advisory modes.
+- **Why:** Avoid incorrectly automating spells, classes, proficiency, leveling, or encounter math for an unchosen edition.
+- **Consequences:** Owner must select an edition/rules source before edition-specific enforced calculations are implemented. See pending item `OPEN-001`.
+- **Related files:** `GAME_RULES.md`, `DATABASE_SCHEMA.md`, `CHARACTER_SHEETS.md`.
+
+### ADR-016 — Original 2D map engine, including advanced maps in later phases
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner** (feature scope); **Accepted — baseline** (PixiJS engine)
+- **Decision:** Implement customizable square/hex grids, token drag/snap, layered scenes, fog/reveal, ruler and drawing, walls/doors, vision/lighting, props, spell templates, a dungeon editor, and weather/effects in dependency order.
+- **Why:** The selected VTT should support exploration and battle maps, not only static pictures.
+- **Consequences:** Basic maps in Phase 2, fog and measurement in Phase 3, geometry/lighting/hex in Phase 5, map editor in Phase 6, weather/effects in Phase 7; protect unrevealed DM content in rendered and transferred state.
+- **Related files:** `MAP_ENGINE.md`, `PHASES.md`, `UI_UX_SPEC.md`.
+
+### ADR-017 — S3-compatible private file storage with local MinIO first
+- **Date:** 2026-11-09
+- **Status:** **Accepted — baseline**
+- **Decision:** Store uploaded map images, tokens, portraits, props, and handouts in private S3-compatible object storage, using MinIO locally and Railway private buckets after approved deployment.
+- **Why:** Files should not bloat PostgreSQL or rely on an ephemeral app filesystem.
+- **Consequences:** File bytes and metadata are separate; use authorized access, short-lived signed URLs or validated streaming, and independent asset backup/restore tests. Never assume hosted bucket versioning or recovery behavior without verifying the deployment.
+- **Related files:** `ASSET_STORAGE.md`, `RAILWAY_DEPLOYMENT.md`, `DATABASE_SCHEMA.md`.
+
+### ADR-018 — Authentication uses the app database, not an external Supabase service
+- **Date:** 2026-11-09
+- **Status:** **Accepted — baseline**
+- **Decision:** Use Better Auth with PostgreSQL-backed sessions for account registration/login, plus tightly scoped short-lived access to the authoritative game service and voice/video rooms.
+- **Why:** Keep local development and Railway hosting consistent while separating account and game permissions.
+- **Consequences:** No Supabase Auth; server-side checks on every game endpoint/socket path. Confirm auth schema/migrations in the relevant domain documents.
+- **Related files:** `AUTH_AND_PERMISSIONS.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`.
+
+### ADR-019 — Voice/video is selected, but optional for local developer boot
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner** (feature); **Accepted — baseline** (integration choice)
+- **Decision:** Include voice and video chat, with LiveKit as the planned media integration. Local app/tests must work with mocks or explicitly approved media test credentials; live voice/video may require a separately hosted LiveKit service.
+- **Why:** Friends should communicate during sessions; development should not depend on paid services or hosted credentials.
+- **Consequences:** Server issues role- and room-scoped media tokens; no assumed voice/video recording; do not claim LiveKit itself is hosted by Railway.
+- **Related files:** `ARCHITECTURE.md`, `AUTH_AND_PERMISSIONS.md`, `PHASES.md`.
+
+### ADR-020 — AI helps the DM, but never runs the game
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner** (optional feature); **Accepted — baseline** (safety/implementation boundary)
+- **Decision:** AI can suggest NPCs, quests, puzzles, encounters and recaps as **private, editable DM drafts**. Only the human DM approves and publishes material. AI is off by default and gameplay continues if no provider is configured.
+- **Why:** Helpful preparation without replacing the human DM or silently changing campaign canon.
+- **Consequences:** AI must not mutate authoritative state, trigger bills without a user action, reveal DM secrets, or provide undocumented rules certainty. Implement in Phase 7 after the core game works.
+- **Related files:** `AI_DM_SPEC.md`, `PHASES.md`, `TEST_PLAN.md`.
+
+### ADR-021 — Phase 0 starts at P0-01; no completion claimed
+- **Date:** 2026-11-09
+- **Status:** **Accepted — baseline**
+- **Decision:** The current **planned** starting work is Phase 0 / `P0-01`; the documents are specifications, not evidence of a functioning app.
+- **Why:** Prevent Claude from skipping setup or mistaking a written checklist for tested implementation.
+- **Consequences:** Report actual commands/results, tests, blockers, and current task IDs; check off work only when verified.
+- **Related files:** `TASKS.md`, `PHASES.md`, `TEST_PLAN.md`.
+
+### ADR-022 — Preserve all selected features; phase milestones control priority
+- **Date:** 2026-11-09
+- **Status:** **Accepted — owner**
+- **Decision:** Keep the full owner-selected scope documented in `MASTER_PLAN.md`, including maps, combat, journals, campaigns, avatars, advanced lighting, asset uploads, party loot/shop, voice/video, and optional AI. Reorder delivery by dependencies, not by deleting selected features.
+- **Why:** Make a small playable release without losing the larger goal.
+- **Consequences:** Phase 2 brings playable maps and onboarding; later phases add sophisticated systems. Every deferral must remain traceable to a milestone and acceptance test.
+- **Related files:** `MASTER_PLAN.md`, `PHASES.md`, `TASKS.md`.
+
+### ADR-023 — No Docker: native local PostgreSQL and MinIO
+- **Date:** 2026-11-10
+- **Status:** **Accepted — owner**
+- **Context:** All specifications assumed Docker Compose for local PostgreSQL and S3-compatible storage. The owner instructed "no docker".
+- **Decision:** Run PostgreSQL and MinIO (or another S3-compatible server with Windows builds) **natively on localhost** during Phases 0–7 and Gate A. Keep separate `vtt_dev` / disposable `vtt_test` databases and dev/test buckets, localhost-only binding, persistent data folders outside the repo, and the backup/restore drills.
+- **Why:** Owner preference; avoids WSL 2/Docker Desktop on Windows 11 Home.
+- **Consequences:** `docker-compose.yml` is replaced by local service scripts; same Drizzle migrations and S3 adapter; Railway targets unchanged. Spec text saying "Docker PostgreSQL" is read as "local PostgreSQL" (sync pass pending — `IMPLEMENTATION_PLAN.md` C-15).
+- **Alternatives considered:** Docker Compose (rejected by owner).
+- **Related files:** `IMPLEMENTATION_PLAN.md`, `PHASES.md` P0-03, `TASKS.md` T0.12–T0.16, `RAILWAY_DEPLOYMENT.md` §2.2.
+- **Owner approval:** Given in conversation, 2026-11-10.
+
+### ADR-024 — Implementation plan approved; Phase 1 defaults chosen
+- **Date:** 2026-11-10
+- **Status:** **Accepted — owner** (owner approved the plan and asked Claude to set the defaults)
+- **Decision:** `IMPLEMENTATION_PLAN.md` v1.0 approved as the roadmap. Defaults: **OPEN-003** co-DMs receive no sensitive grants until the owner delegates them; **NEW-A** Mailpit (native binary) is the local email inbox; **NEW-B** email verification is required before redeeming an invitation. Contract Amendment Sets 1 and 2 still require owner review before Phase 1 / Phase 2 coding.
+- **Related files:** `IMPLEMENTATION_PLAN.md` §4–§5, `AUTH_AND_PERMISSIONS.md` §3.2, §5.3.
+- **Owner approval:** Given in conversation, 2026-11-10.
+
+### ADR-025 — TypeScript pinned to 6.0.x
+- **Date:** 2026-11-10
+- **Status:** **Accepted — baseline** (reversible tooling choice)
+- **Context:** `pnpm add typescript` resolved 7.0.2; typescript-eslint 8.72 requires TypeScript `>=4.8.4 <6.1.0`.
+- **Decision:** Pin `typescript@~6.0` (6.0.3). Revisit when typescript-eslint and Next.js support 7.x.
+- **Related files:** root `package.json`.
+
+---
+
+## 4. Pending owner decisions — do not invent answers
+
+| ID | Question | Current safe default / treatment | Needed before |
+|---|---|---|---|
+| **OPEN-001** | Which ruleset/edition should be the default: 2014, 2024, SRD-compatible custom, or edition-neutral? | Versioned rule packs; edition-neutral manual entry; no edition-specific automation assumed. | Implementing edition-bound character calculations, spells, advancement or challenge ratings. |
+| **OPEN-002** | Is DM approval mandatory for every new PC, or configurable per campaign? | Configurable, default **not requiring review** unless enabled by DM; completed and selected PC still required. | Shipping Phase 2 onboarding UI/settings. |
+| **OPEN-003** | May co-DMs edit rules and approve PCs by default? | **No** broad default grants; owner DM explicitly delegates. | Phase 1/2 permissions and rule admin UI. |
+| **OPEN-004** | Which playable character creation methods should be the guided wizard's default (standard array, point buy, roll, manual)? | Allow basic **manual entry** first; defer mechanical point-buy/generation until selected ruleset. | Phase 6 guided builder and edition-specific checks. |
+| **OPEN-005** | Which gameplay settings can change while a combat encounter is active? | Preview, confirmation, and postponement of high-risk changes. | Advanced settings/turn enforcement. |
+| **OPEN-006** | Which real-time voice/video provider account and service tier will the owner use? | Mock or opt-in test configuration locally; do not provision/bill automatically. | Live AV validation and approved Railway release. |
+| **OPEN-007** | Which Git host/repository URL and visibility should be used? | Local-only Git, no remote push or credentials yet. | Phase 8 Gate B after approval. |
+| **OPEN-008** | Specific Railway project, team, custom domains, environment budgets and secret values? | No Railway resources, paid services or production credentials during local work. | Phase 8 Gates C/D with separate approvals. |
+| **OPEN-009** | Optional AI provider, model, price ceiling and data-sharing policy? | Disabled/local deterministic mock only. | Optional real provider during Phase 7, if owner opts in. |
+| **OPEN-010** | How much of the advanced 2024 character-sheet content may be mirrored through available rule licenses? | Implement **functional data fields** with an original interface; require lawful source content. | Official rules/compendium packaging and publishing. |
+
+**Do not interrupt Phase 0** for these pending choices unless a current task genuinely depends on one. For that task, surface the specific question and document any approved response as a new decision.
+
+## 5. Cross-document follow-ups (not automatically authorized edits)
+
+This section records known alignment items. **Nothing here instructs Claude to modify another file without an owner request.**
+
+1. **Character onboarding:** `MASTER_PLAN.md` v1.2, `PHASES.md` v1.2, `TASKS.md` v1.2, and `CHARACTER_SHEETS.md` already incorporate the Phase 2/3/6 split. During future API/schema/realtime implementation, verify that new readiness/approval/selection/waiver persistence and endpoints are formally reconciled with `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `AUTH_AND_PERMISSIONS.md`, and `REALTIME_PROTOCOL.md` before adding hidden columns/events.
+2. **Configurable rules:** `GAME_RULES.md` describes proposed nested campaign settings and future publication events; do not claim the proposal is an existing database column or socket event. Changes require approved contract revisions.
+3. **Local-first deployment:** The authoritative current direction is **local work first**, not Railway provisioning in Phase 0. If any old text suggests early hosted setup, treat it as stale and propose one-file-at-a-time correction.
+4. **No standalone security doc:** Keep necessary permissions/security acceptance tests in existing documents. Do not create `SECURITY.md` as part of the final planned ZIP.
+5. **Character-sheet PDF:** Retain the supplied PDF as a *design/input reference*, not an automatically distributable project source or permission to copy branded sheet artwork.
+6. **Final documentation inventory:** After this `DECISIONS.md`, only `CHANGELOG.md` remains of the currently planned **19 Markdown specification files**. Count only distinct latest-version Markdown filenames; revised files do not add to the count. Package files into a ZIP **only when the owner asks**; do not include stale duplicate versions, secrets, private user-content uploads or large reference PDFs by default.
+
+## 6. Decision review procedure for Claude
+
+Use this checklist when a development task encounters an ambiguity:
+
+1. Identify the current `PHASES.md` phase and `TASKS.md` task ID.
+2. Consult the *specific* owning domain spec before implementing.
+3. Search this register for an existing ADR; distinguish accepted vs proposed vs open.
+4. If there is a genuine conflict, describe the exact mismatch and likely consequences.
+5. If the change affects owner preferences, money, hosting, permissions, data loss, or feature scope, obtain explicit owner approval before implementation.
+6. Record any approved decision as a new ADR and link it in the relevant specification at the owner's requested documentation step.
+7. Test the actual implementation; document test evidence separately from decision approval.
+8. Keep `TASKS.md` checkboxes unchecked for unverified work and record version/file changes in `CHANGELOG.md` once that document exists.
+
+## 7. Current checkpoint
+
+- **Planning:** `DECISIONS.md` drafted. No product code, database schema, local tests, Git remote, Railway resources, or deployments are claimed complete by this file.
+- **Next implementation starting point:** Phase 0 / `P0-01`, following the owner's instruction and the active `TASKS.md` checklist.
+- **Next planned Markdown file:** `CHANGELOG.md` (a separate future task).
+- **Release gates:** Owner approval required individually before Git remote push, Railway staging and Railway production.
+
+---
+
+*End of `DECISIONS.md`. This register records the project's documented choices as of 2026-11-09; it does not imply that any specified component has been built.*

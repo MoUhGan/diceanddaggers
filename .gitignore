@@ -1,0 +1,39 @@
+# Dependencies & builds
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+coverage/
+
+# Test artifacts
+playwright-report/
+test-results/
+blob-report/
+
+# Secrets — keep .env.example tracked
+.env
+.env.*
+!.env.example
+
+# Local data, dumps, uploads (never commit)
+backups/
+*.dump
+*.sql.gz
+uploads/
+.local-data/
+
+# Owner reference material (not redistributable — ADR-013)
+reference/
+
+# Logs / OS / editor
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

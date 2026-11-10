@@ -1,0 +1,416 @@
+# TASKS.md — Claude Code Development Backlog
+
+> **Project:** Custom D&D Virtual Tabletop (VTT)  
+> **Document version:** 1.2 — character-before-game alignment with `PHASES.md` v1.2  
+> **Updated:** 2026-11-09  
+> **Status:** Planning only; no implementation, tests, Git remote push, or Railway deployment have been verified  
+> **Current phase:** **Phase 0 — Local repository, development infrastructure, quality foundation**  
+> **Active work package:** **P0-01 — Repository structure**  
+> **Next task:** **T0.01 — Inspect repository and establish package manager baseline**  
+> **Development database:** **Local PostgreSQL in Docker Compose**  
+> **Final hosted database:** **Railway PostgreSQL**, introduced **only at the Phase 8 Railway staging/production gates**  
+> **Local asset storage:** Local S3-compatible emulator (for example MinIO)  
+> **Final hosted assets:** Railway private S3-compatible Buckets  
+> **Hosting:** Railway **after** the entire application has been built and tested locally, and after an owner-approved Git remote push  
+> **Forbidden substitution:** **No Supabase** for database, auth, hosting, storage, or realtime
+
+## 1. Purpose, authority, and progress policy
+
+This is Claude Code's **working task tracker**. It expands the current phase into small, testable tasks; later phases appear as checkpoints until activated. **It does not claim any task has been completed.**
+
+Read the project files in this order:
+
+1. [`CLAUDE.md`](./CLAUDE.md) — operating rules, security expectations, and handoffs.
+2. [`PHASES.md`](./PHASES.md) — **authoritative phase IDs, phase sequence, exit criteria, and promotion gates**.
+3. [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md) — **authoritative local → Git → Railway staging → Railway production workflow**.
+4. [`MASTER_PLAN.md`](./MASTER_PLAN.md) — selected features, architectural intent, long-term milestones.
+5. [`DATABASE_SCHEMA.md`](./DATABASE_SCHEMA.md) — PostgreSQL schema, migration order, isolation requirements.
+6. [`CHARACTER_SHEETS.md`](./CHARACTER_SHEETS.md) — owner-provided two-page character-sheet field reference, character lifecycle, eligibility and pre-game gate.
+7. [`GAME_RULES.md`](./GAME_RULES.md) — configurable gameplay-rule presets and OFF/WARN/ENFORCE behavior, subject to server-side security.
+8. **This file** — active work, checkboxes, evidence, blockers, and next task.
+
+**Conflict handling:** `PHASES.md` v1.2 defines the phase boundaries, including Phase 2 minimum character onboarding, Phase 3 complete editable sheets, and Phase 6 optional guided creation. `CHARACTER_SHEETS.md` defines sheet fields and character readiness. `RAILWAY_DEPLOYMENT.md` controls all local → Git → Railway approval timing. If older specifications do not yet contain a proposed new endpoint or database field, log it as a follow-up contract/schema decision instead of inventing or changing it here. This task updates `TASKS.md` only.
+
+**Non-negotiable promotion order:**
+
+`Local build and verification (Phases 0–7 and Phase 8 Gate A) → owner approval → remote Git push (Gate B) → owner approval → Railway staging (Gate C) → owner approval → Railway production (Gate D)`.
+
+Local `git init` and **local commits** are allowed throughout development. **No remote push and no Railway provisioning/deployment** before the appropriate Gate A/B approvals. Do not connect the local dev app to a Railway database or load hosted secrets during local development. Hosted credentials must never be exposed to browsers.
+
+**Checkbox policy:**
+
+- `[ ]` means **not verified**, including pending, in-progress, or blocked tasks. Explain blockers in notes.
+- `[x]` means **verified**, with observed commands/results or inspectable evidence recorded in the evidence table/handoff.
+- `[!]` is an optional prose marker for blocked work, **not** a checked box.
+- One active phase at a time; prefer one work package at a time. Mark no phase complete merely because files were created.
+- Keep original `T0.01`–`T0.43` and existing `T8.01`–`T8.20` IDs stable. Items whose **previous hosted intent** moved to Phase 8 are tracked explicitly in the **relocation ledger** (Section 6). Newly introduced future work uses `T2.*`, `T3.*` and `T6.*` IDs; no duplicate or renumbered IDs.
+- Update `TASKS.md` every coding session. Update `PHASES.md` statuses only after its matching criteria actually pass. Never fabricate a deploy, test, backup, Git push, or user approval.
+- The owner is collecting Markdown plans **one file at a time**. Do **not** create the final ZIP until explicitly requested.
+
+## 2. Fixed technology and environment boundaries
+
+| Area | LOCAL phases (0–7, 8A) | FINAL release phases (8B–8D) |
+|---|---|---|
+| Repository | pnpm/TypeScript monorepo; local Git commits | Owner-approved private remote and reviewed commit SHA |
+| Web | Next.js + React at localhost | Railway `web` service |
+| API/game server | Node.js + Fastify + Socket.IO at localhost | Railway `game-api` service; authoritative server |
+| Database | **Docker Compose PostgreSQL** | **Railway PostgreSQL**, independent staging and production instances |
+| ORM/migrations | Drizzle + Drizzle Kit, committed versioned migrations | Same migrations executed **once by designated migrator** |
+| Authentication | Better Auth backed by local PostgreSQL | Same app auth backed by isolated Railway PostgreSQL |
+| Assets | Private local S3-compatible emulator | Private Railway S3-compatible Buckets, separate per environment |
+| Rendering | PixiJS | Same client build deployed to Railway |
+| Voice/video | Local/test media adapter; LiveKit sandbox only if approved | LiveKit Cloud with server-issued scoped tokens (separate service) |
+| Rules/content | Versioned rulesets, optional gameplay-rule toggles and legally sourced content; character-before-game authorization is **not** toggleable except audited DM waiver | Same licensed content and server-side character eligibility checks; edition still to be confirmed |
+| Secrets | Ignored local `.env` files, never committed | Railway service/environment variables, never browser-exposed |
+
+**Persist authoritative gameplay in PostgreSQL**, not browser local storage or transient Socket.IO memory. Store upload metadata and object keys in the database, binaries in object storage. Test DM-only data isolation server-side on HTTP, socket, asset, snapshot, and replay paths.
+
+## 3. ACTIVE: Phase 0 — detailed, local-only tasks
+
+The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task ID `T0.01` through `T0.43` is retained. If an original hosted activity no longer belongs in Phase 0, its hosted responsibility is **also** listed in the Phase 8 relocation ledger, not silently dropped.
+
+### P0-01 — Repository structure (ACTIVE)
+
+**Outcome:** Clean, reproducible workspace and local Git history, without an online repository or deployment.
+
+- [x] **T0.01 — Inspect repository.** Identify existing files, package scripts, lockfiles, git status and Node/pnpm versions. Do not overwrite existing work; if the repo does not yet exist, record that fact. *Evidence 2026-11-10: no repo existed (only PDF + spec ZIP); Node/pnpm/Git/Docker absent. Installed Node 26.13.0, npm 11.20.0, pnpm 12.18.0, Git 2.56.0 via winget/npm. Docker not used (ADR-023).*
+- [x] **T0.02 — Create workspace baseline.** Add `package.json`, `pnpm-workspace.yaml`, pinned package manager metadata, lockfile, root TypeScript configuration, and useful root scripts. *Evidence: `packageManager: pnpm@12.18.0`, `engines`, `.node-version`, `pnpm-lock.yaml`, strict `tsconfig.base.json`, `minimumReleaseAge` supply-chain guard; `pnpm install --frozen-lockfile` → exit 0.*
+- [x] **T0.03 — Establish folder layout.** Create `apps/web`, `apps/game-api`, `packages/db`, `packages/shared`, and `docs`; add package manifests as needed and keep project Markdown docs discoverable at the repository root. *Evidence: `pnpm -r ls --depth -1` lists @vtt/web, @vtt/game-api, @vtt/db, @vtt/shared; 19 specs at root; PDF/ZIP in git-ignored `reference/`.*
+- [x] **T0.04 — Shared TypeScript standards.** Strict TypeScript, lint/format conventions, naming/import rules; avoid circular dependencies and unexplained aliases. *Evidence: strict + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`; ESLint flat config (typescript-eslint strict, `no-explicit-any`, `consistent-type-imports`); Prettier; `.editorconfig`, `.gitattributes` (LF). TypeScript pinned 6.0.3 (ADR-025). Import-cycle lint rule to be added with the first cross-package import (P0-02).*
+- [x] **T0.05 — Document local setup.** Create/update `README.md`: prerequisites, install, ~~Docker-based~~ **local PostgreSQL** and object store, local app commands, test commands, and eventual Railway boundary. *Evidence: README.md created; PostgreSQL/MinIO rows marked "added in P0-03" (native, ADR-023).*
+- [x] **T0.06 — Verify P0-01.** Execute install, workspace listing and real validation scripts; record actual results. Stub or empty scripts do not count as passing checks. Initialize Git and make local commits only when appropriate; do not push. *Evidence 2026-11-10 (LOCAL): `pnpm install --frozen-lockfile` 0; `pnpm lint` 0; `pnpm typecheck` 0; `pnpm test` 0 (3/3 Vitest tests in @vtt/shared); `pnpm format:check` 0. Negative check: a file with `any` + a type error made lint exit 1 and typecheck exit 1 (file removed). Local Git initialized on `main`; first local commit recorded in handoff. No remote, no push.*
+
+**Package gate:** Fresh local checkout/install works and workspace layout is correct; no remote access is required.
+
+### P0-02 — Base web app and game API
+
+- [ ] **T0.07 — Bootstrap web.** Working Next.js app with placeholder homepage, error handling, and safe local/server-side environment validation.
+- [ ] **T0.08 — Bootstrap API.** Fastify server with liveness/readiness endpoints, graceful shutdown, and structured JSON errors.
+- [ ] **T0.09 — Shared contracts.** Add `packages/shared` with Zod schemas/types (e.g., health response) and establish a shared validation approach.
+- [ ] **T0.10 — Local integration.** Configure localhost web/API URLs and CORS; document later Railway HTTPS/WSS requirements **without creating hosted domains or resources**.
+- [ ] **T0.11 — Verify P0-02.** Run both apps locally and observe webpage, API health response, and graceful shutdown; record test evidence.
+
+**Package gate:** Real localhost web/API start and health checks pass.
+
+### P0-03 — Local infrastructure (REPLACES former Railway-provisioning package)
+
+- [ ] **T0.12 — Provision local Docker Compose infrastructure.** Set up a Compose project with a **local PostgreSQL** container and a **local private S3-compatible emulator** (e.g., MinIO); document non-secret container/service names and prerequisites. **Original Railway project provisioning is deferred to Phase 8 Gate C (`T8.05`).**
+- [ ] **T0.13 — Isolate local databases and storage.** Separate development and disposable test databases/buckets/volumes; make destructive test resets safe. **Former staging/production environment provisioning is deferred to `T8.06` and `T8.17`.**
+- [ ] **T0.14 — Add persistence and health checks.** Use persistent named volumes, health checks, secure local credentials, and localhost-bound published ports. Test S3-compatible endpoint and private test bucket. **Former hosted service provisioning is deferred to `T8.07` and `T8.18`.**
+- [ ] **T0.15 — Connect applications to local services.** Use server-only local `DATABASE_URL` and local object-store variables; ensure the frontend never receives credentials. **Former Railway private-network wiring is deferred to `T8.08` and production gate.**
+- [ ] **T0.16 — Verify P0-03 locally.** Inspect actual containers, health, local environment isolation, data and object persistence after stop/restart; record commands and observations. **Former Railway inventory verification is deferred to `T8.09` and `T8.19`.**
+
+**Package gate:** Both local dependencies operate with preserved data and controlled access; **no Railway account/service has been used**.
+
+### P0-04 — Local environment and secret safety
+
+- [ ] **T0.17 — Safe environment template.** Create `.env.example` with placeholders for localhost origins, **local** PostgreSQL, Better Auth, local S3 endpoints, and later hosted variable names. Explain server/client scope.
+- [ ] **T0.18 — Git exclusions.** Ignore `.env`, `.env.local`, dumps, logs, uploads, build outputs, and Docker data; inspect tracked changes for exposed secrets. Preserve `.env.example`.
+- [ ] **T0.19 — Validate configuration.** Fail local startup with clear errors for missing required config; never log sensitive values.
+- [ ] **T0.20 — Auth/CORS boundaries.** Restrict localhost origins; define safe development cookie/session defaults and document later HTTPS/proxy settings without enabling Railway.
+- [ ] **T0.21 — Verify P0-04.** Exercise missing/malformed local environment settings and inspect local Git changes for accidental secrets.
+
+**Package gate:** Secret boundaries and local configuration are genuinely exercised.
+
+### P0-05 — Local PostgreSQL foundation and migrations
+
+- [ ] **T0.22 — Initialize DB package.** Configure Drizzle for **Docker PostgreSQL** during local development; use environment-specific configuration so final Railway connection variables are not used locally.
+- [ ] **T0.23 — Generate Better Auth tables.** Follow the supported Better Auth PostgreSQL/Drizzle adapter workflow; do not invent contradictory authentication table schemas.
+- [ ] **T0.24 — Foundational app tables only.** Add migrations for `profiles` and `rulesets` consistent with `DATABASE_SCHEMA.md`, resolving the generated auth user ID/FK types.
+- [ ] **T0.25 — Safe migration runner.** Commit versioned migrations and implement serialized/one-owner migration logic for the later deployment phase; do not use unsafe resets or `drizzle push` as a production shortcut.
+- [ ] **T0.26 — Verify local migration path.** Apply migrations to a fresh disposable **local** PostgreSQL DB and to a previously initialized/populated local test DB; record migration IDs and observed results. **Original staging migration step moves to Phase 8 Gate C (`T8.11`).**
+- [ ] **T0.27 — Verify local DB access.** Read/write a non-production record from the local backend and verify the browser cannot obtain credentials or unrestricted database access.
+
+**Package gate:** Both clean and populated **local** databases migrate without data loss; no hosted database is required.
+
+### P0-06 — Local quality, CI configuration, logs and tests
+
+- [ ] **T0.28 — Runnable quality scripts.** Implement meaningful `lint`, `typecheck`, `test`, `test:e2e`, and `build` scripts.
+- [ ] **T0.29 — Tests with real assertions.** Add a unit/schema test, API health test, and browser smoke test; no placeholder passing scripts.
+- [ ] **T0.30 — CI workflow files.** Prepare CI to install from lockfile and run lint/typecheck/tests/build **without cloud secrets**. Verify equivalent steps locally. Remote CI execution happens **only after Git promotion (Gate B, `T8.03`)**.
+- [ ] **T0.31 — Observability baseline.** Structured API logs, request IDs, predictable errors; redact tokens, credentials, password data and private game content.
+- [ ] **T0.32 — Verify P0-06.** Run all applicable local quality checks, including E2E smoke tests; record passes, failures, and skips distinctly.
+
+**Package gate:** Real local checks run and fail usefully; CI configuration exists but no remote is needed.
+
+### P0-07 — Local data protection and recovery
+
+- [ ] **T0.33 — Define recovery targets.** Document local backup frequency, volume persistence, retention, restore responsibility, and proposed recovery objectives; record hosted backup/PITR questions for **Phase 8**, not as current services.
+- [ ] **T0.34 — Configure local PostgreSQL backup.** Make a safe **local** `pg_dump` or equivalent reproducible backup of disposable/test data and validate its output. **Original Railway PostgreSQL backup configuration moves to Gate C (`T8.14`) and Gate D (`T8.20`).**
+- [ ] **T0.35 — Document and test asset recovery separately.** Export/backup local S3 test objects; reconcile their object keys against local DB records. Plan a separate Railway-bucket recovery strategy later.
+- [ ] **T0.36 — Perform safe local restore drill.** Restore the local DB and asset backup into **separate disposable local destinations**; verify records, object access and permissions without touching working data.
+- [ ] **T0.37 — Verify P0-07.** Record local backup names/times (non-sensitive), restore commands, checksums/counts, results, and limits. A written guide alone is not a successful test.
+
+**Package gate:** Local DB **and files** can be restored from real backups into isolated local targets.
+
+### P0-08 — Local startup and end-to-end foundation (REPLACES former staging deployment package)
+
+- [ ] **T0.38 — Start local web/API stack.** From a clean local setup, start web, game API, PostgreSQL and object store; confirm the documented commands work. **Original Railway staging deployment moves to Gate C (`T8.10`).**
+- [ ] **T0.39 — Check local health.** Observe actual localhost web response, API health endpoint, database readiness and startup logs; later hosted HTTPS checks are in `T8.12`.
+- [ ] **T0.40 — Check local runtime DB access.** Verify backend → **local PostgreSQL**, selected migration version, and a test read/write; later Railway DB connectivity is in `T8.13`.
+- [ ] **T0.41 — Check local Socket.IO ingress.** Exercise a real authenticated or clearly labeled stub handshake over localhost; later hosted WSS verification is in `T8.13`.
+- [ ] **T0.42 — Test local stop/restart and persistence.** Restart app processes and Compose services **without deleting named volumes**; confirm DB records and test objects remain intact. Later hosted deployment/restart checks are in `T8.15`.
+- [ ] **T0.43 — Phase 0 local exit audit.** Verify **all revised Phase 0** criteria in `PHASES.md`, logs, migrations, local secret isolation, backup/restore, local upload and health evidence; mark the phase complete only when proven. **Original hosted Phase 0 exit audit is relocated to Gate C (`T8.16`).**
+
+**Package gate:** Local test stack is reproducible, recovery is demonstrated, and all Phase 0 criteria pass; **Railway resources are not part of this gate**.
+
+## 4. Phase 0 verification evidence and advance gate
+
+**All evidence below is presently unverified.** Replace placeholders only with observations from the actual project. Do not invent repository state, URLs, container IDs, test results or restore success.
+
+| Evidence required | Actual observation / evidence pointer | State |
+|---|---|---|
+| pnpm workspace installs from lockfile; local Git initialized | — | NOT VERIFIED |
+| Next.js local startup + visible home page | — | NOT VERIFIED |
+| Fastify localhost `/health` and graceful shutdown | — | NOT VERIFIED |
+| Local Docker PostgreSQL healthy; persistent local volume | — | NOT VERIFIED |
+| Local S3-compatible store healthy; private test bucket | — | NOT VERIFIED |
+| Fresh and populated **local** PostgreSQL migrations | — | NOT VERIFIED |
+| Local backend read/write; browser cannot access DB credentials | — | NOT VERIFIED |
+| Local private S3 upload/download and allowed access tested | — | NOT VERIFIED |
+| Local secret/port/CORS boundaries checked; `.gitignore` clean | — | NOT VERIFIED |
+| Local lint, typecheck, unit/API/E2E smoke tests, build | — | NOT VERIFIED |
+| Locally equivalent CI steps execute without hosted secrets | — | NOT VERIFIED |
+| Local DB **and asset** backup restored to isolated targets | — | NOT VERIFIED |
+| Local Socket.IO handshake (working or honest stub) | — | NOT VERIFIED |
+| Local stop/restart preserves records and objects | — | NOT VERIFIED |
+| **No remote push or Railway service provisioning performed** | — | NOT VERIFIED |
+
+**Phase 0 advance rule:** Verify **P0-01 through P0-08** and all local Phase 0 exit criteria in `PHASES.md` before starting Phase 1. **Do not gate Phase 1 on a Railway account, hosted database, deployment, or remote CI run.**
+
+## 5. Future-phase checkpoints (not active)
+
+When a future phase starts, expand its `P{N}-xx` packages from `PHASES.md` into task-level checkboxes. Keep this tracker as the working board and `PHASES.md` as the phase-level authority. **Everything in Phases 1–7 runs locally**; no Railway DB connection or remote Git push.
+
+| Phase | Work to implement **locally** | Verification checkpoint | Status |
+|---|---|---|---|
+| **1** | Better Auth; DM/player/co-DM/spectator permissions; campaign dashboard; hashed invitations; multi-campaign persistence | Distinct local browser accounts, invites/revocation, campaign ownership and authorization isolation | NOT STARTED |
+| **2** | Local S3 map uploads, grids/PixiJS/tokens, scenes/layers, Socket.IO persistence **plus basic owned character draft, autosave, selection, readiness, optional DM review/waiver and pre-game participation gate** | DM + 4–5 browsers sync; new player cannot enter live play without eligible PC or audited waiver; restart/resume and privacy checks pass | NOT STARTED |
+| **3** | **Full digital sheet covering both supplied PDF pages**; combat/dice/HP/conditions/spells/inventory, fog, rulers, pings | All fields editable/derived correctly and persist; sheet/combat share actor authority; hidden rolls and fog never leak | NOT STARTED |
+| **4** | Journals, lore, NPCs, quests, whispers and chat, secret handouts, session notes; local/test LiveKit media adapter | Recipient permissions, campaign notes across sessions, media fallback when external service absent | NOT STARTED |
+| **5** | Hex grids, walls/doors, line of sight, dynamic lights, darkvision, terrain, spell templates | Geometry, visibility privacy and rendering performance tested locally | NOT STARTED |
+| **6** | Dungeon editor, **optional guided character wizard**, leveling, licensed compendium, pets, loot/shop, encounter difficulty | Manual sheet path remains; wizard uses same actor data; valid advancement, transactional currency and licensed source review | NOT STARTED |
+| **7** | Animated 3D dice, weather, optional opt-in AI DM prep, performance and accessibility polish | Animations do not affect authoritative dice; AI drafts are private; no credential leaks | NOT STARTED |
+| **8A** | Local security, load, recovery, multiplayer game-night rehearsal, release candidate | **Owner-approved** local release; no remote Git/Railway | NOT STARTED |
+| **8B** | Secret scan, reviewed remote Git push, clean checkout and remote CI | Owner approves Railway **staging** only after remote verification | NOT STARTED |
+| **8C** | Railway staging, Railway PostgreSQL, private Bucket, hosted migrations, AV, data recovery **and pre-game character gate regression** | Actual staging integration incl. character create/approve/join/resume + isolated DB/asset recovery; owner approves production | NOT STARTED |
+| **8D** | Independent Railway production services/data, tested SHA, character-onboarding smoke tests, recovery and handoff | Stable private group launch incl. eligible PC gameplay gate, production owner signoff | NOT STARTED |
+
+Do not mark these checkpoints complete merely because tests were described. A feature complete locally is **not** equivalent to a feature verified on Railway.
+
+### Phase 2 implementation backlog — pre-game character creation (PLANNED, NOT ACTIVE)
+
+**Phase authority:** `PHASES.md` v1.2, `P2-10`–`P2-13`; **field and lifecycle authority:** `CHARACTER_SHEETS.md`. **Do not start these tasks before Phases 0 and 1, and P2 core dependencies, are verified.** These are detailed future work items, not completed work or permission to skip `P2-01`–`P2-09` map/socket tasks. All DB writes use **local Docker PostgreSQL**; uploads use **local S3-compatible storage**. Use the existing `actors`/`campaign_members`/`rulesets` models and extend schema/contracts only through reviewed, separately scoped implementation migrations—not invented fields in this document.
+
+**P2-10 — Minimum digital sheet and persistent drafts**
+
+- [ ] **T2.01 — Confirm owner-sheet field mapping.** Inventory Page 1 identity, abilities, skills and combat essentials and Page 2 spells/equipment/backstory from the owner-supplied 2024 PDF; select only the minimum Phase 2 fields. Keep our sheet's layout, visual assets and explanatory text original. Do not copy copyrighted sheet art or unlicensed rules text.
+- [ ] **T2.02 — Define actor/creation state contract.** Map player PC drafts to the existing `actors.kind=pc`, owner profile, campaign, ruleset, version and `sheet_data` contract. Propose any selected-PC/status/reviewer/waiver storage changes for `DATABASE_SCHEMA.md` and matching endpoints for `API_CONTRACTS.md`; require migration and reviewer approval before implementation. Never use client-submitted approval flags as authority.
+- [ ] **T2.03 — Build login → campaign → character route.** After authenticated campaign selection, show "Your Character" with Create, Continue Draft, Select Existing, and status; route a new player to a fillable form instead of the live map. Allow lobby access before eligibility. Show DM/co-DM and spectator navigation appropriate to role.
+- [ ] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values when ruleset content is undecided. Preserve unrelated existing actor fields.
+- [ ] **T2.05 — Implement draft CRUD + ownership.** Create/list/load/update only the current player's authorized campaign PCs; support multiple drafts, safe selection, and DM/co-DM view by permissions. Reject cross-campaign IDs and unowned character writes even if guessed.
+- [ ] **T2.06 — Autosave and conflict-safe versions.** Debounce changes, commit to PostgreSQL, display Saved/Saving/Error accurately, and handle stale versions/conflicting tabs without overwriting another device's edits. Keep drafts safe through sign-out, browser closure, API restart and PostgreSQL restart.
+- [ ] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
+
+**P2-11 — Readiness, character selection and DM review**
+
+- [ ] **T2.08 — Implement configurable completeness profiles.** Default `tabletop-basic-v1` and optional `freeform-minimal-v1`; validate server-side only the fields required by the chosen campaign profile. Honor optional *gameplay* rule toggles but never disable ownership/privacy checks or the eligibility gate solely because automation is OFF.
+- [ ] **T2.09 — Add explicit character selection.** A player may have multiple drafts but only one selected playable PC per campaign at a time; store selection as authoritative, verify owned/campaign/active character and ensure reselecting never duplicates tokens or bypasses review.
+- [ ] **T2.10 — Submit/mark ready.** Flush outstanding draft saves, validate the stored revision transactionally, change `draft → ready` (or pending review according to the canonical lifecycle), record timestamps/revision and return actionable missing-field errors. Reject stale resubmissions.
+- [ ] **T2.11 — DM review and correction loop.** Campaign-level approval ON/OFF, DM/co-DM approved-role queue, Approve, Request Changes, Re-submit, and status feedback. Store decision actor/time/revision; prevent a player from setting `approved`, reviewer IDs, or review outcomes via body/Socket.IO payload.
+- [ ] **T2.12 — Scoped DM waiver.** If the DM chooses to allow an unfinished PC into a session, issue a narrowly scoped auditable authorization with purpose, actor, campaign and revocation path. Expired/revoked waivers stop future participation. No blanket user-controlled "skip character" flag.
+- [ ] **T2.13 — Player and DM readiness views.** Player sees Not Started/Draft/Ready/Awaiting Approval/Approved/Changes Requested and next action. DM sees member roster, selected character, readiness, reviewer actions and waivers. Only publish safe status aggregates; keep other players' sheet details and private review comments inaccessible.
+
+**P2-12 — Server-enforced live-play guard**
+
+- [ ] **T2.14 — Gate live-play HTTP/URL routes.** Recheck active campaign membership + player role + selected owned nonretired PC + server-authorized ready/approved or waived status on every relevant game-entry API action; direct route entry and forged requests must fail. Draft editor and lobby must remain accessible.
+- [ ] **T2.15 — Gate Socket.IO handshake/join/actions.** On scene/campaign join, reconnect and state-changing commands revalidate character eligibility, membership and token ownership. Block gameplay for incomplete/unapproved PCs; revoke room/action rights when approval, waiver or membership is withdrawn.
+- [ ] **T2.16 — Keep facilitator/spectator exceptions safe.** DM and co-DM facilitating the game and spectators are not forced to create PCs, but their own role-specific controls are still enforced. A player with a waiver is not magically elevated to DM, granted hidden data, or allowed to control someone else's token.
+- [ ] **T2.17 — Connect PC to actor/token permissions.** Once eligible, link the selected actor to its playable token without creating duplicates on reconnect; only approved controller movement/edits succeed. Private actor data must not appear in other players' snapshots, deltas, error details, signed assets or logs.
+
+**P2-13 — Acceptance and regression tests (required local evidence)**
+
+- [ ] **T2.18 — New-member onboarding E2E.** Fresh invited player signs in, sees character form, autosaves draft, closes browser, returns after local API/PostgreSQL restart, resumes identical data, submits valid sheet, selects PC, joins when review OFF.
+- [ ] **T2.19 — Review and waiver E2E.** With approval ON, pending character is denied game access; DM/co-DM requests changes then approves revision; waiver permits only the scoped exception and revocation denies access again.
+- [ ] **T2.20 — Bypass/role security tests.** Attempt entry by direct URL, REST, Socket.IO, replay/reconnect, stale session and manipulated character JSON; verify all unauthorized paths reject without leaking hidden DM data, another player's sheet or cross-campaign state.
+- [ ] **T2.21 — Concurrency and multiple-character tests.** Conflicting tabs/devices, multiple owned drafts, two selected-PC attempts, changed ruleset/completion profile, retired character and revoked membership; prove no lost writes, duplicate actor/token selection or unreviewed approval.
+- [ ] **T2.22 — Multi-client multiplayer and persistence test.** A DM + 4–5 clients with eligible selected PCs (plus optional facilitator/spectator) move tokens and reconnect after server restart; game and sheets are identical and campaign isolation holds.
+- [ ] **T2.23 — Verify Phase 2 gate and record evidence.** Map actual test commands, DB migration IDs, role/privacy checks and results to `P2-01`–`P2-13` and Phase 2 exit criteria. Update checkbox status only with observed evidence; **do not start Phase 3 before the owner-facing phase gate is satisfied**.
+
+### Phase 3 implementation backlog — full editable two-page sheet (PLANNED, NOT ACTIVE)
+
+**Phase authority:** `P3-01` and `P3-09` in `PHASES.md` v1.2, plus `CHARACTER_SHEETS.md` §§2, 4–7, 9 and 11. Expand full Phase 3 combat packages on activation; these entries reserve the exact character-sheet work without shifting it into Phase 2.
+
+- [ ] **T3.01 — Page 1 identity/ability/proficiency editor.** Character identity, class/subclass/level/XP, six scores and modifiers, saving throws, skills, proficiency/training choices, initiative, speed, size and passive perception; explicit manual fields where edition-dependent.
+- [ ] **T3.02 — Page 1 survivability/combat editor.** Armor class, shield, HP current/max/temp, hit dice, death saves, heroic inspiration, weapons/attack bonus/DC/damage/type/notes. Keep optional automation and DM override behavior consistent with `GAME_RULES.md`.
+- [ ] **T3.03 — Page 1 narrative/traits editor.** Class features, species traits, feats, equipment training/proficiencies, relevant tools and custom notes. Use an original responsive layout, not the original PDF artwork or branding.
+- [ ] **T3.04 — Page 2 spellcasting editor.** Casting ability/modifier, spell save DC/attack bonus, cantrips/prepared spells, casting time/range/ritual/concentration/material/notes and spell-slot capacity/expended across levels 1–9 when applicable. Noncasters should not be required to complete this section.
+- [ ] **T3.05 — Page 2 inventory/story editor.** Equipment and magic-item attunement, coin denominations CP/SP/EP/GP/PP, languages, alignment, appearance, backstory and personality; map normalized items/spells to canonical tables to prevent conflicting JSON copies.
+- [ ] **T3.06 — Shared authoritative actor integration.** Make HP, conditions, spell slots, inventory and attacks in the sheet and combat screen update the **same** server-owned records and revisions. Test automatic display updates, optimistic UI reconciliation and persistence after refresh.
+- [ ] **T3.07 — Ruleset-toggle integration.** OFF/WARN/ENFORCE affects validations and automated calculations without changing permission enforcement; allow explicit, traceable manual/DM overrides and store formula/ruleset versions for stability.
+- [ ] **T3.08 — Complete-sheet field coverage tests.** Verify every functional field category from both pages can be edited or correctly derived and persists through browser/API/PostgreSQL restarts; test noncaster, sparse freeform and comprehensive caster examples.
+- [ ] **T3.09 — Privacy, ownership and concurrency.** Verify owner and authorized DM/co-DM views, spectator-safe summary, hidden data projection, parallel edits, lost-update rejection, and sheet/game state reconciliation after disconnect/reconnect.
+- [ ] **T3.10 — Phase 3 combat acceptance.** With the rest of `P3-02`–`P3-08` implemented, prove a DM + 4–5 players complete a sample encounter, save midcombat, restart and continue with matching initiative, damage, resources and rolls. Recheck Phase 2 eligibility at entry.
+
+### Phase 6 implementation backlog — optional guided character builder (PLANNED, NOT ACTIVE)
+
+**Phase authority:** `P6-02`, `P6-03`, `P6-04`; build **on the same persisted actor model** as Phases 2/3; do not create a second sheet database. Retain manual entry and freeform mode for campaigns without licensed compendium content.
+
+- [ ] **T6.01 — Guided wizard design.** Provide optional step-by-step identity/background/species/class/abilities/skills/gear/spells/summary flow; allow Back, Save and Resume without losing edits.
+- [ ] **T6.02 — Ruleset/licensing enforcement.** Only offer choices backed by original, appropriately licensed or user-authorized data; track ruleset/content-pack versions and never imply full official D&D Beyond content is available by default.
+- [ ] **T6.03 — Wizard-to-actor mapping.** Commit selections to existing actors/items/spells/skills resources, preserve prior manual drafts and custom fields, and prevent duplicate data sources or conflicting auto-calculation behavior.
+- [ ] **T6.04 — Wizard approval and readiness.** Use identical server validation, selection, review, audited waiver and pre-game game-entry gate as manual creation; no "wizard complete" shortcut to unauthorized `approved` state.
+- [ ] **T6.05 — Leveling and advancements.** Persist XP/milestones, class features, HP/resources/history with edition/ruleset versions, authorized rollback/corrections and the same actor record.
+- [ ] **T6.06 — Character-wizard regression.** Test incomplete wizard resume, edition/pack changes, manual edits after wizard, toggled rules, review/waiver changes, migrated existing Phase 2/3 PCs, persistence, and privacy; verify freeform manual onboarding still works.
+
+**These `T2.*`, `T3.*` and `T6.*` entries are forward planning, not a claim that code, tests, APIs or schema migrations already exist.** `PHASES.md` defines the authoritative package dependencies and exit gates.
+
+---
+
+## 6. Phase 8 deployment backlog and preserved-task relocation ledger
+
+The original version of this file contained cloud actions incorrectly assigned to Phase 0. **No work was discarded**: the local counterparts retain `T0.*` IDs above, and the original hosted responsibilities are rehomed below. Each Gate requires explicit owner authorization as defined in `PHASES.md` and `RAILWAY_DEPLOYMENT.md`.
+
+### Gate A — Local release candidate (P8-01 through P8-08; NO Railway, NO remote Git)
+
+- [ ] **T8.01 — Local release security/recovery sweep.** Close high-risk auth/DM secrecy issues; test cross-campaign access, malformed commands, upload controls, backup+asset restore, migration forward-compatibility, and safe restart. Maps to `P8-01`–`P8-04`.
+- [ ] **T8.02 — Local game-night and operational rehearsal.** Run DM + 4–5 player browsers, disconnected/reconnected clients, voice/video fallback, smoke/load tests, clean install/build, logs, **login → create/select character → autosave → submit/approve or waiver → live play**, and a full sheet/game-state stop/restart/resume. Maps to `P8-05`–`P8-08`.
+- [ ] **Gate A owner approval.** Present observed test/restore results, missing features/approved deferrals, secrets review and proposed release commit. **Do not push a remote** until approval is recorded.
+
+### Gate B — Reviewed Git promotion (P8-09, P8-10)
+
+- [ ] **T8.03 — Push owner-approved reviewed Git commit and verify remote.** Scan local working tree/history for secrets, dumps, uploaded files and volumes; confirm repository visibility; push the approved commit; record SHA; verify clean-checkout build, tests, and remote CI. Includes the **remote execution deferred from T0.30**. Maps to `P8-09` and `P8-10`.
+- [ ] **T8.04 — Gate B owner approval.** Present remote SHA, checks, Railway plan/budget, expected services, and rollout controls. Obtain authorization **before** creating Railway staging resources.
+
+### Gate C — Railway staging (P8-11 through P8-13)
+
+- [ ] **T8.05 — Provision Railway project** with authorized owner access; record approved project/service names without secrets. **Preserves original hosted T0.12.**
+- [ ] **T8.06 — Create isolated Railway staging environment**, with a plan for independent production secrets/databases and separate release authorization. **Preserves original hosted T0.13.**
+- [ ] **T8.07 — Provision staging services:** Railway `web`, `game-api`, **Railway PostgreSQL**, and **private Railway S3-compatible Bucket**, subject to supported plan/region. **Preserves original hosted T0.14.**
+- [ ] **T8.08 — Configure secure Railway runtime networking:** reference variables, server-only DB credentials, private Postgres access, public HTTPS/WSS browser/API ingress; verify proxies/cookies/origins. **Preserves original hosted T0.15.**
+- [ ] **T8.09 — Verify actual Railway staging inventory and isolation** without copying secrets. **Preserves original hosted T0.16.**
+- [ ] **T8.10 — Deploy Railway staging web and API** from reviewed Git SHA, with correct monorepo build/start commands, health checks and ports. **Preserves original hosted T0.38.**
+- [ ] **T8.11 — Apply and verify staged migrations exactly once**, on **Railway PostgreSQL**, after local validation, recording migration IDs and safe rollback/run-forward plan. **Preserves hosted portion of original T0.26.**
+- [ ] **T8.12 — Verify staging HTTPS web and API health** using observed requests, logs and real environment URLs. **Preserves original hosted T0.39.**
+- [ ] **T8.13 — Verify staging DB connectivity and live WSS:** API-to-Railway-Postgres authorized read/write and migration version; Socket.IO WSS handshake/reconnect; no public DB credentials. **Preserves original hosted T0.40 and T0.41.**
+- [ ] **T8.14 — Configure and validate Railway PostgreSQL backup/recovery**, using only features available on the chosen plan; independently protect/reconcile **Railway Bucket assets**, restore safely into an isolated non-production destination, and record verified results. **Preserves original hosted T0.34, plus hosted part of T0.33–T0.37.**
+- [ ] **T8.15 — Staging restart/redeploy persistence drill:** verify real data, authorized files, hidden DM state, chat, Socket.IO reconnect, **character drafts/readiness/review/waivers and saved game/sheet state** after restart, without resetting storage. **Preserves original hosted T0.42.**
+- [ ] **T8.16 — Hosted staging exit audit:** independently inspect network boundaries, service isolation, migrations, logs, tests, backups/restores and user journeys against `P8-11`–`P8-13`; record actual evidence and blockers. **Preserves original hosted T0.43.**
+- [ ] **Gate C owner approval.** Present staging SHA, tested migration/restore results, expected production cost and known limitations; obtain explicit production authorization.
+
+### Gate D — Railway production (P8-14 through P8-16)
+
+- [ ] **T8.17 — Create separate production environment** with unique secrets, domains, auth configuration and no shared staging data. **Completes the original T0.13 hosted environment-isolation intent.**
+- [ ] **T8.18 — Provision independent production resources:** `web`, `game-api`, **Railway PostgreSQL**, and **private Railway Bucket**. Configure private networking, public HTTPS/WSS app ingress, runtime credential references, health checks, and a designated single migrator. **Completes original T0.14–T0.15 hosted provisioning intent.**
+- [ ] **T8.19 — Verify production isolation and deploy staged SHA:** test service inventory, secrets, Postgres/bucket isolation, migrations exactly once, auth, invites, **character draft/ready/approved/waiver game-entry gate**, token sync, dice/chat, DM visibility and exact sheet/session resume after restart. **Completes original T0.16 hosted verification intent.**
+- [ ] **T8.20 — Production backup/recovery readiness and handoff:** configure available Railway PostgreSQL backup/PITR policy, independent asset recovery, alerting, safe restore/run-forward guidance and owner-facing operations notes; verify without destructive actions against live data. **Completes original T0.34 hosted recovery intent.**
+- [ ] **Gate D owner signoff.** Record commit SHA, migration IDs, domains, verified checks, backup/asset plan, remaining limitations and launch approval.
+
+### Legacy task traceability (v1.0 → v1.1)
+
+| Original task/intent | Local-first treatment | Hosted responsibility retained at |
+|---|---|---|
+| `T0.12` Railway project | T0.12 now local Docker provisioning | `T8.05` |
+| `T0.13` hosted staging/production separation | T0.13 now local test isolation | `T8.06`, `T8.17` |
+| `T0.14` Railway services/DB/buckets | T0.14 now local Compose resources | `T8.07`, `T8.18` |
+| `T0.15` Railway networking | T0.15 now local backend wiring | `T8.08`, `T8.18` |
+| `T0.16` hosted inventory checks | T0.16 now local health/isolation | `T8.09`, `T8.19` |
+| `T0.26` hosted migration verification | T0.26 now local migration-only | `T8.11` |
+| `T0.30` remote CI run | T0.30 now CI files + local equivalent | `T8.03` |
+| `T0.33`–`T0.37` hosted DB/asset recovery | Local backup/export/isolated restore retained | `T8.14`, `T8.20` |
+| `T0.38` Railway staging deploy | T0.38 now local startup | `T8.10` |
+| `T0.39` staging health | T0.39 now localhost health | `T8.12` |
+| `T0.40` Railway DB runtime | T0.40 now local runtime DB | `T8.13` |
+| `T0.41` hosted WSS | T0.41 now localhost socket | `T8.13` |
+| `T0.42` staging deploy/restart | T0.42 now local restart/persistence | `T8.15` |
+| `T0.43` hosted exit audit | T0.43 now Phase 0 local exit audit | `T8.16` |
+
+**No task may be checked for a Railway result based on a local pass or for production based on a staging pass.** Retain the test evidence separately for every environment.
+
+## 7. Owner actions, decisions and external blockers
+
+- [ ] **Rules edition and content rights:** Confirm selected ruleset/version when needed for Phase 3/6 mechanics; only use properly licensed/SRD/homebrew content. The owner-supplied 2024 PDF is **field reference only**, not a licensed art/layout/code/content asset for redistribution. This does not block Phase 0.
+- [ ] **Character review preference (Phase 2):** Confirm whether DM approval is required by default for submitted PCs; recommended default OFF to preserve fast onboarding, with a per-campaign ON setting. Regardless, create/select/validate a ready PC before live play unless an authorized, recorded DM waiver exists.
+- [ ] **Character storage/contracts (Phase 2):** Before T2.02 implementation, reconcile readiness, selected PC, reviewer decisions and waivers with existing `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `AUTH_AND_PERMISSIONS.md` and `REALTIME_PROTOCOL.md`. Create scoped implementation migrations/contract changes when needed; no implicit columns or endpoints based solely on this tracker.
+- [ ] **Local prerequisites:** Owner provides a supported local development computer with Docker, Node, pnpm and permission to create local Git commits; record any unavailable environment instead of claiming it works.
+- [ ] **Transactional email plan:** Decide local email testing (e.g., inbox emulator) and eventual hosted email delivery before real password reset or invitations require external delivery; do not block local registration tests on hosted email.
+- [ ] **LiveKit integration:** Approve sandbox credentials or local media server for Phase 4 tests if needed. Do not confuse LiveKit with the database or substitute it for Railway hosting.
+- [ ] **Optional AI privacy/provider/budget:** Approve before Phase 7 external AI calls; local mode must remain functional without an AI account.
+- [ ] **Gate A release decision:** Review complete local game-night rehearsal, security findings, backup/restore, test outputs and feature deferrals. Explicit authorization required **before Git remote push**.
+- [ ] **Git provider/repository:** At Gate B only, approve private repo destination and visibility; no secrets, local dumps, uploads or Docker volumes in the commit.
+- [ ] **Railway access and budget:** At Gate C only, approve Railway project/workspace/plan and estimated staging costs before provisioning billable resources.
+- [ ] **Railway domain/backup choices:** Before staging/production, choose domains, per-environment configuration, available DB backup/PITR and file-recovery approach; do not claim plan support without verification.
+- [ ] **Production launch approval:** After staging tests, owner explicitly approves isolated production deployment and projected spend.
+
+## 8. Standard Claude execution workflow
+
+At the start of each session:
+
+1. Read `CLAUDE.md`, `PHASES.md`, `RAILWAY_DEPLOYMENT.md`, current `TASKS.md`, and relevant sections of `MASTER_PLAN.md`/`DATABASE_SCHEMA.md`.
+2. State execution stage (`LOCAL`, `GIT PROMOTION`, `RAILWAY STAGING`, `RAILWAY PRODUCTION`), active phase, `P-ID`, and `T-ID`.
+3. List files expected to change, planned DB migration effects, DM/privacy implications, and exact tests.
+4. Complete the **smallest coherent unchecked task**. Do not jump ahead to cloud provisioning during local work.
+
+Before marking any checkbox complete:
+
+1. Inspect the actual behavior with meaningful test assertions and manual checks where needed.
+2. Run relevant commands, capturing exact passing, failing, blocked, or not-run outcomes.
+3. Verify DB migration/transaction/restore and permission rules when relevant. Character work must include ownership, readiness, approval/waiver, selected PC and socket/REST bypass tests before a phase gate passes.
+4. Prove environment-specific results: **local** results in Phases 0–8A; later **Git**, **staging**, then **production** results at their own gates.
+5. Confirm no credentials or DM-only data leaked through browser, API, sockets, logs or assets.
+6. Mark `[x]` only with evidence; update `PHASES.md` if its separately defined gate has also passed; point to the next single task.
+
+**Expected validation commands when scripts have been created** (not evidence they currently exist):
+
+```bash
+docker compose up -d
+pnpm install --frozen-lockfile
+pnpm db:migrate
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+# Stop local services while preserving persistent volumes:
+docker compose down
+```
+
+Never use `docker compose down -v` against valued local campaigns or test data without explicit, informed approval. Never use a Railway production connection string for local development.
+
+## 9. End-of-session handoff template
+
+```markdown
+### Session: YYYY-MM-DD
+- Execution stage (LOCAL / GIT PROMOTION / RAILWAY STAGING / RAILWAY PRODUCTION):
+- Active phase / package / task:
+- Changes made / files changed:
+- Database migrations added/applied (state **where**):
+- Local container/database/storage status:
+- Exact commands and results (PASS / FAIL / NOT RUN / BLOCKED):
+- Manual browser, API, socket, character readiness/review, and persistence checks:
+- Security / DM-only authorization tests:
+- Backup/restore evidence (local or hosted, distinguish):
+- Git local commit / remote push? (SHA; remote push only if Gate A approved):
+- Railway resource / variable / deployment changes? (none unless Gate B approved):
+- Known issues / blockers / owner action required:
+- TASKS.md boxes updated / PHASES.md status updated:
+- Next smallest unchecked task:
+```
+
+## 10. Current checkpoint — do not imply progress
+
+| Item | Current value |
+|---|---|
+| Current phase | **Phase 0 — NOT STARTED** |
+| Work package | **P0-01 — Repository structure** |
+| Next task | **T0.01 — Inspect repository** |
+| Current stage | **LOCAL** |
+| Implementation code/tests verified | **No evidence provided** |
+| PostgreSQL target during development | **Local Docker PostgreSQL** |
+| Final PostgreSQL target | **Railway PostgreSQL at Gate C/D only** |
+| Git remote push authorized/completed | **No** |
+| Railway services provisioned | **No** |
+| Last verified test | **None reported** |
+| Allowed immediate work | **P0-01 only** |
+
+**Claude's immediate assignment:** Start with **T0.01**. Inspect the local repository first; then implement `P0-01` tasks in order, verifying each. The Phase 2 character onboarding, Phase 3 full sheet and Phase 6 guided builder are **planned, not started**. **Build/test locally first; no Supabase; no Railway deployment or Git remote push until the approved Phase 8 gates.**

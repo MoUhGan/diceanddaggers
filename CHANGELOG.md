@@ -1,0 +1,274 @@
+# CHANGELOG.md — Custom D&D Virtual Tabletop
+
+> **Document version:** 1.0  
+> **Prepared:** 2026-11-09  
+> **Status:** Planning/documentation history only  
+> **Maintainer:** Project owner, with Claude / Claude Code during implementation  
+> **Deployment:** Local development first; remote Git push and Railway deployments only after separate owner approvals  
+> **Database:** Docker PostgreSQL locally; **Railway PostgreSQL** in approved staging and production  
+> **No Supabase**
+
+## 1. Purpose
+
+This changelog records **changes to project documents, decisions, and eventually verified code releases** for the private, friends-only D&D-style Virtual Tabletop (VTT).
+
+As of the date above, the project is in **planning**. Writing a specification does **not** mean the described feature has been implemented, tested, committed, pushed, or deployed.
+
+Use this file with:
+
+- [`DECISIONS.md`](./DECISIONS.md) — *why* decisions were made and which choices remain open.
+- [`PHASES.md`](./PHASES.md) — authoritative phase sequence and exit gates.
+- [`TASKS.md`](./TASKS.md) — task IDs and **evidence-backed** completion state.
+- [`MASTER_PLAN.md`](./MASTER_PLAN.md) — full product scope and player journey.
+- [`CLAUDE.md`](./CLAUDE.md) — rules Claude follows while working.
+- Domain specifications such as `CHARACTER_SHEETS.md`, `GAME_RULES.md`, and `REALTIME_PROTOCOL.md` for detailed contracts.
+
+**Interpretation:** Unless a change is explicitly marked **Implemented** with evidence, it is **Documented / Planned** only.
+
+## 2. Change-entry conventions
+
+Use these categories for future entries:
+
+| Category | What it means |
+|---|---|
+| **Added — documentation** | A new design/specification file was created. |
+| **Changed — documentation** | A previously written document was revised. |
+| **Decision** | An owner-approved or baseline choice is recorded in `DECISIONS.md`. |
+| **Implemented** | Actual code or migrations were created and reviewed. Cite specific task IDs and commits. |
+| **Verified** | Tests, migrations, restore checks, or acceptance criteria genuinely ran and passed. Include evidence. |
+| **Fixed** | An observed defect was repaired; name the failing and passing tests. |
+| **Released** | A real, approved Git/Railway promotion occurred. Include environment and commit SHA. |
+| **Deprecated / Removed** | Functionality or a document was intentionally retired; link the approval. |
+
+Rules:
+
+1. Keep an **Unreleased** section at the top for pending future work.
+2. Add dated sections when work is actually completed, rather than presenting a future task as history.
+3. Include a related `TASKS.md` ID for implementation entries and evidence of actual tests; use `PHASES.md` work-package IDs where applicable.
+4. Give the affected Markdown filenames and versions for documentation changes.
+5. Never write “deployed,” “tested,” “integrated,” or “working” unless verifiable evidence exists.
+6. Never invent commit hashes, Git remotes, Railway service IDs, dates, approval, or test results.
+7. Track pending choices in `DECISIONS.md`; do not turn a proposal into an accepted decision inside the changelog.
+8. The owner's one-file-at-a-time documentation workflow takes precedence: update another document only when asked.
+
+---
+
+## 3. Unreleased — implementation and rollout
+
+**Current checkpoint:** **Phase 0 / `P0-01` — planned starting point.** The supplied documents do **not** establish that the application has been created or that any code test has passed.
+
+### Planned, not yet verified
+
+- **Phases 0–7:** Build and test locally using Next.js/React, Fastify/Socket.IO, PixiJS, Docker PostgreSQL, local private S3-compatible object storage (e.g. MinIO), and other integrations as needed.
+- **Phase 1:** Accounts, campaign memberships, invites and role-aware dashboards.
+- **Phase 2:** First persistent/shared map **plus player character creation, draft saving, readiness checks, and eligible-character selection before live play**.
+- **Phase 3:** Full editable digital character sheet and foundational dice/combat/fog interfaces.
+- **Phase 4:** Journals, quests, handouts, chat and voice/video integration.
+- **Phase 5:** Advanced grids, scene geometry, walls/doors, vision and dynamic lighting.
+- **Phase 6:** Dungeon editor, worldbuilding, compendium, progression, party loot/shop, and optional guided character-creation wizard.
+- **Phase 7:** Weather/visual effects, animated dice and the optional human-DM-controlled AI prep assistant.
+- **Phase 8 Gate A:** Real, documented **local** full game-night rehearsal and release-candidate checks.
+- **Phase 8 Gate B:** **After explicit approval**, push reviewed code to a Git remote.
+- **Phase 8 Gate C:** **After separate approval**, deploy Railway **staging** with its own PostgreSQL database and private bucket.
+- **Phase 8 Gate D:** **After separate approval**, deploy Railway **production** with separately isolated PostgreSQL and private storage.
+
+**Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
+
+### 2026-11-10 — P0-01 repository structure
+
+**Status:** Verified (LOCAL)
+**Phase/work package:** P0-01
+**Task IDs:** T0.01–T0.06
+**Files changed:** root workspace config (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.gitignore`, `.gitattributes`, `.editorconfig`, `.node-version`), `README.md`, `packages/shared/*`, placeholder manifests for `apps/web`, `apps/game-api`, `packages/db`, `docs/README.md`; `IMPLEMENTATION_PLAN.md` added; `DECISIONS.md` ADR-023–025; `TASKS.md` T0.01–T0.06.
+**Summary:** pnpm monorepo with strict TypeScript, ESLint, Prettier, Vitest; specs moved to repo root; owner reference PDF/ZIP git-ignored.
+**Verification:** install (frozen lockfile), lint, typecheck, test (3/3), format:check all exit 0; negative lint/typecheck check fails as expected.
+**Data/migrations:** none.
+**Owner approval:** Plan approved; no-Docker decision (ADR-023).
+**Git commit:** local only, `main`; not pushed.
+**Deployment environment:** none (local).
+
+---
+
+## 4. 2026-11-09 — Planning and documentation milestones
+
+The following is the **order of major design/documentation changes reflected in the planning conversation**. They are not software release events. All entries are **documentation only**, except owner decisions expressly labeled as such.
+
+### 4.1 Initial product plan and persistent campaign foundation
+
+**Added — documentation:**
+
+- `MASTER_PLAN.md` — Selected feature scope, implementation milestones, private multiplayer campaigns, DM/player experiences, maps, characters, dice, combat and optional extras.
+- `DATABASE_SCHEMA.md` — Proposed PostgreSQL persistence for campaigns, users/roles, actors, sessions, scenes/maps, tokens, gameplay records, and related content.
+- `PHASES.md` — Phase-oriented, gated development sequence.
+- `CLAUDE.md` — Claude Code execution guardrails, sources of authority, tests and handoff practices.
+- `TASKS.md` — Work-package checklist and task tracking; checkbox status requires real evidence.
+
+**Decision:** The platform is a **private, recurring game for friends**, with a Dungeon Master and invited players, not a public SaaS marketplace. The owner-selected features stay in scope even when delivered in later phases. See `DECISIONS.md` ADR-001, ADR-002 and ADR-022.
+
+**Implementation status:** No app or database implementation implied by these planning files.
+
+### 4.2 Hosting decision revised: local-first development; Railway at release
+
+**Decision / supersession:** The early idea to configure Railway while setting up Phase 0 was replaced by the owner's explicit instruction to **build and test everything locally first**, then seek approval for remote Git push and subsequent Railway deployment. Supabase is excluded altogether. See `DECISIONS.md` ADR-003, ADR-004 and ADR-005.
+
+**Added — documentation:**
+
+- `RAILWAY_DEPLOYMENT.md` **v1.0** — Local development, controlled Git promotion, Railway staging/production deployment, PostgreSQL, private buckets, migrations and operational recovery guidance.
+
+**Changed — documentation:**
+
+- `PHASES.md` **v1.1** — Moved hosted provisioning to Phase 8 and introduced local-first gates.
+- `TASKS.md` **v1.1** — Replaced early hosted setup tasks with local infrastructure equivalents; retained traceability for moved work.
+- `CLAUDE.md` **v1.1** — Required local tests and owner approvals before Git/Railway actions.
+- `MASTER_PLAN.md` **v1.1** — Aligned overall plan with local-first release sequence.
+- `DATABASE_SCHEMA.md` **v1.1** — Documented Docker PostgreSQL locally and Railway PostgreSQL at the approved release stages, preserving the conceptual schema.
+
+**Current technical boundary:** Docker PostgreSQL and local S3-compatible storage (MinIO proposed) during development; **Railway PostgreSQL and private Railway Buckets** only for approved hosted environments. Drizzle migrations are proposed to run consistently across environments.
+
+**Implementation status:** Documentation alignment only; no hosted resources or actual migrations claimed.
+
+### 4.3 Detailed application, permissions and communication contracts
+
+**Added — documentation (v1.0 each):**
+
+- `ARCHITECTURE.md` — Next.js `web`, Fastify `game-api`, TypeScript/shared packages, authoritative state and persistence boundaries.
+- `AUTH_AND_PERMISSIONS.md` — Better Auth, campaign roles (DM, co-DM, player, spectator), invites, character ownership and private DM information.
+- `REALTIME_PROTOCOL.md` — Socket.IO messages, acknowledgments, live state changes, reconnect/resynchronization and permission-scoped broadcasts.
+- `API_CONTRACTS.md` — HTTP/REST operations for accounts, campaigns, characters, maps, assets, journals and saved data, separate from live Socket.IO commands.
+- `MAP_ENGINE.md` — PixiJS rendering, square/hex grids, tokens, fog, layers, walls, vision, lighting, geometry and map editor specifications.
+
+**Decision:** PostgreSQL is the persistent source of truth; live server-authoritative commands and player-safe projections protect consistency and hidden information. See `DECISIONS.md` ADR-006 through ADR-009, ADR-016 and ADR-018.
+
+**Implementation status:** These documents describe contracts; they do not prove the corresponding server, API, UI or tests exist.
+
+### 4.4 DM-configurable gameplay rules
+
+**Added — documentation:**
+
+- `GAME_RULES.md` **v1.0** — Rules engine with Freeform, Rules-Light, Standard, Strict and Custom presets, and supported mechanics that can be off, advisory, or enforced.
+
+**Decision:** A DM can control supported **gameplay** rules per campaign. Authentication, ownership, hidden information and server authority are **not** optional toggles. See `DECISIONS.md` ADR-014.
+
+**Still open:** No exact D&D edition was selected. The later-uploaded 2024 PDF is a **character-sheet reference**, not automatic permission to assume 2024 rules. See ADR-015 and `OPEN-001`.
+
+**Implementation status:** Rule toggles and automation are specified but not implemented.
+
+### 4.5 Pre-game character creation based on the supplied sheet
+
+**Owner input:** A two-page `Character-Sheet.pdf` / `Character-Sheet(1).pdf` was supplied as a **field-level reference**. The planned app will use an original digital layout, not copy the source artwork/branding. See `DECISIONS.md` ADR-012 and ADR-013.
+
+**Added — documentation:**
+
+- `CHARACTER_SHEETS.md` **v1.0** — Player login/invite → new or saved character → autosaved draft → readiness check and optional DM review → character selection → permitted live entry. Covers abilities, skills, combat, weapons, spells, features, inventory, currency, appearance and backstory.
+
+**Changed — documentation:**
+
+- `PHASES.md` **v1.2** — Basic character creation and readiness gate in **Phase 2**; complete interactive sheet in **Phase 3**; optional guided builder in **Phase 6**.
+- `TASKS.md` **v1.2** — Added corresponding planned character workflow and verification tasks while preserving earlier task IDs.
+- `MASTER_PLAN.md` **v1.2** — Updated player journey, phases and acceptance expectations to require a ready/selected character before ordinary live play (with an authorized DM waiver where specified).
+
+**Implementation status:** Character UI, autosave, approval and gate enforcement remain planned, not completed.
+
+### 4.6 UI, verification, storage and optional AI details
+
+**Added — documentation (v1.0 each):**
+
+- `UI_UX_SPEC.md` — DM/player dashboards, character workflow, original sheet UI, tabletop screen, responsive behavior, settings and rule-toggle controls.
+- `TEST_PLAN.md` — Local test strategy, phase acceptance checks, multiplayer/reconnect coverage, DM privacy and game-night rehearsal, plus release gates.
+- `ASSET_STORAGE.md` — Local MinIO/private S3-compatible storage first, hosted private Railway buckets later; upload, access, backup and recovery requirements.
+- `AI_DM_SPEC.md` — Optional private DM preparation assistant producing **editable drafts** for NPCs, scenes, encounters, quests and recaps; no autonomous gameplay changes or publication.
+
+**Decision:** No standalone `SECURITY.md` is needed for this friends-only project. Essential authentication, authorization and DM data protections remain within existing specifications and test plans. See `DECISIONS.md` ADR-011.
+
+**Implementation status:** No UI, media storage adapter, tests, or AI integration is claimed to be running.
+
+### 4.7 Decision register and changelog completed as documentation
+
+**Added — documentation:**
+
+- `DECISIONS.md` **v1.0** — Accepted owner preferences, technical baselines, pending owner choices and cross-document follow-ups.
+- `CHANGELOG.md` **v1.0** — **This file**; historical planning record and template for future verified implementation entries.
+
+**Documentation inventory after this entry:** **19 distinct Markdown files**, counting latest filenames, not earlier versions of revised files.
+
+**Implementation status:** No phase, task, code release, test run or deployment is marked complete by adding these documents.
+
+---
+
+## 5. Current Markdown documentation inventory
+
+The inventory below is the **intended latest-version bundle** for the owner's future ZIP. Versions reflect the latest available specifications; **document version is not software version**.
+
+| # | Filename | Planning document version | Purpose |
+|---:|---|---|---|
+| 1 | `MASTER_PLAN.md` | 1.2 | Product scope and end-to-end plan |
+| 2 | `DATABASE_SCHEMA.md` | 1.1 | PostgreSQL schema and migrations |
+| 3 | `PHASES.md` | 1.2 | Phase sequencing and acceptance gates |
+| 4 | `CLAUDE.md` | 1.1 | Claude Code operating instructions |
+| 5 | `TASKS.md` | 1.2 | Live implementation checklist (initially unchecked) |
+| 6 | `RAILWAY_DEPLOYMENT.md` | 1.0 | Local → Git → Railway release runbook |
+| 7 | `ARCHITECTURE.md` | 1.0 | System components and data flows |
+| 8 | `AUTH_AND_PERMISSIONS.md` | 1.0 | Accounts, roles and privacy boundaries |
+| 9 | `REALTIME_PROTOCOL.md` | 1.0 | Socket.IO command and event contracts |
+| 10 | `API_CONTRACTS.md` | 1.0 | HTTP API contracts |
+| 11 | `MAP_ENGINE.md` | 1.0 | PixiJS virtual tabletop rendering |
+| 12 | `GAME_RULES.md` | 1.0 | Optional/enforced rules and game mechanics |
+| 13 | `CHARACTER_SHEETS.md` | 1.0 | Pre-game character setup and full sheets |
+| 14 | `UI_UX_SPEC.md` | 1.0 | Screen designs, navigation and interactions |
+| 15 | `TEST_PLAN.md` | 1.0 | Local testing and release verification |
+| 16 | `ASSET_STORAGE.md` | 1.0 | Private uploads and object storage |
+| 17 | `AI_DM_SPEC.md` | 1.0 | Optional AI prep assistant |
+| 18 | `DECISIONS.md` | 1.0 | Accepted and open decisions |
+| 19 | `CHANGELOG.md` | 1.0 | This record of changes |
+
+**Not part of the 19 Markdown files:** The owner's uploaded reference `Character-Sheet.pdf` / `Character-Sheet(1).pdf`; these are input materials and should not be bundled or redistributed by default. There is intentionally **no** `SECURITY.md`.
+
+## 6. Known documentation follow-ups — not completed changes
+
+Before Claude implements affected contracts, confirm alignment where the newer character/rules requirements meet older schema/API/socket specifications. These are **review items**, not instructions to quietly edit other files now:
+
+1. Reconcile character draft/readiness/approval/waiver data with `DATABASE_SCHEMA.md`, `AUTH_AND_PERMISSIONS.md`, `API_CONTRACTS.md`, and `REALTIME_PROTOCOL.md`.
+2. Reconcile rules-setting schema, versioning and publication events with `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, and `REALTIME_PROTOCOL.md` before implementation.
+3. Check all remaining old hosting references against the controlling **local-first** decision; avoid any Phase 0 Railway provisioning.
+4. Select a rules edition/rules content source before implementing edition-bound automation; review licensing for any compendium data or character-sheet-derived content.
+5. Confirm unresolved product/provider choices in `DECISIONS.md` only when the relevant phase genuinely depends on them.
+6. Audit the 19 latest Markdown files for broken links, contradictory defaults, stale statuses and missing acceptance criteria **before creating the requested final ZIP**.
+
+These items do **not** imply current defects in working software: no working software has been verified by this planning record.
+
+## 7. Future implementation entry template
+
+Copy the following block **only when real work occurs**; replace placeholders with actual facts:
+
+```markdown
+### YYYY-MM-DD — [Brief real change title]
+
+**Status:** Implemented | Verified | Fixed | Released | Documentation only  
+**Phase/work package:** P?-??  
+**Task IDs:** T?.??  
+**Files changed:** `path/to/file`  
+**Summary:** What actually changed, not what was merely proposed.  
+**Verification:** Commands run, observed outcomes, test names/counts, or evidence link.  
+**Data/migrations:** Migration name or `none`.  
+**Owner approval:** Required/obtained/not required, with evidence if applicable.  
+**Git commit:** Actual SHA or `not pushed/committed`.  
+**Deployment environment:** `none (local)` | `Railway staging` | `Railway production`.  
+**Known issues/next steps:** Specific unresolved items.
+```
+
+For a pure document update, the entry may be shorter: record filename, new document version, the exact scope changed and whether linked documents need later synchronization.
+
+## 8. Present status and next action
+
+- **Documentation:** This file completes the **planned set of 19 Markdown files** for review and future bundling. Their creation is planning progress, not game-development progress.
+- **Code:** No implementation verified by these documents.
+- **Tests:** No execution or passing status verified by these documents.
+- **Local infrastructure:** Not verified as installed or running.
+- **Git remote:** No push claimed or authorized here.
+- **Railway:** No staging or production provisioning/deployment claimed or authorized here.
+- **Current intended starting task:** `PHASES.md` **Phase 0 / `P0-01`**, guided by `TASKS.md`.
+- **Next documentation step:** Owner may request a consistency audit and then a **single ZIP of the 19 latest Markdown files**. **Do not create the ZIP or include source PDFs unless explicitly requested.**
+
+---
+
+*This changelog deliberately distinguishes design decisions from finished software. Keep it evidence-based as Claude builds the project.*
