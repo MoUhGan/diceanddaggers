@@ -74,6 +74,11 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — Contract Amendment Set 1 proposed
+
+**Status:** Added — documentation (PROPOSED, awaiting owner review; nothing applied)
+**File:** `docs/CONTRACT_AMENDMENT_SET_1.md` — 12 items (C-01, C-02, C-04, C-05, C-10, C-11/C-15, G-02, G-03, G-06, G-08, G-10, G-11) that must be settled before Phase 1, each with a recommendation, the exact owning document to edit, and proposed DDL for `http_idempotency_keys`, `audit_log` and the `version` columns.
+
 ### 2026-11-10 — P0-08 local startup verification and Phase 0 exit audit
 
 **Status:** Implemented; verified LOCAL except the PostgreSQL service restart (owner action, admin shell)
