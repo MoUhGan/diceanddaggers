@@ -74,6 +74,20 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — P0-08 local startup verification and Phase 0 exit audit
+
+**Status:** Implemented; verified LOCAL except the PostgreSQL service restart (owner action, admin shell)
+**Phase/work package:** P0-08 (+ T0.30 closed)
+**Task IDs:** T0.30, T0.38–T0.41 verified; T0.42 partial; T0.43 audit recorded, phase not yet marked complete
+**Files changed:** `apps/game-api/src/realtime/handshake-stub.ts` (+ test), `src/assets/private-asset-store.ts` (+ unit and integration tests), `src/infra/{database,storage}.ts` (schema readiness probe; S3 checksum mode), `src/server.ts`, `packages/db/src/status.ts` (+ export, migration test additions), `apps/web/src/lib/{auth.int.test,server-env.test}.ts`, `apps/web/vitest*.config.ts`, `apps/web/package.json`, `eslint.config.mjs`, tsconfigs (`resolveJsonModule`), `TASKS.md` (§4 evidence table, checkpoint), `PHASES.md` (verified work packages and exit criteria only; Phase 0 IN PROGRESS).
+**Summary:** Fresh-clone rehearsal passes end to end; readiness covers database, schema version and storage; labeled Socket.IO handshake stub; Better Auth local login proven on the test DB; `PrivateAssetStore` adapter with server-generated keys and capped presigned URLs.
+**Fixed:** (1) the asset adapter required by the Phase 0 exit criterion was missing — built and tested; (2) AWS SDK default request checksums made presigned uploads fail (BadDigest) — set to `WHEN_REQUIRED`.
+**Verification:** lint/format/typecheck exit 0; unit 48; integration 30; E2E 5; build; fresh clone: install → bootstrap → status → migrate → checks → run → health/ready/handshake all pass.
+**Data/migrations:** none new.
+**Open:** PostgreSQL service restart check (T0.16/T0.42) — then Phase 0 can be marked VERIFIED.
+**Git commit:** local only; not pushed.
+**Deployment environment:** none (local).
+
 ### 2026-11-10 — P0-07 local data protection
 
 **Status:** Implemented and verified (LOCAL)

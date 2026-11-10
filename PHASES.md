@@ -108,24 +108,24 @@ pnpm build
 
 ### Work packages
 
-- [ ] **P0-01 — Repo structure:** Configure TypeScript monorepo, `pnpm`, local Git repository, and folders `apps/web`, `apps/game-api`, `packages/db`, `packages/shared`, and `docs`. Commit a starter `.gitignore` and lockfile locally; **do not push to a remote**.
-- [ ] **P0-02 — Base apps:** Create working Next.js and Fastify projects, `/health` routes, safe runtime config loading, and shared schemas. Start both on localhost.
+- [x] **P0-01 — Repo structure:** Configure TypeScript monorepo, `pnpm`, local Git repository, and folders `apps/web`, `apps/game-api`, `packages/db`, `packages/shared`, and `docs`. Commit a starter `.gitignore` and lockfile locally; **do not push to a remote**.
+- [x] **P0-02 — Base apps:** Create working Next.js and Fastify projects, `/health` routes, safe runtime config loading, and shared schemas. Start both on localhost.
 - [ ] **P0-03 — Local infrastructure:** Add Docker Compose for local PostgreSQL and local S3-compatible storage (e.g., MinIO); use persistent named volumes, localhost-only published ports where required, health checks, and a documented setup/reset policy.
-- [ ] **P0-04 — Environment safety:** Add `.env.example` with placeholder-only values, `.gitignore` rules for credentials/uploads/volumes, server-side secrets, and scoped local CORS/auth origins. Keep Railway credentials out of local development.
-- [ ] **P0-05 — Database foundation:** Add Drizzle + Better Auth adapter; generate auth schema, `profiles`, basic `rulesets`; commit migrations. Run them on clean and previously initialized **local databases**.
-- [ ] **P0-06 — Quality gates:** Configure lint, typecheck, unit test runner, minimal API tests, browser E2E harness, build scripts, structured logs, and CI workflow files (without needing a remote CI run yet).
-- [ ] **P0-07 — Local data protection:** Document volume persistence and safe local backup/export for PostgreSQL **and** object storage. Restore into isolated disposable local destinations and verify test data/assets without deleting working data.
+- [x] **P0-04 — Environment safety:** Add `.env.example` with placeholder-only values, `.gitignore` rules for credentials/uploads/volumes, server-side secrets, and scoped local CORS/auth origins. Keep Railway credentials out of local development.
+- [x] **P0-05 — Database foundation:** Add Drizzle + Better Auth adapter; generate auth schema, `profiles`, basic `rulesets`; commit migrations. Run them on clean and previously initialized **local databases**.
+- [x] **P0-06 — Quality gates:** Configure lint, typecheck, unit test runner, minimal API tests, browser E2E harness, build scripts, structured logs, and CI workflow files (without needing a remote CI run yet).
+- [x] **P0-07 — Local data protection:** Document volume persistence and safe local backup/export for PostgreSQL **and** object storage. Restore into isolated disposable local destinations and verify test data/assets without deleting working data.
 - [ ] **P0-08 — Local startup verification:** Verify fresh checkout/bootstrap instructions, DB health and migrations, web/API health, local login or a documented auth stub, a Socket.IO handshake stub over localhost, and S3 upload/download test using dummy files.
 
 ### Exit criteria
 
-- [ ] A clean checkout starts web and API locally following the documented commands, without any Railway account.
-- [ ] Local PostgreSQL accepts migrations and round-trip test records; a fresh database and a populated local test database both work.
-- [ ] A dummy uploaded map file round-trips through the local private S3-compatible adapter with authorization-aware access.
+- [x] A clean checkout starts web and API locally following the documented commands, without any Railway account.
+- [x] Local PostgreSQL accepts migrations and round-trip test records; a fresh database and a populated local test database both work.
+- [x] A dummy uploaded map file round-trips through the local private S3-compatible adapter with authorization-aware access.
 - [ ] Local restart preserves DB rows and stored files; local backup/restore drill succeeds against disposable isolated data.
-- [ ] Local environment variables are validated and no secrets are committed; Docker ports are restricted appropriately.
-- [ ] Lint, typecheck, unit/integration tests, and build run locally; E2E harness launches and basic local smoke test passes.
-- [ ] Local Git history exists; **no remote Git push, Railway service, or hosted deployment is required or authorized by this phase**.
+- [x] Local environment variables are validated and no secrets are committed; Docker ports are restricted appropriately.
+- [x] Lint, typecheck, unit/integration tests, and build run locally; E2E harness launches and basic local smoke test passes.
+- [x] Local Git history exists; **no remote Git push, Railway service, or hosted deployment is required or authorized by this phase**.
 
 **Phase advancement gate:** Begin accounts/campaign work only after all local Phase 0 exit criteria pass. Continue developing **locally** in Phases 1–7.
 ---
@@ -407,7 +407,7 @@ Claude must update this table **only after verified tests**, keeping the phases 
 
 | Phase | Short name | Status | Verification evidence / blocker |
 |---|---|---|---|
-| 0 | Local repository + infrastructure foundation | NOT STARTED | — |
+| 0 | Local repository + infrastructure foundation | IN PROGRESS | P0-01, P0-02, P0-04–P0-07 verified 2026-11-10 (TASKS.md §4). Open: PostgreSQL **service** restart check (T0.16/T0.42) needs the owner in an elevated shell; then P0-03, P0-08 and T0.43 close. |
 | 1 | Accounts + campaigns + roles | NOT STARTED | — |
 | 2 | Multiplayer maps + persistent sessions + pre-game character readiness | NOT STARTED | — |
 | 3 | Full digital character sheets + dice + combat | NOT STARTED | — |
@@ -419,13 +419,13 @@ Claude must update this table **only after verified tests**, keeping the phases 
 
 ### Current checkpoint
 
-- **Current phase:** 0 — NOT STARTED
-- **Current work package:** P0-01 — Local repo structure
+- **Current phase:** 0 — IN PROGRESS (one owner action left)
+- **Current work package:** P0-08 exit audit (T0.43); P0-03 T0.16 shares the same blocker
 - **Current execution stage:** LOCAL (Gate A not yet reached)
-- **Last verified test run:** None yet
+- **Last verified test run:** 2026-11-10 LOCAL — lint, format, typecheck, unit 48, integration 30, E2E 5, build: all pass; fresh-clone rehearsal pass
 - **Git remote pushed:** No / not authorized during local development
 - **Railway staging/production provisioned:** No / not authorized during local development
-- **Next action:** Initialize the local monorepo, local Git history, and minimal web/API apps; then add Docker PostgreSQL and local S3-compatible storage.
+- **Next action:** Owner runs `Restart-Service postgresql-x64-17` (admin PowerShell); Claude verifies the marker row, closes T0.16/T0.42/T0.43 and marks Phase 0 VERIFIED; then Contract Amendment Set 1 before Phase 1 (IMPLEMENTATION_PLAN §5).
 - **Open decision:** Rules edition (2014, 2024, or broader rule-compatible mode) remains unspecified; don't block infrastructure phases on it.
 - **Cross-document note:** Older `MASTER_PLAN.md`, `CLAUDE.md`, and `TASKS.md` may still contain Phase 0 hosted-service work. `RAILWAY_DEPLOYMENT.md` and this revised file override that **timing only** until those documents are separately updated.
 

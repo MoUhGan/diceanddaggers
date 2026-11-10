@@ -15,6 +15,12 @@ export function createS3Client(cfg: Env['storage']): S3Client {
     forcePathStyle: cfg.forcePathStyle,
     credentials: { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey },
     maxAttempts: 2,
+    // Newer SDKs add a CRC32 checksum to every request by default. For presigned uploads
+    // that checksum is computed over an EMPTY body at signing time, so the browser's real
+    // upload fails (BadDigest). Only send checksums where the operation requires them;
+    // this is the SDK's documented setting for S3-compatible providers (SeaweedFS, Railway).
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
   });
 }
 

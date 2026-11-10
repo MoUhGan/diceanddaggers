@@ -127,7 +127,7 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 
 - [x] **T0.28 — Runnable quality scripts.** Implement meaningful `lint`, `typecheck`, `test`, `test:e2e`, and `build` scripts. *Evidence 2026-11-10 (LOCAL): root scripts `lint` (ESLint + new `import-x/no-cycle` and a rule blocking `@vtt/db`/`pg` imports outside server code — both proven to fire on deliberate violations), `format:check`, `typecheck` (all packages + `tests/`), `test`, `test:integration`, `test:e2e` (build + Playwright 1.64.1 Chromium), `build`, `db:migrate`. All exit 0; none are stubs.*
 - [x] **T0.29 — Tests with real assertions.** Add a unit/schema test, API health test, and browser smoke test; no placeholder passing scripts. *Evidence: unit/schema tests (36 across shared/db/web/game-api, incl. env + `.env.example` sync), API health via `fastify.inject` and live, 5 Playwright browser tests (page renders, "Connected" through CORS, friendly unreachable state, "Check again" recovery, security headers, no server config in HTML). No placeholder tests.*
-- [ ] **T0.30 — CI workflow files.** Prepare CI to install from lockfile and run lint/typecheck/tests/build **without cloud secrets**. Verify equivalent steps locally. Remote CI execution happens **only after Git promotion (Gate B, `T8.03`)**. *Partial 2026-11-10: `.github/workflows/ci.yml` (no repository secrets; throwaway credentials; same PostgreSQL 17 + SeaweedFS 4.52 setup via `scripts/ci/setup-services.sh`; lint → format → typecheck → unit → services → migrate → integration → build+E2E; report artifact on failure). Verified locally: every CI command passes in the same order (see T0.32); script passes `bash -n`, LF endings; YAML parses. **NOT RUN remotely** — no remote exists until Gate B (`T8.03`); the Linux service script itself has not executed yet.*
+- [x] **T0.30 — CI workflow files.** Prepare CI to install from lockfile and run lint/typecheck/tests/build **without cloud secrets**. Verify equivalent steps locally. Remote CI execution happens **only after Git promotion (Gate B, `T8.03`)**. *Partial 2026-11-10: `.github/workflows/ci.yml` (no repository secrets; throwaway credentials; same PostgreSQL 17 + SeaweedFS 4.52 setup via `scripts/ci/setup-services.sh`; lint → format → typecheck → unit → services → migrate → integration → build+E2E; report artifact on failure). Verified locally: every CI command passes in the same order (see T0.32); script passes `bash -n`, LF endings; YAML parses. **NOT RUN remotely** — no remote exists until Gate B (`T8.03`); the Linux service script itself has not executed yet.* **Closed 2026-11-10:** the task's local scope is met — workflow prepared with no cloud secrets and every equivalent step verified locally (T0.32, T0.43). Remote execution is deferred by design to Gate B (`T8.03`).
 - [x] **T0.31 — Observability baseline.** Structured API logs, request IDs, predictable errors; redact tokens, credentials, password data and private game content. *Evidence: pino JSON logs with request ID on every line; request serializer allowlist (method, path, `hasQuery`, remote address) — no headers, no query strings, no bodies; redaction of authorization/cookie/set-cookie and secret-named fields (`password`, `token`, `secret`, `inviteCode`, `databaseUrl`, …); 500s logged with reqId but generic to clients. `logging.test.ts` (4 tests) captures real log output and asserts none of the injected bearer/cookie/query/invite secrets appear.*
 - [x] **T0.32 — Verify P0-06.** Run all applicable local quality checks, including E2E smoke tests; record passes, failures, and skips distinctly. *Evidence 2026-11-10 (LOCAL) — `pnpm install --frozen-lockfile` PASS; `lint` PASS; `format:check` PASS; `typecheck` PASS; `test` PASS (36: shared 6, db 2, web 2, game-api 26); `db:migrate` PASS (vtt_dev, 0 pending); `test:integration` PASS (16: db 4, game-api 12); `test:e2e` PASS (build + 5 Chromium tests). SKIPPED/NOT RUN: remote CI (Gate B). Playwright left no servers listening on 3000/4000.*
 
@@ -145,12 +145,12 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 
 ### P0-08 — Local startup and end-to-end foundation (REPLACES former staging deployment package)
 
-- [ ] **T0.38 — Start local web/API stack.** From a clean local setup, start web, game API, PostgreSQL and object store; confirm the documented commands work. **Original Railway staging deployment moves to Gate C (`T8.10`).**
-- [ ] **T0.39 — Check local health.** Observe actual localhost web response, API health endpoint, database readiness and startup logs; later hosted HTTPS checks are in `T8.12`.
-- [ ] **T0.40 — Check local runtime DB access.** Verify backend → **local PostgreSQL**, selected migration version, and a test read/write; later Railway DB connectivity is in `T8.13`.
-- [ ] **T0.41 — Check local Socket.IO ingress.** Exercise a real authenticated or clearly labeled stub handshake over localhost; later hosted WSS verification is in `T8.13`.
-- [ ] **T0.42 — Test local stop/restart and persistence.** Restart app processes and Compose services **without deleting named volumes**; confirm DB records and test objects remain intact. Later hosted deployment/restart checks are in `T8.15`.
-- [ ] **T0.43 — Phase 0 local exit audit.** Verify **all revised Phase 0** criteria in `PHASES.md`, logs, migrations, local secret isolation, backup/restore, local upload and health evidence; mark the phase complete only when proven. **Original hosted Phase 0 exit audit is relocated to Gate C (`T8.16`).**
+- [x] **T0.38 — Start local web/API stack.** From a clean local setup, start web, game API, PostgreSQL and object store; confirm the documented commands work. **Original Railway staging deployment moves to Gate C (`T8.10`).** *Evidence 2026-11-10 (LOCAL): fresh `git clone` of `39b90c7` into a temp folder → `pnpm install --frozen-lockfile` (15 s) → `pnpm services:bootstrap` wrote all 4 git-ignored env files → `pnpm services:status` HEALTHY → `pnpm db:migrate` (0 pending) → lint/typecheck/test/build all exit 0 → built web + API started. No Railway account or hosted value used.*
+- [x] **T0.39 — Check local health.** Observe actual localhost web response, API health endpoint, database readiness and startup logs; later hosted HTTPS checks are in `T8.12`. *Evidence (from the fresh clone): web `/` 200 with title, web `/api/health/live` 200, API `/health/live` 200, `/health/ready` 200 with `database`, `schema`, `storage` all ok; structured JSON startup logs ("Server listening at http://127.0.0.1:4000", request lines with reqId, path only). Readiness → 503 when storage is down (P0-03) and `schema` fails on a DB behind the code (integration test).*
+- [x] **T0.40 — Check local runtime DB access.** Verify backend → **local PostgreSQL**, selected migration version, and a test read/write; later Railway DB connectivity is in `T8.13`. *Evidence: new `schema` readiness probe compares applied migrations with the build's inlined journal (`@vtt/db` `migrationStatus`): DB at `0000` → `upToDate:false`, latest `0000_better_auth`; fully migrated → `upToDate:true`, latest `0002_seed_manual_core_ruleset`. Backend read/write through `@vtt/db` (T0.27). Better Auth local login against vtt_test: sign-up stores only a hash, sign-in cookie HttpOnly + SameSite=Lax + host-only, session resolves, wrong password 401, sign-out invalidates (4 tests).*
+- [x] **T0.41 — Check local Socket.IO ingress.** Exercise a real authenticated or clearly labeled stub handshake over localhost; later hosted WSS verification is in `T8.13`. *Evidence: clearly labeled Phase 0 Socket.IO stub (`realtime/handshake-stub.ts`) — no auth yet (Phase 1), no data, no rooms; only `handshake.hello` with validated payload, any other event disconnects, foreign origin refused, 16 KiB message cap, clients dropped before graceful close (5 tests). Live from the fresh clone: `{ok:true, protocolVersion:1, stub:true}`.*
+- [ ] **T0.42 — Test local stop/restart and persistence.** Restart app processes and Compose services **without deleting named volumes**; confirm DB records and test objects remain intact. Later hosted deployment/restart checks are in `T8.15`. *Partial 2026-11-10 (LOCAL): app processes restarted repeatedly (built API/web, Playwright, clone run) — readiness ok each time; SeaweedFS stop → start preserved the test object marker (`object marker intact after restart: true`) and all buckets; named data folders never deleted. **NOT RUN:** PostgreSQL service restart (needs an elevated shell); the DB marker row is in `vtt_test.p003_persistence` waiting for that check (same blocker as T0.16).*
+- [ ] **T0.43 — Phase 0 local exit audit.** Verify **all revised Phase 0** criteria in `PHASES.md`, logs, migrations, local secret isolation, backup/restore, local upload and health evidence; mark the phase complete only when proven. **Original hosted Phase 0 exit audit is relocated to Gate C (`T8.16`).** *Audit 2026-11-10 (LOCAL): see the evidence table in §4. All Phase 0 exit criteria are met **except** the PostgreSQL service-restart half of "local restart preserves DB rows" (T0.16/T0.42). Gap found + fixed during the audit: the `PrivateAssetStore` adapter (ASSET_STORAGE §4) did not exist yet — now built; a dummy PNG map round-trips (put/head/stream/copy/list/delete), presigned PUT/GET work from a plain HTTP client, a signature cannot be reused for another object, expired URLs are refused, lifetimes are capped, unsigned access is refused (4 integration + 3 key tests). Also fixed: AWS SDK default request checksums broke presigned uploads (BadDigest) → `WHEN_REQUIRED`. Phase 0 is **not** marked complete until the owner runs the PostgreSQL restart and the marker check passes.*
 
 **Package gate:** Local test stack is reproducible, recovery is demonstrated, and all Phase 0 criteria pass; **Railway resources are not part of this gate**.
 
@@ -160,21 +160,21 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 
 | Evidence required | Actual observation / evidence pointer | State |
 |---|---|---|
-| pnpm workspace installs from lockfile; local Git initialized | — | NOT VERIFIED |
-| Next.js local startup + visible home page | — | NOT VERIFIED |
-| Fastify localhost `/health` and graceful shutdown | — | NOT VERIFIED |
-| Local Docker PostgreSQL healthy; persistent local volume | — | NOT VERIFIED |
-| Local S3-compatible store healthy; private test bucket | — | NOT VERIFIED |
-| Fresh and populated **local** PostgreSQL migrations | — | NOT VERIFIED |
-| Local backend read/write; browser cannot access DB credentials | — | NOT VERIFIED |
-| Local private S3 upload/download and allowed access tested | — | NOT VERIFIED |
-| Local secret/port/CORS boundaries checked; `.gitignore` clean | — | NOT VERIFIED |
-| Local lint, typecheck, unit/API/E2E smoke tests, build | — | NOT VERIFIED |
-| Locally equivalent CI steps execute without hosted secrets | — | NOT VERIFIED |
-| Local DB **and asset** backup restored to isolated targets | — | NOT VERIFIED |
-| Local Socket.IO handshake (working or honest stub) | — | NOT VERIFIED |
-| Local stop/restart preserves records and objects | — | NOT VERIFIED |
-| **No remote push or Railway service provisioning performed** | — | NOT VERIFIED |
+| pnpm workspace installs from lockfile; local Git initialized | `pnpm install --frozen-lockfile` exit 0 (repo + fresh clone); local Git on `main`, 10+ commits | VERIFIED |
+| Next.js local startup + visible home page | Built web 200 with title (clone run); Playwright sees "Tabletop" + "Connected" | VERIFIED |
+| Fastify localhost `/health` and graceful shutdown | `/health/live` + `/health/ready` (database, schema, storage); real-process shutdown test exit 0 (IPC on Windows, SIGTERM in CI) | VERIFIED |
+| Local Docker PostgreSQL healthy; persistent local volume | Native PostgreSQL 17.11 service (ADR-023/026), localhost-only, `pg_isready` ok; data persists — **service restart not yet run (needs admin)** | PARTIAL |
+| Local S3-compatible store healthy; private test bucket | SeaweedFS 4.52, loopback-only, anonymous 403 / filer 401, per-bucket keys; dev/test/restore buckets | VERIFIED |
+| Fresh and populated **local** PostgreSQL migrations | `0000_better_auth`, `0001_profiles_rulesets`, `0002_seed_manual_core_ruleset` on fresh + populated vtt_test; applied to vtt_dev | VERIFIED |
+| Local backend read/write; browser cannot access DB credentials | Drizzle read/write + rollback tests; browser bundle and page HTML scanned: 0 secrets; lint blocks DB imports in web | VERIFIED |
+| Local private S3 upload/download and allowed access tested | `PrivateAssetStore` dummy PNG round-trip, presigned PUT/GET, expiry + cross-object refusal, unsigned 403 | VERIFIED |
+| Local secret/port/CORS boundaries checked; `.gitignore` clean | Env guards, single CORS origin, loopback binds (10 listeners), full-history secret scan 0 hits | VERIFIED |
+| Local lint, typecheck, unit/API/E2E smoke tests, build | lint, format, typecheck, unit 48, integration 30, E2E 5, build — all exit 0 | VERIFIED |
+| Locally equivalent CI steps execute without hosted secrets | Same command sequence run locally; `ci.yml` uses no secrets (remote run at Gate B) | VERIFIED (local) |
+| Local DB **and asset** backup restored to isolated targets | `pnpm backup` → `pnpm restore:latest` into vtt_restore/vtt-local-restore; drill 6/6 incl. fault injection | VERIFIED |
+| Local Socket.IO handshake (working or honest stub) | Labeled Phase 0 stub, handshake ok from fresh clone; 5 tests | VERIFIED |
+| Local stop/restart preserves records and objects | App + SeaweedFS restarts preserve objects/rows; **PostgreSQL service restart pending owner (admin)** | PARTIAL |
+| **No remote push or Railway service provisioning performed** | `git remote -v` empty; no Railway account, CLI or variables used | VERIFIED |
 
 **Phase 0 advance rule:** Verify **P0-01 through P0-08** and all local Phase 0 exit criteria in `PHASES.md` before starting Phase 1. **Do not gate Phase 1 on a Railway account, hosted database, deployment, or remote CI run.**
 
@@ -401,16 +401,16 @@ Never use `docker compose down -v` against valued local campaigns or test data w
 
 | Item | Current value |
 |---|---|
-| Current phase | **Phase 0 — NOT STARTED** |
-| Work package | **P0-01 — Repository structure** |
-| Next task | **T0.01 — Inspect repository** |
+| Current phase | **Phase 0 — IN PROGRESS** (all work packages built; one owner action left) |
+| Work package | **P0-08 exit audit (T0.43)**; P0-03 T0.16 shares the blocker |
+| Next task | **Owner:** `Restart-Service postgresql-x64-17` in an admin PowerShell → Claude verifies the `vtt_test.p003_persistence` marker → closes T0.16, T0.42, T0.43 |
 | Current stage | **LOCAL** |
-| Implementation code/tests verified | **No evidence provided** |
-| PostgreSQL target during development | **Local Docker PostgreSQL** |
+| Implementation code/tests verified | **Yes, LOCAL** — see §4 evidence table and per-task evidence |
+| PostgreSQL target during development | **Local native PostgreSQL 17 service** (ADR-023/026; no Docker) |
 | Final PostgreSQL target | **Railway PostgreSQL at Gate C/D only** |
 | Git remote push authorized/completed | **No** |
 | Railway services provisioned | **No** |
-| Last verified test | **None reported** |
-| Allowed immediate work | **P0-01 only** |
+| Last verified test | **2026-11-10 LOCAL:** lint, format, typecheck, unit 48, integration 30, E2E 5, build, fresh-clone rehearsal — all pass |
+| Allowed immediate work | **Close Phase 0** (after the owner restart); then Contract Amendment Set 1 for owner review before Phase 1 |
 
 **Claude's immediate assignment:** Start with **T0.01**. Inspect the local repository first; then implement `P0-01` tasks in order, verifying each. The Phase 2 character onboarding, Phase 3 full sheet and Phase 6 guided builder are **planned, not started**. **Build/test locally first; no Supabase; no Railway deployment or Git remote push until the approved Phase 8 gates.**
