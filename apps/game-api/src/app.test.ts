@@ -3,8 +3,9 @@ import { ErrorResponse, LivenessResponse, ReadinessResponse } from '@vtt/shared'
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app.js';
 import { loadEnv } from './env.js';
+import { BASE_TEST_ENV } from './test-env.js';
 
-const env = loadEnv({ NODE_ENV: 'test', WEB_ORIGIN: 'http://localhost:3000' });
+const env = loadEnv(BASE_TEST_ENV);
 let app: FastifyInstance | undefined;
 
 afterEach(async () => {
@@ -111,24 +112,5 @@ describe('CORS', () => {
       headers: { origin: 'http://evil.example' },
     });
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();
-  });
-});
-
-describe('env validation', () => {
-  it('reports invalid keys by name only', () => {
-    expect(() => loadEnv({ GAME_API_PORT: 'not-a-port', WEB_ORIGIN: 'nope' })).toThrowError(
-      /GAME_API_PORT.*WEB_ORIGIN|WEB_ORIGIN.*GAME_API_PORT/,
-    );
-    try {
-      loadEnv({ WEB_ORIGIN: 'super-secret-value' });
-    } catch (e) {
-      expect(String(e)).not.toContain('super-secret-value');
-    }
-  });
-
-  it('defaults to localhost:4000 and honours Railway-style PORT', () => {
-    expect(loadEnv({}).port).toBe(4000);
-    expect(loadEnv({}).host).toBe('127.0.0.1');
-    expect(loadEnv({ PORT: '8080' }).port).toBe(8080);
   });
 });

@@ -74,6 +74,18 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — P0-03 local infrastructure (no Docker)
+
+**Status:** Implemented; mostly verified (LOCAL)
+**Phase/work package:** P0-03
+**Task IDs:** T0.12–T0.15 verified; T0.16 partial (PostgreSQL service restart needs an elevated shell)
+**Files changed:** `scripts/local/common.ps1`, `bootstrap.ps1`, `services.ps1`, `reset-test.ps1` (stand-ins for the planned `docker-compose.yml` / `scripts/dev-services` + `bootstrap-local`, ADR-023/026); root `package.json` (`services:*`, `test:integration`); `apps/game-api`: `src/env.ts` (DB/S3 config + loopback guard), `src/infra/database.ts`, `src/infra/storage.ts`, `src/server.ts` (readiness probes), `src/env.test.ts`, `src/test-env.ts`, `src/test-integration-guard.ts`, `src/infra/local-infra.int.test.ts`, `vitest.config.ts`, `vitest.integration.config.ts`, `package.json` (+`pg`, `@aws-sdk/client-s3`, `@types/pg`); `README.md`; `TASKS.md`.
+**Summary:** Least-privilege `vtt_dev_app`/`vtt_test_app` roles each confined to their own database; private `vtt-local-dev`/`vtt-local-test` buckets with per-bucket S3 keys, no anonymous identity, JWT-protected filer/volume ports; loopback-only binding; guarded test-only reset; API readiness checks DB + storage.
+**Verification:** unit 15/15, integration 8/8 (AS-01, AS-02, AS-20, DB isolation), typecheck/lint/format/build exit 0; live `/health/ready` 200 (503 with store stopped); SeaweedFS restart preserved object + row.
+**Data/migrations:** none (no schema yet; P0-05).
+**Git commit:** local only; not pushed.
+**Deployment environment:** none (local).
+
 ### 2026-11-10 — P0-02 base web app and game API
 
 **Status:** Implemented; mostly verified (LOCAL)

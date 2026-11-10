@@ -1,5 +1,7 @@
 import { buildApp } from './app.js';
 import { EnvValidationError, loadEnv } from './env.js';
+import { createDbPool, databaseProbe } from './infra/database.js';
+import { createS3Client, storageProbe } from './infra/storage.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -9,14 +11,26 @@ async function main(): Promise<void> {
     env = loadEnv();
   } catch (err) {
     if (err instanceof EnvValidationError) {
-      console.error(`[game-api] ${err.message}. See .env.example.`);
+      console.error(
+        `[game-api] ${err.message}. Run 'pnpm services:bootstrap' to generate apps/game-api/.env.local.`,
+      );
       process.exit(1);
     }
     throw err;
   }
 
   let closing = false;
-  const app = await buildApp({ env, isShuttingDown: () => closing });
+  const pool = createDbPool(env.databaseUrl);
+  const s3 = createS3Client(env.storage);
+  const app = await buildApp({
+    env,
+    isShuttingDown: () => closing,
+    readinessProbes: [databaseProbe(pool), storageProbe(s3, env.storage.bucket)],
+  });
+  app.addHook('onClose', async () => {
+    await pool.end();
+    s3.destroy();
+  });
 
   const shutdown = async (signal: string): Promise<void> => {
     if (closing) return;

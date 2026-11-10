@@ -15,18 +15,38 @@ A persistent, browser-based virtual tabletop for one DM and ~4–5 players. **St
 | pnpm | 12.x | `npm install -g pnpm` |
 | Git | 2.56+ | `winget install Git.Git` |
 | PostgreSQL | 17.11 (Windows service, localhost only) | `winget install PostgreSQL.PostgreSQL.17`; superuser secret kept in `C:\vtt-data\secrets\` |
-| SeaweedFS (S3-compatible) | 4.52 | GitHub release `windows_amd64.zip` → `C:\vtt-data\bin\seaweedfs` (MinIO binaries are no longer distributed — ADR-026). Start/stop scripts arrive in P0-03. |
+| SeaweedFS (S3-compatible) | 4.52 | GitHub release `windows_amd64.zip` → `C:\vtt-data\bin\seaweedfs` (MinIO binaries are no longer distributed — ADR-026). |
+
+The PostgreSQL superuser password must be in `C:\vtt-data\secrets\postgres-superuser.txt` (one line). Everything under `C:\vtt-data` stays outside the repo.
 
 ## Getting started
 
 ```powershell
 pnpm install --frozen-lockfile
+pnpm services:bootstrap   # one-time, idempotent: DB roles/databases, buckets, apps/game-api/.env.local
+pnpm services:status      # health + "anonymous access refused" + loopback-only bind check
 pnpm lint
 pnpm typecheck
-pnpm test
+pnpm test                 # unit tests, no services needed
+pnpm test:integration     # needs local services; uses ONLY vtt_test + vtt-local-test
+pnpm build
 ```
 
-Further commands (`dev`, `db:migrate`, `test:integration`, `test:e2e`, `build`, local service start/stop, backup/restore) are added by their Phase 0 work packages and documented here when they actually work.
+Further commands (`db:migrate`, `test:e2e`, backup/restore) are added by their Phase 0 work packages and documented here when they actually work.
+
+## Local services (P0-03)
+
+| Service | How it runs | Address | Notes |
+|---|---|---|---|
+| PostgreSQL 17 | Windows service `postgresql-x64-17` (auto-start) | `127.0.0.1:5432` | Status only from our scripts; start/stop needs an admin shell |
+| SeaweedFS 4.52 | Background process via `pnpm services:start` / `services:stop` | S3 at `127.0.0.1:8333` | Data in `C:\vtt-data\seaweedfs`, logs in `C:\vtt-data\logs` |
+
+| Environment | Database / role | Bucket | May be reset? |
+|---|---|---|---|
+| dev (working data) | `vtt_dev` / `vtt_dev_app` | `vtt-local-dev` | **Never** by any script |
+| test (disposable) | `vtt_test` / `vtt_test_app` | `vtt-local-test` | Yes: `pnpm services:reset-test` |
+
+Security properties (verified by `pnpm test:integration`): each app role can connect only to its own database and has no superuser/createdb/createrole rights; each S3 key is scoped to one bucket; there is no anonymous S3 identity, and the filer/volume HTTP ports require signed JWTs, so files cannot be read around S3 auth; all listeners are loopback-only. Secrets are generated once into `C:\vtt-data\secrets\local-services.json`; the only copies inside the repo folder are the git-ignored `apps/game-api/.env.local` / `.env.test.local`. Outside `NODE_ENV=production` the API refuses to start if `DATABASE_URL` or `S3_ENDPOINT` is not on this machine.
 
 ## Repository layout
 
@@ -42,4 +62,4 @@ reference/        Owner reference material — git-ignored, never committed
 
 ## Data safety
 
-Never delete the development database or MinIO data folder without explicit approval. Only the disposable `vtt_test` database and test bucket may be reset.
+Never delete the development database or the SeaweedFS data folder without explicit approval. Only the disposable `vtt_test` database and `vtt-local-test` bucket may be reset (`pnpm services:reset-test`, which connects as the test role and cannot reach dev data).
