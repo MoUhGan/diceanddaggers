@@ -74,6 +74,18 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — P0-05 database foundation
+
+**Status:** Implemented and verified (LOCAL)
+**Phase/work package:** P0-05
+**Task IDs:** T0.22–T0.27
+**Files changed:** `packages/db/*` (package, `drizzle.config.ts`, `src/index.ts`, `src/schema/{auth,core,index}.ts`, `src/migrate.ts`, `src/migrate-cli.ts`, tests, vitest configs, `drizzle/0000–0002` + meta), `apps/web/src/lib/{auth,server-env}.ts`, `apps/web/package.json` (+`better-auth`, `auth` CLI, `@vtt/db`), `apps/web/next.config.ts`, `apps/game-api` (`@vtt/db`, `infra/database.ts`, `infra/db-access.int.test.ts`), `scripts/local/{common,bootstrap}.ps1` (Better Auth secret, `apps/web/.env.local`), root `package.json` (`db:*`, `auth:generate`), `.prettierignore`, `README.md`, `DECISIONS.md` (ADR-027), `TASKS.md`.
+**Summary:** Drizzle + Better Auth 1.7.16 (generated auth schema), `profiles` and `rulesets` tables, `manual-core@1` seed, serialized forward-only migration runner.
+**Data/migrations:** `0000_better_auth`, `0001_profiles_rulesets`, `0002_seed_manual_core_ruleset` — applied to local `vtt_dev` (3 applied, re-run 0) and repeatedly to disposable `vtt_test` (fresh + populated-upgrade tests). No hosted database.
+**Verification:** typecheck/lint/format/build exit 0; unit 32; integration 15 (migrations 4, infra 8, DB access 3); live `/health/ready` 200; browser bundle 0 secret hits.
+**Git commit:** local only; not pushed.
+**Deployment environment:** none (local).
+
 ### 2026-11-10 — P0-04 environment safety
 
 **Status:** Implemented and verified (LOCAL)

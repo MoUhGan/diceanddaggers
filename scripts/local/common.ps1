@@ -81,7 +81,7 @@ function Get-LocalSecrets {
   $changed = $false
   if ($null -eq $s) { $s = [pscustomobject]@{}; $changed = $true }
 
-  foreach ($name in @('postgres', 's3', 'seaweedfs')) {
+  foreach ($name in @('postgres', 's3', 'seaweedfs', 'web')) {
     if (-not (Test-Prop $s $name)) {
       $s | Add-Member -NotePropertyName $name -NotePropertyValue ([pscustomobject]@{}); $changed = $true
     }
@@ -100,6 +100,9 @@ function Get-LocalSecrets {
     if (-not (Test-Prop $s.seaweedfs $k)) {
       $s.seaweedfs | Add-Member -NotePropertyName $k -NotePropertyValue (New-RandomHex 32); $changed = $true
     }
+  }
+  if (-not (Test-Prop $s.web 'betterAuthSecret')) {
+    $s.web | Add-Member -NotePropertyName 'betterAuthSecret' -NotePropertyValue (New-RandomHex 32); $changed = $true
   }
   if ($changed) {
     Write-TextNoBom $script:SecretsFile ($s | ConvertTo-Json -Depth 5)

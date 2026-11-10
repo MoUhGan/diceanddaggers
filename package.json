@@ -21,7 +21,11 @@
     "services:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local/services.ps1 start",
     "services:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local/services.ps1 stop",
     "services:status": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local/services.ps1 status",
-    "services:reset-test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local/reset-test.ps1"
+    "services:reset-test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local/reset-test.ps1",
+    "db:generate": "pnpm --filter @vtt/db db:generate",
+    "db:migrate": "pnpm --filter @vtt/db db:migrate",
+    "db:migrate:test": "pnpm --filter @vtt/db db:migrate:test",
+    "auth:generate": "pnpm --filter @vtt/web auth:generate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

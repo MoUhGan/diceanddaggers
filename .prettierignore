@@ -6,3 +6,7 @@ pnpm-lock.yaml
 reference
 *.md
 next-env.d.ts
+
+# Generated files: keep exactly as the tools write them
+packages/db/src/schema/auth.ts
+packages/db/drizzle/

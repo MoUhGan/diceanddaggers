@@ -277,6 +277,14 @@ Rules for Claude:
 - **Consequences:** "MinIO" in specs means "local S3-compatible store (SeaweedFS)". P0-03 must configure SeaweedFS S3 identities — it currently allows **anonymous** access, which must be denied (AS-20) before any asset code.
 - **Owner approval:** Given in conversation, 2026-11-10.
 
+### ADR-027 — Better Auth 1.7 schema workflow and auth user IDs
+- **Date:** 2026-11-10
+- **Status:** **Accepted — baseline** (reversible tooling choice, P0-05)
+- **Context:** T0.23 requires Better Auth's own supported schema generation. The old `@better-auth/cli` package stopped at 1.4; the CLI for 1.7 ships as the npm package `auth` from the same repository.
+- **Decision:** Pin `better-auth@1.7.16` and `auth@1.7.16` exactly (lockstep). `apps/web/src/lib/auth.ts` is the single Better Auth config; `pnpm auth:generate` writes `packages/db/src/schema/auth.ts`, then `pnpm db:generate` creates the Drizzle migration. Generated files are excluded from Prettier so they stay byte-for-byte as generated. Better Auth user IDs are **text**, so `profiles.auth_user_id` is `text` with an FK to `"user"(id)` (ON DELETE RESTRICT).
+- **Consequences:** Any Better Auth option that changes tables (plugins, additional fields) must be followed by `auth:generate` + `db:generate`. Better Auth's generated timestamps are `timestamp` (without time zone); both databases run with `timezone=UTC` and all writes go through Drizzle (ISO/UTC), so values are UTC. Domain tables use `timestamptz`.
+- **Related files:** `DATABASE_SCHEMA.md` §3.1, `AUTH_AND_PERMISSIONS.md` §3.1, `packages/db`.
+
 ---
 
 ## 4. Pending owner decisions — do not invent answers

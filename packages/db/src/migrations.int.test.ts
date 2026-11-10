@@ -1,0 +1,179 @@
+/**
+ * T0.25 / T0.26 — migration path against the real local PostgreSQL test database.
+ * Every test starts from an EMPTY vtt_test (all non-system schemas dropped), which is
+ * only safe because the test role cannot reach any other database.
+ */
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import pg from 'pg';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { MIGRATIONS_FOLDER, runMigrations } from './migrate.js';
+
+const databaseUrl = process.env.DATABASE_URL ?? '';
+type Journal = { entries: { tag: string }[] };
+const journal = JSON.parse(
+  readFileSync(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
+) as Journal;
+const ALL_TAGS = journal.entries.map((e) => e.tag);
+const tmpDirs: string[] = [];
+
+async function withClient<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {
+  const c = new pg.Client({ connectionString: databaseUrl });
+  await c.connect();
+  try {
+    return await fn(c);
+  } finally {
+    await c.end();
+  }
+}
+
+const RESET_SQL = `DO $$ DECLARE s record; BEGIN
+  FOR s IN SELECT nspname FROM pg_namespace
+    WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'
+  LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s.nspname); END LOOP;
+  CREATE SCHEMA public; END $$;`;
+
+async function resetTestDatabase(): Promise<void> {
+  await withClient(async (c) => {
+    const db = await c.query<{ db: string }>('SELECT current_database() AS db');
+    if (!/_test$/.test(db.rows[0]?.db ?? '')) throw new Error('refusing to reset a non-test DB');
+    await c.query(RESET_SQL);
+  });
+}
+
+/** A copy of the migrations folder that only knows the first `count` migrations. */
+function migrationsPrefix(count: number): string {
+  const dir = mkdtempSync(join(tmpdir(), 'vtt-migrations-'));
+  tmpDirs.push(dir);
+  cpSync(MIGRATIONS_FOLDER, dir, { recursive: true });
+  const j = JSON.parse(readFileSync(join(dir, 'meta', '_journal.json'), 'utf8')) as Journal;
+  j.entries = j.entries.slice(0, count);
+  writeFileSync(join(dir, 'meta', '_journal.json'), JSON.stringify(j));
+  return dir;
+}
+
+async function sqlState(p: Promise<unknown>): Promise<string> {
+  try {
+    await p;
+    return 'OK';
+  } catch (e) {
+    return (e as { code?: string }).code ?? 'ERR';
+  }
+}
+
+beforeEach(resetTestDatabase);
+afterAll(() => {
+  for (const d of tmpDirs) rmSync(d, { recursive: true, force: true });
+});
+
+describe('migrations on a fresh database (T0.26)', () => {
+  it('applies every committed migration in order, then is a no-op', async () => {
+    expect(ALL_TAGS).toEqual([
+      '0000_better_auth',
+      '0001_profiles_rulesets',
+      '0002_seed_manual_core_ruleset',
+    ]);
+    const first = await runMigrations({ databaseUrl });
+    expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
+
+    const tables = await withClient((c) =>
+      c.query<{ t: string }>(
+        `SELECT table_name AS t FROM information_schema.tables
+         WHERE table_schema = 'public' ORDER BY 1`,
+      ),
+    );
+    expect(tables.rows.map((r) => r.t)).toEqual([
+      'account',
+      'profiles',
+      'rulesets',
+      'session',
+      'user',
+      'verification',
+    ]);
+
+    const seed = await withClient((c) =>
+      c.query(`SELECT slug, version, edition_tag FROM rulesets ORDER BY slug`),
+    );
+    expect(seed.rows).toEqual([{ slug: 'manual-core', version: '1', edition_tag: 'none' }]);
+
+    const second = await runMigrations({ databaseUrl });
+    expect(second.applied).toEqual([]);
+    expect(second.total).toBe(ALL_TAGS.length);
+  });
+});
+
+describe('upgrade of a previously initialized, populated database (T0.26)', () => {
+  it('keeps existing auth rows and enforces the new constraints', async () => {
+    const r0 = await runMigrations({ databaseUrl, migrationsFolder: migrationsPrefix(1) });
+    expect(r0.applied).toEqual(['0000_better_auth']);
+
+    // Populate the "older" schema the way Better Auth would.
+    await withClient(async (c) => {
+      await c.query(
+        `INSERT INTO "user" (id, name, email, email_verified) VALUES
+          ('u_alice', 'Alice', 'alice@example.test', true),
+          ('u_bob', 'Bob', 'bob@example.test', false)`,
+      );
+      await c.query(
+        `INSERT INTO session (id, expires_at, token, updated_at, user_id)
+         VALUES ('s1', now() + interval '1 day', 'tok-1', now(), 'u_alice')`,
+      );
+      await c.query(
+        `INSERT INTO account (id, account_id, provider_id, user_id, password, updated_at)
+         VALUES ('a1', 'u_alice', 'credential', 'u_alice', 'hash-not-real', now())`,
+      );
+    });
+
+    const r1 = await runMigrations({ databaseUrl });
+    expect(r1.applied).toEqual(ALL_TAGS.slice(1));
+    expect(r1.total).toBe(ALL_TAGS.length);
+
+    await withClient(async (c) => {
+      const users = await c.query(`SELECT id, email FROM "user" ORDER BY id`);
+      expect(users.rows).toEqual([
+        { id: 'u_alice', email: 'alice@example.test' },
+        { id: 'u_bob', email: 'bob@example.test' },
+      ]);
+      expect((await c.query(`SELECT count(*)::int AS n FROM session`)).rows[0]).toEqual({ n: 1 });
+      expect((await c.query(`SELECT count(*)::int AS n FROM account`)).rows[0]).toEqual({ n: 1 });
+
+      // New tables work with the old data...
+      await c.query(
+        `INSERT INTO profiles (auth_user_id, display_name) VALUES ('u_alice', 'Alice')`,
+      );
+      // ...and their constraints hold.
+      const insert = (user: string, name: string) =>
+        c.query(`INSERT INTO profiles (auth_user_id, display_name) VALUES ($1, $2)`, [user, name]);
+      expect(await sqlState(insert('u_nobody', 'X'))).toBe('23503'); // foreign key
+      expect(await sqlState(insert('u_bob', ''))).toBe('23514'); // display-name length check
+      expect(await sqlState(insert('u_alice', 'Again'))).toBe('23505'); // one profile per account
+      expect(await sqlState(c.query(`DELETE FROM "user" WHERE id = 'u_alice'`))).toBe('23503'); // RESTRICT
+    });
+  });
+});
+
+describe('serialized migration runner (T0.25)', () => {
+  it('two concurrent runs apply each migration exactly once', async () => {
+    const [a, b] = await Promise.all([
+      runMigrations({ databaseUrl }),
+      runMigrations({ databaseUrl }),
+    ]);
+    expect([...a.applied, ...b.applied].sort()).toEqual([...ALL_TAGS].sort());
+    expect(a.total).toBe(ALL_TAGS.length);
+    expect(b.total).toBe(ALL_TAGS.length);
+    const rows = await withClient((c) =>
+      c.query<{ n: number }>(`SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations`),
+    );
+    expect(rows.rows[0]?.n).toBe(ALL_TAGS.length);
+  });
+
+  it('refuses a non-local database outside production, before connecting', async () => {
+    await expect(
+      runMigrations({
+        databaseUrl: 'postgres://u:p@db.railway.internal:5432/railway',
+        nodeEnv: 'development',
+      }),
+    ).rejects.toThrow(/non-local database/);
+  });
+});

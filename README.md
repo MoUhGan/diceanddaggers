@@ -32,7 +32,18 @@ pnpm test:integration     # needs local services; uses ONLY vtt_test + vtt-local
 pnpm build
 ```
 
-Further commands (`db:migrate`, `test:e2e`, backup/restore) are added by their Phase 0 work packages and documented here when they actually work.
+### Database (P0-05)
+
+```powershell
+pnpm db:migrate          # apply pending migrations to vtt_dev (serialized; prints tags only)
+pnpm db:migrate:test     # same for the disposable vtt_test
+pnpm auth:generate       # after changing Better Auth options: regenerate auth tables (ADR-027)
+pnpm db:generate         # after changing packages/db/src/schema: write a new versioned migration
+```
+
+Migrations live in `packages/db/drizzle/` and are committed. They are forward-only: there is no `push` or reset command for the dev database, and the runner refuses a non-local database unless `NODE_ENV=production` (the single Railway migrator at Gate C/D). Current migrations: `0000_better_auth`, `0001_profiles_rulesets`, `0002_seed_manual_core_ruleset`.
+
+Further commands (`test:e2e`, backup/restore) are added by their Phase 0 work packages and documented here when they actually work.
 
 ## Local services (P0-03)
 
@@ -53,7 +64,7 @@ Security properties (verified by `pnpm test:integration`): each app role can con
 ```text
 apps/web          Next.js UI + Better Auth            (P0-02)
 apps/game-api     Fastify + Socket.IO authoritative API (P0-02)
-packages/db       Drizzle schema + migrations           (P0-05)
+packages/db       Drizzle schema, migrations, runner    (P0-05)
 packages/shared   Shared Zod contracts and types
 docs/             Focused design notes
 reference/        Owner reference material — git-ignored, never committed
