@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-10 — Phase 0 VERIFIED (LOCAL)
+
+**Status:** Verified (LOCAL)
+**Task IDs:** T0.16, T0.42, T0.43 closed — all T0.01–T0.43 now checked with evidence.
+**Verification:** PostgreSQL service restarted with owner-approved elevation (start time 20:10:10 → 23:13:38 UTC); restart marker row and dev data (3 migrations, 1 ruleset) intact; `services:status` HEALTHY; API `/health/ready` 200 (database, schema, storage) without manual intervention.
+**Trackers:** `PHASES.md` P0-01…P0-08 and all Phase 0 exit criteria checked; Phase 0 → VERIFIED; current phase → 1.
+**Git commit:** local only; not pushed. **Railway:** none.
+
 ### 2026-11-10 — Contract Amendment Set 1 approved and applied
 
 **Decision:** Owner approved all 12 items ("Approve all") → ADR-028…ADR-039 in `DECISIONS.md`.
