@@ -9,20 +9,23 @@
     "start": "next start --hostname 127.0.0.1 --port 3000",
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "auth:generate": "node --env-file=.env.local node_modules/auth/dist/index.mjs generate --config src/lib/auth.ts --output ../../packages/db/src/schema/auth.ts --yes"
+    "auth:generate": "node --env-file=.env.local node_modules/auth/dist/index.mjs generate --config src/lib/auth.ts --output ../../packages/db/src/schema/auth.ts --yes",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
+    "@vtt/db": "workspace:*",
     "@vtt/shared": "workspace:*",
     "better-auth": "1.7.16",
     "next": "^16.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zod": "^4.6.7",
-    "@vtt/db": "workspace:*"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "auth": "1.7.16"
+    "auth": "1.7.16",
+    "pg": "^8.23.1"
   }
 }

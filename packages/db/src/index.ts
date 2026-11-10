@@ -26,3 +26,5 @@ export function createDb(pool: pg.Pool) {
 }
 
 export type Db = ReturnType<typeof createDb>;
+
+export { EXPECTED_MIGRATIONS, migrationStatus, type MigrationStatus } from './status.js';

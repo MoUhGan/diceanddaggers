@@ -1,7 +1,8 @@
 import { buildApp } from './app.js';
 import { EnvValidationError, loadEnv } from './env.js';
-import { createDbPool, databaseProbe } from './infra/database.js';
+import { createDbPool, databaseProbe, schemaProbe } from './infra/database.js';
 import { createS3Client, storageProbe } from './infra/storage.js';
+import { attachRealtimeStub } from './realtime/handshake-stub.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -25,8 +26,9 @@ async function main(): Promise<void> {
   const app = await buildApp({
     env,
     isShuttingDown: () => closing,
-    readinessProbes: [databaseProbe(pool), storageProbe(s3, env.storage.bucket)],
+    readinessProbes: [databaseProbe(pool), schemaProbe(pool), storageProbe(s3, env.storage.bucket)],
   });
+  attachRealtimeStub(app, env); // Phase 0 transport stub; real auth'd protocol in Phase 1-2
   app.addHook('onClose', async () => {
     await pool.end();
     s3.destroy();

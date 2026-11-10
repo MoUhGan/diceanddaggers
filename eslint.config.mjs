@@ -46,7 +46,7 @@ export default tseslint.config(
   },
   {
     // Server-only places that legitimately use the database layer.
-    files: ['apps/game-api/**', 'packages/db/**', 'apps/web/src/lib/auth.ts'],
+    files: ['apps/game-api/**', 'packages/db/**', 'apps/web/src/lib/auth.ts', '**/*.int.test.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
 );

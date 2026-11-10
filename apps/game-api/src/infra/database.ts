@@ -1,4 +1,4 @@
-import { createPool } from '@vtt/db';
+import { createPool, migrationStatus } from '@vtt/db';
 import type pg from 'pg';
 import type { ReadinessProbe } from '../app.js';
 
@@ -17,6 +17,17 @@ export function databaseProbe(pool: pg.Pool): ReadinessProbe {
     check: async () => {
       const r = await pool.query<{ ok: number }>('SELECT 1 AS ok');
       return { ok: r.rows[0]?.ok === 1 };
+    },
+  };
+}
+
+/** Not ready until every migration this build expects has been applied (T0.40). */
+export function schemaProbe(pool: pg.Pool): ReadinessProbe {
+  return {
+    name: 'schema',
+    check: async () => {
+      const s = await migrationStatus(pool);
+      return s.upToDate ? { ok: true } : { ok: false, detail: 'migrations pending' };
     },
   };
 }

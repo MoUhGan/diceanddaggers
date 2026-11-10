@@ -4,6 +4,7 @@
     // Consumed through bundlers (tsup, Next.js), tsx and Vitest, so use bundler resolution.
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
     "noEmit": true,
     "types": ["node"]
   },

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS_FOLDER, runMigrations } from './migrate.js';
+import { migrationStatus } from './status.js';
 
 const databaseUrl = process.env.DATABASE_URL ?? '';
 type Journal = { entries: { tag: string }[] };
@@ -100,6 +101,18 @@ describe('migrations on a fresh database (T0.26)', () => {
     const second = await runMigrations({ databaseUrl });
     expect(second.applied).toEqual([]);
     expect(second.total).toBe(ALL_TAGS.length);
+
+    const pool = new pg.Pool({ connectionString: databaseUrl });
+    try {
+      expect(await migrationStatus(pool)).toEqual({
+        expected: ALL_TAGS.length,
+        applied: ALL_TAGS.length,
+        latestApplied: ALL_TAGS.at(-1),
+        upToDate: true,
+      });
+    } finally {
+      await pool.end();
+    }
   });
 });
 
@@ -107,6 +120,19 @@ describe('upgrade of a previously initialized, populated database (T0.26)', () =
   it('keeps existing auth rows and enforces the new constraints', async () => {
     const r0 = await runMigrations({ databaseUrl, migrationsFolder: migrationsPrefix(1) });
     expect(r0.applied).toEqual(['0000_better_auth']);
+
+    // T0.40: a database behind the code is reported as not up to date.
+    const pool = new pg.Pool({ connectionString: databaseUrl });
+    try {
+      expect(await migrationStatus(pool)).toEqual({
+        expected: ALL_TAGS.length,
+        applied: 1,
+        latestApplied: '0000_better_auth',
+        upToDate: false,
+      });
+    } finally {
+      await pool.end();
+    }
 
     // Populate the "older" schema the way Better Auth would.
     await withClient(async (c) => {

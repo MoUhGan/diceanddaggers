@@ -4,6 +4,7 @@
     // Bundled by tsup (prod) and run by tsx (dev), so bundler resolution matches reality.
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
     "noEmit": true,
     "types": ["node"]
   },
