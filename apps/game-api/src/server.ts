@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { EnvValidationError, loadEnv } from './env.js';
 import { createDbPool, databaseProbe, schemaProbe } from './infra/database.js';
 import { createS3Client, storageProbe } from './infra/storage.js';
+import { createProfileStore } from './profile/profile-store.js';
 import { attachSocketServer } from './realtime/socket-server.js';
 import { createGameAccessVerifier } from './security/game-access.js';
 import { createSessionLookup } from './security/session-lookup.js';
@@ -29,6 +30,7 @@ async function main(): Promise<void> {
   const app = await buildApp({
     env,
     verifier,
+    profileStore: createProfileStore(pool),
     isShuttingDown: () => closing,
     readinessProbes: [databaseProbe(pool), schemaProbe(pool), storageProbe(s3, env.storage.bucket)],
   });

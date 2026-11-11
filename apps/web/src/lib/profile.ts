@@ -1,5 +1,6 @@
 import type { Db } from '@vtt/db';
 import { profiles } from '@vtt/db/schema';
+import { toSafeDisplayName } from '@vtt/shared';
 
 /**
  * Ensure the VTT profile for a Better Auth user exists (ADR-033). SERVER-ONLY.
@@ -7,10 +8,10 @@ import { profiles } from '@vtt/db/schema';
  * (T1.07). Idempotent: concurrent or repeated calls never create a second profile.
  */
 export function profileDisplayName(name: string | null | undefined, email: string): string {
-  const trimmed = (name ?? '').trim().replace(/\s+/g, ' ');
-  const fallback = email.split('@')[0] ?? 'Adventurer';
-  const chosen = trimmed.length > 0 ? trimmed : fallback;
-  return [...chosen].slice(0, 80).join('') || 'Adventurer';
+  // Same rules as PATCH /api/me (T1.10), but sign-up never fails over a name.
+  return (
+    toSafeDisplayName(name ?? '') || toSafeDisplayName(email.split('@')[0] ?? '') || 'Adventurer'
+  );
 }
 
 export async function ensureProfile(

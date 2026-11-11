@@ -9,6 +9,7 @@ import {
 } from '@vtt/shared';
 import type { Env } from './env.js';
 import { ApiError } from './http/api-error.js';
+import { registerMeRoutes, type ProfileStore } from './profile/me-routes.js';
 import type { GameAccessVerifier, Principal } from './security/game-access.js';
 
 declare module 'fastify' {
@@ -39,6 +40,8 @@ export type BuildAppOptions = {
    * (deny by default); health endpoints stay public.
    */
   verifier?: GameAccessVerifier;
+  /** Own-profile persistence for /api/me (T1.10). Routes are registered when set. */
+  profileStore?: ProfileStore;
   /** Test hook: write JSON logs to this stream instead of stdout. */
   logStream?: { write(msg: string): void };
 };
@@ -69,8 +72,13 @@ const REDACT_PATHS = [
   '*.secretAccessKey',
 ];
 
-function errorBody(requestId: string, code: string, message: string): ErrorResponse {
-  return { error: { code, message, details: [] }, meta: { requestId } };
+function errorBody(
+  requestId: string,
+  code: string,
+  message: string,
+  details: unknown[] = [],
+): ErrorResponse {
+  return { error: { code, message, details }, meta: { requestId } };
 }
 
 function statusCodeOf(err: unknown): number {
@@ -177,11 +185,13 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     req.principal = await verifier.verifyAuthorizationHeader(req.headers.authorization);
   });
 
+  if (opts.profileStore) registerMeRoutes(app, opts.profileStore);
+
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {
       for (const [k, v] of Object.entries(err.headers)) reply.header(k, v);
       if (err.statusCode === 401) reply.header('www-authenticate', 'Bearer');
-      reply.code(err.statusCode).send(errorBody(req.id, err.code, err.message));
+      reply.code(err.statusCode).send(errorBody(req.id, err.code, err.message, err.details));
       return;
     }
     const status = statusCodeOf(err);

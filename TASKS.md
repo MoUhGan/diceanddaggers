@@ -202,7 +202,7 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 
 ### P1-02 — Dashboards
 
-- [ ] **T1.10 — `GET/PATCH /api/me`.** Own profile only; allowlisted fields; display-name rules.
+- [x] **T1.10 — `GET/PATCH /api/me`.** Own profile only; allowlisted fields; display-name rules. *Evidence 2026-11-11 (LOCAL): game-api `src/profile/{me-routes,profile-store}.ts`; contracts `packages/shared/src/me.ts`. Identity only from the verified token (no id parameter; `?profileId=` / headers ignored). GET returns the strict allowlisted `Me` (profileId, displayName, email, emailVerified, sanitized preferences v1, updatedAt) + ETag, `private, no-store`. PATCH: strict allowlist (profileId/authUserId/email/role/unknown → 422 with client-field-only details, nothing written); display name NFC + trim + collapse, 1–80 code points, control/bidi/zero-width rejected (sign-up uses the same sanitizer, stripping instead); preferences partial merge in one atomic SQL statement; `If-Match` → 412 on stale/malformed. Unit: shared 9 new, routes 8. Integration (real PostgreSQL + real verifier/session lookup, 5): own row only, other user untouched, ETag bumps, stale 412, 5 concurrent preference PATCHes all kept, junk stored JSON sanitized then repaired, deleted session → 401 for GET and PATCH. E2E (3): edit + reload persists, empty name refused with message, stale second tab refused and reloaded. No migration. API_CONTRACTS.md §4.3 records the implemented shape. Secret scan 0 hits.*
 - [ ] **T1.11 — App shell and campaign dashboard.** Role-aware navigation, campaign cards per role, empty/loading/error states (`UI_UX_SPEC.md` §5.2).
 
 ### P1-03 — Campaign lifecycle

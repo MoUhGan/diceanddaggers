@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.10 own profile: GET/PATCH /api/me
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/shared/src/{me,me.test,index,http}.ts`, `apps/game-api/src/profile/{me-routes,profile-store}.ts` (+ unit and integration tests, new), `apps/game-api/src/{app,server}.ts`, `apps/game-api/src/http/api-error.ts` (safe field details), `apps/web/src/app/profile/{page,profile-settings}.tsx`, `apps/web/src/app/globals.css`, `apps/web/src/lib/profile.ts` (shared name sanitizer at sign-up), `tests/e2e/table-profile.spec.ts` (new), `API_CONTRACTS.md` §4.3, `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 103; integration 50; E2E 24.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.09 browser token client and key rotation
 
 **Status:** Implemented and verified (LOCAL)

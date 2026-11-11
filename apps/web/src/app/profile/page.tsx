@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { requireSession } from '../../lib/session';
 import { ResendVerification, SignOutButton } from './account-actions';
+import { ProfileSettings } from './profile-settings';
 
 export const metadata: Metadata = { title: 'Your account · Tabletop' };
 // Personal data: rendered per request, never cached or prerendered.
@@ -34,6 +35,10 @@ export default async function ProfilePage() {
             <ResendVerification email={user.email} />
           </>
         )}
+      </section>
+      <section className="card" aria-labelledby="table-profile-heading">
+        <h2 id="table-profile-heading">Table profile</h2>
+        <ProfileSettings />
       </section>
       <p style={{ marginTop: '2rem' }}>
         <SignOutButton />

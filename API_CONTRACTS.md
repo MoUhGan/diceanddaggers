@@ -241,6 +241,27 @@ In real responses the token is opaque. Never log or persist it in localStorage. 
 - `PATCH /api/me`: Updatable allowlist: `displayName` (1–80 chars), safe `preferences` fields under a versioned schema; prevent editing `auth_user_id`, `profileId`, permissions, or campaign memberships.
 - Account deletion/email/password management remains Better Auth account workflow with separate privacy/data lifecycle decision.
 
+**As implemented (T1.10, 2026-11-11; contracts in `packages/shared/src/me.ts`):**
+
+- Identity comes only from the verified game token; the routes take no user/profile identifier.
+- `GET` `data`: `profileId`, `displayName`, `email`, `emailVerified`, `preferences`, `updatedAt`. This is a strict schema, so any extra field fails the server's own output check. The response also carries `ETag: "<revision>"` and `Cache-Control: private, no-store`.
+- **Display name:**
+  - Normalized to NFC, trimmed, and inner whitespace collapsed.
+  - 1–80 Unicode code points, the same count as the DB CHECK.
+  - Control, bidi-override/isolate and zero-width characters are rejected.
+  - Sign-up applies the same rules but strips those characters instead of failing.
+- **Preferences v1:**
+  - Fields: `theme` (system/light/dark), `reducedMotion`, `diceAnimation`, `mapQuality` (low/medium/high), `distanceUnits` (feet/meters), plus `version: 1`.
+  - PATCH merges them partially and atomically in one SQL statement.
+  - Stored values are sanitized on read: unknown or invalid fields fall back to defaults.
+- **PATCH body:**
+  - Strict allowlist. Unknown, identity or permission fields return `422 VALIDATION_FAILED`, and nothing changes.
+  - Each `details` entry is `{ field, message }` and names only fields the client sent.
+  - An empty body is `422`.
+- **`If-Match`:**
+  - Optional. A stale, weak or malformed value returns `412 PRECONDITION_FAILED`; `*` matches any value.
+  - The web form always sends it, so a save from another tab is never silently overwritten.
+
 Example:
 
 ```json

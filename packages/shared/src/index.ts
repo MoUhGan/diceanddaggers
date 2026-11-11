@@ -15,3 +15,4 @@ export function isCampaignRole(value: unknown): value is CampaignRole {
 }
 
 export * from './http';
+export * from './me';

@@ -98,13 +98,20 @@ a {
   gap: 0.3rem;
 }
 
-.field input {
+.field input,
+.field select {
   font: inherit;
   padding: 0.5rem 0.6rem;
   border-radius: 0.375rem;
   border: 1px solid var(--muted);
   background: var(--surface);
   color: var(--text);
+}
+
+.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
 }
 
 .hint {
