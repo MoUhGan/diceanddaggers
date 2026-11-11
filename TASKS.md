@@ -615,8 +615,22 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - "Select Existing": needs the select route (T2.09).
     - Lobby access: no lobby page exists yet.
     - The Table link is still visible to players without a character; the server-side gate is T2.14.
-- [ ] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
+- [x] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
   - **Owner-confirmed field list (T2.01, 2026-11-11):** `CHARACTER_SHEETS.md` §4.1.1. It adds temp HP, size, appearance and backstory (all optional) to the list above. Initiative and passive Perception wait for Phase 3.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Editor** `apps/web/src/features/characters/sheet-editor.tsx` on the character page: every T2.01 field (name, class/role, species, background, level, size, six ability scores, max/current/temp HP, AC, walking speed, appearance, backstory) as labelled inputs grouped like the sheet; a portrait placeholder note (T2.07).
+  - **Live ready check:** from what is typed, using the shared `missingFields`.
+  - **Per-field messages:** plain words, linked to their inputs with `aria-invalid`/`aria-describedby`.
+  - **Read-only** when the sheet is locked for the viewer (awaiting review, rejected, retired, archived campaign); the DM may still edit.
+  - **Form model** `sheet-form.ts` (unit 7): string ↔ patch, ranges, empty → null, HP check.
+    - Bug caught by these tests: an empty max HP also raised "current above maximum"; fixed.
+  - **E2E** `tests/e2e/character-editor.spec.ts`:
+    - Fill every required field → ready check empties → reload shows exactly what was typed.
+    - A bad value stays local with a message while another field saves (checked in the DB).
+    - Two tabs (see T2.06).
+    - A sheet awaiting review is disabled for its owner. No page errors.
+  - **Visual check:** screenshots at 1280 px and 390 px; field spacing fixed after review.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 263, integration 298 and E2E 51 all passed.
 - [x] **T2.05 — Implement draft CRUD + ownership.** Create/list/load/update only the current player's authorized campaign PCs; support multiple drafts, safe selection, and DM/co-DM view by permissions. Reject cross-campaign IDs and unowned character writes even if guessed.
   *Evidence 2026-11-11 (LOCAL; server API — the screens are T2.03/T2.04, selection is T2.09):*
   - **Contracts** `packages/shared/src/characters.ts`:
@@ -650,6 +664,15 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - `hpMax` defaults to 1, so it always counts as filled.
   - **Docs:** `API_CONTRACTS.md` §8.0 aligned (422 bodies, response envelope, picker row).
 - [ ] **T2.06 — Autosave and conflict-safe versions.** Debounce changes, commit to PostgreSQL, display Saved/Saving/Error accurately, and handle stale versions/conflicting tabs without overwriting another device's edits. Keep drafts safe through sign-out, browser closure, API restart and PostgreSQL restart.
+  *Partial 2026-11-11 (LOCAL) — not ticked:*
+  - **Built** `apps/web/src/features/characters/sheet-saver.ts` (unit 8, fake server and timers):
+    - Debounced patches of changed fields with `If-Match`; one request at a time, and edits made meanwhile are sent next.
+    - "All changes saved" only after the server accepts; a failed request retries; a browser warning before leaving unsaved edits.
+    - Version conflicts are rebased field by field: my fields nobody else touched are resent; a field changed on both sides keeps the other side and says so.
+  - **E2E** `character-editor.spec.ts`: two tabs, where tab 2 is stale.
+    - Tab 1's level and appearance and tab 2's temp HP all land.
+    - Tab 2 shows "Their appearance was kept"; nothing was silently overwritten (checked in the DB).
+  - **Still to verify:** drafts survive sign-out, browser closure, and an API and PostgreSQL restart.
 - [ ] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
 
 **P2-11 — Readiness, character selection and DM review**
