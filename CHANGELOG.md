@@ -74,6 +74,25 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.35 part 1: scene objects, DM-only layer secrecy, layer locks (server)
+
+**Status:** Implemented and verified (LOCAL). T2.35 is still open: the UI is part 2.
+**Files changed:**
+- New:
+  - `packages/shared/src/objects{,.test}.ts`.
+  - `apps/game-api/src/live/object-commands.ts`.
+  - `apps/game-api/src/realtime/layers.int.test.ts`.
+  - `apps/game-api/src/test-support/live-harness.ts`.
+- Edited:
+  - `packages/shared/src/{snapshot,index}.ts`.
+  - `apps/game-api/src/live/{projection,projection.test,snapshot-store,token-commands}.ts`.
+  - `apps/game-api/src/realtime/commands.ts`.
+- Docs: `TASKS.md` progress note.
+
+**Migrations:** none (uses the existing `scene_objects` and `scene_layers.is_locked`).
+**Verification:** format, lint and typecheck exit 0. Unit 213 (6 new), integration 264 (8 new), E2E 46 — all passed. Three mutation checks passed.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.34 part 2: tokens on the live table (UI), actor picker
 
 **Status:** Implemented and verified (LOCAL). T2.34 is complete.

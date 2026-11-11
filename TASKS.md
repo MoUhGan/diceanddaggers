@@ -424,6 +424,34 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
     - Free (unsnapped) movement and multi-select, by spec (MAP_ENGINE §6.2).
     - Players placing their own token: their PC must first exist (Milestone 2C).
 - [ ] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).
+  *Progress 2026-11-11 (LOCAL) — part 1 of 2 (server) verified; UI still open, so this task stays unchecked:*
+  - **Contracts** `packages/shared/src/objects.ts`:
+    - Phase 2 object kinds with typed property whitelists: `pin` {label, colour}, `shape` {label, colour}, `text` {text, colour}. `prop`/`drawing` are refused for now.
+    - Transform in grid units; create/update/delete commands; `layer.update` (lock/unlock).
+    - Strict member/manager object DTOs; object and layer events.
+    - Snapshots now carry `objects`.
+    - Unit 3: whitelist, bounds, strict output.
+  - **Projection** `live/projection.ts`:
+    - `projectObject`: members get only party objects on party layers, without visibility/version.
+    - Stored properties are re-validated on the way out; undrawable kinds are left out of every view.
+    - Unit 3 added.
+  - **Commands** `live/object-commands.ts`:
+    - DM only. The whole rectangle must be inside the map; properties are checked against the object's own kind.
+    - Each command returns before/after for fan-out.
+    - `layer.update` locks/unlocks `objects`/`tokens`/`gm`.
+  - **Layer lock** is enforced server-side for EVERY write, DM included: token create/move/update/delete, moves into a locked layer, and object create/update/delete. Refusals answer `READ_ONLY`.
+    - A member addressing a hidden token on a locked layer still gets NOT_FOUND, identical to a random id.
+  - **Fan-out** `realtime/commands.ts`: objects appear/change/disappear per viewer like tokens. `layer.updated` reaches members only for party layers.
+  - **Test harness** `test-support/live-harness.ts` (reusable real server + socket helpers).
+  - **Tests:** integration 8 (`realtime/layers.int.test.ts`):
+    - Canary sweep over live events, REST snapshot, socket join and reconnect for player, spectator and co-DM without grants, with the DM view proven to contain every canary.
+    - An object moved to and from the `gm` layer, including a rename while hidden.
+    - Member refusals (9 audited); off-map, unknown kind, injected field, wrong-kind field and stale version refused; hidden delete silent.
+    - Locked tokens layer blocks the DM too; `gm` lock is invisible to members and blocks writes; hidden + locked = NOT_FOUND; members cannot lock.
+  - **Mutation checks:**
+    - No lock check, members seeing DM objects, and members told of `gm` lock changes were each caught. All restored.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 213, integration 264 and E2E 46 all passed.
+  - **Still to do (part 2):** draw objects on the map, DM object tools and layer locks in the UI, accessible marker list, and E2E.
 - [ ] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.
 - [ ] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.
 - [ ] **T2.38 — Live-command rate limits.** Per REALTIME_PROTOCOL §11.2 (moves, previews, joins).

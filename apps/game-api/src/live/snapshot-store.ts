@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { loadCampaignAccess } from '../security/campaign-access.js';
 import type { CampaignAccess } from '../security/capabilities.js';
 import { SCENE_COLUMNS, SCENE_FROM, type LayerRow, type SceneRow } from '../scenes/scene-store.js';
-import { isManagerView, projectSnapshot, type TokenRow } from './projection.js';
+import { isManagerView, projectSnapshot, type ObjectRow, type TokenRow } from './projection.js';
 import type { ViewCursorCodec } from './view-cursor.js';
 
 /**
@@ -75,6 +75,7 @@ export function createSnapshotStore(pool: pg.Pool, cursors: ViewCursorCodec): Sn
         let scene: SceneRow | null = null;
         let layers: LayerRow[] = [];
         let tokens: TokenRow[] = [];
+        let objects: ObjectRow[] = [];
         if (targetId) {
           scene =
             (
@@ -96,6 +97,14 @@ export function createSnapshotStore(pool: pg.Pool, cursors: ViewCursorCodec): Sn
               )
             ).rows;
             tokens = (await c.query<TokenRow>(TOKEN_SQL, [scene.id, campaignId])).rows;
+            objects = (
+              await c.query<ObjectRow>(
+                `SELECT id, layer_id, kind, transform, properties, visibility, version::text AS version
+                   FROM scene_objects WHERE scene_id = $1 AND campaign_id = $2
+                  ORDER BY created_at, id`,
+                [scene.id, campaignId],
+              )
+            ).rows;
           }
         }
         await c.query('COMMIT');
@@ -112,7 +121,7 @@ export function createSnapshotStore(pool: pg.Pool, cursors: ViewCursorCodec): Sn
           access,
           snapshot: projectSnapshot(
             access,
-            { campaignId, stateVersion, activeSceneId, scene, layers, tokens },
+            { campaignId, stateVersion, activeSceneId, scene, layers, tokens, objects },
             cursor,
           ),
         };

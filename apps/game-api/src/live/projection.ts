@@ -2,8 +2,11 @@ import {
   ManagerSnapshot,
   MemberSnapshot,
   SNAPSHOT_SCHEMA_VERSION,
+  ManagerSceneObject,
   ManagerToken,
+  MemberSceneObject,
   MemberToken,
+  PROPERTIES_BY_KIND,
   type Snapshot,
 } from '@vtt/shared';
 import { can, type CampaignAccess } from '../security/capabilities.js';
@@ -57,7 +60,66 @@ export type CanonicalView = {
   layers: LayerRow[];
   /** ALL tokens of that scene, including hidden ones. */
   tokens: TokenRow[];
+  /** ALL objects of that scene, including hidden ones (T2.35). */
+  objects: ObjectRow[];
 };
+
+export type ObjectRow = {
+  id: string;
+  layer_id: string;
+  kind: string;
+  transform: unknown;
+  properties: unknown;
+  visibility: 'party' | 'dm';
+  version: string;
+};
+
+/** Same rule as tokens: a party layer AND party visibility. */
+export const memberMaySeeObject = (o: Pick<ObjectRow, 'visibility'>, layerIsParty: boolean) =>
+  layerIsParty && o.visibility === 'party';
+
+type Shaped = { kind: 'pin' | 'shape' | 'text'; properties: Record<string, string> };
+
+/**
+ * The object's kind + properties re-validated against the Phase 2 whitelist on the way
+ * OUT; kinds the client cannot draw yet (prop, drawing) are left out of every view.
+ */
+function shape(o: ObjectRow): Shaped | null {
+  if (o.kind !== 'pin' && o.kind !== 'shape' && o.kind !== 'text') return null;
+  const props = PROPERTIES_BY_KIND[o.kind].safeParse(o.properties);
+  return props.success ? { kind: o.kind, properties: props.data } : null;
+}
+
+function transformOf(o: ObjectRow) {
+  const t = (o.transform ?? {}) as Record<string, unknown>;
+  const n = (k: string, d: number) => (typeof t[k] === 'number' ? (t[k] as number) : d);
+  return {
+    x: n('x', 0),
+    y: n('y', 0),
+    width: n('width', 1),
+    height: n('height', 1),
+    rotation: n('rotation', 0),
+  };
+}
+
+/** One object for one viewer, or null when they must not know it exists. */
+export function projectObject(
+  a: CampaignAccess,
+  o: ObjectRow,
+  layerIsParty: boolean,
+): ManagerSceneObject | MemberSceneObject | null {
+  const body = shape(o);
+  if (!body) return null;
+  const base = { id: o.id, layerId: o.layer_id, transform: transformOf(o), ...body };
+  if (isManagerView(a)) {
+    return ManagerSceneObject.parse({
+      ...base,
+      visibility: o.visibility,
+      version: Number(o.version),
+    });
+  }
+  return memberMaySeeObject(o, layerIsParty) ? MemberSceneObject.parse(base) : null;
+}
 
 export const isManagerView = (a: CampaignAccess) => can(a, 'scenes.manage');
 
@@ -142,6 +204,12 @@ export function projectSnapshot(
       activeSceneId: view.activeSceneId,
       scene: view.scene ? toScene(view.scene, view.layers) : null,
       tokens: view.scene ? view.tokens.map(toManagerToken) : [],
+      objects: view.scene
+        ? view.objects.flatMap((o) => {
+            const x = projectObject(access, o, true);
+            return x ? [x] : [];
+          })
+        : [],
     });
   }
 
@@ -149,7 +217,7 @@ export function projectSnapshot(
   const visibleScene =
     s && !s.is_archived && view.activeSceneId !== null && s.id === view.activeSceneId ? s : null;
   if (!visibleScene) {
-    return MemberSnapshot.parse({ view: 'member', ...base, scene: null, tokens: [] });
+    return MemberSnapshot.parse({ view: 'member', ...base, scene: null, tokens: [], objects: [] });
   }
   const partyLayers = view.layers.filter((l) => l.default_visibility === 'party');
   const partyLayerIds = new Set(partyLayers.map((l) => l.id));
@@ -160,5 +228,9 @@ export function projectSnapshot(
     tokens: view.tokens
       .filter((t) => memberMaySee(t, partyLayerIds.has(t.layer_id)))
       .map((t) => toMemberToken(access, t)),
+    objects: view.objects.flatMap((o) => {
+      const x = projectObject(access, o, partyLayerIds.has(o.layer_id));
+      return x ? [x] : [];
+    }),
   });
 }

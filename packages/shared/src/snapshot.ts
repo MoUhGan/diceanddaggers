@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ManagerSceneObject, MemberSceneObject } from './objects';
 import { Scene } from './scenes';
 
 /**
@@ -84,6 +85,8 @@ export const MemberSnapshot = z
     /** The active scene, or null when none is in play. */
     scene: Scene.nullable(),
     tokens: z.array(MemberToken),
+    /** Party-visible objects on party layers of the active scene (T2.35). */
+    objects: z.array(MemberSceneObject),
   })
   .strict();
 export type MemberSnapshot = z.infer<typeof MemberSnapshot>;
@@ -98,6 +101,7 @@ export const ManagerSnapshot = z
     /** The requested scene (default: the active one), or null. */
     scene: Scene.nullable(),
     tokens: z.array(ManagerToken),
+    objects: z.array(ManagerSceneObject),
   })
   .strict();
 export type ManagerSnapshot = z.infer<typeof ManagerSnapshot>;

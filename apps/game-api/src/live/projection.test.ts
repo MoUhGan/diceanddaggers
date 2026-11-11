@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { CampaignAccess } from '../security/capabilities.js';
 import type { LayerRow, SceneRow } from '../scenes/scene-store.js';
 import { createCanaries } from '../test-support/secret-canary.js';
-import { projectSnapshot, type CanonicalView, type TokenRow } from './projection.js';
+import {
+  projectSnapshot,
+  type CanonicalView,
+  type ObjectRow,
+  type TokenRow,
+} from './projection.js';
 
 /** T2.31 — the projection rules, on canonical rows that deliberately contain secrets. */
 
@@ -60,6 +65,7 @@ function world() {
   });
   const layers = {
     background: layer('background', 'party', 0),
+    objects: layer('objects', 'party', 10),
     tokens: layer('tokens', 'party', 20),
     gm: layer('gm', 'dm', 30),
   };
@@ -124,8 +130,36 @@ function world() {
     scene,
     layers: Object.values(layers),
     tokens: Object.values(tokens),
+    objects: [],
   };
-  return { canary, view, layers, tokens, scene, bobsActor };
+  const obj = (over: Partial<ObjectRow>): ObjectRow => ({
+    id: randomUUID(),
+    layer_id: layers.objects.id,
+    kind: 'pin',
+    transform: { x: 1.5, y: 1.5, width: 1, height: 1, rotation: 0 },
+    properties: { label: 'Well', color: '#ffffff' },
+    visibility: 'party',
+    version: '2',
+    ...over,
+  });
+  const objects = {
+    well: obj({}),
+    trap: obj({
+      properties: { label: canary.text('dm-only pin label'), color: '#ff0000' },
+      visibility: 'dm',
+    }),
+    lair: obj({
+      kind: 'shape',
+      layer_id: layers.gm.id,
+      properties: { label: canary.text('gm-layer area label'), color: '#000000' },
+    }),
+    // A kind the client cannot draw yet: nobody receives it.
+    prop: obj({ kind: 'prop', properties: { label: 'unsupported prop' } }),
+  };
+  canary.id('dm-only pin id', objects.trap.id);
+  canary.id('gm-layer area id', objects.lair.id);
+  view.objects = Object.values(objects);
+  return { canary, view, layers, tokens, scene, bobsActor, objects };
 }
 
 describe('projectSnapshot — member view (T2.31)', () => {
@@ -149,7 +183,7 @@ describe('projectSnapshot — member view (T2.31)', () => {
   it('keeps party layers and party tokens; drops gm layer and its tokens', () => {
     const { view, layers, tokens } = world();
     const s = MemberSnapshot.parse(projectSnapshot(viewers.drew, view, CURSOR));
-    expect(s.scene?.layers.map((l) => l.key)).toEqual(['background', 'tokens']);
+    expect(s.scene?.layers.map((l) => l.key)).toEqual(['background', 'objects', 'tokens']);
     expect(s.tokens.map((t) => t.id).sort()).toEqual(
       [tokens.bobs.id, tokens.bobsLocked.id, tokens.npc.id].sort(),
     );
@@ -240,5 +274,44 @@ describe('projectSnapshot — manager view (T2.31)', () => {
     expect(() => MemberSnapshot.parse({ ...s, stateVersion: '1' })).toThrow();
     const t = must(s.tokens[0]);
     expect(() => MemberSnapshot.parse({ ...s, tokens: [{ ...t, visibility: 'party' }] })).toThrow();
+  });
+});
+
+describe('projectSnapshot — scene objects (T2.35)', () => {
+  it('members get only party objects on party layers, without visibility or version', () => {
+    const { view, objects, canary } = world();
+    for (const v of [viewers.bob, viewers.drew, viewers.coDmPlain]) {
+      const s = MemberSnapshot.parse(projectSnapshot(v, view, CURSOR));
+      expect(s.objects).toEqual([
+        {
+          id: objects.well.id,
+          layerId: objects.well.layer_id,
+          kind: 'pin',
+          transform: { x: 1.5, y: 1.5, width: 1, height: 1, rotation: 0 },
+          properties: { label: 'Well', color: '#ffffff' },
+        },
+      ]);
+      canary.assertAbsent(s, 'member objects');
+    }
+  });
+
+  it('managers get every drawable object with visibility and version; unknown kinds never', () => {
+    const { view, objects } = world();
+    const s = ManagerSnapshot.parse(projectSnapshot(viewers.owner, view, CURSOR));
+    expect(s.objects.map((o) => o.id).sort()).toEqual(
+      [objects.well.id, objects.trap.id, objects.lair.id].sort(),
+    );
+    expect(s.objects.find((o) => o.id === objects.trap.id)).toMatchObject({
+      visibility: 'dm',
+      version: 2,
+    });
+    expect(JSON.stringify(s)).not.toContain('unsupported prop');
+  });
+
+  it('stored properties outside the whitelist are not passed through', () => {
+    const { view, objects } = world();
+    objects.well.properties = { label: 'Well', color: '#ffffff', script: '<img onerror=1>' };
+    const s = MemberSnapshot.parse(projectSnapshot(viewers.bob, view, CURSOR));
+    expect(JSON.stringify(s)).not.toContain('onerror');
   });
 });

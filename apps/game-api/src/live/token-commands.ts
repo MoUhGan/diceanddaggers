@@ -32,6 +32,7 @@ export type TokenState = TokenRow & {
   scene_id: string;
   layer_key: string;
   layer_party: boolean;
+  layer_locked: boolean;
 };
 
 export type TokenChange = {
@@ -45,7 +46,7 @@ const TOKEN_STATE_SQL = `
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          a.owner_profile_id AS actor_owner_profile_id,
-         l.layer_key, (l.default_visibility = 'party') AS layer_party
+         l.layer_key, (l.default_visibility = 'party') AS layer_party, l.is_locked AS layer_locked
     FROM tokens t
     JOIN scene_layers l ON l.id = t.layer_id
     LEFT JOIN actors a ON a.id = t.actor_id AND a.campaign_id = t.campaign_id
@@ -143,6 +144,15 @@ async function lockForCaller(
   return t;
 }
 
+/** Locked layers refuse every write, for everyone (MAP_ENGINE.md §12). */
+export const LAYER_LOCKED: Rejection = {
+  reject: 'READ_ONLY',
+  message: 'That layer is locked. Unlock it to make changes.',
+};
+function unlocked(t: TokenState): Rejection | null {
+  return t.layer_locked ? LAYER_LOCKED : null;
+}
+
 async function layerFor(
   tx: pg.PoolClient,
   sceneId: string,
@@ -189,7 +199,7 @@ export const tokenCreate: CommandSpec<TokenCreateCommand, TokenChange> = {
     }
     const layer = await layerFor(tx, scene.id, p.layer);
     if (!layer) return { reject: 'VALIDATION_FAILED', message: 'That layer does not exist.' };
-    if (layer.is_locked) return { reject: 'VALIDATION_FAILED', message: 'That layer is locked.' };
+    if (layer.is_locked) return LAYER_LOCKED;
     if (p.actorId && !(await actorOk(tx, cmd.campaignId, p.actorId))) {
       return { reject: 'VALIDATION_FAILED', message: 'Choose a character from this campaign.' };
     }
@@ -249,6 +259,8 @@ export const tokenMove: CommandSpec<TokenMoveCommand, TokenChange> = {
       state.activeSceneId,
     );
     if (rejected(t)) return t;
+    const locked = unlocked(t);
+    if (locked) return locked;
     if (!controls(access, t)) {
       return { reject: 'FORBIDDEN', message: 'You can only move your own unlocked token.' };
     }
@@ -299,6 +311,8 @@ export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
       state.activeSceneId,
     );
     if (rejected(t)) return t;
+    const locked = unlocked(t);
+    if (locked) return locked;
     const ch = cmd.payload.changes;
     const fields = (Object.keys(ch) as (keyof TokenChanges)[]).filter((k) => ch[k] !== undefined);
     const manager = isManagerView(access);
@@ -310,9 +324,8 @@ export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
     let layerId = t.layer_id;
     if (ch.layer !== undefined && ch.layer !== t.layer_key) {
       const layer = await layerFor(tx, t.scene_id, ch.layer);
-      if (!layer || layer.is_locked) {
-        return { reject: 'VALIDATION_FAILED', message: 'That layer cannot hold tokens.' };
-      }
+      if (!layer) return { reject: 'VALIDATION_FAILED', message: 'That layer cannot hold tokens.' };
+      if (layer.is_locked) return LAYER_LOCKED;
       layerId = layer.id;
     }
     if (ch.actorId && !(await actorOk(tx, cmd.campaignId, ch.actorId))) {
@@ -381,6 +394,8 @@ export const tokenDelete: CommandSpec<TokenDeleteCommand, TokenChange> = {
       state.activeSceneId,
     );
     if (rejected(t)) return t;
+    const locked = unlocked(t);
+    if (locked) return locked;
     if (!versionMatches(t.version, cmd.expectedVersion)) return STALE;
     await tx.query(`DELETE FROM tokens WHERE id = $1`, [t.id]);
     return {

@@ -1,4 +1,9 @@
 import {
+  LayerUpdateCommand,
+  OBJECT_EVENTS,
+  ObjectCreateCommand,
+  ObjectDeleteCommand,
+  ObjectUpdateCommand,
   SceneActivateCommand,
   TOKEN_EVENTS,
   TokenCreateCommand,
@@ -7,8 +12,19 @@ import {
   TokenUpdateCommand,
   type TokenEvent,
   type TokenRemovedEvent,
+  type LayerUpdatedEvent,
+  type SceneObjectEvent,
+  type SceneObjectRemovedEvent,
 } from '@vtt/shared';
-import { projectToken } from '../live/projection.js';
+import {
+  layerUpdate,
+  objectCreate,
+  objectDelete,
+  objectUpdate,
+  type LayerChange,
+  type ObjectChange,
+} from '../live/object-commands.js';
+import { projectObject, projectToken } from '../live/projection.js';
 import { sceneActivate } from '../live/scene-commands.js';
 import {
   tokenCreate,
@@ -65,6 +81,61 @@ function tokenProjector(campaignId: string, change: TokenChange, both: string): 
   };
 }
 
+/** Same appear / change / disappear logic as tokens (T2.35). */
+function objectProjector(campaignId: string, change: ObjectChange, both: string): Projector {
+  return (v) => {
+    if (v.sceneId !== change.sceneId) return null;
+    if (!v.manager && v.activeSceneId !== change.sceneId) return null;
+    const before =
+      change.before && projectObject(v.access, change.before, change.before.layer_party);
+    const after = change.after && projectObject(v.access, change.after, change.after.layer_party);
+    if (after) {
+      return {
+        kind: 'event',
+        name: before ? both : OBJECT_EVENTS.created,
+        payload: {
+          protocolVersion: 1,
+          campaignId,
+          sceneId: change.sceneId,
+          object: after,
+        } satisfies SceneObjectEvent,
+      };
+    }
+    if (before) {
+      return {
+        kind: 'event',
+        name: OBJECT_EVENTS.deleted,
+        payload: {
+          protocolVersion: 1,
+          campaignId,
+          sceneId: change.sceneId,
+          objectId: before.id,
+        } satisfies SceneObjectRemovedEvent,
+      };
+    }
+    return null;
+  };
+}
+
+/** A lock change on a layer the viewer can see (members never see the gm layer). */
+function layerProjector(campaignId: string, change: LayerChange): Projector {
+  return (v) => {
+    if (v.sceneId !== change.sceneId) return null;
+    if (!v.manager && (!change.layerParty || v.activeSceneId !== change.sceneId)) return null;
+    return {
+      kind: 'event',
+      name: OBJECT_EVENTS.layerUpdated,
+      payload: {
+        protocolVersion: 1,
+        campaignId,
+        sceneId: change.sceneId,
+        layerId: change.layerId,
+        isLocked: change.isLocked,
+      } satisfies LayerUpdatedEvent,
+    };
+  };
+}
+
 export const LIVE_COMMANDS: LiveCommand[] = [
   defineLiveCommand({
     schema: SceneActivateCommand,
@@ -115,5 +186,41 @@ export const LIVE_COMMANDS: LiveCommand[] = [
         committedVersion,
         tokenProjector(cmd.campaignId, data, TOKEN_EVENTS.deleted),
       ),
+  }),
+  defineLiveCommand({
+    schema: ObjectCreateCommand,
+    spec: objectCreate,
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(
+        cmd.campaignId,
+        committedVersion,
+        objectProjector(cmd.campaignId, data, OBJECT_EVENTS.created),
+      ),
+  }),
+  defineLiveCommand({
+    schema: ObjectUpdateCommand,
+    spec: objectUpdate,
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(
+        cmd.campaignId,
+        committedVersion,
+        objectProjector(cmd.campaignId, data, OBJECT_EVENTS.updated),
+      ),
+  }),
+  defineLiveCommand({
+    schema: ObjectDeleteCommand,
+    spec: objectDelete,
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(
+        cmd.campaignId,
+        committedVersion,
+        objectProjector(cmd.campaignId, data, OBJECT_EVENTS.deleted),
+      ),
+  }),
+  defineLiveCommand({
+    schema: LayerUpdateCommand,
+    spec: layerUpdate,
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(cmd.campaignId, committedVersion, layerProjector(cmd.campaignId, data)),
   }),
 ];
