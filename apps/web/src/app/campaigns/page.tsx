@@ -6,12 +6,17 @@ export const metadata: Metadata = { title: 'Campaigns · Tabletop' };
 // Personal data: rendered per request, never cached or prerendered.
 export const dynamic = 'force-dynamic';
 
-export default async function CampaignsPage() {
+export default async function CampaignsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireSession('/campaigns');
+  const { deleted } = await searchParams;
   return (
     <main className="wide">
       <h1>Campaigns</h1>
-      <CampaignDashboard />
+      <CampaignDashboard justDeleted={deleted === '1'} />
     </main>
   );
 }

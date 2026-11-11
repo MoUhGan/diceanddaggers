@@ -320,6 +320,34 @@ Return a role-projected `CampaignDetail` and safe campaign settings. DM gets own
 
 **Auth:** Owner DM only. DELETE is **soft deletion** (`deleted_at`) with recovery window as adopted in the data retention policy. Return `204` and invalidate active membership/sockets for further game writes. `POST /restore` validates owner and approved recovery window; returns `200` restored summary. Do not permanently delete assets/database rows in the request path; cleanup is a separate controlled lifecycle task.
 
+**As implemented (T1.12, 2026-11-11; contracts in `packages/shared/src/campaigns.ts`, routes in `apps/game-api/src/campaigns/`):**
+
+- **Visibility and error codes:**
+  - Visibility: owner or **active** member; soft-deleted campaigns are invisible.
+  - `404` for non-members, lapsed members, unknown ids and malformed ids. The bodies are identical, so they don't reveal whether a campaign exists.
+  - `403` for a member attempting an owner-only action: PATCH, DELETE or restore. Co-DMs are included until explicit grants exist (T1.13/T1.16).
+- **Create:**
+  - `POST` requires `Idempotency-Key` (UUID), otherwise `400`.
+  - New campaigns start as `draft`.
+  - One transaction writes the campaign, the owner `dm` membership, `campaign_state`, the `audit_log` row `campaign.create` and the idempotency record.
+  - The response is `201` with `Location` and `ETag`.
+  - A replay returns the stored `201` with `Idempotent-Replayed: true`. The same key with a different body returns `422 IDEMPOTENCY_KEY_REUSED`. Keys are scoped per profile and route.
+- **`settings` v1** (strict, partial patches merged): `gridDistanceUnit` (`ft`|`m`) and `characters.*` holding the seven CHARACTER_SHEETS §3.4 switches, plus `schemaVersion: 1`. `rulesEngine` arrives with its own phase.
+- **`PATCH`:**
+  - `If-Match: "<version>"` is required. Missing returns `428 PRECONDITION_REQUIRED`, but only after the visibility and owner checks pass. A stale or malformed value returns `412`.
+  - Allowed fields: `name`, `description`, `status`, `rulesetId`, `settings`.
+  - Status moves: `draft→active`, `active→archived`, `archived→active`. Anything else returns `409 INVALID_STATE`.
+  - Archived campaigns are read-only apart from unarchive (`409`). `rulesetId` changes only while the campaign is `draft` (`409`), and an unknown ruleset returns `422`.
+  - Each update increments `version`. Audit actions: `campaign.update`, `campaign.activate`, `campaign.archive`, `campaign.unarchive`. Metadata records the changed **field names only**.
+- **`DELETE`:**
+  - Soft delete (`deleted_at`) returns `204`. Optional `If-Match`. Rows, memberships and data are kept.
+  - Socket eviction for campaign rooms is part of T1.17.
+- **Restore:**
+  - `POST …/restore` is owner only, within **30 days**, and returns `200` with the detail.
+  - Not deleted, or outside the window, returns `409`.
+  - `GET /api/campaigns?view=deleted` lists the caller's own restorable campaigns, with `deletedAt` set.
+- **`GET /api/campaigns/:id`** returns `CampaignDetail`: the summary fields plus `settings`, `version`, `createdAt` and `archivedAt`. The settings are non-secret workflow switches, so every member sees them. DM-only content will never be stored in this object.
+
 ### 5.6 `GET /api/campaigns/:campaignId/members`
 
 Authorized active members may view minimal published profile details: `profileId`, `displayName`, campaign role and allowed online status. The owner/co-DM member manager may also see grants and administrative fields. Never expose Better Auth email, session IDs, invite secrets or private user preferences to other members.

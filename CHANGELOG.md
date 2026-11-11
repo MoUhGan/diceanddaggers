@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.12 campaign lifecycle REST and pages
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/shared/src/{campaigns,campaigns.test,text,me,http}.ts`, `apps/game-api/src/campaigns/{campaign-routes,campaign-store,campaign-routes.test,campaign-lifecycle.int.test}.ts`, `apps/game-api/src/http/{api-error,validation}.ts`, `apps/game-api/src/profile/me-routes.ts` (shared validation helper), `apps/web/src/lib/{game-api,campaign-labels,campaign-labels.test}.ts`, `apps/web/src/app/campaigns/{page,campaign-dashboard,campaign-card}.tsx`, `apps/web/src/app/campaigns/new/*`, `apps/web/src/app/campaigns/[id]/*`, `apps/web/src/app/globals.css`, `tests/e2e/{campaign-dashboard,campaign-lifecycle}.spec.ts`, `API_CONTRACTS.md` §5.2–§5.5 notes, `TASKS.md`.
+**Migrations:** none (Phase 1 tables from `0003_phase1_campaigns`).
+**Verification:** lint/format/typecheck exit 0; unit 115; integration 71; E2E 31 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.11 app shell and campaign dashboard
 
 **Status:** Implemented and verified (LOCAL)

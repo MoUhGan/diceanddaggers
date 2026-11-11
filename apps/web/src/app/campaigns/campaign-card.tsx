@@ -1,4 +1,5 @@
 import type { CampaignSummary } from '@vtt/shared';
+import Link from 'next/link';
 import { primaryAction, roleLabel } from '../../lib/campaign-labels';
 
 /**
@@ -12,9 +13,16 @@ const STATUS_LABEL: Record<CampaignSummary['status'], string | null> = {
   archived: 'Archived',
 };
 
-export function CampaignCard({ campaign, recent }: { campaign: CampaignSummary; recent: boolean }) {
+export function CampaignCard({
+  campaign,
+  recent,
+  children,
+}: {
+  campaign: CampaignSummary;
+  recent: boolean;
+  children?: React.ReactNode;
+}) {
   const status = STATUS_LABEL[campaign.status];
-  const hintId = `cta-hint-${campaign.id}`;
   const updated = new Date(campaign.updatedAt).toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'short',
@@ -36,15 +44,12 @@ export function CampaignCard({ campaign, recent }: { campaign: CampaignSummary; 
       </p>
       {campaign.description && <p className="campaign-description">{campaign.description}</p>}
       <p className="muted small">Updated {updated}</p>
-      {/* Campaign pages arrive with T1.12+; a disabled action is shown honestly rather than
-          a link to a page that does not exist yet (UI_UX_SPEC.md §3). */}
-      <button type="button" disabled aria-describedby={hintId}>
-        {primaryAction(campaign)}
-      </button>
-      <span id={hintId} className="hint">
-        {' '}
-        Campaign pages arrive in the next update.
-      </span>
+      {campaign.deletedAt ? null : (
+        <Link href={`/campaigns/${campaign.id}`} className="button-link">
+          {primaryAction(campaign)}
+        </Link>
+      )}
+      {children}
     </article>
   );
 }

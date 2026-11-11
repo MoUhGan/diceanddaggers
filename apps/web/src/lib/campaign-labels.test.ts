@@ -12,7 +12,7 @@ describe('campaign card wording per role (T1.11)', () => {
   it('gives one clear action per role (UI_UX_SPEC.md §5.2)', () => {
     expect(primaryAction({ myRole: 'dm' })).toBe('Manage Campaign');
     expect(primaryAction({ myRole: 'co_dm' })).toBe('Open Campaign');
-    expect(primaryAction({ myRole: 'player' })).toBe('Enter Lobby');
+    expect(primaryAction({ myRole: 'player' })).toBe('Open Campaign');
     expect(primaryAction({ myRole: 'spectator' })).toBe('View Campaign');
   });
 });

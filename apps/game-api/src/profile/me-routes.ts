@@ -6,8 +6,8 @@ import {
   UpdateMeRequest,
   type UpdateMeBody,
 } from '@vtt/shared';
-import type { z } from 'zod';
-import { ApiError, type ApiErrorDetail } from '../http/api-error.js';
+import { ApiError } from '../http/api-error.js';
+import { validationDetails } from '../http/validation.js';
 
 /**
  * `GET/PATCH /api/me` (API_CONTRACTS.md §4.3, T1.10).
@@ -70,27 +70,6 @@ function expectedRevision(header: string | undefined): string | null | false {
   if (v === '*') return null;
   const m = /^"([0-9]{1,24})"$/.exec(v);
   return m?.[1] ?? false;
-}
-
-/** Map validation issues to client-safe details naming only fields the client sent. */
-export function validationDetails(issues: readonly z.core.$ZodIssue[]): ApiErrorDetail[] {
-  const details: ApiErrorDetail[] = [];
-  for (const issue of issues) {
-    const base = issue.path.map(String).join('.');
-    if (issue.code === 'unrecognized_keys') {
-      for (const key of issue.keys) {
-        details.push({
-          field: base ? `${base}.${key}` : key,
-          message: 'This field cannot be changed.',
-        });
-      }
-    } else if (issue.code === 'custom') {
-      details.push({ field: base || 'body', message: issue.message });
-    } else {
-      details.push({ field: base || 'body', message: 'Invalid value.' });
-    }
-  }
-  return details.slice(0, 20);
 }
 
 function send(reply: FastifyReply, record: MeRecord) {

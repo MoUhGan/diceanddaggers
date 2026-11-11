@@ -24,8 +24,9 @@ export function primaryAction(c: Pick<CampaignSummary, 'myRole'>): string {
     case 'co_dm':
       return 'Open Campaign';
     case 'player':
-      // "Continue Character" replaces this once characters exist (Phase 3).
-      return 'Enter Lobby';
+      // "Continue Character" / "Enter Lobby" replace this once characters and the lobby
+      // exist (Phase 2/3); until then it opens the campaign overview.
+      return 'Open Campaign';
     case 'spectator':
       return 'View Campaign';
   }

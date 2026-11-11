@@ -1,21 +1,34 @@
-import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
+  CampaignDetail,
   CampaignListQuery,
   CampaignSummary,
+  CreateCampaignRequest,
   ERROR_CODES,
+  UpdateCampaignRequest,
   type CampaignListResponse,
   type CampaignRole,
+  type CampaignSettings,
   type CampaignStatus,
+  type CreateCampaignBody,
+  type UpdateCampaignBody,
 } from '@vtt/shared';
+import type { z } from 'zod';
 import { ApiError } from '../http/api-error.js';
+import { validationDetails } from '../http/validation.js';
 
 /**
- * `GET /api/campaigns` (API_CONTRACTS.md §5.1) — read-only dashboard list (T1.11).
- * Create/edit/archive/delete arrive with T1.12.
+ * Campaign REST (API_CONTRACTS.md §5.1–§5.5): list (T1.11) and lifecycle (T1.12).
  *
- * Visibility: campaigns where the caller (from the verified token) is the owner or an
- * ACTIVE member, never soft-deleted ones. Nothing in the request can widen that set.
+ * Identity comes only from the verified token. Visibility: owner or ACTIVE member; a
+ * campaign the caller cannot see is `404` (existence is not revealed); a member who may
+ * see it but not change it gets `403`. Owner-only: edit, archive, delete, restore.
  */
+
+// ---------------------------------------------------------------------------
+// Store contract
+// ---------------------------------------------------------------------------
 
 export type CampaignRow = {
   id: string;
@@ -28,17 +41,82 @@ export type CampaignRow = {
   updatedMicros: string;
   myRole: CampaignRole;
   isOwner: boolean;
+  deletedAt: Date | null;
+};
+
+/** The caller's view of one live campaign. */
+export type CampaignRecord = {
+  id: string;
+  name: string;
+  description: string;
+  status: CampaignStatus;
+  rulesetId: string | null;
+  settings: CampaignSettings;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+  archivedAt: Date | null;
+  myRole: CampaignRole;
+  isOwner: boolean;
 };
 
 export type ListPosition = { updatedMicros: string; id: string };
+export type IdempotencyScope = { routeKey: string; key: string; requestHash: string };
+
+export type CreateResult =
+  | { kind: 'created'; record: CampaignRecord }
+  | { kind: 'replay'; status: number; body: unknown }
+  | { kind: 'key_reused' }
+  | { kind: 'in_progress' }
+  | { kind: 'invalid_ruleset' };
+
+type Refusal =
+  | { kind: 'not_found' }
+  | { kind: 'forbidden' }
+  | { kind: 'stale' }
+  | { kind: 'invalid_state'; message: string };
+
+export type UpdateResult =
+  { kind: 'ok'; record: CampaignRecord } | Refusal | { kind: 'invalid_ruleset' };
+export type DeleteResult = { kind: 'ok' } | Refusal;
+export type RestoreResult = { kind: 'ok'; record: CampaignRecord } | Refusal;
 
 export interface CampaignStore {
-  /** Up to `limit` rows strictly after `after`, newest first ((updated_at, id) DESC). */
   listForProfile(
     profileId: string,
-    opts: { status?: CampaignStatus; limit: number; after: ListPosition | null },
+    opts: {
+      status?: CampaignStatus;
+      view: 'current' | 'deleted';
+      limit: number;
+      after: ListPosition | null;
+    },
   ): Promise<CampaignRow[]>;
+  getForMember(campaignId: string, profileId: string): Promise<CampaignRecord | null>;
+  create(
+    profileId: string,
+    body: CreateCampaignBody,
+    idem: IdempotencyScope,
+    requestId: string,
+  ): Promise<CreateResult>;
+  update(
+    campaignId: string,
+    profileId: string,
+    expectedVersion: number,
+    changes: UpdateCampaignBody,
+    requestId: string,
+  ): Promise<UpdateResult>;
+  softDelete(
+    campaignId: string,
+    profileId: string,
+    expectedVersion: number | null,
+    requestId: string,
+  ): Promise<DeleteResult>;
+  restore(campaignId: string, profileId: string, requestId: string): Promise<RestoreResult>;
 }
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -70,7 +148,17 @@ export function decodeCursor(cursor: string): ListPosition | null {
   return null;
 }
 
-const badRequest = () => new ApiError(400, ERROR_CODES.BAD_REQUEST, 'The request was not valid.');
+/** Stable JSON (sorted keys) so equal bodies hash equally regardless of key order. */
+export function canonicalJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const entries = Object.entries(v as Record<string, unknown>)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, x]) => `${JSON.stringify(k)}:${canonicalJson(x)}`).join(',')}}`;
+  }
+  return JSON.stringify(v);
+}
 
 export function toSummary(r: CampaignRow): CampaignSummary {
   return CampaignSummary.parse({
@@ -84,21 +172,116 @@ export function toSummary(r: CampaignRow): CampaignSummary {
     isOwner: r.isOwner,
     // Co-DM edit rights depend on explicit grants (T1.13/T1.16); default deny until then.
     canEdit: r.isOwner,
+    deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
   });
 }
 
+export function toDetail(r: CampaignRecord): CampaignDetail {
+  return CampaignDetail.parse({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    status: r.status,
+    rulesetId: r.rulesetId,
+    settings: r.settings,
+    myRole: r.myRole,
+    isOwner: r.isOwner,
+    canEdit: r.isOwner,
+    version: r.version,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+    archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
+  });
+}
+
+const badRequest = (message = 'The request was not valid.') =>
+  new ApiError(400, ERROR_CODES.BAD_REQUEST, message);
+const notFound = () => new ApiError(404, ERROR_CODES.NOT_FOUND, 'Not found.');
+const forbidden = () =>
+  new ApiError(403, ERROR_CODES.FORBIDDEN, 'Only the campaign owner can do that.');
+const stale = () =>
+  new ApiError(
+    412,
+    ERROR_CODES.PRECONDITION_FAILED,
+    'This campaign changed elsewhere. Reload and try again.',
+  );
+
+function principalOf(req: FastifyRequest) {
+  if (!req.principal) throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, 'Sign in to continue.');
+  return req.principal;
+}
+
+function campaignIdOf(req: FastifyRequest): string {
+  const id = (req.params as { campaignId?: unknown }).campaignId;
+  // A malformed id cannot name any campaign: same answer as "not yours".
+  if (typeof id !== 'string' || !UUID_RE.test(id)) throw notFound();
+  return id.toLowerCase();
+}
+
+function parseBody<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
+  const r = schema.safeParse(body);
+  if (!r.success) {
+    throw new ApiError(
+      422,
+      ERROR_CODES.VALIDATION_FAILED,
+      'Some fields are not valid.',
+      {},
+      validationDetails(r.error.issues),
+    );
+  }
+  return r.data;
+}
+
+/** `If-Match: "<version>"` → number; `null` if absent; throws 412 if malformed. */
+function ifMatchVersion(req: FastifyRequest): number | null {
+  const h = req.headers['if-match'];
+  if (h === undefined) return null;
+  const m = /^"([0-9]{1,15})"$/.exec(h.trim());
+  if (!m?.[1]) throw stale();
+  return Number(m[1]);
+}
+
+function refuse(r: Refusal): never {
+  switch (r.kind) {
+    case 'not_found':
+      throw notFound();
+    case 'forbidden':
+      throw forbidden();
+    case 'stale':
+      throw stale();
+    case 'invalid_state':
+      throw new ApiError(409, 'INVALID_STATE', r.message);
+  }
+}
+
+const invalidRuleset = () =>
+  new ApiError(422, ERROR_CODES.VALIDATION_FAILED, 'Some fields are not valid.', {}, [
+    { field: 'rulesetId', message: 'Unknown ruleset.' },
+  ]);
+
+function sendDetail(reply: FastifyReply, record: CampaignRecord, status = 200) {
+  reply.code(status).header('etag', `"${record.version}"`);
+  return { data: toDetail(record), meta: { requestId: reply.request.id } };
+}
+
+const CREATE_ROUTE_KEY = 'POST /api/campaigns';
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
+
 export function registerCampaignRoutes(app: FastifyInstance, store: CampaignStore): void {
   app.get('/api/campaigns', async (req, reply): Promise<CampaignListResponse> => {
-    const principal = req.principal;
-    if (!principal) throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, 'Sign in to continue.');
+    const { profileId } = principalOf(req);
     const q = CampaignListQuery.safeParse(req.query);
     if (!q.success) throw badRequest();
     const after = q.data.cursor ? decodeCursor(q.data.cursor) : null;
     if (q.data.cursor && !after) throw badRequest();
 
     // Fetch one extra row to know whether another page exists.
-    const rows = await store.listForProfile(principal.profileId, {
+    const rows = await store.listForProfile(profileId, {
       ...(q.data.status ? { status: q.data.status } : {}),
+      view: q.data.view,
       limit: q.data.limit + 1,
       after,
     });
@@ -113,5 +296,94 @@ export function registerCampaignRoutes(app: FastifyInstance, store: CampaignStor
       page: { limit: q.data.limit, nextCursor },
       meta: { requestId: reply.request.id },
     };
+  });
+
+  app.post('/api/campaigns', async (req, reply) => {
+    const { profileId } = principalOf(req);
+    const key = req.headers['idempotency-key'];
+    if (typeof key !== 'string' || !UUID_RE.test(key)) {
+      throw badRequest('An Idempotency-Key header (UUID) is required.');
+    }
+    const body = parseBody(CreateCampaignRequest, req.body);
+    const requestHash = createHash('sha256').update(canonicalJson(body)).digest('hex');
+    const result = await store.create(
+      profileId,
+      body,
+      { routeKey: CREATE_ROUTE_KEY, key: key.toLowerCase(), requestHash },
+      req.id,
+    );
+    switch (result.kind) {
+      case 'created':
+        reply.header('location', `/api/campaigns/${result.record.id}`);
+        return sendDetail(reply, result.record, 201);
+      case 'replay': {
+        const stored = result.body as { data: { id: string; version: number } };
+        reply
+          .code(result.status)
+          .header('location', `/api/campaigns/${stored.data.id}`)
+          .header('etag', `"${stored.data.version}"`)
+          .header('idempotent-replayed', 'true');
+        return { data: stored.data, meta: { requestId: req.id } };
+      }
+      case 'key_reused':
+        throw new ApiError(
+          422,
+          'IDEMPOTENCY_KEY_REUSED',
+          'This request key was already used for a different request.',
+        );
+      case 'in_progress':
+        throw new ApiError(409, ERROR_CODES.CONFLICT, 'This request is still being processed.');
+      case 'invalid_ruleset':
+        throw invalidRuleset();
+    }
+  });
+
+  app.get('/api/campaigns/:campaignId', async (req, reply) => {
+    const { profileId } = principalOf(req);
+    const record = await store.getForMember(campaignIdOf(req), profileId);
+    if (!record) throw notFound();
+    return sendDetail(reply, record);
+  });
+
+  app.patch('/api/campaigns/:campaignId', async (req, reply) => {
+    const { profileId } = principalOf(req);
+    const campaignId = campaignIdOf(req);
+    const changes = parseBody(UpdateCampaignRequest, req.body);
+    const expected = ifMatchVersion(req);
+    if (expected === null) {
+      // Visibility first: never tell a non-member that If-Match is what's missing.
+      const visible = await store.getForMember(campaignId, profileId);
+      if (!visible) throw notFound();
+      if (!visible.isOwner) throw forbidden();
+      throw new ApiError(
+        428,
+        'PRECONDITION_REQUIRED',
+        'Send If-Match with the version you are editing.',
+      );
+    }
+    const result = await store.update(campaignId, profileId, expected, changes, req.id);
+    if (result.kind === 'ok') return sendDetail(reply, result.record);
+    if (result.kind === 'invalid_ruleset') throw invalidRuleset();
+    return refuse(result);
+  });
+
+  app.delete('/api/campaigns/:campaignId', async (req, reply) => {
+    const { profileId } = principalOf(req);
+    const result = await store.softDelete(
+      campaignIdOf(req),
+      profileId,
+      ifMatchVersion(req),
+      req.id,
+    );
+    if (result.kind !== 'ok') refuse(result);
+    // TODO(T1.17): evict sockets in this campaign's rooms once campaign rooms exist.
+    return reply.code(204).send();
+  });
+
+  app.post('/api/campaigns/:campaignId/restore', async (req, reply) => {
+    const { profileId } = principalOf(req);
+    const result = await store.restore(campaignIdOf(req), profileId, req.id);
+    if (result.kind !== 'ok') refuse(result);
+    return sendDetail(reply, result.record);
   });
 }

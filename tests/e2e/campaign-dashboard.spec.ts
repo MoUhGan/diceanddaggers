@@ -25,14 +25,14 @@ test('shell shows sign-in links when signed out; dashboard requires sign-in', as
   await expect(page).toHaveURL(/\/login\?next=%2Fcampaigns$/);
 });
 
-test('new account: empty state with guidance and no fake actions', async ({ page }) => {
+test('new account: empty state with guidance and a Create Campaign action', async ({ page }) => {
   await register(page);
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Campaigns' })
     .click();
   await expect(page.getByTestId('campaigns-empty')).toContainText('No campaigns yet');
-  await expect(page.getByRole('button', { name: /Create Campaign/i })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Create Campaign' })).toBeVisible();
 });
 
 test('cards per role, archived section, most recent first; other campaigns invisible', async ({
@@ -89,10 +89,13 @@ test('cards per role, archived section, most recent first; other campaigns invis
   await expect(cards.nth(0)).toContainText(`Mine ${tag}`);
   await expect(cards.nth(0)).toContainText('Owner DM');
   await expect(cards.nth(0)).toContainText('Most recent');
-  await expect(cards.nth(0).getByRole('button', { name: 'Manage Campaign' })).toBeDisabled();
+  await expect(cards.nth(0).getByRole('link', { name: 'Manage Campaign' })).toHaveAttribute(
+    'href',
+    /^\/campaigns\/[0-9a-f-]{36}$/,
+  );
   await expect(cards.nth(1)).toContainText('Player');
-  await expect(cards.nth(1).getByRole('button', { name: 'Enter Lobby' })).toBeDisabled();
-  await expect(cards.nth(2).getByRole('button', { name: 'View Campaign' })).toBeVisible();
+  await expect(cards.nth(1).getByRole('link', { name: 'Open Campaign' })).toBeVisible();
+  await expect(cards.nth(2).getByRole('link', { name: 'View Campaign' })).toBeVisible();
 
   const archived = page.getByRole('region', { name: 'Archived' });
   await expect(archived.getByTestId('campaign-card')).toHaveCount(1);

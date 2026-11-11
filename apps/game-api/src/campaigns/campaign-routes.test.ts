@@ -39,6 +39,7 @@ describe('campaign summary (T1.11)', () => {
     updatedMicros: '1',
     myRole: 'co_dm',
     isOwner: false,
+    deletedAt: null,
   };
 
   it('co-DMs cannot edit until explicit grants exist; only the owner can', () => {
@@ -53,7 +54,7 @@ describe('campaign summary (T1.11)', () => {
   });
 
   it('query: defaults limit to 25 and refuses unknown keys like role', () => {
-    expect(CampaignListQuery.parse({})).toEqual({ limit: 25 });
+    expect(CampaignListQuery.parse({})).toEqual({ limit: 25, view: 'current' });
     expect(CampaignListQuery.parse({ limit: '100' }).limit).toBe(100);
     expect(CampaignListQuery.safeParse({ role: 'dm' }).success).toBe(false);
     expect(CampaignListQuery.safeParse({ limit: '101' }).success).toBe(false);

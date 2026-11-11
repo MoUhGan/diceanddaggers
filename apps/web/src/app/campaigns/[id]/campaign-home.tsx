@@ -1,0 +1,328 @@
+'use client';
+
+import { CampaignDetail, type CharacterSettings } from '@vtt/shared';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { roleLabel } from '../../../lib/campaign-labels';
+import { callGameApi, describeFailure, GameApiError } from '../../../lib/game-api';
+
+/**
+ * Campaign home (UI_UX_SPEC.md §5.3, minimal Phase 1 version). Everyone sees the
+ * overview; the OWNER also gets edit, status, settings and delete controls. The server
+ * decides who may do what (`canEdit` / 403); these controls are convenience only.
+ */
+
+type State =
+  | { kind: 'loading' }
+  | { kind: 'missing' }
+  | { kind: 'error' }
+  | { kind: 'ready'; campaign: CampaignDetail };
+
+const CHARACTER_SETTING_LABELS: Record<keyof CharacterSettings, string> = {
+  requiredBeforePlay: 'Players need a character before joining play',
+  approvalRequired: 'I approve characters before they can play',
+  creationAllowed: 'Players may create their own characters',
+  allowMultiplePlayerCharacters: 'Players may have more than one character',
+  allowTemporaryIncompleteOverride: 'I may let an incomplete character play temporarily',
+  allowHomebrewAndManualEntries: 'Allow homebrew and manual entries',
+  requireReviewAfterMajorEdit: 'Re-review characters after major changes',
+};
+
+const STATUS_TEXT = { draft: 'Draft', active: 'Active', archived: 'Archived' } as const;
+
+const parseDetail = (json: unknown) => CampaignDetail.parse((json as { data: unknown }).data);
+
+export function CampaignHome({ campaignId }: { campaignId: string }) {
+  const [state, setState] = useState<State>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    try {
+      const { json } = await callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}`);
+      setState({ kind: 'ready', campaign: parseDetail(json) });
+    } catch (err) {
+      setState(
+        err instanceof GameApiError && err.failure.status === 404
+          ? { kind: 'missing' }
+          : { kind: 'error' },
+      );
+    }
+  }, [campaignId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (state.kind === 'loading') return <p className="muted">Loading campaign…</p>;
+  if (state.kind === 'missing') {
+    return (
+      <div data-testid="campaign-missing">
+        <h1>Campaign not found</h1>
+        <p>It may have been deleted, or you are not a member of it.</p>
+        <Link href="/campaigns">Back to your campaigns</Link>
+      </div>
+    );
+  }
+  if (state.kind === 'error') {
+    return (
+      <div>
+        <p role="alert" className="alert">
+          Could not load this campaign. Try again shortly.
+        </p>
+        <button type="button" onClick={() => void load()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const c = state.campaign;
+  const setCampaign = (next: CampaignDetail) => setState({ kind: 'ready', campaign: next });
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="breadcrumbs">
+        <Link href="/campaigns">Campaigns</Link> / <span aria-current="page">{c.name}</span>
+      </nav>
+      <h1 data-testid="campaign-title">{c.name}</h1>
+      <p className="chips">
+        <span className="chip">{roleLabel(c)}</span>
+        <span className="chip chip-muted" data-testid="campaign-status">
+          {STATUS_TEXT[c.status]}
+        </span>
+      </p>
+      {/* Role-aware campaign navigation: only implemented sections are listed. */}
+      <nav aria-label="Campaign" className="campaign-nav">
+        <span aria-current="page">Overview</span>
+      </nav>
+
+      <section className="card" aria-labelledby="overview-heading">
+        <h2 id="overview-heading">Overview</h2>
+        {c.description ? (
+          <p className="pre-line">{c.description}</p>
+        ) : (
+          <p className="muted">No description yet.</p>
+        )}
+        <h3>Character rules</h3>
+        <ul className="plain">
+          {(Object.keys(CHARACTER_SETTING_LABELS) as (keyof CharacterSettings)[]).map((k) => (
+            <li key={k}>
+              {c.settings.characters[k] ? 'Yes' : 'No'} — {CHARACTER_SETTING_LABELS[k]}
+            </li>
+          ))}
+          <li>Distances in {c.settings.gridDistanceUnit === 'ft' ? 'feet' : 'meters'}</li>
+        </ul>
+      </section>
+
+      {c.canEdit && <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />}
+    </>
+  );
+}
+
+function OwnerControls({
+  campaign: c,
+  onChange,
+  onReload,
+}: {
+  campaign: CampaignDetail;
+  onChange: (c: CampaignDetail) => void;
+  onReload: () => Promise<void>;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState(c.name);
+  const [description, setDescription] = useState(c.description);
+  const [chars, setChars] = useState(c.settings.characters);
+  const [unit, setUnit] = useState(c.settings.gridDistanceUnit);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setName(c.name);
+    setDescription(c.description);
+    setChars(c.settings.characters);
+    setUnit(c.settings.gridDistanceUnit);
+  }, [c]);
+
+  const archived = c.status === 'archived';
+
+  async function patch(body: Record<string, unknown>, okText: string) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const { json } = await callGameApi(`/api/campaigns/${c.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', 'if-match': `"${c.version}"` },
+        body: JSON.stringify(body),
+      });
+      onChange(parseDetail(json));
+      setNotice({ ok: true, text: okText });
+    } catch (err) {
+      if (err instanceof GameApiError && err.failure.status === 412) {
+        await onReload();
+        setNotice({
+          ok: false,
+          text: 'This campaign was changed somewhere else. We loaded the latest version — check it and try again.',
+        });
+      } else {
+        setNotice({ ok: false, text: describeFailure(err) });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await callGameApi(`/api/campaigns/${c.id}`, {
+        method: 'DELETE',
+        headers: { 'if-match': `"${c.version}"` },
+      });
+      router.push('/campaigns?deleted=1');
+    } catch (err) {
+      setNotice({ ok: false, text: describeFailure(err) });
+      setBusy(false);
+      setConfirmDelete(false);
+    }
+  }
+
+  const settingsChanged =
+    unit !== c.settings.gridDistanceUnit ||
+    (Object.keys(chars) as (keyof CharacterSettings)[]).some(
+      (k) => chars[k] !== c.settings.characters[k],
+    );
+
+  return (
+    <section className="card" aria-labelledby="manage-heading">
+      <h2 id="manage-heading">Manage campaign</h2>
+      {notice && (
+        <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
+          {notice.text}
+        </p>
+      )}
+
+      <div className="actions">
+        {c.status === 'draft' && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => void patch({ status: 'active' }, 'Campaign activated.')}
+          >
+            Activate campaign
+          </button>
+        )}
+        {c.status === 'active' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void patch({ status: 'archived' }, 'Campaign archived. Nothing was deleted.')
+            }
+          >
+            Archive campaign
+          </button>
+        )}
+        {archived && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => void patch({ status: 'active' }, 'Campaign unarchived.')}
+          >
+            Unarchive campaign
+          </button>
+        )}
+      </div>
+      {archived && (
+        <p className="muted">Archived campaigns are read-only. Unarchive to make changes.</p>
+      )}
+
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const body: Record<string, unknown> = {};
+          if (name !== c.name) body.name = name;
+          if (description !== c.description) body.description = description;
+          if (settingsChanged) body.settings = { gridDistanceUnit: unit, characters: chars };
+          if (Object.keys(body).length === 0) {
+            setNotice({ ok: true, text: 'Nothing to save.' });
+            return;
+          }
+          void patch(body, 'Saved.');
+        }}
+      >
+        <fieldset disabled={archived || busy} className="plain-fieldset">
+          <div className="field">
+            <label htmlFor="edit-name">Campaign name</label>
+            <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="edit-description">Description</label>
+            <textarea
+              id="edit-description"
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="edit-unit">Distance units</label>
+            <select
+              id="edit-unit"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value as 'ft' | 'm')}
+            >
+              <option value="ft">Feet</option>
+              <option value="m">Meters</option>
+            </select>
+          </div>
+          <fieldset className="plain-fieldset">
+            <legend>Character rules</legend>
+            {(Object.keys(CHARACTER_SETTING_LABELS) as (keyof CharacterSettings)[]).map((k) => (
+              <label key={k} className="check">
+                <input
+                  type="checkbox"
+                  checked={chars[k]}
+                  onChange={(e) => setChars({ ...chars, [k]: e.target.checked })}
+                />
+                {CHARACTER_SETTING_LABELS[k]}
+              </label>
+            ))}
+          </fieldset>
+          <button type="submit" className="primary">
+            {busy ? 'Saving…' : 'Save changes'}
+          </button>
+        </fieldset>
+      </form>
+
+      <h3>Delete campaign</h3>
+      {!confirmDelete ? (
+        <button
+          type="button"
+          className="danger"
+          disabled={busy}
+          onClick={() => setConfirmDelete(true)}
+        >
+          Delete campaign…
+        </button>
+      ) : (
+        <div role="alertdialog" aria-labelledby="confirm-delete-text" className="confirm">
+          <p id="confirm-delete-text">
+            Delete <strong>{c.name}</strong>? Members lose access right away. You can restore it
+            from your campaign list for 30 days.
+          </p>
+          <div className="actions">
+            <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>
+              Yes, delete campaign
+            </button>
+            <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

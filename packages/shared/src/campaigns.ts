@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { codePoints, hasForbiddenChars, normalizeLine, normalizeMultiline } from './text';
 
 /**
- * Campaign list contracts: `GET /api/campaigns` (API_CONTRACTS.md §5.1).
- * Introduced read-only in T1.11 for the dashboard; create/edit/delete arrive in T1.12.
+ * Campaign contracts: list (T1.11) and lifecycle (T1.12) — API_CONTRACTS.md §5.1–§5.5.
  */
 
 /** Campaign-scoped membership roles (DATABASE_SCHEMA.md §2). */
@@ -34,6 +34,8 @@ export const CampaignSummary = z
     isOwner: z.boolean(),
     /** Whether the caller may edit campaign settings (owner only until co-DM grants, T1.13). */
     canEdit: z.boolean(),
+    /** Set only in the owner's `view=deleted` list (restorable campaigns). */
+    deletedAt: z.string().nullable(),
   })
   .strict();
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
@@ -42,6 +44,8 @@ export type CampaignSummary = z.infer<typeof CampaignSummary>;
 export const CampaignListQuery = z
   .object({
     status: CampaignStatus.optional(),
+    /** `deleted` = the caller's OWN soft-deleted campaigns still inside the restore window. */
+    view: z.enum(['current', 'deleted']).default('current'),
     limit: z.coerce.number().int().min(1).max(LIST_LIMIT_MAX).default(LIST_LIMIT_DEFAULT),
     cursor: z.string().min(1).max(200).optional(),
   })
@@ -56,3 +60,196 @@ export const CampaignListResponse = z
   })
   .strict();
 export type CampaignListResponse = z.infer<typeof CampaignListResponse>;
+
+// ---------------------------------------------------------------------------
+// Lifecycle (T1.12)
+// ---------------------------------------------------------------------------
+
+export const CAMPAIGN_NAME_MAX = 120;
+export const CAMPAIGN_DESCRIPTION_MAX = 5000;
+/** Soft-deleted campaigns can be restored for this long (DATABASE_SCHEMA.md §8.4 proposal). */
+export const RESTORE_WINDOW_DAYS = 30;
+
+export const CampaignName = z
+  .string()
+  .max(CAMPAIGN_NAME_MAX * 4)
+  .transform(normalizeLine)
+  .refine((s) => s.length > 0, { message: 'Campaign name cannot be empty.' })
+  .refine((s) => codePoints(s) <= CAMPAIGN_NAME_MAX, {
+    message: `Campaign name can be at most ${CAMPAIGN_NAME_MAX} characters.`,
+  })
+  .refine((s) => !hasForbiddenChars(s), {
+    message: 'Campaign name contains characters that are not allowed.',
+  });
+
+export const CampaignDescription = z
+  .string()
+  .max(CAMPAIGN_DESCRIPTION_MAX * 4)
+  .transform(normalizeMultiline)
+  .refine((s) => codePoints(s) <= CAMPAIGN_DESCRIPTION_MAX, {
+    message: `Description can be at most ${CAMPAIGN_DESCRIPTION_MAX} characters.`,
+  })
+  .refine((s) => !hasForbiddenChars(s, true), {
+    message: 'Description contains characters that are not allowed.',
+  });
+
+/**
+ * Campaign settings, schema version 1 — product workflow switches only
+ * (CHARACTER_SHEETS.md §3.4 "character readiness" placeholders, enforced from Phase 2;
+ * grid unit default for new scenes). Game-rule toggles (`rulesEngine`, GAME_RULES.md §7)
+ * are added in their own phase with their own reviewed schema.
+ */
+export const CAMPAIGN_SETTINGS_VERSION = 1 as const;
+
+export const CharacterSettings = z
+  .object({
+    requiredBeforePlay: z.boolean(),
+    approvalRequired: z.boolean(),
+    creationAllowed: z.boolean(),
+    allowMultiplePlayerCharacters: z.boolean(),
+    allowTemporaryIncompleteOverride: z.boolean(),
+    allowHomebrewAndManualEntries: z.boolean(),
+    requireReviewAfterMajorEdit: z.boolean(),
+  })
+  .strict();
+export type CharacterSettings = z.infer<typeof CharacterSettings>;
+
+export const CampaignSettingValues = z
+  .object({
+    gridDistanceUnit: z.enum(['ft', 'm']),
+    characters: CharacterSettings,
+  })
+  .strict();
+export type CampaignSettingValues = z.infer<typeof CampaignSettingValues>;
+
+export const DEFAULT_CAMPAIGN_SETTINGS: CampaignSettingValues = {
+  gridDistanceUnit: 'ft',
+  characters: {
+    requiredBeforePlay: true,
+    approvalRequired: false,
+    creationAllowed: true,
+    allowMultiplePlayerCharacters: true,
+    allowTemporaryIncompleteOverride: false,
+    allowHomebrewAndManualEntries: true,
+    requireReviewAfterMajorEdit: false,
+  },
+};
+
+export const CampaignSettings = CampaignSettingValues.extend({
+  schemaVersion: z.literal(CAMPAIGN_SETTINGS_VERSION),
+});
+export type CampaignSettings = z.infer<typeof CampaignSettings>;
+
+/** Partial change: any subset of fields, including a subset of `characters`. Strict. */
+export const CampaignSettingsPatch = z
+  .object({
+    gridDistanceUnit: CampaignSettingValues.shape.gridDistanceUnit.optional(),
+    characters: CharacterSettings.partial().strict().optional(),
+  })
+  .strict();
+export type CampaignSettingsPatch = z.infer<typeof CampaignSettingsPatch>;
+
+/** Read stored settings defensively (unknown/invalid → defaults). Never throws. */
+export function sanitizeCampaignSettings(stored: unknown): CampaignSettings {
+  const src = isRecord(stored) ? stored : {};
+  const chars = isRecord(src.characters) ? src.characters : {};
+  const characters = { ...DEFAULT_CAMPAIGN_SETTINGS.characters };
+  for (const k of Object.keys(characters) as (keyof CharacterSettings)[]) {
+    if (typeof chars[k] === 'boolean') characters[k] = chars[k];
+  }
+  const unit = CampaignSettingValues.shape.gridDistanceUnit.safeParse(src.gridDistanceUnit);
+  return {
+    schemaVersion: CAMPAIGN_SETTINGS_VERSION,
+    gridDistanceUnit: unit.success ? unit.data : DEFAULT_CAMPAIGN_SETTINGS.gridDistanceUnit,
+    characters,
+  };
+}
+
+/** Apply a validated patch to current settings, producing a complete v1 document. */
+export function mergeCampaignSettings(
+  current: CampaignSettings,
+  patch: CampaignSettingsPatch | undefined,
+): CampaignSettings {
+  if (!patch) return current;
+  const characters = { ...current.characters };
+  for (const k of Object.keys(characters) as (keyof CharacterSettings)[]) {
+    const v = patch.characters?.[k];
+    if (typeof v === 'boolean') characters[k] = v;
+  }
+  return {
+    schemaVersion: CAMPAIGN_SETTINGS_VERSION,
+    gridDistanceUnit: patch.gridDistanceUnit ?? current.gridDistanceUnit,
+    characters,
+  };
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Allowed status moves (API_CONTRACTS.md §5.4). Archiving keeps all data; unarchiving
+ * returns the campaign to `active`. Draft campaigns are not archived (delete instead).
+ */
+export const STATUS_TRANSITIONS: Readonly<Record<CampaignStatus, readonly CampaignStatus[]>> = {
+  draft: ['active'],
+  active: ['archived'],
+  archived: ['active'],
+};
+
+export function canTransition(from: CampaignStatus, to: CampaignStatus): boolean {
+  return from === to || STATUS_TRANSITIONS[from].includes(to);
+}
+
+/** `POST /api/campaigns` body. New campaigns start as `draft`. */
+export const CreateCampaignRequest = z
+  .object({
+    name: CampaignName,
+    description: CampaignDescription.optional(),
+    rulesetId: z.uuid().nullable().optional(),
+    settings: CampaignSettingsPatch.optional(),
+  })
+  .strict();
+export type CreateCampaignRequest = z.input<typeof CreateCampaignRequest>;
+export type CreateCampaignBody = z.output<typeof CreateCampaignRequest>;
+
+/** `PATCH /api/campaigns/:id` body (owner only, `If-Match` required). */
+export const UpdateCampaignRequest = z
+  .object({
+    name: CampaignName.optional(),
+    description: CampaignDescription.optional(),
+    status: CampaignStatus.optional(),
+    rulesetId: z.uuid().nullable().optional(),
+    settings: CampaignSettingsPatch.optional(),
+  })
+  .strict()
+  .refine((b) => Object.values(b).some((v) => v !== undefined), {
+    message: 'Nothing to update.',
+  });
+export type UpdateCampaignRequest = z.input<typeof UpdateCampaignRequest>;
+export type UpdateCampaignBody = z.output<typeof UpdateCampaignRequest>;
+
+/**
+ * `GET /api/campaigns/:id` and lifecycle responses. Role-projected: settings are
+ * workflow switches members need to know (e.g. whether approval is required) and hold
+ * no secret material; DM-only content will live in separate, separately-authorized
+ * resources, never in this object.
+ */
+export const CampaignDetail = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    description: z.string(),
+    status: CampaignStatus,
+    rulesetId: z.uuid().nullable(),
+    settings: CampaignSettings,
+    myRole: z.enum(CAMPAIGN_ROLES),
+    isOwner: z.boolean(),
+    canEdit: z.boolean(),
+    version: z.number().int().nonnegative(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    archivedAt: z.string().nullable(),
+  })
+  .strict();
+export type CampaignDetail = z.infer<typeof CampaignDetail>;
