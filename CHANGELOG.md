@@ -74,6 +74,27 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.32 socket rooms and live scene switching
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:**
+- New:
+  - `packages/shared/src/realtime.ts`.
+  - `apps/game-api/src/realtime/live-rooms{,.int.test}.ts` and `apps/game-api/src/live/scene-commands.ts`.
+  - `apps/web/src/features/live/use-campaign-live.ts` and `apps/web/src/app/campaigns/[id]/play/{page,live-table}.tsx`.
+  - `tests/e2e/live-table.spec.ts`.
+- Edited:
+  - `packages/shared/src/index.ts`.
+  - `apps/game-api/src/realtime/socket-server.ts` (`live` option, allowed events).
+  - `apps/game-api/src/live/snapshot-store.ts` (returns the internal version for dedupe).
+  - `apps/game-api/src/server.ts` (one shared snapshot store).
+  - `apps/web/src/app/campaigns/[id]/campaign-home.tsx` ("Table" link).
+- Docs: `REALTIME_PROTOCOL.md` §8.1, `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 203, integration 224 (15 new), E2E 45 (1 new) — all passed. Two mutation checks passed.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.31 per-viewer projection and snapshot
 
 **Status:** Implemented and verified (LOCAL)

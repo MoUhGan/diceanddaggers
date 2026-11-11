@@ -297,6 +297,29 @@ Illustrative identifiers are **not** production secrets or usable fixtures. Real
 
 **Race-free synchronization:** Join the authorized subscription while **buffering** outgoing committed packets for that subscriber, read a consistent projected snapshot and its version, send that snapshot, then deliver/dedupe only buffered later commits. Alternatively use a proven subscribe+replay cursor strategy. Test a move committed during the snapshot request; it must not be silently lost. The server may choose a full snapshot on every reconnection at initial group scale.
 
+**As implemented (T2.32, Phase 2).** Contracts: `packages/shared/src/realtime.ts`. Server: `apps/game-api/src/realtime/live-rooms.ts` and `apps/game-api/src/live/scene-commands.ts`.
+
+- **Requests and ACKs:**
+  - `campaign.join` and `scene.view` answer with `SnapshotAck` (`{ok, snapshot}`, the per-viewer snapshot from `API_CONTRACTS.md` §6.1). The ACK is the snapshot; there is no separate `campaign.joined` event.
+  - `campaign.leave` answers with `{ok}`.
+  - `scene.activate` answers with `GameAck` only after commit.
+- **Subscription:**
+  - One campaign per socket; joining another campaign leaves the first. Rooms are `campaign:<id>`, and managers also join `campaign:<id>:dm`.
+  - Room membership is the subscription marker. The T1.17 revocation hub empties these rooms, so eviction stops delivery, and a later `scene.view` gets `NOT_SUBSCRIBED`.
+  - A refused `scene.view` keeps the current subscription.
+- **Every request** re-checks the Better Auth session and resolves campaign access from the database. Requests on one socket run in arrival order. A request with no ACK callback is ignored.
+- **Buffering:**
+  - The socket enters the room and buffers deliveries before its snapshot is read.
+  - The ACK is sent first; then only buffered deliveries newer than the snapshot's commit are sent.
+  - Both orders are tested: a commit landing before the read is included and not repeated; one landing after the read follows the ACK.
+- **`scene.activate`:**
+  - Owner, or co-DM with `scene.manage`. Members get `FORBIDDEN`, which is audited; non-members get `NOT_FOUND`.
+  - One transaction: lock `campaign_state` FOR UPDATE, receipt dedupe, optional `expectedVersion` (the campaign `state_version`), target scene in the same campaign and not archived, pointer update + `state_version++`, one `game_events` row and one `command_receipts` row.
+  - The same `commandId` returns the stored result with `wasDuplicate: true` and is not fanned out again. The same id with a different body → `INVALID_PAYLOAD`.
+  - `sceneId: null` clears the table.
+  - Fan-out after commit sends `scene.activated` with a FULL fresh snapshot per subscriber, built under that subscriber's current access. A subscriber whose access is gone gets `campaign.access_changed` instead.
+- **Single API replica assumed:** room iteration uses the local adapter.
+
 ### 8.2 Move token — canonical durable example
 
 ```json

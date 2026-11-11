@@ -1,0 +1,121 @@
+import { z } from 'zod';
+import { Snapshot } from './snapshot';
+
+/**
+ * Socket.IO contracts for campaign rooms (REALTIME_PROTOCOL.md §4.2, §6, §7, §8.1) — T2.32.
+ *
+ * Subscriptions (`campaign.join`, `campaign.leave`, `scene.view`) carry no commandId; the
+ * durable `scene.activate` does (§6.1) and is answered with a `GameAck` (§6.2). Every
+ * server → client live payload is already projected for its recipient.
+ */
+
+const ProtocolVersion = z.literal(1);
+const DecimalVersion = z.string().regex(/^[0-9]{1,19}$/);
+
+export const CampaignJoinRequest = z
+  .object({
+    protocolVersion: ProtocolVersion,
+    campaignId: z.uuid(),
+    /** Managers may open any scene; members only the active one. */
+    sceneId: z.uuid().nullable().optional(),
+    /** Last cursor the client holds; a hint only (full snapshot is always sent in Phase 2). */
+    resumeCursor: z.string().max(512).nullable().optional(),
+  })
+  .strict();
+export type CampaignJoinRequest = z.infer<typeof CampaignJoinRequest>;
+
+export const CampaignLeaveRequest = z
+  .object({ protocolVersion: ProtocolVersion, campaignId: z.uuid() })
+  .strict();
+export type CampaignLeaveRequest = z.infer<typeof CampaignLeaveRequest>;
+
+export const SceneViewRequest = z
+  .object({ protocolVersion: ProtocolVersion, campaignId: z.uuid(), sceneId: z.uuid() })
+  .strict();
+export type SceneViewRequest = z.infer<typeof SceneViewRequest>;
+
+/** Durable: change the campaign's active scene (null = nothing in play). */
+export const SceneActivateCommand = z
+  .object({
+    protocolVersion: ProtocolVersion,
+    commandId: z.uuid(),
+    campaignId: z.uuid(),
+    /** Optional precondition on the campaign's commit order (REALTIME_PROTOCOL.md §6.1). */
+    expectedVersion: DecimalVersion.optional(),
+    payload: z.object({ sceneId: z.uuid().nullable() }).strict(),
+  })
+  .strict();
+export type SceneActivateCommand = z.infer<typeof SceneActivateCommand>;
+
+export const LIVE_ERROR_CODES = [
+  'UNAUTHENTICATED',
+  'SESSION_EXPIRED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'INVALID_PAYLOAD',
+  'VALIDATION_FAILED',
+  'STALE_VERSION',
+  'NOT_SUBSCRIBED',
+  'RATE_LIMITED',
+  'UNSUPPORTED_PROTOCOL',
+  'READ_ONLY',
+  'INTERNAL_ERROR',
+] as const;
+export type LiveErrorCode = (typeof LIVE_ERROR_CODES)[number];
+
+export const LiveError = z
+  .object({
+    code: z.enum(LIVE_ERROR_CODES),
+    message: z.string(),
+    retryable: z.boolean(),
+  })
+  .strict();
+export type LiveError = z.infer<typeof LiveError>;
+
+const Fail = z.object({ ok: z.literal(false), error: LiveError }).strict();
+
+/** ACK for `campaign.join` and `scene.view`: a fresh per-viewer snapshot. */
+export const SnapshotAck = z.union([
+  z.object({ ok: z.literal(true), snapshot: Snapshot }).strict(),
+  Fail,
+]);
+export type SnapshotAck = z.infer<typeof SnapshotAck>;
+
+export const LeaveAck = z.union([z.object({ ok: z.literal(true) }).strict(), Fail]);
+export type LeaveAck = z.infer<typeof LeaveAck>;
+
+/** ACK for durable commands (§6.2). Sent only after the transaction commits. */
+export const GameAck = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      commandId: z.uuid(),
+      committedVersion: DecimalVersion,
+      wasDuplicate: z.boolean(),
+    })
+    .strict(),
+  z.object({ ok: z.literal(false), commandId: z.uuid().optional(), error: LiveError }).strict(),
+]);
+export type GameAck = z.infer<typeof GameAck>;
+
+/**
+ * Server → client after the active scene changed: a FULL fresh snapshot for this viewer
+ * (MAP_ENGINE.md §7.2 step 5). Replace, never merge, the previous view.
+ */
+export const SceneActivatedEvent = z
+  .object({
+    protocolVersion: ProtocolVersion,
+    campaignId: z.uuid(),
+    snapshot: Snapshot,
+  })
+  .strict();
+export type SceneActivatedEvent = z.infer<typeof SceneActivatedEvent>;
+
+/** Server → client: your access changed; re-join to get a fresh view (T1.17). */
+export const AccessChangedEvent = z
+  .object({
+    campaignId: z.uuid(),
+    reason: z.enum(['membership_changed', 'campaign_archived', 'campaign_deleted']),
+  })
+  .strict();
+export type AccessChangedEvent = z.infer<typeof AccessChangedEvent>;

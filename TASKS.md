@@ -299,7 +299,42 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
     - Both restored.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 209 and E2E 44 all passed.
   - **Docs:** `API_CONTRACTS.md` §6.1 "As implemented".
-- [ ] **T2.32 — Socket rooms.** `campaign.join`/`leave`, `scene.view`, `scene.activate` through `requireCampaignAccess`; race-free join (buffer during snapshot); eviction (T1.17) applies.
+- [x] **T2.32 — Socket rooms.** `campaign.join`/`leave`, `scene.view`, `scene.activate` through `requireCampaignAccess`; race-free join (buffer during snapshot); eviction (T1.17) applies.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Contracts** `packages/shared/src/realtime.ts`: join/leave/view requests, `SceneActivateCommand`, `SnapshotAck`, `LeaveAck`, `GameAck`, `SceneActivatedEvent`, `AccessChangedEvent`, error codes.
+  - **Rooms** `apps/game-api/src/realtime/live-rooms.ts`, wired through `attachSocketServer({ live })`. One store shares REST and sockets, so there is one cursor key.
+    - Each socket subscribes to one campaign: `campaign:<id>`, plus `:dm` for managers. Room membership is the subscription, so T1.17 eviction stops delivery.
+    - Every request checks the session and reloads access. Requests on a socket run in arrival order. Buffering makes the join race-free.
+    - A refused `scene.view` keeps the current subscription.
+  - **`scene.activate`** `live/scene-commands.ts`, in one transaction: `campaign_state` FOR UPDATE, receipt dedupe, optional `expectedVersion`, same-campaign unarchived scene, pointer + `state_version++`, one `game_events` row, one receipt.
+    - Members get `FORBIDDEN`, which is audited; non-members get `NOT_FOUND`.
+    - After commit, each subscriber gets a full fresh per-viewer snapshot.
+  - **Web:**
+    - New page `/campaigns/[id]/play` (`live-table.tsx`) and hook `features/live/use-campaign-live.ts`. The hook joins on every (re)connect and replaces the view on each snapshot. On `access_changed` it drops the view and re-joins.
+    - The DM scene picker ("Put in play" / "Clear the table") appears only when the server says `canManageScenes`.
+    - "Table" link in the campaign nav.
+  - **Tests:**
+    - Integration 15 (`live-rooms.int.test.ts`, real Socket.IO + PostgreSQL):
+      - Per-role join snapshots with canaries.
+      - Refusals: non-member, invalid payload, protocol 2, missing ACK, prepared scene = random id. A signed-out session is refused and disconnected.
+      - Activate: exactly one event + receipt + version bump, per-viewer fan-out, campaign B silent.
+      - Player, spectator and plain co-DM refused and audited; erin `NOT_FOUND`; a granted co-DM is allowed.
+      - Four concurrent same-id retries apply once and fan out once; reused id with another body refused.
+      - Stale version, archived and foreign scenes refused with no commit; null clears the table.
+      - `scene.view` for manager/member; `NOT_SUBSCRIBED` before join and after leave; switching campaigns leaves the first.
+      - The join race with the commit before and after the snapshot read, checked by ordered arrival log.
+      - A removed player is evicted and cannot rejoin; a co-DM losing the grant rejoins with the member view.
+    - E2E 1 (`tests/e2e/live-table.spec.ts`, two browsers): the player table follows the DM's switches live, the prepared scene name never reaches the player, the scene survives a reload, and clearing the table works.
+  - **Mutation checks:**
+    - No buffering → both race tests failed.
+    - No receipt dedupe → the retry test failed.
+    - Both restored.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 224 and E2E 45 all passed.
+  - **Not yet:**
+    - The play page is open to every member. The eligible-PC gate arrives with Milestone 2C (T2.12).
+    - A UI retry after an ACK timeout uses a new commandId; this is harmless for `scene.activate`. Lost-ACK retry with the same id is T2.36.
+    - Live-command rate limits are T2.38.
+  - **Docs:** `REALTIME_PROTOCOL.md` §8.1 "As implemented".
 - [ ] **T2.33 — Durable command pipeline.** Zod → session/membership/capability → one transaction (receipt-first dedupe, deterministic row locks, per-resource version check, write, `state_version++`, one `game_events` row) → ACK → per-viewer fan-out after commit.
 - [ ] **T2.34 — Tokens.** `token.create/move/update/delete` + throttled volatile drag preview; UI to place, select, drag, snap, rotate, label and assign to an actor/player; players move only their own token.
 - [ ] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).

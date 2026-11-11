@@ -17,7 +17,15 @@ import type { ViewCursorCodec } from './view-cursor.js';
  * like a scene that does not exist.
  */
 
-export type SnapshotResult = { kind: 'ok'; snapshot: Snapshot } | { kind: 'not_found' };
+export type SnapshotResult =
+  | {
+      kind: 'ok';
+      snapshot: Snapshot;
+      /** Internal commit order the snapshot reflects — for server-side dedupe only. */
+      stateVersion: number;
+      manager: boolean;
+    }
+  | { kind: 'not_found' };
 
 export interface SnapshotStore {
   load(campaignId: string, profileId: string, sceneId: string | null): Promise<SnapshotResult>;
@@ -96,6 +104,8 @@ export function createSnapshotStore(pool: pg.Pool, cursors: ViewCursorCodec): Sn
         const cursor = cursors.issue(access, { stateVersion, sceneId: scene?.id ?? null });
         return {
           kind: 'ok',
+          stateVersion,
+          manager,
           snapshot: projectSnapshot(
             access,
             { campaignId, stateVersion, activeSceneId, scene, layers, tokens },
