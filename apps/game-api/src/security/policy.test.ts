@@ -7,6 +7,7 @@ import type { MemberStore } from '../campaigns/member-store.js';
 import type { RedeemStore } from '../campaigns/redeem-store.js';
 import type { AssetService } from '../assets/asset-service.js';
 import type { SceneStore } from '../scenes/scene-store.js';
+import type { SnapshotStore } from '../live/snapshot-store.js';
 import { loadEnv } from '../env.js';
 import type { ProfileStore } from '../profile/me-routes.js';
 import { BASE_TEST_ENV } from '../test-env.js';
@@ -156,6 +157,7 @@ describe('every /api route declares its access policy — T1.16', () => {
       redeemStore: stub as RedeemStore,
       assetService: stub as AssetService,
       sceneStore: stub as SceneStore,
+      snapshotStore: stub as SnapshotStore,
     });
     await app.ready();
     await app.close();
@@ -186,6 +188,7 @@ describe('every /api route declares its access policy — T1.16', () => {
         'GET /api/campaigns/:campaignId/scenes/:sceneId → campaign.read',
         'PATCH /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
         'DELETE /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
+        'GET /api/campaigns/:campaignId/snapshot → campaign.read',
       ].sort(),
     );
   });

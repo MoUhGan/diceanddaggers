@@ -12,6 +12,8 @@ import type { Env } from '../env.js';
 import { createS3Client } from '../infra/storage.js';
 import { createProfileStore } from '../profile/profile-store.js';
 import { createSceneStore } from '../scenes/scene-store.js';
+import { createSnapshotStore } from '../live/snapshot-store.js';
+import { createViewCursorCodec } from '../live/view-cursor.js';
 import { createGameAccessVerifier } from '../security/game-access.js';
 import { createSessionLookup } from '../security/session-lookup.js';
 import { gameAccessConfig, type TestKey } from '../security/test-tokens.js';
@@ -37,6 +39,7 @@ export function buildFullApp(
     inviteStore: createInviteStore(pool),
     redeemStore: createRedeemStore(pool),
     sceneStore: createSceneStore(pool),
+    snapshotStore: createSnapshotStore(pool, createViewCursorCodec()),
     assetService: createAssetService(
       pool,
       new PrivateAssetStore(createS3Client(env.storage), env.storage.bucket),

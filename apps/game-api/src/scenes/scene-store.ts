@@ -54,7 +54,7 @@ export interface SceneStore {
   archive(campaignId: string, profileId: string, sceneId: string): Promise<ArchiveResult>;
 }
 
-type SceneRow = {
+export type SceneRow = {
   id: string;
   name: string;
   background_asset_id: string | null;
@@ -74,7 +74,7 @@ type SceneRow = {
   updated_at: Date;
 };
 
-type LayerRow = {
+export type LayerRow = {
   id: string;
   scene_id: string;
   layer_key: string;
@@ -83,12 +83,12 @@ type LayerRow = {
   is_locked: boolean;
 };
 
-const SCENE_COLUMNS = `s.id, s.name, s.background_asset_id, s.grid_type, s.hex_orientation,
+export const SCENE_COLUMNS = `s.id, s.name, s.background_asset_id, s.grid_type, s.hex_orientation,
   s.grid_cell_px::text, s.grid_offset_x::text, s.grid_offset_y::text, s.grid_units_per_cell::text,
   s.grid_unit_label, s.width_px, s.height_px, s.sort_order, s.is_archived,
   (cs.active_scene_id IS NOT DISTINCT FROM s.id) AS is_active, s.version::text AS version, s.updated_at`;
 
-const FROM = `FROM scenes s LEFT JOIN campaign_state cs ON cs.campaign_id = s.campaign_id`;
+export const SCENE_FROM = `FROM scenes s LEFT JOIN campaign_state cs ON cs.campaign_id = s.campaign_id`;
 
 async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   const c = await pool.connect();
@@ -122,7 +122,7 @@ async function layersFor(
   return out;
 }
 
-function toScene(r: SceneRow, layers: LayerRow[]): Scene {
+export function toScene(r: SceneRow, layers: LayerRow[]): Scene {
   return {
     id: r.id,
     name: r.name,
@@ -159,7 +159,7 @@ async function readScene(
   manager: boolean,
 ): Promise<Scene | null> {
   const r = await db.query<SceneRow>(
-    `SELECT ${SCENE_COLUMNS} ${FROM} WHERE s.id = $1 AND s.campaign_id = $2
+    `SELECT ${SCENE_COLUMNS} ${SCENE_FROM} WHERE s.id = $1 AND s.campaign_id = $2
        AND ($3::boolean OR (cs.active_scene_id = s.id AND NOT s.is_archived))`,
     [sceneId, campaignId, manager],
   );
@@ -210,7 +210,7 @@ export function createSceneStore(pool: pg.Pool): SceneStore {
     async list(campaignId, access, includeArchived) {
       const manager = can(access, 'scenes.manage');
       const r = await pool.query<SceneRow>(
-        `SELECT ${SCENE_COLUMNS} ${FROM}
+        `SELECT ${SCENE_COLUMNS} ${SCENE_FROM}
           WHERE s.campaign_id = $1
             AND ($2::boolean OR (cs.active_scene_id = s.id AND NOT s.is_archived))
             AND ($3::boolean OR NOT s.is_archived)
@@ -351,7 +351,7 @@ export function createSceneStore(pool: pg.Pool): SceneStore {
         const cur = (
           await c.query<{ version: string; is_archived: boolean; is_active: boolean }>(
             `SELECT s.version::text AS version, s.is_archived, (cs.active_scene_id IS NOT DISTINCT FROM s.id) AS is_active
-               ${FROM} WHERE s.id = $1 AND s.campaign_id = $2 FOR UPDATE OF s`,
+               ${SCENE_FROM} WHERE s.id = $1 AND s.campaign_id = $2 FOR UPDATE OF s`,
             [sceneId, campaignId],
           )
         ).rows[0];
@@ -418,7 +418,7 @@ export function createSceneStore(pool: pg.Pool): SceneStore {
         const cur = (
           await c.query<{ is_archived: boolean; is_active: boolean }>(
             `SELECT s.is_archived, (cs.active_scene_id IS NOT DISTINCT FROM s.id) AS is_active
-               ${FROM} WHERE s.id = $1 AND s.campaign_id = $2 FOR UPDATE OF s`,
+               ${SCENE_FROM} WHERE s.id = $1 AND s.campaign_id = $2 FOR UPDATE OF s`,
             [sceneId, campaignId],
           )
         ).rows[0];

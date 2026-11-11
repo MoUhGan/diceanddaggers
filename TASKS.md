@@ -274,7 +274,31 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
       - Full screen enters and exits; leaving the page removes the canvas; no page errors.
       - A player opening the URL gets no board and makes no asset-access request.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 186, integration 196 and E2E 44 all passed.
-- [ ] **T2.31 — Per-viewer projection + snapshot.** One projection module from rows to DM/player/spectator DTOs; `GET …/snapshot` (opaque `viewCursor` for players); secret-canary test helper reused by every later phase.
+- [x] **T2.31 — Per-viewer projection + snapshot.** One projection module from rows to DM/player/spectator DTOs; `GET …/snapshot` (opaque `viewCursor` for players); secret-canary test helper reused by every later phase.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Contract** `packages/shared/src/snapshot.ts`: two strict shapes chosen by the server. `manager` (owner DM, or a co-DM with `scene.manage`) has every token, the `gm` layer and `stateVersion`. `member` (players, spectators, co-DMs without the grant) has only the active, unarchived scene, the party layers and party tokens. A token's `version` is sent only on a token the viewer controls (their own PC, unlocked). Strict output parsing is the leak guard.
+  - **Projection** `apps/game-api/src/live/projection.ts` is the single rows → DTO module; it reuses the scene DTO builder (helpers exported from `scene-store.ts`).
+  - **Loader** `live/snapshot-store.ts` reads everything in one `REPEATABLE READ, READ ONLY` transaction and never reads `game_snapshots`/`game_events`.
+  - **Route** `live/snapshot-routes.ts`: `GET /api/campaigns/:campaignId/snapshot[?sceneId=]` with `Cache-Control: private, no-store`. Any other query parameter → 400. A member naming a non-active scene gets the same 404 as a nonexistent scene; non-members get 404. Reviewed policy table and API-002 now cover 26 routes.
+  - **View cursor** `live/view-cursor.ts`: `v1.` + AES-256-GCM over {view epoch, stateVersion, sceneId}, bound to campaign + profile. The epoch is a digest of role, ownership and grants. The key is random per process, so after a restart the client takes a full snapshot.
+  - **Canary helper** `test-support/secret-canary.ts` (`text`/`id`/`assertAbsent`/`assertPresent`): case-insensitive scan of any payload, with a non-vacuous presence check.
+  - **Tests:**
+    - Unit 17: projection 9, cursor 5, canary 3.
+    - Integration 13 (`live/snapshot.int.test.ts`, real PostgreSQL):
+      - DM view has every planted canary. Player, spectator and co-DM without grants have none, and no version.
+      - Only Bob controls his PC token, and not once it is locked. Granting/removing `scene.manage` switches the view.
+      - Non-members and former members get identical 404s. A prepared scene gives the same 404 as a random id; a manager can open it.
+      - Cross-campaign scene → 404. Five override/malformed queries → 400.
+      - No active scene, and an archived active scene, give an empty member view.
+      - The cursor opens only for its viewer and dies on demotion (RT-025).
+      - 25 concurrent writes vs 25 reads: version and token rows always agree.
+      - A fresh API process returns identical state (API-014).
+  - **Mutation checks:**
+    - Letting `conditional` tokens through to members → 2 unit + 2 integration failures.
+    - READ COMMITTED instead of REPEATABLE READ → the consistency test failed 3/3 runs.
+    - Both restored.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 209 and E2E 44 all passed.
+  - **Docs:** `API_CONTRACTS.md` §6.1 "As implemented".
 - [ ] **T2.32 — Socket rooms.** `campaign.join`/`leave`, `scene.view`, `scene.activate` through `requireCampaignAccess`; race-free join (buffer during snapshot); eviction (T1.17) applies.
 - [ ] **T2.33 — Durable command pipeline.** Zod → session/membership/capability → one transaction (receipt-first dedupe, deterministic row locks, per-resource version check, write, `state_version++`, one `game_events` row) → ACK → per-viewer fan-out after commit.
 - [ ] **T2.34 — Tokens.** `token.create/move/update/delete` + throttled volatile drag preview; UI to place, select, drag, snap, rotate, label and assign to an actor/player; players move only their own token.

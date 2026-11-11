@@ -15,6 +15,8 @@ import type { AssetService } from './assets/asset-service.js';
 import { registerInviteRoutes } from './campaigns/invite-routes.js';
 import { registerSceneRoutes } from './scenes/scene-routes.js';
 import type { SceneStore } from './scenes/scene-store.js';
+import { registerSnapshotRoutes } from './live/snapshot-routes.js';
+import type { SnapshotStore } from './live/snapshot-store.js';
 import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
 import { registerRedeemRoute, type RedeemLimits } from './campaigns/redeem-routes.js';
@@ -68,6 +70,8 @@ export type BuildAppOptions = {
   assetService?: AssetService;
   /** Scenes (T2.26). Routes are registered when set (needs accessDb). */
   sceneStore?: SceneStore;
+  /** Per-viewer snapshots (T2.31). Route registered when set (needs accessDb). */
+  snapshotStore?: SnapshotStore;
   /** Override redeem attempt limits (tests). */
   redeemLimits?: RedeemLimits;
   /**
@@ -236,6 +240,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.assetService && opts.accessDb)
     registerAssetRoutes(app, opts.assetService, opts.accessDb);
   if (opts.sceneStore && opts.accessDb) registerSceneRoutes(app, opts.sceneStore, opts.accessDb);
+  if (opts.snapshotStore && opts.accessDb) registerSnapshotRoutes(app, opts.snapshotStore);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

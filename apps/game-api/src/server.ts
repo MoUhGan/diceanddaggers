@@ -6,6 +6,8 @@ import { createAssetService } from './assets/asset-service.js';
 import { PrivateAssetStore } from './assets/private-asset-store.js';
 import { createCampaignStore } from './campaigns/campaign-store.js';
 import { createSceneStore } from './scenes/scene-store.js';
+import { createSnapshotStore } from './live/snapshot-store.js';
+import { createViewCursorCodec } from './live/view-cursor.js';
 import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
 import { createRedeemStore } from './campaigns/redeem-store.js';
@@ -47,6 +49,7 @@ async function main(): Promise<void> {
     inviteStore: createInviteStore(pool),
     redeemStore: createRedeemStore(pool),
     sceneStore: createSceneStore(pool),
+    snapshotStore: createSnapshotStore(pool, createViewCursorCodec()),
     assetService: createAssetService(
       pool,
       new PrivateAssetStore(s3, env.storage.bucket),

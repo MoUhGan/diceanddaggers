@@ -523,6 +523,24 @@ Response returns role-projected state, not `game_snapshots.snapshot_data` raw:
 
 `campaign_state.state_version` is a **decimal string** whenever returned over JSON to avoid JavaScript `bigint` precision loss. However, revealing its raw global value to players may disclose how many private DM actions occurred. This player-view example therefore uses an **opaque viewer-scoped `viewCursor`**; a DM-authorized snapshot may additionally include `stateVersion` as a decimal string. Agree on the shared snapshot DTO and replay policy alongside `REALTIME_PROTOCOL.md` before implementation. Visibility projections include only active authorized scene data and minimal tokens; no hidden actor HP, unknown token counts, unrevealed geometry, private asset keys, `game_events` canonical payloads, or DM notes. Return `Cache-Control: private, no-store`.
 
+**As implemented (T2.31, Phase 2).** The example above is illustrative; the shipped contract is `packages/shared/src/snapshot.ts` (`SnapshotResponse`). Combat and fog fields arrive with Phase 3.
+
+- **Two strict shapes, chosen by the server** (`view` discriminator):
+  - `manager`: owner DM, or a co-DM with `scene.manage`. Fields: `stateVersion` (decimal string), `activeSceneId`, `scene` (the requested scene, any of the campaign's scenes) and every token on it. Tokens include `actorId`, `visibility`, `isLocked` and `version`.
+  - `member`: players, spectators, and co-DMs without the grant. Fields: `scene` (the active, unarchived scene or `null`), its non-`dm` layers, and only `visibility='party'` tokens on those layers.
+    - Member tokens carry geometry (`position` is the grid-unit centre, ADR-047), `label`, `imageAssetId` and `controlledByViewer`.
+    - `version` appears only on tokens the viewer controls: their own PC's token, not locked.
+- **Common fields:** `campaignId`, `snapshotSchemaVersion: 1`, `viewCursor`, `viewer {role, canManageScenes, canMoveOwnedTokens}`.
+- **Query:**
+  - Only `sceneId` (UUID) is accepted; any other parameter is a 400.
+  - A member naming any scene other than the active one gets the same 404 as a nonexistent scene.
+  - Non-members get 404.
+- **`viewCursor`:** `v1.` followed by an AES-256-GCM sealed `{view epoch, stateVersion, sceneId}`.
+  - It is bound to campaign + profile.
+  - The view epoch is a digest of role, ownership and grants, so any permission change invalidates the cursor.
+  - The key is random per API process. After a restart, old cursors stop opening and the client takes a full snapshot.
+- **Consistency:** all reads happen in one `REPEATABLE READ, READ ONLY` transaction, so the version in the cursor matches the rows returned.
+
 **Reconnect:** After token refresh and membership revalidation, use `/snapshot` or Socket.IO `campaign.join` safe snapshot; do not rely solely on Socket.IO's short-lived connection-state recovery. The game may have been inactive for weeks.
 
 ### 6.2 `GET/POST /api/campaigns/:campaignId/scenes`

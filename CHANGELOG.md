@@ -74,6 +74,18 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.31 per-viewer projection and snapshot
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:**
+- New: `packages/shared/src/snapshot.ts`; `apps/game-api/src/live/{projection,snapshot-store,snapshot-routes,view-cursor}.ts` with `projection.test.ts`, `view-cursor.test.ts`, `snapshot.int.test.ts`; `apps/game-api/src/test-support/secret-canary{,.test}.ts`.
+- Edited: `packages/shared/src/index.ts`; `apps/game-api/src/{app,server}.ts`; `apps/game-api/src/scenes/scene-store.ts` (row helpers exported); `apps/game-api/src/test-support/full-app.ts`; `apps/game-api/src/security/{policy.test,authorization-matrix.int.test}.ts` (26 routes).
+- Docs: `API_CONTRACTS.md` §6.1, `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 203 (17 new), integration 209 (13 new), E2E 44 — all passed. Two mutation checks passed.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — Decision: SRD 5.2.1 as the default rules pack (ADR-052)
 
 **Status:** Recorded; owner decision. Docs only — no code.
