@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COMPLETENESS_PROFILES, DEFAULT_COMPLETENESS_PROFILE } from './characters';
 import { codePoints, hasForbiddenChars, normalizeLine, normalizeMultiline } from './text';
 
 /**
@@ -101,8 +102,22 @@ export const CampaignDescription = z
  */
 export const CAMPAIGN_SETTINGS_VERSION = 1 as const;
 
+/** The on/off character rules (everything in `CharacterSettings` except the profile). */
+export const CHARACTER_TOGGLES = [
+  'requiredBeforePlay',
+  'approvalRequired',
+  'creationAllowed',
+  'allowMultiplePlayerCharacters',
+  'allowTemporaryIncompleteOverride',
+  'allowHomebrewAndManualEntries',
+  'requireReviewAfterMajorEdit',
+] as const;
+export type CharacterToggle = (typeof CHARACTER_TOGGLES)[number];
+
 export const CharacterSettings = z
   .object({
+    /** What a character needs before it can be marked ready (T2.08, API_CONTRACTS §8.0 E). */
+    completenessProfile: z.enum(COMPLETENESS_PROFILES),
     requiredBeforePlay: z.boolean(),
     approvalRequired: z.boolean(),
     creationAllowed: z.boolean(),
@@ -125,6 +140,7 @@ export type CampaignSettingValues = z.infer<typeof CampaignSettingValues>;
 export const DEFAULT_CAMPAIGN_SETTINGS: CampaignSettingValues = {
   gridDistanceUnit: 'ft',
   characters: {
+    completenessProfile: DEFAULT_COMPLETENESS_PROFILE,
     requiredBeforePlay: true,
     approvalRequired: false,
     creationAllowed: true,
@@ -154,9 +170,12 @@ export function sanitizeCampaignSettings(stored: unknown): CampaignSettings {
   const src = isRecord(stored) ? stored : {};
   const chars = isRecord(src.characters) ? src.characters : {};
   const characters = { ...DEFAULT_CAMPAIGN_SETTINGS.characters };
-  for (const k of Object.keys(characters) as (keyof CharacterSettings)[]) {
-    if (typeof chars[k] === 'boolean') characters[k] = chars[k];
+  for (const k of CHARACTER_TOGGLES) {
+    const v = chars[k];
+    if (typeof v === 'boolean') characters[k] = v;
   }
+  const profile = CharacterSettings.shape.completenessProfile.safeParse(chars.completenessProfile);
+  if (profile.success) characters.completenessProfile = profile.data;
   const unit = CampaignSettingValues.shape.gridDistanceUnit.safeParse(src.gridDistanceUnit);
   return {
     schemaVersion: CAMPAIGN_SETTINGS_VERSION,
@@ -172,9 +191,12 @@ export function mergeCampaignSettings(
 ): CampaignSettings {
   if (!patch) return current;
   const characters = { ...current.characters };
-  for (const k of Object.keys(characters) as (keyof CharacterSettings)[]) {
+  for (const k of CHARACTER_TOGGLES) {
     const v = patch.characters?.[k];
     if (typeof v === 'boolean') characters[k] = v;
+  }
+  if (patch.characters?.completenessProfile) {
+    characters.completenessProfile = patch.characters.completenessProfile;
   }
   return {
     schemaVersion: CAMPAIGN_SETTINGS_VERSION,

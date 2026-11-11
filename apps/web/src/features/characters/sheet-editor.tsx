@@ -107,6 +107,7 @@ export function SheetEditor({
   sheet,
   lockFor,
   submitAs,
+  profile,
 }: {
   /** The character's API path. */
   url: string;
@@ -115,6 +116,8 @@ export function SheetEditor({
   lockFor: (s: CharacterSheet) => string | null;
   /** The owner's submit action (T2.10): mark ready, or send for review; null = not the owner. */
   submitAs: 'ready' | 'review' | null;
+  /** The campaign's CURRENT readiness rule: the one the server checks at submit (T2.08). */
+  profile: string;
 }) {
   const [state, setState] = useState<SaverState | null>(null);
   const saverRef = useRef<SheetSaver | null>(null);
@@ -141,10 +144,7 @@ export function SheetEditor({
     // One saver per loaded character; later server copies arrive through the saver itself.
   }, [url, sheet.id]);
 
-  const missing = useMemo(
-    () => (state ? missingNow(sheet.completenessProfile, state.values) : []),
-    [state, sheet.completenessProfile],
-  );
+  const missing = useMemo(() => (state ? missingNow(profile, state.values) : []), [state, profile]);
   if (!state) return null;
   const s = state.sheet;
   const ro = state.status === 'locked';

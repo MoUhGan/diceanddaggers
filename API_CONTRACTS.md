@@ -762,7 +762,7 @@ The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Ret
   - the PC is **`approved`**, or **`ready` while `approvalRequired` is OFF**, **or** the player has a valid waiver: not expired, not revoked, and either not tied to an actor or tied to the selected one.
 
 **G. Contract changes this needs (no migration):**
-1. Campaign setting `characters.completenessProfile`: `"tabletop-basic-v1" | "freeform-minimal-v1"`, default `tabletop-basic-v1`. It goes in the existing `campaigns.settings` JSON, and the sanitize/merge logic is extended for this one enum.
+1. Campaign setting `characters.completenessProfile`: `"tabletop-basic-v1" | "freeform-minimal-v1"`, default `tabletop-basic-v1`. **Implemented (T2.08):** set by the owner through `PATCH /api/campaigns/:id` `settings.characters`; copied onto a character at create and at submit. It goes in the existing `campaigns.settings` JSON, and the sanitize/merge logic is extended for this one enum.
 2. Co-DM grant `characters.review`, default off, added to the AUTH §5.3 allowlist.
 
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`

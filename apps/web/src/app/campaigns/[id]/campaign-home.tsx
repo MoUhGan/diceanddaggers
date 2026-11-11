@@ -1,6 +1,11 @@
 'use client';
 
-import { CampaignDetail, type CharacterSettings } from '@vtt/shared';
+import {
+  CHARACTER_TOGGLES,
+  CampaignDetail,
+  type CharacterToggle,
+  type CompletenessProfile,
+} from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -22,7 +27,16 @@ type State =
   | { kind: 'error' }
   | { kind: 'ready'; campaign: CampaignDetail };
 
-const CHARACTER_SETTING_LABELS: Record<keyof CharacterSettings, string> = {
+/** Readiness rules a DM can choose (T2.08, API_CONTRACTS §8.0 E). */
+const PROFILE_TEXT: Record<CompletenessProfile, { name: string; needs: string }> = {
+  'tabletop-basic-v1': {
+    name: 'Tabletop basic',
+    needs: 'name, class or role, level, six ability scores, HP, Armor Class and speed',
+  },
+  'freeform-minimal-v1': { name: 'Freeform', needs: 'only a name' },
+};
+
+const CHARACTER_SETTING_LABELS: Record<CharacterToggle, string> = {
   requiredBeforePlay: 'Players need a character before joining play',
   approvalRequired: 'I approve characters before they can play',
   creationAllowed: 'Players may create their own characters',
@@ -112,11 +126,15 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
         )}
         <h3>Character rules</h3>
         <ul className="plain">
-          {(Object.keys(CHARACTER_SETTING_LABELS) as (keyof CharacterSettings)[]).map((k) => (
+          {CHARACTER_TOGGLES.map((k) => (
             <li key={k}>
               {c.settings.characters[k] ? 'Yes' : 'No'} — {CHARACTER_SETTING_LABELS[k]}
             </li>
           ))}
+          <li data-testid="readiness-rule">
+            Ready means: {PROFILE_TEXT[c.settings.characters.completenessProfile].needs} (
+            {PROFILE_TEXT[c.settings.characters.completenessProfile].name})
+          </li>
           <li>Distances in {c.settings.gridDistanceUnit === 'ft' ? 'feet' : 'meters'}</li>
         </ul>
       </section>
@@ -201,9 +219,8 @@ function OwnerControls({
 
   const settingsChanged =
     unit !== c.settings.gridDistanceUnit ||
-    (Object.keys(chars) as (keyof CharacterSettings)[]).some(
-      (k) => chars[k] !== c.settings.characters[k],
-    );
+    chars.completenessProfile !== c.settings.characters.completenessProfile ||
+    CHARACTER_TOGGLES.some((k) => chars[k] !== c.settings.characters[k]);
 
   return (
     <section className="card" aria-labelledby="manage-heading">
@@ -291,9 +308,31 @@ function OwnerControls({
               <option value="m">Meters</option>
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="edit-profile">What a character needs to be ready</label>
+            <select
+              id="edit-profile"
+              value={chars.completenessProfile}
+              aria-describedby="edit-profile-hint"
+              onChange={(e) =>
+                setChars({ ...chars, completenessProfile: e.target.value as CompletenessProfile })
+              }
+            >
+              {(Object.keys(PROFILE_TEXT) as CompletenessProfile[]).map((k) => (
+                <option key={k} value={k}>
+                  {PROFILE_TEXT[k].name}
+                </option>
+              ))}
+            </select>
+            <span id="edit-profile-hint" className="hint">
+              {PROFILE_TEXT[chars.completenessProfile].name}:{' '}
+              {PROFILE_TEXT[chars.completenessProfile].needs}. Applies to new characters and to the
+              next time a character is marked ready.
+            </span>
+          </div>
           <fieldset className="plain-fieldset">
             <legend>Character rules</legend>
-            {(Object.keys(CHARACTER_SETTING_LABELS) as (keyof CharacterSettings)[]).map((k) => (
+            {CHARACTER_TOGGLES.map((k) => (
               <label key={k} className="check">
                 <input
                   type="checkbox"

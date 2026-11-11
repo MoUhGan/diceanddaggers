@@ -444,7 +444,7 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
             JSON.stringify(v.speed),
             JSON.stringify(v.sheetData),
             v.portraitAssetId,
-            DEFAULT_COMPLETENESS_PROFILE, // the per-campaign profile setting arrives with T2.08
+            settings.completenessProfile, // the campaign's readiness rule (T2.08)
           ],
         );
         const id = ins.rows[0]?.id ?? '';
@@ -605,15 +605,8 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
                   : 'This character cannot be submitted.',
           };
         }
-        // Validate the STORED row against the profile it was created under.
-        const profileName = cur.creation_profile ?? DEFAULT_COMPLETENESS_PROFILE;
-        const missing = missingFields(profileName, toSheet(cur, a));
-        if (missing.length > 0) {
-          return {
-            kind: 'invalid',
-            details: missing.map((field) => ({ field, message: 'This is required.' })),
-          };
-        }
+        // Validate the STORED row against the campaign's CURRENT readiness rule, which is
+        // copied onto the character (§8.0 E): a rule changed since creation applies now.
         const settings = sanitizeCampaignSettings(
           (
             await c.query<{ settings: unknown }>(`SELECT settings FROM campaigns WHERE id = $1`, [
@@ -621,14 +614,22 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
             ])
           ).rows[0]?.settings,
         ).characters;
+        const profileName = settings.completenessProfile;
+        const missing = missingFields(profileName, toSheet(cur, a));
+        if (missing.length > 0) {
+          return {
+            kind: 'invalid',
+            details: missing.map((field) => ({ field, message: 'This is required.' })),
+          };
+        }
         const next: CreationStatus = settings.approvalRequired ? 'pending_review' : 'ready';
         // The submitted revision is the version this transition produces: any later edit
         // moves past it, so a review can tell it is looking at exactly what was submitted.
         await c.query(
-          `UPDATE actors SET creation_status = $3, version = version + 1,
+          `UPDATE actors SET creation_status = $3, creation_profile = $4, version = version + 1,
                   submitted_revision = version + 1, updated_at = now()
             WHERE id = $1 AND campaign_id = $2`,
-          [actorId, campaignId, next],
+          [actorId, campaignId, next, profileName],
         );
         await audit(c, {
           actor: profileId,

@@ -57,7 +57,7 @@ const row = async (id: string) =>
       [id],
     )
   ).rows[0];
-const setCharacters = (settings: Record<string, boolean>) =>
+const setCharacters = (settings: Record<string, boolean | string>) =>
   pool.query(
     `UPDATE campaigns SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{characters}',
        COALESCE(settings->'characters', '{}'::jsonb) || $2::jsonb) WHERE id = $1`,
@@ -490,11 +490,10 @@ describe('submit / mark ready (T2.10)', () => {
     expect(await row(s.id)).toMatchObject({ creation_status: 'draft', version: '0' });
   });
 
-  it('the freeform profile needs only a name', async () => {
+  it('the freeform rule needs only a name', async () => {
+    await setCharacters({ completenessProfile: 'freeform-minimal-v1' });
     const s = sheetOf(await create('bob', { name: 'Just a name' }));
-    await pool.query(`UPDATE actors SET creation_profile = 'freeform-minimal-v1' WHERE id = $1`, [
-      s.id,
-    ]);
+    expect(s.completenessProfile).toBe('freeform-minimal-v1'); // copied at creation
     expect(sheetOf(await submit('bob', s.id, 0)).status).toBe('ready');
   });
 
@@ -502,5 +501,61 @@ describe('submit / mark ready (T2.10)', () => {
     const s = sheetOf(await create('bob', FULL));
     await pool.query(`UPDATE campaigns SET status = 'archived' WHERE id = $1`, [A()]);
     expect((await submit('bob', s.id, 0)).statusCode).toBe(409);
+  });
+});
+
+describe('readiness rule setting (T2.08)', () => {
+  const submit = (id: string, version: number) =>
+    call('bob', 'POST', `/api/campaigns/${A()}/actors/${id}/submit`, {
+      headers: { 'if-match': `"${version}"` },
+    });
+  const campaign = async (who: IdentityName) => {
+    const r = await call(who, 'GET', `/api/campaigns/${A()}`);
+    return (
+      r.json() as { data: { version: number; settings: { characters: Record<string, unknown> } } }
+    ).data;
+  };
+  const setRule = async (who: IdentityName, completenessProfile: string) => {
+    const c = await campaign('alice');
+    return w.as(app, who, 'PATCH', `/api/campaigns/${A()}`, {
+      body: { settings: { characters: { completenessProfile } } },
+      headers: { 'if-match': `"${c.version}"` },
+    });
+  };
+
+  it('the owner sets it through the campaign settings; others cannot; unknown rules are refused', async () => {
+    expect((await campaign('bob')).settings.characters.completenessProfile).toBe(
+      'tabletop-basic-v1',
+    );
+    expect((await setRule('alice', 'freeform-minimal-v1')).statusCode).toBe(200);
+    const after = await campaign('bob');
+    expect(after.settings.characters).toMatchObject({
+      completenessProfile: 'freeform-minimal-v1',
+      creationAllowed: true, // other rules untouched
+    });
+    expect((await setRule('carmen', 'tabletop-basic-v1')).statusCode).toBe(403);
+    expect((await setRule('bob', 'tabletop-basic-v1')).statusCode).toBe(403);
+    expect((await setRule('alice', 'anything-goes')).statusCode).toBe(422);
+    expect((await campaign('alice')).settings.characters.completenessProfile).toBe(
+      'freeform-minimal-v1',
+    );
+  });
+
+  it('a rule loosened after creation applies at submit, and is recorded on the character', async () => {
+    const s = sheetOf(await create('bob', { name: 'Only a name' })); // created under tabletop
+    expect(s.completenessProfile).toBe('tabletop-basic-v1');
+    expect((await submit(s.id, 0)).statusCode).toBe(422);
+    await setCharacters({ completenessProfile: 'freeform-minimal-v1' });
+    const r = sheetOf(await submit(s.id, 0));
+    expect(r).toMatchObject({ status: 'ready', completenessProfile: 'freeform-minimal-v1' });
+  });
+
+  it('a rule tightened after creation applies at submit too', async () => {
+    await setCharacters({ completenessProfile: 'freeform-minimal-v1' });
+    const s = sheetOf(await create('bob', { name: 'Only a name' }));
+    await setCharacters({ completenessProfile: 'tabletop-basic-v1' });
+    const r = await submit(s.id, 0);
+    expect(r.statusCode).toBe(422);
+    expect(await row(s.id)).toMatchObject({ creation_status: 'draft', version: '0' });
   });
 });

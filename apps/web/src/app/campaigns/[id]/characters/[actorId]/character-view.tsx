@@ -111,6 +111,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         url={url}
         sheet={e.sheet}
         lockFor={(s) => lockReason(s, state.me, state.campaign)}
+        profile={state.campaign.settings.characters.completenessProfile}
         submitAs={
           e.sheet.ownerProfileId !== state.me
             ? null

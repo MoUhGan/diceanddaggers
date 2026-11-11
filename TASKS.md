@@ -687,7 +687,24 @@ Do not mark these checkpoints complete merely because tests were described. A fe
 
 **P2-11 — Readiness, character selection and DM review**
 
-- [ ] **T2.08 — Implement configurable completeness profiles.** Default `tabletop-basic-v1` and optional `freeform-minimal-v1`; validate server-side only the fields required by the chosen campaign profile. Honor optional *gameplay* rule toggles but never disable ownership/privacy checks or the eligibility gate solely because automation is OFF.
+- [x] **T2.08 — Implement configurable completeness profiles.** Default `tabletop-basic-v1` and optional `freeform-minimal-v1`; validate server-side only the fields required by the chosen campaign profile. Honor optional *gameplay* rule toggles but never disable ownership/privacy checks or the eligibility gate solely because automation is OFF.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Setting** `characters.completenessProfile` (`tabletop-basic-v1` default | `freeform-minimal-v1`) in `packages/shared/src/campaigns.ts`.
+    - Stored in the existing `campaigns.settings` JSON (no migration).
+    - Sanitize/merge handle it apart from the on/off toggles (new `CHARACTER_TOGGLES` list); an unknown stored value falls back to the default.
+    - Unit 2.
+  - **Server:** new characters copy the campaign rule. Submit validates against the campaign's **current** rule and records it on the character, so loosening or tightening the rule applies at the next submit.
+  - **UI:**
+    - The owner's campaign settings get "What a character needs to be ready" (Tabletop basic / Freeform) with a plain explanation; the overview shows the rule.
+    - The editor's ready check and button use the campaign's current rule, matching the server.
+  - **Integration** (3 new, 1 updated):
+    - The owner sets it through `PATCH /api/campaigns/:id`; co-DM/player 403; unknown value 422; other rules untouched.
+    - Loosened after creation → submit passes and records freeform; tightened after creation → 422, unchanged.
+    - Freeform creation copies the rule.
+  - **Mutation check:** validating against the character's stored rule instead failed 2 tests; restored.
+  - **E2E** `tests/e2e/readiness-rule.spec.ts`: Tabletop basic holds back a name-only character; the DM switches to Freeform in settings (overview updates) → the same character passes and is marked ready; switching back holds a new one back. No page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 271, integration 308 and E2E 54 all passed.
+  - Gameplay toggles never switch off ownership, privacy or the play gate: the profile only decides which fields are required.
 - [ ] **T2.09 — Add explicit character selection.** A player may have multiple drafts but only one selected playable PC per campaign at a time; store selection as authoritative, verify owned/campaign/active character and ensure reselecting never duplicates tokens or bypasses review.
 - [x] **T2.10 — Submit/mark ready.** Flush outstanding draft saves, validate the stored revision transactionally, change `draft → ready` (or pending review according to the canonical lifecycle), record timestamps/revision and return actionable missing-field errors. Reject stale resubmissions.
   *Evidence 2026-11-11 (LOCAL):*

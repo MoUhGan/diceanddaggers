@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CampaignDescription,
+  CampaignSettingsPatch,
   CampaignName,
   canTransition,
   CreateCampaignRequest,
@@ -68,5 +69,34 @@ describe('status transitions (T1.12)', () => {
     expect(canTransition('archived', 'draft')).toBe(false);
     expect(canTransition('draft', 'archived')).toBe(false);
     expect(canTransition('active', 'active')).toBe(true);
+  });
+});
+
+describe('readiness profile setting (T2.08)', () => {
+  it('defaults to tabletop-basic-v1; an unknown stored value falls back to the default', () => {
+    expect(sanitizeCampaignSettings({}).characters.completenessProfile).toBe('tabletop-basic-v1');
+    expect(
+      sanitizeCampaignSettings({ characters: { completenessProfile: 'anything-goes' } }).characters
+        .completenessProfile,
+    ).toBe('tabletop-basic-v1');
+    expect(
+      sanitizeCampaignSettings({ characters: { completenessProfile: 'freeform-minimal-v1' } })
+        .characters.completenessProfile,
+    ).toBe('freeform-minimal-v1');
+  });
+
+  it('a patch can change it alone, leaving the toggles; unknown profiles are refused', () => {
+    const current = sanitizeCampaignSettings({ characters: { approvalRequired: true } });
+    const patch = CampaignSettingsPatch.parse({
+      characters: { completenessProfile: 'freeform-minimal-v1' },
+    });
+    const merged = mergeCampaignSettings(current, patch);
+    expect(merged.characters).toMatchObject({
+      completenessProfile: 'freeform-minimal-v1',
+      approvalRequired: true,
+    });
+    expect(
+      CampaignSettingsPatch.safeParse({ characters: { completenessProfile: 'nope' } }).success,
+    ).toBe(false);
   });
 });
