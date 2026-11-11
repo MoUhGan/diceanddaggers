@@ -17,6 +17,9 @@ import { loadServerEnv } from './server-env';
  */
 const env = loadServerEnv();
 
+/** Validated server-only configuration (shared by server routes such as /api/game-access). */
+export const serverEnv = env;
+
 /** Server-side Drizzle handle shared by the auth hooks and web server routes. */
 export const authDb = createDb(createPool(env.databaseUrl, 5));
 const mailer = createMailer(env.mail);

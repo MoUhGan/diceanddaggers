@@ -74,6 +74,13 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.07 POST /api/game-access
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/web/src/app/api/game-access/route.ts` (new), `src/lib/game-access.ts` (+ test, new), `src/lib/auth.ts` (exports validated env), `apps/web/package.json` (+`jose`), `tests/e2e/game-access.spec.ts` (new), `TASKS.md`.
+**Verification:** lint/format/typecheck exit 0; unit 66; integration 42; E2E 19.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.06 game-access signing keys
 
 **Status:** Implemented and verified (LOCAL)

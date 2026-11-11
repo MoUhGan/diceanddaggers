@@ -16,6 +16,7 @@
     "@vtt/db": "workspace:*",
     "@vtt/shared": "workspace:*",
     "better-auth": "1.7.16",
+    "jose": "^6.2.15",
     "next": "^16.4.5",
     "nodemailer": "^10.3.1",
     "react": "^19.3.1",
