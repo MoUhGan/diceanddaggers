@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.24 Phase 2 schema part 1 (assets, uploads, scenes, layers, objects, sessions)
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/db/src/schema/{scenes,state,campaigns,index}.ts`, `packages/db/drizzle/0004_phase2_assets_scenes.sql` + meta, `packages/db/src/{phase2-schema.int.test,migrations.int.test}.ts`, `DATABASE_SCHEMA.md` §4.3a, `TASKS.md`.
+**Migrations:** `0004_phase2_assets_scenes` — test DB (fresh + populated upgrade) and **dev DB** (after a backup); re-run is a no-op.
+**Verification:** lint/format/typecheck exit 0; unit 156; integration 159; E2E 39.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — Contract Amendment Set 2 approved; Phase 2 planned
 
 **Status:** Owner approved Set 2 ("Approve all") — ADR-040…ADR-050 recorded in `DECISIONS.md`.

@@ -115,23 +115,6 @@ export const campaignInvites = pgTable(
   ],
 );
 
-export const campaignState = pgTable(
-  'campaign_state',
-  {
-    campaignId: uuid('campaign_id')
-      .primaryKey()
-      .references(() => campaigns.id, { onDelete: 'restrict' }),
-    // Pointers stay nullable without FKs until their tables exist (Phase 2/3/4).
-    activeSceneId: uuid('active_scene_id'),
-    activeGameSessionId: uuid('active_game_session_id'),
-    activeEncounterId: uuid('active_encounter_id'),
-    // Monotonic commit order (ADR-029) — never exposed raw to players.
-    stateVersion: bigint('state_version', { mode: 'number' }).notNull().default(0),
-    updatedAt: ts('updated_at').notNull().defaultNow(),
-  },
-  (t) => [check('campaign_state_version_nonnegative', sql`${t.stateVersion} >= 0`)],
-);
-
 export const httpIdempotencyKeys = pgTable(
   'http_idempotency_keys',
   {

@@ -75,6 +75,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0001_profiles_rulesets',
       '0002_seed_manual_core_ruleset',
       '0003_phase1_campaigns',
+      '0004_phase2_assets_scenes',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -87,14 +88,20 @@ describe('migrations on a fresh database (T0.26)', () => {
     );
     expect(tables.rows.map((r) => r.t)).toEqual([
       'account',
+      'asset_upload_intents',
+      'assets',
       'audit_log',
       'campaign_invites',
       'campaign_members',
       'campaign_state',
       'campaigns',
+      'game_sessions',
       'http_idempotency_keys',
       'profiles',
       'rulesets',
+      'scene_layers',
+      'scene_objects',
+      'scenes',
       'session',
       'user',
       'verification',
@@ -182,6 +189,64 @@ describe('upgrade of a previously initialized, populated database (T0.26)', () =
       expect(await sqlState(insert('u_bob', ''))).toBe('23514'); // display-name length check
       expect(await sqlState(insert('u_alice', 'Again'))).toBe('23505'); // one profile per account
       expect(await sqlState(c.query(`DELETE FROM "user" WHERE id = 'u_alice'`))).toBe('23503'); // RESTRICT
+    });
+  });
+});
+
+describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
+  it('keeps campaigns, members, invites and state; new links work on the old rows', async () => {
+    const r0 = await runMigrations({ databaseUrl, migrationsFolder: migrationsPrefix(4) });
+    expect(r0.applied.at(-1)).toBe('0003_phase1_campaigns');
+
+    const ids = await withClient(async (c) => {
+      await c.query(
+        `INSERT INTO "user" (id, name, email) VALUES ('u_dm', 'DM', 'dm@example.test')`,
+      );
+      const p = await c.query<{ id: string }>(
+        `INSERT INTO profiles (auth_user_id, display_name) VALUES ('u_dm', 'DM') RETURNING id`,
+      );
+      const profile = p.rows[0]?.id ?? '';
+      const camp = await c.query<{ id: string }>(
+        `INSERT INTO campaigns (owner_profile_id, name, status) VALUES ($1, 'Old Campaign', 'active') RETURNING id`,
+        [profile],
+      );
+      const campaign = camp.rows[0]?.id ?? '';
+      await c.query(
+        `INSERT INTO campaign_members (campaign_id, profile_id, role) VALUES ($1, $2, 'dm')`,
+        [campaign, profile],
+      );
+      await c.query(`INSERT INTO campaign_state (campaign_id, state_version) VALUES ($1, 7)`, [
+        campaign,
+      ]);
+      return { profile, campaign };
+    });
+
+    const r1 = await runMigrations({ databaseUrl });
+    expect(r1.applied).toEqual(['0004_phase2_assets_scenes']);
+
+    await withClient(async (c) => {
+      const old = await c.query(
+        `SELECT c.name, c.status, s.state_version::int AS v, s.active_scene_id, m.role
+           FROM campaigns c JOIN campaign_state s ON s.campaign_id = c.id
+           JOIN campaign_members m ON m.campaign_id = c.id WHERE c.id = $1`,
+        [ids.campaign],
+      );
+      expect(old.rows).toEqual([
+        { name: 'Old Campaign', status: 'active', v: 7, active_scene_id: null, role: 'dm' },
+      ]);
+      // A scene can now be created for the old campaign and made active.
+      const scene = await c.query<{ id: string }>(
+        `INSERT INTO scenes (campaign_id, name, width_px, height_px) VALUES ($1, 'First Map', 1000, 800) RETURNING id`,
+        [ids.campaign],
+      );
+      expect(
+        await sqlState(
+          c.query(`UPDATE campaign_state SET active_scene_id = $2 WHERE campaign_id = $1`, [
+            ids.campaign,
+            scene.rows[0]?.id,
+          ]),
+        ),
+      ).toBe('OK');
     });
   });
 });
