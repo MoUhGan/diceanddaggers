@@ -537,3 +537,34 @@ button.danger {
 .contents {
   display: contents;
 }
+
+/* Sheet editor (T2.04). */
+.sheet-form fieldset {
+  border: 1px solid var(--muted);
+  display: grid;
+  gap: 0.9rem;
+}
+.sheet-form {
+  display: grid;
+  gap: 1rem;
+}
+.sheet-form legend {
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+.ability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0 1rem;
+}
+.field-error {
+  color: var(--fail);
+  font-size: 0.875rem;
+}
+.save-status {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.save-status[data-status='error'] {
+  color: var(--fail);
+}
