@@ -223,6 +223,9 @@ importers:
       '@vtt/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@vtt/game-engine':
+        specifier: workspace:*
+        version: link:../../packages/game-engine
       '@vtt/shared':
         specifier: workspace:*
         version: link:../../packages/shared

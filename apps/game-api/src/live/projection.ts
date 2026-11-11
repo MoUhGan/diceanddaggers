@@ -2,8 +2,8 @@ import {
   ManagerSnapshot,
   MemberSnapshot,
   SNAPSHOT_SCHEMA_VERSION,
-  type ManagerToken,
-  type MemberToken,
+  ManagerToken,
+  MemberToken,
   type Snapshot,
 } from '@vtt/shared';
 import { can, type CampaignAccess } from '../security/capabilities.js';
@@ -64,6 +64,59 @@ export const isManagerView = (a: CampaignAccess) => can(a, 'scenes.manage');
 /** Players may move their own tokens; spectators and co-DMs-without-grants may not. */
 const movesOwnTokens = (a: CampaignAccess) => a.role === 'player' || isManagerView(a);
 
+/** Rule 2 + 3: may a NON-manager ever see this token (given its layer's visibility)? */
+export const memberMaySee = (t: Pick<TokenRow, 'visibility'>, layerIsParty: boolean) =>
+  layerIsParty && t.visibility === 'party';
+
+/** May this player move this token (their own PC, unlocked)? Managers always may. */
+export const controls = (a: CampaignAccess, t: TokenRow) =>
+  isManagerView(a) ||
+  (a.role === 'player' &&
+    !t.is_locked &&
+    t.actor_owner_profile_id !== null &&
+    t.actor_owner_profile_id === a.profileId);
+
+const geometry = (t: TokenRow) => ({
+  id: t.id,
+  layerId: t.layer_id,
+  label: t.label,
+  position: { x: Number(t.position_x), y: Number(t.position_y) },
+  size: { width: Number(t.width_cells), height: Number(t.height_cells) },
+  rotation: Number(t.rotation_degrees),
+  imageAssetId: t.image_asset_id,
+});
+
+export function toManagerToken(t: TokenRow): ManagerToken {
+  return {
+    ...geometry(t),
+    controlledByViewer: true,
+    version: Number(t.version),
+    actorId: t.actor_id,
+    visibility: t.visibility,
+    isLocked: t.is_locked,
+  };
+}
+
+/** Rule 4: geometry only; `version` only on a token this viewer controls. */
+export function toMemberToken(a: CampaignAccess, t: TokenRow): MemberToken {
+  const controlled = controls(a, t);
+  return {
+    ...geometry(t),
+    controlledByViewer: controlled,
+    ...(controlled ? { version: Number(t.version) } : {}),
+  };
+}
+
+/** One token for one viewer, or null when they must not know it exists. */
+export function projectToken(
+  a: CampaignAccess,
+  t: TokenRow,
+  layerIsParty: boolean,
+): ManagerToken | MemberToken | null {
+  if (isManagerView(a)) return ManagerToken.parse(toManagerToken(t));
+  return memberMaySee(t, layerIsParty) ? MemberToken.parse(toMemberToken(a, t)) : null;
+}
+
 export function projectSnapshot(
   access: CampaignAccess,
   view: CanonicalView,
@@ -80,34 +133,15 @@ export function projectSnapshot(
     viewCursor,
     viewer,
   };
-  const geometry = (t: TokenRow) => ({
-    id: t.id,
-    layerId: t.layer_id,
-    label: t.label,
-    position: { x: Number(t.position_x), y: Number(t.position_y) },
-    size: { width: Number(t.width_cells), height: Number(t.height_cells) },
-    rotation: Number(t.rotation_degrees),
-    imageAssetId: t.image_asset_id,
-  });
 
   if (viewer.canManageScenes) {
-    const tokens: ManagerToken[] = view.scene
-      ? view.tokens.map((t) => ({
-          ...geometry(t),
-          controlledByViewer: true,
-          version: Number(t.version),
-          actorId: t.actor_id,
-          visibility: t.visibility,
-          isLocked: t.is_locked,
-        }))
-      : [];
     return ManagerSnapshot.parse({
       view: 'manager',
       ...base,
       stateVersion: String(view.stateVersion),
       activeSceneId: view.activeSceneId,
       scene: view.scene ? toScene(view.scene, view.layers) : null,
-      tokens,
+      tokens: view.scene ? view.tokens.map(toManagerToken) : [],
     });
   }
 
@@ -119,24 +153,12 @@ export function projectSnapshot(
   }
   const partyLayers = view.layers.filter((l) => l.default_visibility === 'party');
   const partyLayerIds = new Set(partyLayers.map((l) => l.id));
-  const tokens: MemberToken[] = view.tokens
-    .filter((t) => t.visibility === 'party' && partyLayerIds.has(t.layer_id))
-    .map((t) => {
-      const controlled =
-        access.role === 'player' &&
-        !t.is_locked &&
-        t.actor_owner_profile_id !== null &&
-        t.actor_owner_profile_id === access.profileId;
-      return {
-        ...geometry(t),
-        controlledByViewer: controlled,
-        ...(controlled ? { version: Number(t.version) } : {}),
-      };
-    });
   return MemberSnapshot.parse({
     view: 'member',
     ...base,
     scene: toScene(visibleScene, partyLayers),
-    tokens,
+    tokens: view.tokens
+      .filter((t) => memberMaySee(t, partyLayerIds.has(t.layer_id)))
+      .map((t) => toMemberToken(access, t)),
   });
 }

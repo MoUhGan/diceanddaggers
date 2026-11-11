@@ -368,6 +368,31 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
   - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 239 and E2E 45 all passed.
   - **Docs:** `REALTIME_PROTOCOL.md` §9.1 "As implemented".
 - [ ] **T2.34 — Tokens.** `token.create/move/update/delete` + throttled volatile drag preview; UI to place, select, drag, snap, rotate, label and assign to an actor/player; players move only their own token.
+  *Progress 2026-11-11 (LOCAL) — part 1 of 2 (server) verified; UI still open, so this task stays unchecked:*
+  - **Contracts** `packages/shared/src/tokens.ts`: create/move/update/delete commands, drag preview, token events. `expectedVersion` is the token's version and is required for move/update.
+  - **Commands** `apps/game-api/src/live/token-commands.ts` on the T2.33 pipeline:
+    - Create/delete and privileged update fields: managers only.
+    - Move: managers, or the player who owns the token's PC actor while it is unlocked. That player may also change rotation only.
+    - A member addressing any token that is not party-visible on the active scene gets NOT_FOUND, identical to a random id. A visible token that is not theirs gets FORBIDDEN; the pipeline now audits resource-level refusals too.
+    - Positions are snapped and bounds-checked with `@vtt/game-engine` (new game-api dependency); off-map is refused, never clamped. A size change re-snaps.
+  - **Fan-out** `apps/game-api/src/realtime/commands.ts` (registry moved here): each viewer gets `token.created` (placed or revealed), `token.moved`/`updated`, `token.deleted` (removed or hidden from them), or nothing. Projection rules are shared with the snapshot (`projectToken`).
+  - **Drag preview** `token.dragPreview`:
+    - Throttled to ~15/s per socket. Permission is cached 2 s and cleared on every commit.
+    - Sent only to other viewers who may see the token.
+    - Each socket's preview packets leave in order. Positions are volatile; the end-of-drag `null` is reliable.
+  - **Found and fixed during verification:** a drag's end-of-drag `null` could overtake its first position (slow permission lookup), or be dropped as volatile, leaving a ghost token on other screens. Fixed with a per-socket preview chain plus a reliable `null`. A regression test was added, and both mutations are caught.
+  - **Tests:** integration 15 (`realtime/tokens.int.test.ts`):
+    - Per-viewer create; hidden and `gm` tokens are invisible to members.
+    - Refusals (audited); snapping; prepared-scene privacy.
+    - Owner moves; others', hidden (= random id), spectator, locked, stale and off-map moves refused; a simultaneous-move race applies exactly one.
+    - REST snapshot persistence after moves.
+    - Hide/reveal/`gm`-layer appearance and disappearance; owner rotation only; size re-snap and bounds; delete visibility.
+    - Preview audience, hidden-preview isolation, throttle, order under a slow lookup, and lock stops previews.
+  - **Mutation checks:**
+    - Members reaching hidden tokens, a missing "disappeared" event, a hidden preview leaking, no preview chain, and a volatile `null` were each caught. All restored.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 254 and E2E 45 all passed.
+  - **Deferred, by decision:** token art (asset-read authorization for token images). Tokens show a label and colour for now.
+  - **Still to do (part 2):** map UI to draw, select, drag, snap, rotate, label, place and assign tokens, with a two-browser E2E.
 - [ ] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).
 - [ ] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.
 - [ ] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.

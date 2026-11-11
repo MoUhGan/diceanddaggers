@@ -225,6 +225,22 @@ export function createCommandPipeline(pool: pg.Pool, opts: PipelineOptions = {})
       });
       if ('reject' in out) {
         await tx.query('ROLLBACK');
+        // A resource-level refusal (e.g. "not your token") is audited like a role refusal;
+        // the transaction is gone, so the row is written on its own.
+        if (out.reject === 'FORBIDDEN') {
+          await pool.query(
+            `INSERT INTO audit_log (actor_profile_id, campaign_id, action, target_type, target_id, outcome, request_id, metadata)
+             VALUES ($1, $2, $3, $4, $5, 'denied', $6, '{}')`,
+            [
+              profileId,
+              cmd.campaignId,
+              spec.type,
+              spec.denied.targetType,
+              spec.denied.targetId(cmd),
+              cmd.commandId,
+            ],
+          );
+        }
         return reject(out.reject, out.message);
       }
 

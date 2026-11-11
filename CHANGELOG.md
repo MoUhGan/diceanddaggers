@@ -74,6 +74,26 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.34 part 1: token commands, per-viewer token fan-out, drag preview (server)
+
+**Status:** Implemented and verified (LOCAL). T2.34 is still open: the UI is part 2.
+**Files changed:**
+- New:
+  - `packages/shared/src/tokens.ts`.
+  - `apps/game-api/src/live/token-commands.ts`.
+  - `apps/game-api/src/realtime/{commands,tokens.int.test}.ts`.
+- Edited:
+  - `packages/shared/src/index.ts`.
+  - `apps/game-api/src/live/{projection,command-pipeline}.ts` (per-token projection helpers; audit of resource-level FORBIDDEN).
+  - `apps/game-api/src/realtime/{live-rooms,socket-server,live-rooms.int.test}.ts` (registry moved; drag preview).
+  - `apps/game-api/src/server.ts`.
+  - `apps/game-api/package.json` + `pnpm-lock.yaml` (workspace link to `@vtt/game-engine`).
+- Docs: `TASKS.md` progress note.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 203, integration 254 (15 new), E2E 45 — all passed. Six mutation checks passed. One real ordering bug was found by a full-suite run and fixed (see `TASKS.md`).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.33 durable command pipeline
 
 **Status:** Implemented and verified (LOCAL)

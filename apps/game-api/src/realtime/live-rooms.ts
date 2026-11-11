@@ -1,8 +1,9 @@
 import {
   CampaignJoinRequest,
   CampaignLeaveRequest,
-  SceneActivateCommand,
   SceneViewRequest,
+  TOKEN_EVENTS,
+  TokenDragPreview,
   type AccessChangedEvent,
   type GameAck,
   type LeaveAck,
@@ -10,13 +11,14 @@ import {
   type LiveErrorCode,
   type Snapshot,
   type SnapshotAck,
+  type TokenPreviewEvent,
 } from '@vtt/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Server, Socket } from 'socket.io';
 import type { ZodType } from 'zod';
 import type { BaseCommand, CommandPipeline, CommandSpec } from '../live/command-pipeline.js';
-import { sceneActivate } from '../live/scene-commands.js';
 import type { SnapshotStore } from '../live/snapshot-store.js';
+import type { PreviewTarget } from '../live/token-commands.js';
 import type { CampaignAccess } from '../security/capabilities.js';
 import type { ActiveSessionsQuery } from '../security/session-lookup.js';
 import { roomsOf } from './revocation-hub.js';
@@ -114,26 +116,20 @@ export function defineLiveCommand<C extends BaseCommand, D>(def: {
   };
 }
 
-/** Registered durable commands. T2.34 adds the token commands here. */
-export const LIVE_COMMANDS: LiveCommand[] = [
-  defineLiveCommand({
-    schema: SceneActivateCommand,
-    spec: sceneActivate,
-    // Everyone's view resets to the new active scene, each through a fresh snapshot.
-    fanout: (p, { cmd, committedVersion }) =>
-      p.publish(cmd.campaignId, committedVersion, () => ({
-        kind: 'snapshot',
-        name: 'scene.activated',
-      })),
-  }),
-];
-
 const SUBSCRIPTION_EVENTS = ['campaign.join', 'campaign.leave', 'scene.view'] as const;
 
 export const liveEventNames = (commands: readonly LiveCommand[]) => [
   ...SUBSCRIPTION_EVENTS,
+  TOKEN_EVENTS_IN.preview,
   ...commands.map((c) => c.event),
 ];
+
+/** Client → server ephemeral events. */
+const TOKEN_EVENTS_IN = { preview: 'token.dragPreview' } as const;
+/** At most ~15 drag previews per second per socket; extra ones are dropped. */
+export const PREVIEW_MIN_INTERVAL_MS = 66;
+/** How long a socket's "may preview this token" answer is reused. */
+const PREVIEW_CACHE_MS = 2_000;
 
 type Pending = { version: number; project: Projector };
 
@@ -150,6 +146,9 @@ type Sub = {
   buffer: Pending[];
   /** Ordered output chain. */
   out: Promise<void>;
+  lastPreviewAt: number;
+  previewChain: Promise<void>;
+  previews: Map<string, { until: number; target: PreviewTarget | null }>;
 };
 
 declare module 'socket.io' {
@@ -162,7 +161,13 @@ declare module 'socket.io' {
 export type LiveDeps = {
   snapshots: SnapshotStore;
   pipeline: CommandPipeline;
-  commands?: readonly LiveCommand[];
+  commands: readonly LiveCommand[];
+  /** Drag-preview permission (T2.34); previews are ignored when absent. */
+  previews?: (
+    access: CampaignAccess,
+    campaignId: string,
+    tokenId: string,
+  ) => Promise<PreviewTarget | null>;
   /** Per-request session check; omitted only in unit tests. */
   activeSessions?: ActiveSessionsQuery;
   log: FastifyBaseLogger;
@@ -184,7 +189,7 @@ export type LiveRooms = Publisher & {
 };
 
 export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
-  const commands = deps.commands ?? LIVE_COMMANDS;
+  const commands = deps.commands;
   const roomOf = (id: string) => roomsOf(id)[0] as string;
   const dmRoomOf = (id: string) => roomsOf(id)[1] as string;
 
@@ -256,6 +261,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
       const socket = io.sockets.sockets.get(id);
       const sub = socket?.data.live;
       if (!socket || !sub || sub.campaignId !== campaignId) continue;
+      sub.previews.clear(); // any commit may change who may preview what
       const p = { version: committedVersion, project };
       if (sub.syncing) sub.buffer.push(p);
       else void chain(sub, () => deliver(socket, sub, p));
@@ -345,6 +351,73 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     });
   }
 
+  /**
+   * `token.dragPreview` (REALTIME_PROTOCOL.md §6.4, MAP_ENGINE.md §8): only from a socket
+   * subscribed to the campaign and viewing the token's scene, only for a token it may move,
+   * throttled; sent volatile to the OTHER sockets viewing that scene who may see the token.
+   */
+  async function preview(socket: Socket, payload: unknown): Promise<void> {
+    if (!deps.previews) return;
+    const req = TokenDragPreview.safeParse(payload);
+    if (!req.success) return;
+    const sub = socket.data.live;
+    const { campaignId, tokenId, position } = req.data;
+    if (!sub?.access || !subscribed(socket, campaignId) || sub.syncing) return;
+    const now = Date.now();
+    // Throttle synchronously, so dropped packets never queue up.
+    if (position !== null && now - sub.lastPreviewAt < PREVIEW_MIN_INTERVAL_MS) return;
+    sub.lastPreviewAt = now;
+    // One drag's packets must leave in order (the final `null` last), even when the first
+    // one waits for the permission lookup: run them on a per-socket chain.
+    sub.previewChain = sub.previewChain
+      .then(() => sendPreview(socket, sub, campaignId, tokenId, position))
+      .catch((e: unknown) =>
+        deps.log.error({ err: e, socketId: socket.id }, 'drag preview failed'),
+      );
+    return sub.previewChain;
+  }
+
+  async function sendPreview(
+    socket: Socket,
+    sub: Sub,
+    campaignId: string,
+    tokenId: string,
+    position: TokenPreviewEvent['position'],
+  ): Promise<void> {
+    if (!deps.previews || !sub.access || !subscribed(socket, campaignId)) return;
+    const now = Date.now();
+    const key = tokenId.toLowerCase();
+    let cached = sub.previews.get(key);
+    if (!cached || cached.until <= now) {
+      cached = {
+        until: now + PREVIEW_CACHE_MS,
+        target: await deps.previews(sub.access, campaignId, key),
+      };
+      sub.previews.set(key, cached);
+    }
+    const target = cached.target;
+    if (!target || target.sceneId !== sub.sceneId) return;
+    const event: TokenPreviewEvent = {
+      protocolVersion: 1,
+      campaignId,
+      sceneId: target.sceneId,
+      tokenId: key,
+      position,
+    };
+    for (const id of io.sockets.adapter.rooms.get(roomOf(campaignId)) ?? []) {
+      if (id === socket.id) continue;
+      const other = io.sockets.sockets.get(id);
+      const o = other?.data.live;
+      if (!other || !o || o.campaignId !== campaignId || o.syncing) continue;
+      if (o.sceneId !== target.sceneId) continue;
+      if (!o.manager && !(target.memberVisible && o.activeSceneId === target.sceneId)) continue;
+      // Intermediate positions may be dropped when a client is slow (volatile); the
+      // end-of-drag `null` must arrive, or a ghost would stay on that screen.
+      if (position === null) other.emit(TOKEN_EVENTS.preview, event);
+      else other.volatile.emit(TOKEN_EVENTS.preview, event);
+    }
+  }
+
   const snapFail = (e: LiveError): SnapshotAck => ({ ok: false, error: e });
 
   return {
@@ -372,6 +445,9 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
             syncing: true,
             buffer: [],
             out: Promise.resolve(),
+            lastPreviewAt: 0,
+            previewChain: Promise.resolve(),
+            previews: new Map(),
           };
           socket.data.live = sub;
           await socket.join(roomOf(campaignId));
@@ -406,6 +482,13 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
         },
         (e) => ({ ok: false, error: e }),
       );
+
+      // Ephemeral drag preview: no ACK, never stored, dropped when slow (volatile).
+      socket.on(TOKEN_EVENTS_IN.preview, (payload: unknown) => {
+        void preview(socket, payload).catch((e: unknown) =>
+          deps.log.error({ err: e, socketId: socket.id }, 'drag preview failed'),
+        );
+      });
 
       for (const command of commands) {
         on<GameAck>(

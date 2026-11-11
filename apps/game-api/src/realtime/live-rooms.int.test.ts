@@ -32,7 +32,8 @@ import { buildFullApp } from '../test-support/full-app.js';
 import { createCanaries, type Canaries } from '../test-support/secret-canary.js';
 import { createWorld, type IdentityName, type World } from '../test-support/world.js';
 import { SocketRevocationHub } from './revocation-hub.js';
-import { defineLiveCommand, LIVE_COMMANDS } from './live-rooms.js';
+import { LIVE_COMMANDS } from './commands.js';
+import { defineLiveCommand } from './live-rooms.js';
 import { attachSocketServer } from './socket-server.js';
 
 // TEST-ONLY durable command exercising the generic per-viewer fan-out (T2.33).

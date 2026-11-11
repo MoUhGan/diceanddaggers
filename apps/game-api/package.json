@@ -18,6 +18,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1161.0",
     "@fastify/cors": "^11.4.0",
     "@vtt/db": "workspace:*",
+    "@vtt/game-engine": "workspace:*",
     "@vtt/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
