@@ -18,3 +18,4 @@ export * from './snapshot';
 export * from './tokens';
 export * from './actors';
 export * from './objects';
+export * from './characters';

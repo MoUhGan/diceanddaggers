@@ -34,6 +34,8 @@ export const CAPABILITIES = [
   'invites.manage',
   /** Also invite co-DMs and see/revoke co-DM invitations (owner only). */
   'invites.manage_any_role',
+  /** See and edit every player character in full (owner, or co-DM with actor.manage_all). */
+  'characters.manage_all',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -70,6 +72,8 @@ export function can(a: Standing, capability: Capability): boolean {
       return a.isOwner || coDmWith(a, 'members.manage_limited');
     case 'invites.manage':
       return a.isOwner || coDmWith(a, 'invites.manage_limited');
+    case 'characters.manage_all':
+      return a.isOwner || coDmWith(a, 'actor.manage_all');
     case 'assets.manage':
     case 'scenes.manage':
       return a.isOwner || coDmWith(a, 'scene.manage');

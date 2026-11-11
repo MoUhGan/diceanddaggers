@@ -1,0 +1,572 @@
+import { createHash } from 'node:crypto';
+import {
+  ABILITIES,
+  DEFAULT_COMPLETENESS_PROFILE,
+  SPEED_MODES,
+  healthBand,
+  missingFields,
+  sanitizeCampaignSettings,
+  type CharacterFields,
+  type CharacterListEntry,
+  type CharacterSheet,
+  type CreateCharacterRequest,
+  type CreationStatus,
+} from '@vtt/shared';
+import type pg from 'pg';
+import { canonicalJson } from '../campaigns/campaign-routes.js';
+import { can, type CampaignAccess } from '../security/capabilities.js';
+import { loadCampaignAccess, type Queryable } from '../security/campaign-access.js';
+
+/**
+ * Player characters (API_CONTRACTS.md §8.0) — T2.05: create, list, load, update.
+ *
+ * - Owner = the signed-in caller, always; never taken from a body.
+ * - Full sheets go to the owner and to `characters.manage_all` (DM, co-DM with
+ *   actor.manage_all); everyone else in the campaign gets the D-4 summary.
+ * - Status, profile and submitted revision are written only by server transitions; the
+ *   editable surface is `CharacterFields` (strict, validated by the route).
+ * - Every write re-resolves access in its transaction and locks the actor row.
+ */
+
+type Field = { field: string; message: string };
+
+export type CharacterFail =
+  | { kind: 'not_found' }
+  | { kind: 'forbidden'; message: string }
+  | { kind: 'invalid_state'; message: string }
+  | { kind: 'invalid'; details: Field[] }
+  | { kind: 'stale' }
+  | { kind: 'precondition_required' };
+
+export type CharacterResult =
+  { kind: 'ok'; entry: CharacterListEntry; version: number } | CharacterFail;
+export type CreateCharacterResult =
+  | { kind: 'ok'; sheet: CharacterSheet; replay: boolean }
+  | { kind: 'key_reused' }
+  | { kind: 'in_progress' }
+  | CharacterFail;
+
+export interface CharacterStore {
+  list(campaignId: string, access: CampaignAccess): Promise<CharacterListEntry[]>;
+  get(campaignId: string, access: CampaignAccess, actorId: string): Promise<CharacterResult>;
+  create(
+    campaignId: string,
+    profileId: string,
+    body: CreateCharacterRequest,
+    idemKey: string,
+    requestId: string,
+  ): Promise<CreateCharacterResult>;
+  update(
+    campaignId: string,
+    profileId: string,
+    actorId: string,
+    expectedVersion: number | null,
+    changes: CharacterFields,
+    requestId: string,
+  ): Promise<CharacterResult>;
+}
+
+type Row = {
+  id: string;
+  campaign_id: string;
+  owner_profile_id: string;
+  owner_display_name: string;
+  name: string;
+  level: number | null;
+  ability_scores: Record<string, unknown>;
+  hp_max: number;
+  hp_current: number;
+  temp_hp: number;
+  armor_class: number | null;
+  speed: Record<string, unknown>;
+  sheet_data: Record<string, unknown>;
+  portrait_asset_id: string | null;
+  creation_status: CreationStatus;
+  creation_profile: string | null;
+  submitted_revision: string | null;
+  version: string;
+  updated_at: Date;
+  is_selected: boolean;
+  review_decision: 'approve' | 'request_changes' | 'reject' | null;
+  review_note: string | null;
+  review_at: Date | null;
+};
+
+const COLUMNS = `a.id, a.campaign_id, a.owner_profile_id, p.display_name AS owner_display_name, a.name,
+  a.level, a.ability_scores, a.hp_max, a.hp_current, a.temp_hp, a.armor_class, a.speed, a.sheet_data,
+  a.portrait_asset_id, a.creation_status, a.creation_profile, a.submitted_revision::text,
+  a.version::text, a.updated_at,
+  (m.selected_actor_id IS NOT DISTINCT FROM a.id) AS is_selected,
+  r.decision AS review_decision, r.note AS review_note, r.created_at AS review_at`;
+const FROM = `FROM actors a
+  JOIN profiles p ON p.id = a.owner_profile_id
+  LEFT JOIN campaign_members m ON m.campaign_id = a.campaign_id AND m.profile_id = a.owner_profile_id
+  LEFT JOIN LATERAL (
+    SELECT decision, note, created_at FROM character_reviews
+     WHERE actor_id = a.id AND campaign_id = a.campaign_id
+     ORDER BY created_at DESC, id DESC LIMIT 1) r ON true`;
+
+const obj = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const intOrNull = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+const strOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
+
+function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
+  const sd = obj(r.sheet_data);
+  const identity = obj(sd.identity);
+  const profile = obj(sd.profile);
+  const combat = obj(sd.combat);
+  const size = strOrNull(combat.size);
+  // Review notes: the owner and reviewers only (in Phase 2 the campaign owner reviews).
+  const seesNote = r.owner_profile_id === viewer.profileId || viewer.isOwner;
+  return {
+    id: r.id,
+    campaignId: r.campaign_id,
+    ownerProfileId: r.owner_profile_id,
+    ownerDisplayName: r.owner_display_name,
+    name: r.name,
+    classLabel: strOrNull(identity.classLabel),
+    speciesLabel: strOrNull(identity.speciesLabel),
+    backgroundLabel: strOrNull(identity.backgroundLabel),
+    level: r.level,
+    abilityScores: Object.fromEntries(
+      ABILITIES.map((a) => [a, intOrNull(obj(r.ability_scores)[a])]),
+    ) as CharacterSheet['abilityScores'],
+    hpMax: r.hp_max,
+    hpCurrent: r.hp_current,
+    tempHp: r.temp_hp,
+    armorClass: r.armor_class,
+    speed: Object.fromEntries(
+      SPEED_MODES.map((m) => [m, intOrNull(obj(r.speed)[m])]),
+    ) as CharacterSheet['speed'],
+    size:
+      (['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const).find(
+        (s) => s === size,
+      ) ?? null,
+    appearance: strOrNull(profile.appearance) ?? '',
+    backstory: strOrNull(profile.backstory) ?? '',
+    portraitAssetId: r.portrait_asset_id,
+    status: r.creation_status,
+    completenessProfile: r.creation_profile ?? DEFAULT_COMPLETENESS_PROFILE,
+    submittedRevision: r.submitted_revision === null ? null : Number(r.submitted_revision),
+    version: Number(r.version),
+    isSelected: r.is_selected,
+    latestReview:
+      r.review_decision && r.review_at
+        ? {
+            decision: r.review_decision,
+            note: seesNote ? r.review_note : null,
+            createdAt: r.review_at.toISOString(),
+          }
+        : null,
+    updatedAt: r.updated_at.toISOString(),
+  };
+}
+
+/** What this viewer may see of this character: full, summary, or nothing. */
+function project(r: Row, viewer: CampaignAccess): CharacterListEntry | null {
+  const full = r.owner_profile_id === viewer.profileId || can(viewer, 'characters.manage_all');
+  if (full) return { view: 'full', sheet: toSheet(r, viewer) };
+  if (r.creation_status === 'retired') return null;
+  return {
+    view: 'summary',
+    summary: {
+      id: r.id,
+      ownerProfileId: r.owner_profile_id,
+      ownerDisplayName: r.owner_display_name,
+      name: r.name,
+      portraitAssetId: r.portrait_asset_id,
+      healthBand: healthBand(r.hp_current, r.hp_max),
+    },
+  };
+}
+
+async function readRow(db: Queryable, campaignId: string, actorId: string, lock = false) {
+  const r = await db.query<Row>(
+    `SELECT ${COLUMNS} ${FROM}
+      WHERE a.id = $1 AND a.campaign_id = $2 AND a.kind = 'pc'
+      ${lock ? 'FOR UPDATE OF a' : ''}`,
+    [actorId, campaignId],
+  );
+  return r.rows[0] ?? null;
+}
+
+async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const out = await fn(c);
+    await c.query('COMMIT');
+    return out;
+  } catch (err) {
+    await c.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+
+class Reject extends Error {
+  constructor(public readonly fail: CharacterFail) {
+    super(fail.kind);
+  }
+}
+
+async function audit(
+  c: Queryable,
+  a: { actor: string; campaignId: string; action: string; target: string; requestId: string },
+) {
+  await c.query(
+    `INSERT INTO audit_log (actor_profile_id, campaign_id, action, target_type, target_id, outcome, request_id, metadata)
+     VALUES ($1, $2, $3, 'actor', $4, 'denied', $5, '{}')`,
+    [a.actor, a.campaignId, a.action, a.target, a.requestId],
+  );
+}
+
+/** The portrait must be a live PORTRAIT image of the same campaign. */
+async function portraitOk(c: Queryable, campaignId: string, assetId: string): Promise<boolean> {
+  const r = await c.query(
+    `SELECT 1 FROM assets WHERE id = $1 AND campaign_id = $2 AND kind = 'portrait' AND deleted_at IS NULL`,
+    [assetId, campaignId],
+  );
+  return r.rowCount === 1;
+}
+const badPortrait: CharacterFail = {
+  kind: 'invalid',
+  details: [{ field: 'portraitAssetId', message: 'Choose a portrait uploaded to this campaign.' }],
+};
+
+/** Merge editable fields into the stored columns and `sheet_data` (other keys kept). */
+function applyChanges(cur: Row, ch: CharacterFields) {
+  const sd = obj(cur.sheet_data);
+  const identity = { ...obj(sd.identity) };
+  const profile = { ...obj(sd.profile) };
+  const combat = { ...obj(sd.combat) };
+  if (ch.classLabel !== undefined) identity.classLabel = ch.classLabel || null;
+  if (ch.speciesLabel !== undefined) identity.speciesLabel = ch.speciesLabel || null;
+  if (ch.backgroundLabel !== undefined) identity.backgroundLabel = ch.backgroundLabel || null;
+  if (ch.appearance !== undefined) profile.appearance = ch.appearance;
+  if (ch.backstory !== undefined) profile.backstory = ch.backstory;
+  if (ch.size !== undefined) combat.size = ch.size;
+  return {
+    name: ch.name ?? cur.name,
+    level: ch.level !== undefined ? ch.level : cur.level,
+    abilityScores: { ...obj(cur.ability_scores), ...(ch.abilityScores ?? {}) },
+    hpMax: ch.hpMax ?? cur.hp_max,
+    hpCurrent: ch.hpCurrent ?? cur.hp_current,
+    tempHp: ch.tempHp ?? cur.temp_hp,
+    armorClass: ch.armorClass !== undefined ? ch.armorClass : cur.armor_class,
+    speed: { ...obj(cur.speed), ...(ch.speed ?? {}) },
+    sheetData: { ...sd, identity, profile, combat },
+    portraitAssetId: ch.portraitAssetId !== undefined ? ch.portraitAssetId : cur.portrait_asset_id,
+  };
+}
+
+const ROUTE_KEY = 'POST /api/campaigns/:campaignId/actors';
+const OWNER_LOCKED: Partial<Record<CreationStatus, string>> = {
+  pending_review:
+    'This character is waiting for the DM’s review. You can edit it again after that.',
+  rejected: 'The DM rejected this character. It can no longer be edited.',
+  retired: 'This character is retired and can no longer be edited.',
+};
+
+export function createCharacterStore(pool: pg.Pool): CharacterStore {
+  return {
+    async list(campaignId, access) {
+      const r = await pool.query<Row>(
+        `SELECT ${COLUMNS} ${FROM}
+          WHERE a.campaign_id = $1 AND a.kind = 'pc'
+          ORDER BY lower(p.display_name), lower(a.name), a.id
+          LIMIT 500`,
+        [campaignId],
+      );
+      return r.rows.flatMap((row) => project(row, access) ?? []);
+    },
+
+    async get(campaignId, access, actorId) {
+      const row = await readRow(pool, campaignId, actorId);
+      const entry = row && project(row, access);
+      return entry ? { kind: 'ok', entry, version: Number(row.version) } : { kind: 'not_found' };
+    },
+
+    async create(campaignId, profileId, body, idemKey, requestId) {
+      return inTransaction(pool, async (c): Promise<CreateCharacterResult> => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' };
+        if (a.status === 'archived') {
+          return {
+            kind: 'invalid_state',
+            message: 'Unarchive the campaign before adding characters.',
+          };
+        }
+        const settings = sanitizeCampaignSettings(
+          (
+            await c.query<{ settings: unknown }>(`SELECT settings FROM campaigns WHERE id = $1`, [
+              campaignId,
+            ])
+          ).rows[0]?.settings,
+        ).characters;
+        const dm = can(a, 'characters.manage_all');
+        if (a.role === 'spectator' || (!dm && a.role === 'player' && !settings.creationAllowed)) {
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.create',
+            target: campaignId,
+            requestId,
+          });
+          return { kind: 'forbidden', message: 'You cannot create characters in this campaign.' };
+        }
+
+        // Idempotency (ADR-034): same key + same body → the same character.
+        const requestHash = createHash('sha256')
+          .update(canonicalJson({ campaignId, ...body }))
+          .digest('hex');
+        await c.query(
+          `DELETE FROM http_idempotency_keys WHERE profile_id = $1 AND route_key = $2 AND idempotency_key = $3 AND expires_at < now()`,
+          [profileId, ROUTE_KEY, idemKey],
+        );
+        const claim = await c.query<{ id: string }>(
+          `INSERT INTO http_idempotency_keys (profile_id, route_key, idempotency_key, request_hash, status)
+           VALUES ($1, $2, $3, $4, 'in_progress')
+           ON CONFLICT ON CONSTRAINT http_idempotency_keys_scope_unique DO NOTHING RETURNING id`,
+          [profileId, ROUTE_KEY, idemKey, requestHash],
+        );
+        const keyId = claim.rows[0]?.id;
+        if (!keyId) {
+          const prev = (
+            await c.query<{
+              request_hash: string;
+              status: string;
+              response_json: { actorId?: string } | null;
+            }>(
+              `SELECT request_hash, status, response_json FROM http_idempotency_keys
+                WHERE profile_id = $1 AND route_key = $2 AND idempotency_key = $3`,
+              [profileId, ROUTE_KEY, idemKey],
+            )
+          ).rows[0];
+          if (!prev) return { kind: 'in_progress' };
+          if (prev.request_hash !== requestHash) return { kind: 'key_reused' };
+          const id = prev.response_json?.actorId;
+          if (prev.status !== 'completed' || !id) return { kind: 'in_progress' };
+          const row = await readRow(c, campaignId, id);
+          return row ? { kind: 'ok', sheet: toSheet(row, a), replay: true } : { kind: 'not_found' };
+        }
+
+        if (!settings.allowMultiplePlayerCharacters) {
+          const has = await c.query(
+            `SELECT 1 FROM actors WHERE campaign_id = $1 AND owner_profile_id = $2 AND kind = 'pc'
+                AND creation_status <> 'retired' LIMIT 1`,
+            [campaignId, profileId],
+          );
+          if (has.rowCount) {
+            throw new Reject({
+              kind: 'invalid_state',
+              message: 'This campaign allows one character per player, and you already have one.',
+            });
+          }
+        }
+        if (body.portraitAssetId && !(await portraitOk(c, campaignId, body.portraitAssetId))) {
+          throw new Reject(badPortrait);
+        }
+        const empty = {
+          id: '',
+          campaign_id: campaignId,
+          owner_profile_id: profileId,
+          owner_display_name: '',
+          name: body.name,
+          level: null,
+          ability_scores: {},
+          hp_max: 1,
+          hp_current: 1,
+          temp_hp: 0,
+          armor_class: null,
+          speed: {},
+          sheet_data: {},
+          portrait_asset_id: null,
+          creation_status: 'draft',
+          creation_profile: null,
+          submitted_revision: null,
+          version: '0',
+          updated_at: new Date(),
+          is_selected: false,
+          review_decision: null,
+          review_note: null,
+          review_at: null,
+        } satisfies Row;
+        const v = applyChanges(empty, body);
+        if (v.hpCurrent > v.hpMax) {
+          throw new Reject({
+            kind: 'invalid',
+            details: [
+              { field: 'hpCurrent', message: 'Current HP cannot be more than maximum HP.' },
+            ],
+          });
+        }
+        const ins = await c.query<{ id: string }>(
+          `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, level, ability_scores, hp_max, hp_current,
+                               temp_hp, armor_class, speed, sheet_data, portrait_asset_id, creation_status, creation_profile)
+           VALUES ($1, $2, 'pc', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'draft', $13) RETURNING id`,
+          [
+            campaignId,
+            profileId,
+            v.name,
+            v.level,
+            JSON.stringify(v.abilityScores),
+            v.hpMax,
+            v.hpCurrent,
+            v.tempHp,
+            v.armorClass,
+            JSON.stringify(v.speed),
+            JSON.stringify(v.sheetData),
+            v.portraitAssetId,
+            DEFAULT_COMPLETENESS_PROFILE, // the per-campaign profile setting arrives with T2.08
+          ],
+        );
+        const id = ins.rows[0]?.id ?? '';
+        await c.query(
+          `UPDATE http_idempotency_keys SET status = 'completed', response_status = 201, response_json = $2 WHERE id = $1`,
+          [keyId, JSON.stringify({ actorId: id })],
+        );
+        const row = await readRow(c, campaignId, id);
+        if (!row) throw new Error('created character not readable');
+        return { kind: 'ok', sheet: toSheet(row, a), replay: false };
+      }).catch((err: unknown) => {
+        if (err instanceof Reject) return err.fail; // rolls back the idempotency claim too
+        throw err;
+      });
+    },
+
+    async update(campaignId, profileId, actorId, expectedVersion, changes, requestId) {
+      return inTransaction(pool, async (c): Promise<CharacterResult> => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' };
+        const cur = await readRow(c, campaignId, actorId, true);
+        if (!cur) return { kind: 'not_found' };
+        const owner = cur.owner_profile_id === profileId;
+        const manager = can(a, 'characters.manage_all');
+        if (!owner && !manager) {
+          if (cur.creation_status === 'retired') return { kind: 'not_found' }; // not visible to them
+          // Visible as a summary, so existence is not secret: refuse plainly, and audit.
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.update',
+            target: actorId,
+            requestId,
+          });
+          return { kind: 'forbidden', message: 'You can only edit your own character.' };
+        }
+        if (a.status === 'archived') {
+          return {
+            kind: 'invalid_state',
+            message: 'Unarchive the campaign before editing characters.',
+          };
+        }
+        if (expectedVersion === null) return { kind: 'precondition_required' };
+        if (Number(cur.version) !== expectedVersion) return { kind: 'stale' };
+        const locked = OWNER_LOCKED[cur.creation_status];
+        if (locked && !manager) return { kind: 'invalid_state', message: locked };
+        if (
+          changes.portraitAssetId &&
+          !(await portraitOk(c, campaignId, changes.portraitAssetId))
+        ) {
+          return badPortrait;
+        }
+        const v = applyChanges(cur, changes);
+        if (v.hpCurrent > v.hpMax) {
+          return {
+            kind: 'invalid',
+            details: [
+              { field: 'hpCurrent', message: 'Current HP cannot be more than maximum HP.' },
+            ],
+          };
+        }
+
+        // Re-review after a major edit (§8.0 D): a REQUIRED field changed on an eligible PC.
+        let status = cur.creation_status;
+        if (status === 'ready' || status === 'approved') {
+          const settings = sanitizeCampaignSettings(
+            (
+              await c.query<{ settings: unknown }>(`SELECT settings FROM campaigns WHERE id = $1`, [
+                campaignId,
+              ])
+            ).rows[0]?.settings,
+          ).characters;
+          if (settings.requireReviewAfterMajorEdit) {
+            const profileName = cur.creation_profile ?? DEFAULT_COMPLETENESS_PROFILE;
+            const before = toSheet(cur, a);
+            const after = { ...before, ...pick(v) };
+            const required = new Set(
+              missingFields(profileName, {
+                name: '',
+                classLabel: null,
+                level: null,
+                abilityScores: {} as CharacterSheet['abilityScores'],
+                armorClass: null,
+                speed: {} as CharacterSheet['speed'],
+              }),
+            );
+            if (changedRequired(before, after, required)) status = 'draft';
+          }
+        }
+
+        await c.query(
+          `UPDATE actors SET name = $3, level = $4, ability_scores = $5, hp_max = $6, hp_current = $7, temp_hp = $8,
+                  armor_class = $9, speed = $10, sheet_data = $11, portrait_asset_id = $12, creation_status = $13,
+                  version = version + 1, updated_at = now()
+            WHERE id = $1 AND campaign_id = $2`,
+          [
+            actorId,
+            campaignId,
+            v.name,
+            v.level,
+            JSON.stringify(v.abilityScores),
+            v.hpMax,
+            v.hpCurrent,
+            v.tempHp,
+            v.armorClass,
+            JSON.stringify(v.speed),
+            JSON.stringify(v.sheetData),
+            v.portraitAssetId,
+            status,
+          ],
+        );
+        const row = await readRow(c, campaignId, actorId);
+        if (!row) throw new Error('updated character not readable');
+        return {
+          kind: 'ok',
+          entry: { view: 'full', sheet: toSheet(row, a) },
+          version: Number(row.version),
+        };
+      });
+    },
+  };
+}
+
+function pick(v: ReturnType<typeof applyChanges>) {
+  const identity = obj(v.sheetData.identity);
+  return {
+    name: v.name,
+    classLabel: strOrNull(identity.classLabel),
+    level: v.level,
+    abilityScores: Object.fromEntries(ABILITIES.map((x) => [x, intOrNull(v.abilityScores[x])])),
+    armorClass: v.armorClass,
+    speed: Object.fromEntries(SPEED_MODES.map((m) => [m, intOrNull(v.speed[m])])),
+  };
+}
+
+/** Did any field the profile requires change? (`required` holds its field paths.) */
+function changedRequired(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  required: Set<string>,
+): boolean {
+  const at = (o: Record<string, unknown>, path: string) => {
+    const [top = '', sub] = path.split('.');
+    const v = o[top];
+    return sub === undefined ? v : (v as Record<string, unknown> | null)?.[sub];
+  };
+  for (const f of required) if (at(before, f) !== at(after, f)) return true;
+  return false;
+}

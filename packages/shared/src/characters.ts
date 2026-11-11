@@ -1,0 +1,207 @@
+import { z } from 'zod';
+
+/**
+ * Player-character contracts (API_CONTRACTS.md §8.0, CHARACTER_SHEETS.md §4.1.1) — T2.05.
+ *
+ * `CharacterFields` is the ONLY editable surface. It is strict, so server-only fields
+ * (status, profile, revision, owner, kind, version, review, waiver, selection) are refused
+ * as unknown keys rather than silently dropped. Nothing is calculated in Phase 2.
+ */
+
+export const CREATION_STATUSES = [
+  'draft',
+  'ready',
+  'pending_review',
+  'approved',
+  'changes_requested',
+  'rejected',
+  'retired',
+] as const;
+export type CreationStatus = (typeof CREATION_STATUSES)[number];
+
+export const COMPLETENESS_PROFILES = ['tabletop-basic-v1', 'freeform-minimal-v1'] as const;
+export type CompletenessProfile = (typeof COMPLETENESS_PROFILES)[number];
+export const DEFAULT_COMPLETENESS_PROFILE: CompletenessProfile = 'tabletop-basic-v1';
+
+export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+export type Ability = (typeof ABILITIES)[number];
+export const SPEED_MODES = ['walk', 'fly', 'swim', 'climb', 'burrow'] as const;
+export const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
+
+export const CHARACTER_NAME_MAX = 80;
+export const CHARACTER_LABEL_MAX = 60;
+export const APPEARANCE_MAX = 4_000;
+export const BACKSTORY_MAX = 8_000;
+export const HP_MAX = 9_999;
+
+const label = z.string().trim().max(CHARACTER_LABEL_MAX).nullable();
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+
+export const AbilityScores = z
+  .object(
+    Object.fromEntries(ABILITIES.map((a) => [a, int(1, 30).nullable()])) as Record<
+      Ability,
+      z.ZodNullable<z.ZodNumber>
+    >,
+  )
+  .partial()
+  .strict();
+export type AbilityScores = z.infer<typeof AbilityScores>;
+
+export const Speed = z
+  .object({
+    walk: int(0, 999).nullable(),
+    fly: int(0, 999).nullable(),
+    swim: int(0, 999).nullable(),
+    climb: int(0, 999).nullable(),
+    burrow: int(0, 999).nullable(),
+  })
+  .partial()
+  .strict();
+export type Speed = z.infer<typeof Speed>;
+
+/** Every editable field; all optional (a patch). */
+export const CharacterFields = z
+  .object({
+    name: z.string().trim().min(1, 'Give the character a name.').max(CHARACTER_NAME_MAX),
+    classLabel: label,
+    speciesLabel: label,
+    backgroundLabel: label,
+    level: int(1, 30).nullable(),
+    abilityScores: AbilityScores,
+    hpMax: int(1, HP_MAX),
+    hpCurrent: int(0, HP_MAX),
+    tempHp: int(0, HP_MAX),
+    armorClass: int(0, 99).nullable(),
+    speed: Speed,
+    size: z.enum(SIZES).nullable(),
+    appearance: z.string().max(APPEARANCE_MAX),
+    backstory: z.string().max(BACKSTORY_MAX),
+    portraitAssetId: z.uuid().nullable(),
+  })
+  .partial()
+  .strict();
+export type CharacterFields = z.infer<typeof CharacterFields>;
+
+/** `POST …/actors` (a new PC draft owned by the caller): `name` is required. */
+export const CreateCharacterRequest = CharacterFields.extend({
+  name: CharacterFields.shape.name.unwrap(),
+}).strict();
+export type CreateCharacterRequest = z.infer<typeof CreateCharacterRequest>;
+
+/** `PATCH …/actors/:actorId` with `If-Match`. */
+export const UpdateCharacterRequest = z.object({ changes: CharacterFields }).strict();
+export type UpdateCharacterRequest = z.infer<typeof UpdateCharacterRequest>;
+
+const ReviewView = z
+  .object({
+    decision: z.enum(['approve', 'request_changes', 'reject']),
+    /** Only for the owner and reviewers; otherwise null. */
+    note: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .strict();
+
+/** Full sheet: owner, DM, co-DM with `actor.manage_all`. */
+export const CharacterSheet = z
+  .object({
+    id: z.uuid(),
+    campaignId: z.uuid(),
+    ownerProfileId: z.uuid(),
+    ownerDisplayName: z.string(),
+    name: z.string(),
+    classLabel: z.string().nullable(),
+    speciesLabel: z.string().nullable(),
+    backgroundLabel: z.string().nullable(),
+    level: z.number().int().nullable(),
+    abilityScores: z.record(z.enum(ABILITIES), z.number().int().nullable()),
+    hpMax: z.number().int(),
+    hpCurrent: z.number().int(),
+    tempHp: z.number().int(),
+    armorClass: z.number().int().nullable(),
+    speed: z.record(z.enum(SPEED_MODES), z.number().int().nullable()),
+    size: z.enum(SIZES).nullable(),
+    appearance: z.string(),
+    backstory: z.string(),
+    portraitAssetId: z.uuid().nullable(),
+    status: z.enum(CREATION_STATUSES),
+    completenessProfile: z.string(),
+    submittedRevision: z.number().int().nullable(),
+    version: z.number().int(),
+    isSelected: z.boolean(),
+    latestReview: ReviewView.nullable(),
+    updatedAt: z.string(),
+  })
+  .strict();
+export type CharacterSheet = z.infer<typeof CharacterSheet>;
+
+export const HEALTH_BANDS = ['healthy', 'wounded', 'down'] as const;
+export type HealthBand = (typeof HEALTH_BANDS)[number];
+
+/** What other players and spectators see (D-4): no numbers, labels, status or text. */
+export const CharacterSummary = z
+  .object({
+    id: z.uuid(),
+    ownerProfileId: z.uuid(),
+    ownerDisplayName: z.string(),
+    name: z.string(),
+    portraitAssetId: z.uuid().nullable(),
+    healthBand: z.enum(HEALTH_BANDS),
+  })
+  .strict();
+export type CharacterSummary = z.infer<typeof CharacterSummary>;
+
+/** One list entry: the full sheet, or the summary. */
+export const CharacterListEntry = z.discriminatedUnion('view', [
+  z.object({ view: z.literal('full'), sheet: CharacterSheet }).strict(),
+  z.object({ view: z.literal('summary'), summary: CharacterSummary }).strict(),
+]);
+export type CharacterListEntry = z.infer<typeof CharacterListEntry>;
+
+export const CharacterListResponse = z
+  .object({
+    data: z.array(CharacterListEntry),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
+export type CharacterListResponse = z.infer<typeof CharacterListResponse>;
+
+export const CharacterResponse = z
+  .object({
+    data: CharacterListEntry,
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
+export type CharacterResponse = z.infer<typeof CharacterResponse>;
+
+/** D-4 health band: down at 0 HP, wounded at half or less, otherwise healthy. */
+export function healthBand(hpCurrent: number, hpMax: number): HealthBand {
+  if (hpCurrent <= 0) return 'down';
+  return hpCurrent * 2 <= hpMax ? 'wounded' : 'healthy';
+}
+
+/**
+ * Fields a profile requires that are still empty (API_CONTRACTS.md §8.0 E). Shared, so the
+ * editor can show the same list the server enforces at submit time.
+ */
+export function missingFields(
+  profile: string,
+  s: Pick<
+    CharacterSheet,
+    'name' | 'classLabel' | 'level' | 'abilityScores' | 'armorClass' | 'speed'
+  >,
+): string[] {
+  const missing: string[] = [];
+  if (!s.name.trim()) missing.push('name');
+  if (profile === 'freeform-minimal-v1') return missing;
+  if (!s.classLabel?.trim()) missing.push('classLabel');
+  if (s.level === null) missing.push('level');
+  for (const a of ABILITIES) {
+    if (s.abilityScores[a] === null || s.abilityScores[a] === undefined) {
+      missing.push(`abilityScores.${a}`);
+    }
+  }
+  if (s.armorClass === null) missing.push('armorClass');
+  if (s.speed.walk === null || s.speed.walk === undefined) missing.push('speed.walk');
+  return missing; // hpMax always has a value (at least 1)
+}

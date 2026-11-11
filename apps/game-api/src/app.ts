@@ -17,6 +17,7 @@ import { registerSceneRoutes } from './scenes/scene-routes.js';
 import type { SceneStore } from './scenes/scene-store.js';
 import { registerSnapshotRoutes } from './live/snapshot-routes.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
+import type { CharacterStore } from './actors/character-store.js';
 import type { SnapshotStore } from './live/snapshot-store.js';
 import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
@@ -71,6 +72,8 @@ export type BuildAppOptions = {
   assetService?: AssetService;
   /** Scenes (T2.26). Routes are registered when set (needs accessDb). */
   sceneStore?: SceneStore;
+  /** Player characters (T2.05). Routes are registered when set (needs accessDb). */
+  characterStore?: CharacterStore;
   /** Per-viewer snapshots (T2.31). Route registered when set (needs accessDb). */
   snapshotStore?: SnapshotStore;
   /** Override redeem attempt limits (tests). */
@@ -243,7 +246,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.sceneStore && opts.accessDb) registerSceneRoutes(app, opts.sceneStore, opts.accessDb);
   if (opts.snapshotStore && opts.accessDb) registerSnapshotRoutes(app, opts.snapshotStore);
   // Token assignment picker (T2.34); registered with the scene routes.
-  if (opts.sceneStore && opts.accessDb) registerActorRoutes(app, opts.accessDb);
+  if (opts.sceneStore && opts.accessDb)
+    registerActorRoutes(app, opts.accessDb, opts.characterStore);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

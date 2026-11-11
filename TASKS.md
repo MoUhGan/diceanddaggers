@@ -604,7 +604,38 @@ Do not mark these checkpoints complete merely because tests were described. A fe
 - [ ] **T2.03 — Build login → campaign → character route.** After authenticated campaign selection, show "Your Character" with Create, Continue Draft, Select Existing, and status; route a new player to a fillable form instead of the live map. Allow lobby access before eligibility. Show DM/co-DM and spectator navigation appropriate to role.
 - [ ] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
   - **Owner-confirmed field list (T2.01, 2026-11-11):** `CHARACTER_SHEETS.md` §4.1.1. It adds temp HP, size, appearance and backstory (all optional) to the list above. Initiative and passive Perception wait for Phase 3.
-- [ ] **T2.05 — Implement draft CRUD + ownership.** Create/list/load/update only the current player's authorized campaign PCs; support multiple drafts, safe selection, and DM/co-DM view by permissions. Reject cross-campaign IDs and unowned character writes even if guessed.
+- [x] **T2.05 — Implement draft CRUD + ownership.** Create/list/load/update only the current player's authorized campaign PCs; support multiple drafts, safe selection, and DM/co-DM view by permissions. Reject cross-campaign IDs and unowned character writes even if guessed.
+  *Evidence 2026-11-11 (LOCAL; server API — the screens are T2.03/T2.04, selection is T2.09):*
+  - **Contracts** `packages/shared/src/characters.ts`:
+    - strict `CharacterFields` with the T2.01 field set and §8.0 bounds;
+    - create/update requests, `CharacterSheet` and `CharacterSummary` views;
+    - shared `missingFields(profile)` and `healthBand`.
+    - Unit 3.
+  - **Store** `apps/game-api/src/actors/character-store.ts`:
+    - The owner is always the caller.
+    - Full sheet for the owner and `characters.manage_all` (new capability: owner, or co-DM with `actor.manage_all`); the D-4 summary for other members; retired PCs hidden from others.
+    - Idempotent create (ADR-034). `If-Match` versions, with partial ability/speed merges; unrelated `sheet_data` keys are kept.
+    - `hpCurrent ≤ hpMax`; portrait must be a same-campaign `portrait` asset.
+    - Owner edits are locked in `pending_review`, `rejected` and `retired`.
+    - Re-review after a major edit (required fields only).
+    - Settings honored: `creationAllowed`, `allowMultiplePlayerCharacters`. Spectators cannot create. Archived campaigns are read-only.
+    - Denied writes are audited.
+  - **Routes** `apps/game-api/src/actors/actor-routes.ts`: `GET …/actors?kind=pc`, `POST …/actors`, `GET/PATCH …/actors/:actorId`. Plain `GET …/actors` stays the T2.34 picker (managers only). The reviewed route-policy table and capability matrix were updated.
+  - **Integration** `actors/characters.int.test.ts` (14, real PostgreSQL):
+    - Create round-trip, idempotent replay and key reuse; validation.
+    - Server-only fields refused in create and patch (9 + 5 forged keys), with the row unchanged.
+    - Settings and roles.
+    - Who sees what, canary-checked so summaries never contain the backstory or class.
+    - Outsiders and wrong-campaign URLs → 404.
+    - Health bands.
+    - `If-Match` 428/412 and a second stale tab refused.
+    - Only owner/DM/granted co-DM may write (audited).
+    - Status locks; re-review; archived campaign.
+  - **Mutation checks:** "everyone gets the full sheet" failed 3 tests; "anyone may edit" failed 1; "no re-review" failed 1. All were restored.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 247, integration 298 and E2E 49 all passed.
+  - **Not here:** the readiness-profile setting (T2.08) and the `characters.review` grant (T2.11). New PCs use `tabletop-basic-v1` until T2.08.
+  - `hpMax` defaults to 1, so it always counts as filled.
+  - **Docs:** `API_CONTRACTS.md` §8.0 aligned (422 bodies, response envelope, picker row).
 - [ ] **T2.06 — Autosave and conflict-safe versions.** Debounce changes, commit to PostgreSQL, display Saved/Saving/Error accurately, and handle stale versions/conflicting tabs without overwriting another device's edits. Keep drafts safe through sign-out, browser closure, API restart and PostgreSQL restart.
 - [ ] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
 

@@ -681,7 +681,7 @@ Authorized owner/editor only; mark `assets.deleted_at`, ensure no active referen
 
 Implements Amendment Set 2 B-01…B-03, D-1 and D-4 (ADR-040…ADR-042) for the owner-confirmed Phase 2 field set (`CHARACTER_SHEETS.md` §4.1.1). Phase 2 handles **player characters only** (`kind = 'pc'`); NPCs, monsters and companions keep §8.1/§8.2 in Phase 3. **No database migration is needed**: every column and table below was created by T2.29 (`0005_phase2_actors_tokens_live`). Shared Zod schemas will live in `packages/shared/src/characters.ts`.
 
-**A. Sheet fields (the only editable fields).** The `CharacterFields` object is strict: an unknown key is `400 BAD_REQUEST`. All fields are optional in a patch.
+**A. Sheet fields (the only editable fields).** The `CharacterFields` object is strict: an unknown key, like any invalid body, is `422 VALIDATION_FAILED` with field details (as in the other REST routes). All fields are optional in a patch.
 
 | Field | Type and bounds | Column |
 | --- | --- | --- |
@@ -714,12 +714,13 @@ All of these are refused by the strict schemas, and tests send each one. Unrelat
   - Sent to other players and spectators.
   - Never includes exact numbers, labels, status or text fields.
 
-Both carry `ETag: "<version>"` on single-resource responses.
+Responses wrap each entry as `{ "view": "full", "sheet": CharacterSheet }` or `{ "view": "summary", "summary": CharacterSummary }`. A full sheet carries `ETag: "<version>"`. All responses are `Cache-Control: private, no-store`.
 
 **C. Routes** (all under `/api/campaigns/:campaignId`; non-member, other-campaign or hidden ids → indistinguishable `404`; archived campaign → `409 INVALID_STATE` for writes; a write without `If-Match` where required → `428 PRECONDITION_REQUIRED`)
 
 | Route | Who | Request → response |
 | --- | --- | --- |
+| `GET /actors` (no `kind`) | scene managers | Unchanged T2.34 token-assignment picker: id, name, kind, owner only. Other members → `403`. Any `kind` other than `pc` → `400`. |
 | `GET /actors?kind=pc` | any member | The caller's own PCs, plus every PC for DM/co-DM with `actor.manage_all`, as `CharacterSheet`; everyone else's as `CharacterSummary`. Retired PCs are listed only to their owner and the DM. |
 | `POST /actors` | DM; a player when `characters.creationAllowed` | `Idempotency-Key` required. Body: `CharacterFields` with `name` required. Creates `kind='pc'`, owner = caller, status `draft`, profile = the campaign's current profile. → `201 CharacterSheet`. If `allowMultiplePlayerCharacters` is OFF and the caller already has a non-retired PC → `409 INVALID_STATE`. Spectators → `403`. |
 | `GET /actors/:actorId` | see B | `CharacterSheet` or `CharacterSummary`. |

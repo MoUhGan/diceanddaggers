@@ -7,6 +7,7 @@ import type { MemberStore } from '../campaigns/member-store.js';
 import type { RedeemStore } from '../campaigns/redeem-store.js';
 import type { AssetService } from '../assets/asset-service.js';
 import type { SceneStore } from '../scenes/scene-store.js';
+import type { CharacterStore } from '../actors/character-store.js';
 import type { SnapshotStore } from '../live/snapshot-store.js';
 import { loadEnv } from '../env.js';
 import type { ProfileStore } from '../profile/me-routes.js';
@@ -32,6 +33,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
   const coDmMembers = who('co_dm', false, grants('members.manage_limited'));
   const coDmInvites = who('co_dm', false, grants('invites.manage_limited'));
   const coDmScenes = who('co_dm', false, grants('scene.manage'));
+  const coDmActors = who('co_dm', false, grants('actor.manage_all'));
   const player = who('player');
   const spectator = who('spectator');
   // A player whose stored JSON claims co-DM grants: grants only count for their role.
@@ -48,6 +50,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
       coDmMembers,
       coDmInvites,
       coDmScenes,
+      coDmActors,
       player,
       spectator,
       forgedPlayer,
@@ -58,6 +61,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
       coDmMembers,
       coDmInvites,
       coDmScenes,
+      coDmActors,
       player,
       spectator,
       forgedPlayer,
@@ -71,6 +75,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     'invites.manage': [owner, coDmInvites],
     'assets.manage': [owner, coDmScenes],
     'scenes.manage': [owner, coDmScenes],
+    'characters.manage_all': [owner, coDmActors],
   };
   const everyone = [
     owner,
@@ -78,6 +83,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     coDmMembers,
     coDmInvites,
     coDmScenes,
+    coDmActors,
     player,
     spectator,
     forgedPlayer,
@@ -157,6 +163,7 @@ describe('every /api route declares its access policy — T1.16', () => {
       redeemStore: stub as RedeemStore,
       assetService: stub as AssetService,
       sceneStore: stub as SceneStore,
+      characterStore: stub as CharacterStore,
       snapshotStore: stub as SnapshotStore,
     });
     await app.ready();
@@ -189,7 +196,11 @@ describe('every /api route declares its access policy — T1.16', () => {
         'PATCH /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
         'DELETE /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
         'GET /api/campaigns/:campaignId/snapshot → campaign.read',
-        'GET /api/campaigns/:campaignId/actors → scenes.manage',
+        // Any member; the picker (no ?kind) re-checks scenes.manage, the store decides the rest.
+        'GET /api/campaigns/:campaignId/actors → campaign.read',
+        'POST /api/campaigns/:campaignId/actors → campaign.read',
+        'GET /api/campaigns/:campaignId/actors/:actorId → campaign.read',
+        'PATCH /api/campaigns/:campaignId/actors/:actorId → campaign.read',
       ].sort(),
     );
   });
