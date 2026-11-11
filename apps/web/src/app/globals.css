@@ -447,3 +447,48 @@ button.danger {
   top: 3.5rem;
   left: 1rem;
 }
+
+/* Live table (T2.34): map plus a side column of token tools; stacks on narrow screens. */
+.table-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .table-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.table-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.table-side h2 {
+  margin: 0 0 0.5rem;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--focus);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.link-button[aria-pressed='true'] {
+  font-weight: 600;
+}

@@ -2,13 +2,14 @@
  * PixiJS 8 map renderer — T2.30 (MAP_ENGINE §4). Browser-only: import it dynamically from
  * a client component, never from a server component.
  *
- * It draws ONLY what it is given (an already-authorized scene view) and owns nothing
- * durable: the camera is local and transient, and pointer input produces previews and
- * cell readouts, never game commands. Tokens, objects and fog arrive in later tasks as
- * additional layers under `world`.
+ * It draws ONLY what it is given (an already-authorized scene view and its tokens) and owns
+ * nothing durable: the camera is local and transient, and pointer input produces previews,
+ * selections and drop REQUESTS (callbacks), never game state. Tokens (T2.34) sit above the
+ * grid; other people's drags show as ghosts. Objects and fog arrive in later tasks.
  */
 import {
   cellAt,
+  gridToPixel,
   pixelToGrid,
   screenToMap,
   type Camera,
@@ -17,7 +18,7 @@ import {
   type Point,
   type Viewport,
 } from '@vtt/game-engine';
-import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import {
   clampCamera,
   fitCamera,
@@ -28,6 +29,7 @@ import {
   type ZoomLimits,
 } from './camera';
 import { squareGridLines } from './grid-lines';
+import { CLICK_SLOP_PX, dragTarget, tokenAt, type RenderToken } from './tokens';
 
 /** What the renderer is allowed to show for one scene. */
 export type MapSceneView = {
@@ -46,6 +48,12 @@ export type MapRendererCallbacks = {
   onPointerCell?: (cell: Cell | null) => void;
   /** Background failed to load, or the GPU context was lost. */
   onProblem?: (problem: 'background' | 'context-lost') => void;
+  /** A click (not a drag) on a token, or on empty map (null). */
+  onTokenSelect?: (tokenId: string | null) => void;
+  /** While dragging a token: its snapped target (grid units); null when the drag ends/cancels. */
+  onTokenDrag?: (tokenId: string, target: Point | null) => void;
+  /** A drag finished on a new snapped spot. The renderer never moves tokens itself. */
+  onTokenDrop?: (tokenId: string, target: Point) => void;
 };
 
 export type MapRenderer = {
@@ -59,8 +67,16 @@ export type MapRenderer = {
   getCamera(): Camera;
   /** Grid cell at a viewport point (CSS pixels from the canvas top-left), or null. */
   cellAtViewportPoint(p: Point): Cell | null;
+  /** Replace the drawn tokens (already authorized for this viewer). */
+  setTokens(tokens: readonly RenderToken[], selectedId: string | null): void;
+  /** Other people's drags in progress: token id → previewed centre (grid units). */
+  setGhosts(ghosts: ReadonlyMap<string, Point>): void;
   destroy(): void;
 };
+
+const TOKEN_COLOR = 0xb5651d;
+const MINE_COLOR = 0x3fa34d;
+const SELECTED_COLOR = 0xffd54a;
 
 const BOARD_COLOR = 0x1d2329;
 const EMPTY_SCENE_COLOR = 0x2a3138;
@@ -88,7 +104,9 @@ export async function createMapRenderer(
   const world = new Container({ label: 'world' });
   const backgroundLayer = new Container({ label: 'background' });
   const gridLayer = new Graphics({ label: 'grid' });
-  world.addChild(backgroundLayer, gridLayer);
+  const tokenLayer = new Container({ label: 'tokens' });
+  const ghostLayer = new Graphics({ label: 'drag-ghosts' });
+  world.addChild(backgroundLayer, gridLayer, tokenLayer, ghostLayer);
   app.stage.addChild(world);
 
   let scene: MapSceneView | null = null;
@@ -97,6 +115,11 @@ export async function createMapRenderer(
   let backgroundTexture: Texture | null = null;
   let sceneToken = 0; // guards against an older scene's image arriving late
   let destroyed = false;
+  let tokens: readonly RenderToken[] = [];
+  let selectedId: string | null = null;
+  let ghosts: ReadonlyMap<string, Point> = new Map();
+  /** The token being dragged by THIS viewer, drawn at its snapped target. */
+  let dragging: { id: string; target: Point } | null = null;
 
   const view = (): Viewport => ({ width: app.screen.width, height: app.screen.height });
 
@@ -147,27 +170,139 @@ export async function createMapRenderer(
     return cellAt(pixelToGrid(m, scene.grid));
   }
 
-  // ---- input: pan by dragging, zoom by wheel, cell readout on hover --------------------
-  let drag: { id: number; x: number; y: number } | null = null;
+  /** Grid-unit point under a viewport point (may be off the map), or null without a grid. */
+  function gridAt(p: Point): Point | null {
+    if (!scene?.grid) return null;
+    return pixelToGrid(screenToMap(p, camera, view()), scene.grid);
+  }
+
+  // ---- tokens --------------------------------------------------------------------------
+  function drawTokens(): void {
+    tokenLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    const grid = scene?.grid;
+    if (!grid) return;
+    const cell = grid.cellPixels;
+    for (const t of tokens) {
+      const at = dragging?.id === t.id ? dragging.target : t.position;
+      const px = gridToPixel(at, grid);
+      const r = (Math.min(t.size.width, t.size.height) * cell * 0.85) / 2;
+      const g = new Graphics();
+      g.circle(0, 0, r).fill({ color: t.mine ? MINE_COLOR : TOKEN_COLOR, alpha: 0.92 });
+      g.circle(0, 0, r).stroke({
+        width: t.id === selectedId ? cell * 0.08 : cell * 0.03,
+        color: t.id === selectedId ? SELECTED_COLOR : 0x111111,
+      });
+      // Facing: a tick from the centre; 0° points up (north), clockwise.
+      const a = ((t.rotation - 90) * Math.PI) / 180;
+      g.moveTo(0, 0)
+        .lineTo(Math.cos(a) * r, Math.sin(a) * r)
+        .stroke({ width: cell * 0.05, color: 0xffffff, alpha: 0.9 });
+      const c = new Container({ label: `token:${t.id}` });
+      c.position.set(px.x, px.y);
+      c.alpha = t.hiddenFromPlayers ? 0.5 : 1;
+      c.addChild(g);
+      if (t.label) {
+        const label = new Text({
+          text: t.label.length > 24 ? `${t.label.slice(0, 23)}…` : t.label,
+          style: {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: Math.max(10, cell * 0.26),
+            fill: 0xffffff,
+            stroke: { color: 0x000000, width: Math.max(2, cell * 0.05) },
+          },
+        });
+        label.anchor.set(0.5, 0);
+        label.position.set(0, r + cell * 0.04);
+        c.addChild(label);
+      }
+      tokenLayer.addChild(c);
+    }
+  }
+
+  function drawGhosts(): void {
+    ghostLayer.clear();
+    const grid = scene?.grid;
+    if (!grid) return;
+    for (const [id, p] of ghosts) {
+      const t = tokens.find((x) => x.id === id);
+      if (!t || dragging?.id === id) continue;
+      const px = gridToPixel(p, grid);
+      const r = (Math.min(t.size.width, t.size.height) * grid.cellPixels * 0.85) / 2;
+      ghostLayer
+        .circle(px.x, px.y, r)
+        .stroke({ width: grid.cellPixels * 0.05, color: SELECTED_COLOR, alpha: 0.8 });
+    }
+  }
+
+  // ---- input: drag a token you control; otherwise pan; click selects; wheel zooms ------
+  type Press = {
+    id: number;
+    start: Point;
+    last: Point;
+    moved: boolean;
+    token: RenderToken | null;
+    grab: Point | null;
+  };
+  let press: Press | null = null;
   const local = (e: { clientX: number; clientY: number }): Point => {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  const endDrag = (drop: boolean) => {
+    const d = dragging;
+    dragging = null;
+    if (!d) return;
+    callbacks.onTokenDrag?.(d.id, null);
+    if (drop) callbacks.onTokenDrop?.(d.id, d.target);
+    drawTokens();
+  };
   const onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || drag) return;
-    drag = { id: e.pointerId, ...local(e) };
+    if (e.button !== 0 || press) return;
+    const p = local(e);
+    const g = gridAt(p);
+    press = {
+      id: e.pointerId,
+      start: p,
+      last: p,
+      moved: false,
+      token: g ? tokenAt(tokens, g) : null,
+      grab: g,
+    };
     canvas.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent) => {
     const p = local(e);
-    if (drag && drag.id === e.pointerId) {
-      apply(panBy(camera, p.x - drag.x, p.y - drag.y));
-      drag = { id: drag.id, ...p };
+    if (press && press.id === e.pointerId) {
+      if (!press.moved && Math.hypot(p.x - press.start.x, p.y - press.start.y) > CLICK_SLOP_PX) {
+        press.moved = true;
+      }
+      if (press.moved) {
+        const t = press.token;
+        const g = gridAt(p);
+        if (t?.draggable && press.grab && g) {
+          const target = dragTarget(press.grab, t.position, g, t.size);
+          if (!dragging || dragging.target.x !== target.x || dragging.target.y !== target.y) {
+            dragging = { id: t.id, target };
+            drawTokens();
+            callbacks.onTokenDrag?.(t.id, target);
+          }
+        } else if (!t?.draggable) {
+          apply(panBy(camera, p.x - press.last.x, p.y - press.last.y));
+        }
+      }
+      press.last = p;
     }
     callbacks.onPointerCell?.(cellAtViewportPoint(p));
   };
   const onPointerUp = (e: PointerEvent) => {
-    if (drag?.id === e.pointerId) drag = null;
+    if (press?.id !== e.pointerId) return;
+    const was = press;
+    press = null;
+    if (!was.moved) {
+      callbacks.onTokenSelect?.(was.token?.id ?? null);
+      return;
+    }
+    endDrag(e.type === 'pointerup');
   };
   const onPointerLeave = () => callbacks.onPointerCell?.(null);
   const onWheel = (e: WheelEvent) => {
@@ -201,6 +336,9 @@ export async function createMapRenderer(
         .fill(EMPTY_SCENE_COLOR);
       backgroundLayer.addChild(plain);
       apply(fitCamera(next, view()));
+      dragging = null;
+      drawTokens();
+      drawGhosts();
       if (!next.backgroundUrl) return;
       try {
         const img = await loadImage(next.backgroundUrl);
@@ -227,6 +365,22 @@ export async function createMapRenderer(
     },
     getCamera: () => camera,
     cellAtViewportPoint,
+    setTokens(next, selected) {
+      tokens = next;
+      selectedId = selected;
+      // A drag whose token vanished (deleted, hidden, scene changed) is abandoned.
+      if (dragging && !next.some((t) => t.id === dragging?.id)) {
+        const id = dragging.id;
+        dragging = null;
+        callbacks.onTokenDrag?.(id, null);
+      }
+      drawTokens();
+      drawGhosts();
+    },
+    setGhosts(next) {
+      ghosts = next;
+      drawGhosts();
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;

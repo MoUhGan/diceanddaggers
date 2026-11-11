@@ -367,8 +367,8 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
     - All restored.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 239 and E2E 45 all passed.
   - **Docs:** `REALTIME_PROTOCOL.md` §9.1 "As implemented".
-- [ ] **T2.34 — Tokens.** `token.create/move/update/delete` + throttled volatile drag preview; UI to place, select, drag, snap, rotate, label and assign to an actor/player; players move only their own token.
-  *Progress 2026-11-11 (LOCAL) — part 1 of 2 (server) verified; UI still open, so this task stays unchecked:*
+- [x] **T2.34 — Tokens.** `token.create/move/update/delete` + throttled volatile drag preview; UI to place, select, drag, snap, rotate, label and assign to an actor/player; players move only their own token.
+  *Evidence 2026-11-11 (LOCAL) — part 1 (server, commit 2c95cbe):*
   - **Contracts** `packages/shared/src/tokens.ts`: create/move/update/delete commands, drag preview, token events. `expectedVersion` is the token's version and is required for move/update.
   - **Commands** `apps/game-api/src/live/token-commands.ts` on the T2.33 pipeline:
     - Create/delete and privileged update fields: managers only.
@@ -392,7 +392,37 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
     - Members reaching hidden tokens, a missing "disappeared" event, a hidden preview leaking, no preview chain, and a volatile `null` were each caught. All restored.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 254 and E2E 45 all passed.
   - **Deferred, by decision:** token art (asset-read authorization for token images). Tokens show a label and colour for now.
-  - **Still to do (part 2):** map UI to draw, select, drag, snap, rotate, label, place and assign tokens, with a two-browser E2E.
+  *Part 2 (UI):*
+  - **Renderer** (`@vtt/map-renderer`):
+    - Pure `tokens.ts` (footprint, top-most hit test with a full-cell area for ½ tokens, grab-offset drag target that snaps like the server); unit 4.
+    - `renderer.ts`: tokens layer (colour, selected ring, facing tick, label, translucent when hidden from players), and a ghost layer for other people's drags.
+    - Press-drag on your token moves it with live snapping; elsewhere drag pans; a click selects. Moves are only drop REQUESTS via callbacks.
+  - **Board** `map-board.tsx`: `live` token props. Arrow keys move the selected token you control one square; Escape clears the selection.
+  - **Live hook** `use-campaign-live.ts`:
+    - Patches the token list from `token.*` events and shows drag ghosts.
+    - Generic `command`: STALE_VERSION or no answer re-fetches the view.
+    - Throttled `preview`; `patchToken` applies an ACKed move at once.
+  - **Table page** `live-table.tsx`:
+    - Optimistic move: shown at once, put back with the server's message if refused.
+    - Accessible "On the table" list (name, square, yours/hidden).
+    - Token panel: turn left/right for owner or DM. The DM also gets rename, size, hidden from players, locked, belongs-to (character picker) and remove.
+    - DM "Add token" places a token in the map's centre.
+  - **New REST** `GET /api/campaigns/:id/actors` (`apps/game-api/src/actors/actor-routes.ts`, contract `packages/shared/src/actors.ts`):
+    - Scene managers only. Returns id/name/kind/owner name, with no sheet or HP, same campaign, retired characters excluded, `no-store`.
+    - Policy table and API-002 now cover 27 routes. Integration 2.
+  - **E2E** `tests/e2e/tokens.spec.ts`, two browsers:
+    - The DM places two tokens, moves the Goblin by keyboard, and assigns Sir Clumsy to the player's character.
+    - The player sees "yours" only on Sir Clumsy and has no DM controls.
+    - The player moves it by keyboard (the DM sees each square) and by mouse drag.
+    - The player cannot move the Goblin.
+    - DM hide makes it vanish from the player's page entirely (not in the DOM); reveal brings it back.
+    - Lock removes "yours". Positions survive a reload. No page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 207, integration 256 and E2E 46 all passed.
+  - **Docs:** CSS for the table layout (`globals.css`).
+  - **Deferred:**
+    - Token art (above).
+    - Free (unsnapped) movement and multi-select, by spec (MAP_ENGINE §6.2).
+    - Players placing their own token: their PC must first exist (Milestone 2C).
 - [ ] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).
 - [ ] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.
 - [ ] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.

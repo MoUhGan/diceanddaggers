@@ -1,7 +1,7 @@
 'use client';
 
-import type { Camera, Cell } from '@vtt/game-engine';
-import type { MapRenderer, MapSceneView } from '@vtt/map-renderer';
+import type { Camera, Cell, Point } from '@vtt/game-engine';
+import type { MapRenderer, MapSceneView, RenderToken } from '@vtt/map-renderer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -11,14 +11,39 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  *
  * Camera moves are local only. Keyboard: + / − zoom, 0 fit, F fullscreen, arrows pan —
  * only while the board itself has focus, so typing elsewhere is never intercepted.
+ * With a token selected that you control, arrows move it one cell instead (T2.34) and
+ * Escape clears the selection. Token moves are REQUESTS (`onDrop` / `onNudge`); the
+ * parent sends them to the server and redraws from what the server answers.
  */
+
+export type MapBoardTokens = {
+  tokens: readonly RenderToken[];
+  selectedId: string | null;
+  ghosts: ReadonlyMap<string, Point>;
+  onSelect: (id: string | null) => void;
+  onDrag: (id: string, target: Point | null) => void;
+  onDrop: (id: string, target: Point) => void;
+  /** Move the selected token by whole cells (keyboard). */
+  onNudge: (id: string, dx: number, dy: number) => void;
+};
 
 const ZOOM_STEP = 1.25;
 const KEY_PAN_PX = 80;
 
 type Status = 'starting' | 'ready' | 'unsupported';
 
-export function MapBoard({ view, title }: { view: MapSceneView; title: string }) {
+export function MapBoard({
+  view,
+  title,
+  live,
+}: {
+  view: MapSceneView;
+  title: string;
+  live?: MapBoardTokens;
+}) {
+  // Latest callbacks for the long-lived renderer (it is created once per mount).
+  const liveRef = useRef(live);
+  liveRef.current = live;
   const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<MapRenderer | null>(null);
@@ -39,6 +64,9 @@ export function MapBoard({ view, title }: { view: MapSceneView; title: string })
       .then(({ createMapRenderer }) =>
         createMapRenderer(host, {
           onCamera: (c) => setCamera(c),
+          onTokenSelect: (id) => liveRef.current?.onSelect(id),
+          onTokenDrag: (id, t) => liveRef.current?.onDrag(id, t),
+          onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
           onPointerCell: (c) => setCell(c),
           onProblem: (p) =>
             setProblem(
@@ -73,6 +101,18 @@ export function MapBoard({ view, title }: { view: MapSceneView; title: string })
     void rendererRef.current?.setScene(view);
   }, [status, view]);
 
+  const tokens = live?.tokens;
+  const selectedId = live?.selectedId ?? null;
+  const ghosts = live?.ghosts;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setTokens(tokens ?? [], selectedId);
+  }, [status, view, tokens, selectedId]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setGhosts(ghosts ?? new Map());
+  }, [status, view, ghosts]);
+
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current);
     document.addEventListener('fullscreenchange', onChange);
@@ -103,6 +143,26 @@ export function MapBoard({ view, title }: { view: MapSceneView; title: string })
       ArrowUp: () => r.panBy(0, KEY_PAN_PX),
       ArrowDown: () => r.panBy(0, -KEY_PAN_PX),
     };
+    const sel = live?.tokens.find((t) => t.id === live.selectedId);
+    if (sel && live) {
+      const steps: Record<string, [number, number]> = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      };
+      const step = steps[e.key];
+      if (step && sel.draggable) {
+        e.preventDefault();
+        live.onNudge(sel.id, step[0], step[1]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        live.onSelect(null);
+        return;
+      }
+    }
     const fn = act[e.key];
     if (fn) {
       e.preventDefault();
@@ -150,7 +210,7 @@ export function MapBoard({ view, title }: { view: MapSceneView; title: string })
         className="map-canvas-host"
         tabIndex={0}
         role="application"
-        aria-label={`Map: ${title}. Drag to pan, scroll to zoom. Keys: plus and minus zoom, 0 fits, F full screen, arrows pan.`}
+        aria-label={`Map: ${title}. Drag to pan, scroll to zoom. Keys: plus and minus zoom, 0 fits, F full screen, arrows pan, or move your selected token one square. Escape clears the selection.`}
         onKeyDown={onKeyDown}
       />
       {status === 'starting' && <p className="muted small map-overlay-note">Loading map…</p>}

@@ -1,18 +1,31 @@
 'use client';
 
-import { AssetAccess, SceneListResponse, type Scene } from '@vtt/shared';
-import type { MapSceneView } from '@vtt/map-renderer';
+import { cellAt, sceneGridBounds, snapCenter, type Point } from '@vtt/game-engine';
+import type { MapSceneView, RenderToken } from '@vtt/map-renderer';
+import {
+  ActorListResponse,
+  AssetAccess,
+  SceneListResponse,
+  TOKEN_SIZE_VALUES,
+  type ActorSummary,
+  type Scene,
+} from '@vtt/shared';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import { MapBoard } from '../../../../features/map/map-board';
-import { useCampaignLive, type LiveStatus } from '../../../../features/live/use-campaign-live';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MapBoard, type MapBoardTokens } from '../../../../features/map/map-board';
+import {
+  useCampaignLive,
+  type AnyToken,
+  type CommandResult,
+  type LiveStatus,
+} from '../../../../features/live/use-campaign-live';
 import { callGameApi } from '../../../../lib/game-api';
 
 /**
- * The live table (T2.32): everyone in the campaign sees the scene in play, switched live
- * by the DM over the socket. What each person receives is decided by the server
- * (per-viewer snapshot); this page only draws it. DM controls appear only when the
- * server's snapshot says `canManageScenes`.
+ * The live table (T2.32; tokens T2.34). Everyone sees the scene in play and its tokens,
+ * each exactly as the server projected them for this viewer. Moves are requests: the token
+ * is shown at its new spot at once, then confirmed by the server — or put back with a
+ * message if refused. DM controls appear only when the snapshot says `canManageScenes`.
  */
 
 const STATUS_TEXT: Record<LiveStatus, string> = {
@@ -24,11 +37,25 @@ const STATUS_TEXT: Record<LiveStatus, string> = {
   error: 'Connection problem',
 };
 
+const cellText = (p: Point) => {
+  const c = cellAt(p);
+  return `square ${c.col}, ${c.row}`;
+};
+
+type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
+
 export function LiveTable({ campaignId }: { campaignId: string }) {
-  const { status, snapshot, activate } = useCampaignLive(campaignId);
+  const { status, snapshot, ghosts, activate, command, preview, patchToken } =
+    useCampaignLive(campaignId);
   const scene = snapshot?.scene ?? null;
   const canManage = snapshot?.viewer.canManageScenes ?? false;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
+  const tokens: AnyToken[] = useMemo(() => snapshot?.tokens ?? [], [snapshot]);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pending, setPending] = useState<ReadonlyMap<string, Point>>(new Map());
+  const [notice, setNotice] = useState<string | null>(null);
+  const selected = tokens.find((t) => t.id === selectedId) ?? null;
 
   // Background: a short-lived authorized URL fetched per scene; never stored.
   const [bg, setBg] = useState<{ assetId: string; url: string } | null>(null);
@@ -64,6 +91,63 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         backgroundUrl,
       },
     [scene, backgroundUrl],
+  );
+
+  const dmLayerIds = useMemo(
+    () =>
+      new Set((scene?.layers ?? []).filter((l) => l.defaultVisibility === 'dm').map((l) => l.id)),
+    [scene],
+  );
+  const renderTokens = useMemo<RenderToken[]>(
+    () =>
+      tokens.map((t) => ({
+        id: t.id,
+        label: t.label,
+        position: pending.get(t.id) ?? t.position,
+        size: t.size,
+        rotation: t.rotation,
+        draggable: t.controlledByViewer,
+        mine: !canManage && t.controlledByViewer,
+        hiddenFromPlayers:
+          'visibility' in t ? t.visibility !== 'party' || dmLayerIds.has(t.layerId) : false,
+      })),
+    [tokens, pending, canManage, dmLayerIds],
+  );
+
+  const move = useCallback(
+    async (id: string, target: Point) => {
+      const t = tokens.find((x) => x.id === id);
+      if (!t || t.version === undefined) return;
+      if (t.position.x === target.x && t.position.y === target.y) return;
+      setPending((p) => new Map(p).set(id, target)); // shown at once, confirmed by the server
+      const r = await command('token.move', { tokenId: id, position: target }, t.version);
+      if (r.ok && r.resourceVersion !== null) {
+        patchToken(id, { position: target, version: r.resourceVersion });
+      }
+      setPending((p) => {
+        const next = new Map(p);
+        next.delete(id);
+        return next;
+      });
+      setNotice(r.ok ? null : r.message);
+    },
+    [tokens, command, patchToken],
+  );
+
+  const board = useMemo<MapBoardTokens>(
+    () => ({
+      tokens: renderTokens,
+      selectedId,
+      ghosts,
+      onSelect: setSelectedId,
+      onDrag: (id, target) => preview(id, target),
+      onDrop: (id, target) => void move(id, target),
+      onNudge: (id, dx, dy) => {
+        const t = renderTokens.find((x) => x.id === id);
+        if (t) void move(id, { x: t.position.x + dx, y: t.position.y + dy });
+      },
+    }),
+    [renderTokens, selectedId, ghosts, preview, move],
   );
 
   if (status === 'gone') {
@@ -109,8 +193,35 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           Could not reach the game. It will retry automatically.
         </p>
       )}
+      {notice && (
+        <p role="alert" className="alert" data-testid="table-notice">
+          {notice}
+        </p>
+      )}
       {view && scene ? (
-        <MapBoard key={scene.id} view={view} title={scene.name} />
+        <div className="table-layout">
+          <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+          <aside className="table-side" aria-label="Tokens">
+            {canManage && <AddToken scene={scene} command={command} onDone={setNotice} />}
+            {selected && (
+              <TokenPanel
+                key={selected.id}
+                token={selected}
+                canManage={canManage}
+                base={base}
+                command={command}
+                onDone={setNotice}
+                onClose={() => setSelectedId(null)}
+              />
+            )}
+            <TokenList
+              tokens={tokens}
+              canManage={canManage}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          </aside>
+        </div>
       ) : (
         snapshot && (
           <p className="muted" data-testid="live-empty">
@@ -120,6 +231,256 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           </p>
         )
       )}
+    </section>
+  );
+}
+
+/** Screen-reader friendly list of what is on the table (the canvas itself is not). */
+function TokenList({
+  tokens,
+  canManage,
+  selectedId,
+  onSelect,
+}: {
+  tokens: AnyToken[];
+  canManage: boolean;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section aria-labelledby="token-list-heading">
+      <h2 id="token-list-heading" className="small">
+        On the table ({tokens.length})
+      </h2>
+      <ul className="plain" data-testid="token-list">
+        {tokens.map((t) => (
+          <li key={t.id} data-token-id={t.id}>
+            <button
+              type="button"
+              className="link-button"
+              aria-pressed={t.id === selectedId}
+              onClick={() => onSelect(t.id)}
+            >
+              {t.label || 'Unnamed token'}
+            </button>{' '}
+            <span className="muted small" data-testid="token-cell">
+              {cellText(t.position)}
+            </span>
+            {!canManage && t.controlledByViewer && <span className="chip small">yours</span>}
+            {'visibility' in t && t.visibility !== 'party' && (
+              <span className="chip chip-muted small">hidden</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function AddToken({
+  scene,
+  command,
+  onDone,
+}: {
+  scene: Scene;
+  command: Command;
+  onDone: (msg: string | null) => void;
+}) {
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const place = async () => {
+    // Start in the middle of the map; the DM then drags it where it belongs.
+    const b = sceneGridBounds(scene.dimensions, {
+      cellPixels: scene.grid.cellPixels,
+      originX: scene.grid.originX,
+      originY: scene.grid.originY,
+    });
+    const centre = snapCenter(
+      { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
+      { width: 1, height: 1 },
+    );
+    setBusy(true);
+    const r = await command('token.create', {
+      sceneId: scene.id,
+      label: label.trim(),
+      position: centre,
+    });
+    setBusy(false);
+    onDone(r.ok ? null : r.message);
+    if (r.ok) setLabel('');
+  };
+  return (
+    <form
+      className="stack"
+      aria-label="Add a token"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void place();
+      }}
+    >
+      <label>
+        New token name{' '}
+        <input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+      </label>
+      <button type="submit" disabled={busy}>
+        Add token
+      </button>
+    </form>
+  );
+}
+
+function TokenPanel({
+  token,
+  canManage,
+  base,
+  command,
+  onDone,
+  onClose,
+}: {
+  token: AnyToken;
+  canManage: boolean;
+  base: string;
+  command: Command;
+  onDone: (msg: string | null) => void;
+  onClose: () => void;
+}) {
+  const [label, setLabel] = useState(token.label);
+  const [busy, setBusy] = useState(false);
+  const [actors, setActors] = useState<ActorSummary[] | null>(null);
+  const manager = 'visibility' in token ? token : null;
+
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    callGameApi(`${base}/actors`)
+      .then((r) => {
+        if (!cancelled) setActors(ActorListResponse.parse(r.json).data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [canManage, base]);
+
+  const update = async (changes: Record<string, unknown>) => {
+    if (token.version === undefined) return;
+    setBusy(true);
+    const r = await command('token.update', { tokenId: token.id, changes }, token.version);
+    setBusy(false);
+    onDone(r.ok ? null : r.message);
+  };
+  const remove = async () => {
+    setBusy(true);
+    const r = await command('token.delete', { tokenId: token.id }, token.version);
+    setBusy(false);
+    onDone(r.ok ? null : r.message);
+    if (r.ok) onClose();
+  };
+
+  return (
+    <section className="card" aria-labelledby="token-panel-heading" data-testid="token-panel">
+      <h2 id="token-panel-heading" className="small">
+        {token.label || 'Unnamed token'} <span className="muted">({cellText(token.position)})</span>
+      </h2>
+      {token.controlledByViewer ? (
+        <p className="row">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void update({ rotation: token.rotation - 45 })}
+          >
+            Turn left
+          </button>{' '}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void update({ rotation: token.rotation + 45 })}
+          >
+            Turn right
+          </button>
+        </p>
+      ) : (
+        <p className="muted small">You can look, but this token is not yours to move.</p>
+      )}
+      {canManage && manager && (
+        <div className="stack">
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void update({ label: label.trim() });
+            }}
+          >
+            <label>
+              Name{' '}
+              <input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+            </label>{' '}
+            <button type="submit" disabled={busy || label.trim() === token.label}>
+              Rename
+            </button>
+          </form>
+          <label>
+            Size{' '}
+            <select
+              value={String(token.size.width)}
+              disabled={busy}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                void update({ size: { width: v, height: v } });
+              }}
+            >
+              {TOKEN_SIZE_VALUES.map((v) => (
+                <option key={v} value={v}>
+                  {v === 0.5 ? 'Tiny (½ square)' : `${v} × ${v} squares`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={manager.visibility !== 'party'}
+              disabled={busy}
+              onChange={(e) => void update({ visibility: e.target.checked ? 'dm' : 'party' })}
+            />{' '}
+            Hidden from players
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={manager.isLocked}
+              disabled={busy}
+              onChange={(e) => void update({ isLocked: e.target.checked })}
+            />{' '}
+            Locked (players cannot move it)
+          </label>
+          <label>
+            Belongs to{' '}
+            <select
+              data-testid="token-actor"
+              value={manager.actorId ?? ''}
+              disabled={busy || !actors}
+              onChange={(e) => void update({ actorId: e.target.value || null })}
+            >
+              <option value="">Nobody (DM only)</option>
+              {(actors ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                  {a.ownerDisplayName ? ` — ${a.ownerDisplayName}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>
+            Remove token
+          </button>
+        </div>
+      )}
+      <p>
+        <button type="button" className="link-button" onClick={onClose}>
+          Close
+        </button>
+      </p>
     </section>
   );
 }

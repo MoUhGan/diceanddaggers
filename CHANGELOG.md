@@ -74,6 +74,29 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.34 part 2: tokens on the live table (UI), actor picker
+
+**Status:** Implemented and verified (LOCAL). T2.34 is complete.
+**Files changed:**
+- New:
+  - `packages/map-renderer/src/tokens{,.test}.ts`.
+  - `packages/shared/src/actors.ts`.
+  - `apps/game-api/src/actors/{actor-routes,actors.int.test}.ts`.
+  - `tests/e2e/tokens.spec.ts`.
+- Edited:
+  - `packages/map-renderer/src/{renderer,index}.ts`.
+  - `packages/shared/src/index.ts`.
+  - `apps/game-api/src/app.ts`.
+  - `apps/game-api/src/security/{policy.test,authorization-matrix.int.test}.ts` (27 routes).
+  - `apps/web/src/features/{map/map-board.tsx,live/use-campaign-live.ts}`.
+  - `apps/web/src/app/campaigns/[id]/play/live-table.tsx`.
+  - `apps/web/src/app/globals.css`.
+- Docs: `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 207 (4 new), integration 256 (2 new), E2E 46 (1 new) — all passed.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.34 part 1: token commands, per-viewer token fan-out, drag preview (server)
 
 **Status:** Implemented and verified (LOCAL). T2.34 is still open: the UI is part 2.

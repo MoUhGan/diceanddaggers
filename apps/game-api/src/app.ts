@@ -16,6 +16,7 @@ import { registerInviteRoutes } from './campaigns/invite-routes.js';
 import { registerSceneRoutes } from './scenes/scene-routes.js';
 import type { SceneStore } from './scenes/scene-store.js';
 import { registerSnapshotRoutes } from './live/snapshot-routes.js';
+import { registerActorRoutes } from './actors/actor-routes.js';
 import type { SnapshotStore } from './live/snapshot-store.js';
 import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
@@ -241,6 +242,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     registerAssetRoutes(app, opts.assetService, opts.accessDb);
   if (opts.sceneStore && opts.accessDb) registerSceneRoutes(app, opts.sceneStore, opts.accessDb);
   if (opts.snapshotStore && opts.accessDb) registerSnapshotRoutes(app, opts.snapshotStore);
+  // Token assignment picker (T2.34); registered with the scene routes.
+  if (opts.sceneStore && opts.accessDb) registerActorRoutes(app, opts.accessDb);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

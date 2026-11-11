@@ -16,3 +16,4 @@ export * from './realtime';
 export * from './scenes';
 export * from './snapshot';
 export * from './tokens';
+export * from './actors';
