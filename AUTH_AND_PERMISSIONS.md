@@ -505,29 +505,29 @@ Seed Campaign A with a public scene, hidden scene, revealed token, GM token, pri
 
 **Identity and sessions**
 
-- [ ] Signup/login/logout and verified recovery flows use Better Auth-generated schema.
-- [ ] Invalid/expired/wrong audience/wrong issuer/wrong `kid`/wrong signature game JWT is rejected.
-- [ ] Removed/expired Better Auth session cannot obtain new game JWT or invoke existing game API/socket commands.
-- [ ] Rotation accepts only the intended current/previous keys within the documented grace window.
-- [ ] JWT/token is not persisted in localStorage, URL, logs, browser error payloads or analytics.
+- [x] Signup/login/logout and verified recovery flows use Better Auth-generated schema. *(Phase 1: `auth.int`, `email.int`, `account-audit.int`, E2E `auth`/`account`)*
+- [x] Invalid/expired/wrong audience/wrong issuer/wrong `kid`/wrong signature game JWT is rejected. *(Phase 1: `authorization-matrix.int` API-003, `game-access.test`)*
+- [x] Removed/expired Better Auth session cannot obtain new game JWT or invoke existing game API/socket commands. *(Phase 1: E2E `game-access`, `authorization-matrix.int` API-003, `revocation.int`)*
+- [x] Rotation accepts only the intended current/previous keys within the documented grace window. *(Phase 1: `key-rotation.test` + live drill, T1.09)*
+- [x] JWT/token is not persisted in localStorage, URL, logs, browser error payloads or analytics. *(Phase 1: E2E `realtime`, `game-access-client.test`, `logging.test`)*
 
 **Roles and membership**
 
-- [ ] User can have different roles in two campaigns without privilege spillover.
-- [ ] Alice's Campaign A owner permissions do not apply to Campaign B.
-- [ ] Carmen has no DM-only abilities before explicit grants; enabling one does not enable unrelated abilities.
+- [x] User can have different roles in two campaigns without privilege spillover. *(Phase 1: `authorization-matrix.int`)*
+- [x] Alice's Campaign A owner permissions do not apply to Campaign B. *(Phase 1: `authorization-matrix.int`)*
+- [x] Carmen has no DM-only abilities before explicit grants; enabling one does not enable unrelated abilities. *(Phase 1: `authorization-matrix.int`, for the Phase 1 capabilities)*
 - [ ] Drew cannot roll, move, see GM layer or DM notes, edit a sheet or publish chat by default.
-- [ ] Owner cannot be removed or demoted by any normal membership operation.
-- [ ] Co-DM limited role management cannot grant owner/co-DM roles, remove owner or promote self.
-- [ ] All inaccessible resource IDs return sanitized denials without leaking existence.
+- [x] Owner cannot be removed or demoted by any normal membership operation. *(Phase 1: `authorization-matrix.int` API-008, `members.int`)*
+- [x] Co-DM limited role management cannot grant owner/co-DM roles, remove owner or promote self. *(Phase 1: `authorization-matrix.int` API-008 (denied + audited))*
+- [x] All inaccessible resource IDs return sanitized denials without leaking existence. *(Phase 1: `authorization-matrix.int` API-006 — for campaigns, members, invites)*
 
 **Invitations**
 
-- [ ] Hashed invite code, expiration, revocation, bounded uses and code-length validation work.
-- [ ] Two simultaneous redemptions cannot exceed `max_uses`.
-- [ ] Repeated redemption doesn't duplicate membership, consume extra uses or elevate role.
-- [ ] Invite links alone do not disclose private campaign content.
-- [ ] Rate limits apply to invite guessing and creation.
+- [x] Hashed invite code, expiration, revocation, bounded uses and code-length validation work. *(Phase 1: `invites.int`, `redeem.int`, `authorization-matrix.int` API-007)*
+- [x] Two simultaneous redemptions cannot exceed `max_uses`. *(Phase 1: `redeem.int` (10 vs 3), `authorization-matrix.int` (2 vs 1))*
+- [x] Repeated redemption doesn't duplicate membership, consume extra uses or elevate role. *(Phase 1: `redeem.int`, `authorization-matrix.int`)*
+- [x] Invite links alone do not disclose private campaign content. *(Phase 1: `redeem.int`, `authorization-matrix.int`, E2E `join`)*
+- [x] Rate limits apply to invite guessing and creation. *(Phase 1: `invites.int` (create 429), `redeem.int` (account/IP 429))*
 
 **Scene and data secrecy**
 

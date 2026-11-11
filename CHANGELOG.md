@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.19 Phase 1 authorization matrix
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/game-api/src/security/authorization-matrix.int.test.ts` (new), `AUTH_AND_PERMISSIONS.md` §13.2 (16 verified items ticked with evidence), `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 156; integration 144 (24 new); mutation check confirms the matrix detects a broken rule.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.18 standard fixture identities
 
 **Status:** Implemented and verified (LOCAL)
