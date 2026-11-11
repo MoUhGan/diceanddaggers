@@ -74,6 +74,15 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.11 app shell and campaign dashboard
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/shared/src/{campaigns,index}.ts` (roles moved into `campaigns.ts`), `apps/game-api/src/campaigns/{campaign-routes,campaign-store}.ts` (+ unit and integration tests, new), `apps/game-api/src/{app,server}.ts`, `apps/game-api/src/http/api-error.ts` (400), `apps/web/src/app/layout.tsx`, `apps/web/src/app/_components/{app-shell,sign-out-button}.tsx` (new), `apps/web/src/app/campaigns/{page,campaign-dashboard,campaign-card}.tsx` (new), `apps/web/src/lib/campaign-labels.ts` (+ test), `apps/web/src/app/profile/{page,account-actions}.tsx` (sign-out moved to the shell), `apps/web/src/app/globals.css`, `tests/e2e/campaign-dashboard.spec.ts` + `tests/e2e/fixtures/db.ts` (test-DB-only seeding, guarded), `eslint.config.mjs`, root `package.json` (+`pg`, `@types/pg` dev), `packages/shared/src/me.ts` (lint fix, see below), `API_CONTRACTS.md` §5.1, `TASKS.md`.
+**Correction:** the T1.10 commit (cb7f680) left one lint error (an `eslint-disable` comment displaced by Prettier, which ran after lint); fixed here.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 110; integration 57; E2E 28 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.10 own profile: GET/PATCH /api/me
 
 **Status:** Implemented and verified (LOCAL)

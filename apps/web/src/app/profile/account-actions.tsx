@@ -1,29 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { authClient } from '../../lib/auth-client';
-import { gameAccess } from '../../lib/game-access-client';
-
-export function SignOutButton() {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        gameAccess.clear(); // drop the in-memory game token immediately
-        await authClient.signOut();
-        router.push('/login');
-        router.refresh();
-      }}
-    >
-      Sign out
-    </button>
-  );
-}
 
 export function ResendVerification({ email }: { email: string }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');

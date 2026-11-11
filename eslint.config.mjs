@@ -59,6 +59,7 @@ export default tseslint.config(
       'apps/web/src/lib/auth.ts',
       'apps/web/src/lib/profile.ts',
       'tests/e2e/global-setup.ts',
+      'tests/e2e/fixtures/**',
       '**/*.int.test.ts',
     ],
     rules: { 'no-restricted-imports': 'off' },

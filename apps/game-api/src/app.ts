@@ -9,6 +9,7 @@ import {
 } from '@vtt/shared';
 import type { Env } from './env.js';
 import { ApiError } from './http/api-error.js';
+import { registerCampaignRoutes, type CampaignStore } from './campaigns/campaign-routes.js';
 import { registerMeRoutes, type ProfileStore } from './profile/me-routes.js';
 import type { GameAccessVerifier, Principal } from './security/game-access.js';
 
@@ -42,6 +43,8 @@ export type BuildAppOptions = {
   verifier?: GameAccessVerifier;
   /** Own-profile persistence for /api/me (T1.10). Routes are registered when set. */
   profileStore?: ProfileStore;
+  /** Campaign reads for the dashboard (T1.11). Routes are registered when set. */
+  campaignStore?: CampaignStore;
   /** Test hook: write JSON logs to this stream instead of stdout. */
   logStream?: { write(msg: string): void };
 };
@@ -186,6 +189,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   });
 
   if (opts.profileStore) registerMeRoutes(app, opts.profileStore);
+  if (opts.campaignStore) registerCampaignRoutes(app, opts.campaignStore);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

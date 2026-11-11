@@ -77,13 +77,91 @@ a {
   color: var(--focus);
 }
 
-.site-nav {
+.app-header {
   display: flex;
-  gap: 1rem;
-  justify-content: flex-end;
-  max-width: 40rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 64rem;
   margin: 0 auto;
-  padding: 1rem 1.25rem 0;
+  padding: 1rem 1rem 0;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+
+main.wide {
+  max-width: 64rem;
+}
+
+/* --- Campaign dashboard (T1.11) --- */
+.campaign-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+
+.campaign-card {
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.campaign-card h3 {
+  margin: 0 0 0.5rem;
+}
+
+.campaign-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.chip {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--text);
+  font-size: 0.85rem;
+}
+
+.chip-muted {
+  border-color: var(--muted);
+  color: var(--muted);
+}
+
+.chip-accent {
+  border-color: var(--focus);
+  color: var(--focus);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.empty-state h2 {
+  margin-top: 0;
 }
 
 .form {

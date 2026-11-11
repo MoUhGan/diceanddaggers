@@ -11,8 +11,8 @@ export const DISPLAY_NAME_MAX = 80;
 // Control characters (C0/C1), bidirectional overrides/isolates and zero-width
 // characters let one name impersonate another or reorder surrounding text
 // ("Trojan Source"-style spoofing), so they are never allowed in a display name.
-// eslint-disable-next-line no-control-regex -- matching control characters is the point
 const FORBIDDEN_IN_NAME =
+  // eslint-disable-next-line no-control-regex -- matching control characters is the point
   /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/u;
 const FORBIDDEN_IN_NAME_ALL = new RegExp(FORBIDDEN_IN_NAME.source, 'gu');
 

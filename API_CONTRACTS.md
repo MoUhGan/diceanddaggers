@@ -276,6 +276,17 @@ Return only campaigns where caller currently has active membership or is the own
 
 `CampaignSummary` fields: `id`, `name`, `description` (safe only), `status`, `rulesetId`, `updatedAt`, `myRole`, `canEdit`, optional `activeSceneId` only if the viewer may know that scene. No hidden scene titles or private notes.
 
+**As implemented (T1.11, 2026-11-11, read-only; contracts in `packages/shared/src/campaigns.ts`):**
+
+- **Which campaigns appear:** those you own or have an **active** membership in. Soft-deleted campaigns never appear.
+- **Fields:** `isOwner` is added so the UI can show "Owner DM". `canEdit` is true only for the owner until co-DM grants exist (T1.13/T1.16). `activeSceneId` is omitted until Phase 2.
+- **Sort and query:**
+  - Sorted by `(updated_at DESC, id DESC)`. `limit` defaults to 25, max 100.
+  - The query string is strict: unknown keys such as `role` or `profileId`, or bad values, return a generic `400`.
+- **Cursor:**
+  - `nextCursor` is opaque base64url and is **not signed**. The caller's membership filter is re-applied on every page, so a forged cursor can only move the position within campaigns the caller can already see. This meets the §2.4 scope-check requirement.
+  - Revisit signing if cursors ever encode more than a sort position.
+
 ### 5.2 `POST /api/campaigns`
 
 **Auth:** Any valid user creates a campaign they **own**. `Idempotency-Key` required. **DB:** Create `campaigns`, owner `campaign_members` (`dm`, active), and `campaign_state` atomically.

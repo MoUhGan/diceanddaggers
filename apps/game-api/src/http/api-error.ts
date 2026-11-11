@@ -8,7 +8,7 @@ export type ApiErrorDetail = { field: string; message: string };
  */
 export class ApiError extends Error {
   constructor(
-    public readonly statusCode: 401 | 403 | 404 | 409 | 412 | 422 | 429,
+    public readonly statusCode: 400 | 401 | 403 | 404 | 409 | 412 | 422 | 429,
     public readonly code: string,
     message: string,
     public readonly headers: Record<string, string> = {},

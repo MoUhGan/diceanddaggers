@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { requireSession } from '../../lib/session';
-import { ResendVerification, SignOutButton } from './account-actions';
+import { ResendVerification } from './account-actions';
 import { ProfileSettings } from './profile-settings';
 
 export const metadata: Metadata = { title: 'Your account · Tabletop' };
@@ -40,9 +40,6 @@ export default async function ProfilePage() {
         <h2 id="table-profile-heading">Table profile</h2>
         <ProfileSettings />
       </section>
-      <p style={{ marginTop: '2rem' }}>
-        <SignOutButton />
-      </p>
     </main>
   );
 }
