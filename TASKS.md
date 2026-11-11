@@ -602,6 +602,19 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - Owners cannot edit while a character is awaiting review.
   - `CHARACTER_SHEETS.md` §6.2 corrected: no `sheet_data.creation`; `speed` is JSON.
 - [ ] **T2.03 — Build login → campaign → character route.** After authenticated campaign selection, show "Your Character" with Create, Continue Draft, Select Existing, and status; route a new player to a fillable form instead of the live map. Allow lobby access before eligibility. Show DM/co-DM and spectator navigation appropriate to role.
+  *Partial 2026-11-11 (LOCAL) — not ticked:*
+  - **Built:**
+    - `/campaigns/[id]/characters` (My Characters): own characters with status and next step; a create form (players when `creationAllowed`, DM; never spectators; respects the one-character rule). The DM and co-DMs with `actor.manage_all` also see every player character in full; other members see summaries.
+    - `/campaigns/[id]/characters/[actorId]`: status, DM note, readiness checklist from the shared `missingFields`, and a read-only sheet; others get the summary.
+    - Campaign home: a "Your character" card for players (Create your character / Continue character) and a Characters link.
+    - After joining by invite, players get a primary "Create your character" link.
+    - Code: `apps/web/src/features/characters/` (labels + unit 2, data hook, card).
+  - **E2E** `tests/e2e/characters.spec.ts`: a new player is pointed at creation, creates, lands on a Draft with the checklist, and the character survives a reload. The DM sees it in full; a spectator sees only the summary, even at the sheet URL; no page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 248, integration 298 and E2E 50 all passed.
+  - **Still open:**
+    - "Select Existing": needs the select route (T2.09).
+    - Lobby access: no lobby page exists yet.
+    - The Table link is still visible to players without a character; the server-side gate is T2.14.
 - [ ] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
   - **Owner-confirmed field list (T2.01, 2026-11-11):** `CHARACTER_SHEETS.md` §4.1.1. It adds temp HP, size, appearance and backstory (all optional) to the list above. Initiative and passive Perception wait for Phase 3.
 - [x] **T2.05 — Implement draft CRUD + ownership.** Create/list/load/update only the current player's authorized campaign PCs; support multiple drafts, safe selection, and DM/co-DM view by permissions. Reject cross-campaign IDs and unowned character writes even if guessed.

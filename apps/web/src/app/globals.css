@@ -520,3 +520,20 @@ button.danger {
 .presence-offline {
   background: transparent;
 }
+
+/* Character sheet (T2.03): label / value pairs. */
+.sheet-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+.sheet-grid dt {
+  color: var(--muted);
+}
+.sheet-grid dd {
+  margin: 0;
+}
+.contents {
+  display: contents;
+}

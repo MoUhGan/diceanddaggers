@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { roleLabel } from '../../../lib/campaign-labels';
 import { callGameApi, describeFailure, GameApiError } from '../../../lib/game-api';
+import { YourCharacterCard } from '../../../features/characters/your-character-card';
 import { InvitePanel } from './invite-panel';
 import { MemberPanel } from './member-panel';
 
@@ -95,9 +96,12 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
       {/* Role-aware campaign navigation: only implemented sections are listed. */}
       <nav aria-label="Campaign" className="campaign-nav">
         <span aria-current="page">Overview</span>
+        <Link href={`/campaigns/${c.id}/characters`}>Characters</Link>
         <Link href={`/campaigns/${c.id}/play`}>Table</Link>
         {c.canManageScenes && <Link href={`/campaigns/${c.id}/scenes`}>Scenes</Link>}
       </nav>
+
+      {c.myRole === 'player' && <YourCharacterCard campaignId={c.id} />}
 
       <section className="card" aria-labelledby="overview-heading">
         <h2 id="overview-heading">Overview</h2>

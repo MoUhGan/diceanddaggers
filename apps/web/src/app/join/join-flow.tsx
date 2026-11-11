@@ -163,7 +163,20 @@ export function JoinFlow() {
             {state.result.joined ? 'You joined ' : 'You are already a member of '}
             <strong>{state.result.campaignName}</strong> as {ROLE_TEXT[state.result.myRole]}.
           </p>
-          <Link href={`/campaigns/${state.result.campaignId}`} className="button-link primary">
+          {state.result.myRole === 'player' && (
+            <>
+              <Link
+                href={`/campaigns/${state.result.campaignId}/characters`}
+                className="button-link primary"
+              >
+                Create your character
+              </Link>{' '}
+            </>
+          )}
+          <Link
+            href={`/campaigns/${state.result.campaignId}`}
+            className={state.result.myRole === 'player' ? 'button-link' : 'button-link primary'}
+          >
             Open campaign
           </Link>
         </div>
