@@ -246,4 +246,22 @@ export function registerActorRoutes(
       return { data: r.entry, meta: { requestId: req.id } };
     },
   );
+
+  // Choose my character for play (T2.09): owner only, no body; never changes its status.
+  app.post(
+    '/api/campaigns/:campaignId/actors/:actorId/select',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply): Promise<CharacterResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const r = await characters.select(
+        campaignId,
+        requirePrincipal(req.principal).profileId,
+        uuidParam(req, 'actorId'),
+        req.id,
+      );
+      if (r.kind !== 'ok') refuse(r);
+      reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
+      return { data: r.entry, meta: { requestId: req.id } };
+    },
+  );
 }

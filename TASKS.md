@@ -612,7 +612,7 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **E2E** `tests/e2e/characters.spec.ts`: a new player is pointed at creation, creates, lands on a Draft with the checklist, and the character survives a reload. The DM sees it in full; a spectator sees only the summary, even at the sheet URL; no page errors.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 248, integration 298 and E2E 50 all passed.
   - **Still open:**
-    - "Select Existing": needs the select route (T2.09).
+    - ~~"Select Existing"~~ done with T2.09 (2026-11-11): "Play <name>" on the Characters page.
     - Lobby access: no lobby page exists yet.
     - The Table link is still visible to players without a character; the server-side gate is T2.14.
 - [x] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
@@ -705,7 +705,19 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **E2E** `tests/e2e/readiness-rule.spec.ts`: Tabletop basic holds back a name-only character; the DM switches to Freeform in settings (overview updates) → the same character passes and is marked ready; switching back holds a new one back. No page errors.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 271, integration 308 and E2E 54 all passed.
   - Gameplay toggles never switch off ownership, privacy or the play gate: the profile only decides which fields are required.
-- [ ] **T2.09 — Add explicit character selection.** A player may have multiple drafts but only one selected playable PC per campaign at a time; store selection as authoritative, verify owned/campaign/active character and ensure reselecting never duplicates tokens or bypasses review.
+- [x] **T2.09 — Add explicit character selection.** A player may have multiple drafts but only one selected playable PC per campaign at a time; store selection as authoritative, verify owned/campaign/active character and ensure reselecting never duplicates tokens or bypasses review.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Server** `POST …/actors/:actorId/select` (`character-store.ts` `select`, `actor-routes.ts`):
+    - Owner only, no body; sets `campaign_members.selected_actor_id`, which the existing composite FK keeps in the same campaign.
+    - The member row is locked `FOR UPDATE`, so simultaneous choices serialize.
+    - Rejected/retired → `409`; archived → `409`; removed member, outsider or wrong campaign → `404`; others → `403` (audited).
+    - Re-selecting is a no-op (not re-audited); a change is audited with the previous choice.
+    - Selecting never changes status or version, never creates tokens and so cannot bypass review. Eligibility is T2.14.
+  - **Integration** (5 new): one selected per player and switching; status/version unchanged; list shows exactly one `isSelected`; no re-audit; rejected/retired refused; owner-only (DM/co-DM/spectator 403, outsider and campaign-B URL 404); three concurrent selects end with one valid choice; archived and removed member.
+  - **Mutation check:** dropping the owner check failed a test; restored.
+  - **UI:** "Play <name>" on each choosable own character (Characters page); a "Playing" badge there and on the character page; the campaign home card leads with the chosen character.
+  - **E2E** `tests/e2e/character-select.spec.ts`: choose, switch, persists after reload (DB checked); a rejected character has no button; choosing leaves the draft a Draft; no page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 271, integration 313 and E2E 55 all passed.
 - [x] **T2.10 — Submit/mark ready.** Flush outstanding draft saves, validate the stored revision transactionally, change `draft → ready` (or pending review according to the canonical lifecycle), record timestamps/revision and return actionable missing-field errors. Reject stale resubmissions.
   *Evidence 2026-11-11 (LOCAL):*
   - **Server** `POST …/actors/:actorId/submit` (`character-store.ts` `submit`, `actor-routes.ts`), per API_CONTRACTS §8.0:

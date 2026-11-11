@@ -18,7 +18,7 @@ import { callGameApi, describeFailure } from '../../../../lib/game-api';
  * Other members appear as summaries. Selecting a character for play arrives with T2.09.
  */
 export function CharactersHome({ campaignId }: { campaignId: string }) {
-  const { state } = useCampaignCharacters(campaignId);
+  const { state, reload } = useCampaignCharacters(campaignId);
 
   if (state.kind === 'loading') return <p className="muted">Loading characters…</p>;
   if (state.kind === 'missing') {
@@ -67,7 +67,13 @@ export function CharactersHome({ campaignId }: { campaignId: string }) {
           ) : (
             <ul className="plain stack" data-testid="my-characters">
               {d.mine.map((x) => (
-                <CharacterCard key={x.id} campaignId={c.id} sheet={x} />
+                <CharacterCard
+                  key={x.id}
+                  campaignId={c.id}
+                  sheet={x}
+                  canPick={c.status !== 'archived'}
+                  onPicked={reload}
+                />
               ))}
             </ul>
           )}
@@ -85,10 +91,40 @@ export function CharactersHome({ campaignId }: { campaignId: string }) {
   );
 }
 
-function CharacterCard({ campaignId, sheet }: { campaignId: string; sheet: CharacterSheet }) {
+function CharacterCard({
+  campaignId,
+  sheet,
+  canPick,
+  onPicked,
+}: {
+  campaignId: string;
+  sheet: CharacterSheet;
+  canPick: boolean;
+  onPicked: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const details = [sheet.classLabel, sheet.level !== null ? `level ${sheet.level}` : null]
     .filter(Boolean)
     .join(', ');
+  const pickable =
+    canPick && !sheet.isSelected && sheet.status !== 'rejected' && sheet.status !== 'retired';
+  // Choosing which character to play (T2.09). It does not make a draft playable by itself.
+  const pick = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await callGameApi(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(sheet.id)}/select`,
+        { method: 'POST' },
+      );
+      await onPicked();
+    } catch (err) {
+      setError(describeFailure(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <li data-character-id={sheet.id} data-status={sheet.status}>
       <Link href={`/campaigns/${campaignId}/characters/${sheet.id}`}>
@@ -99,6 +135,19 @@ function CharacterCard({ campaignId, sheet }: { campaignId: string; sheet: Chara
       {sheet.isSelected && <span className="chip chip-accent">Playing</span>}
       <br />
       <span className="small muted">{nextStep(sheet.status)}</span>
+      {pickable && (
+        <>
+          {' '}
+          <button type="button" disabled={busy} onClick={() => void pick()}>
+            {busy ? 'Choosing…' : `Play ${sheet.name}`}
+          </button>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
     </li>
   );
 }

@@ -191,6 +191,11 @@ export function SheetEditor({
         <span className="chip" data-testid="character-status" data-status={s.status}>
           {STATUS_TEXT[s.status]}
         </span>
+        {s.isSelected && (
+          <span className="chip chip-accent" data-testid="character-playing">
+            Playing
+          </span>
+        )}
         <span className="muted small">Played by {s.ownerDisplayName}</span>
       </p>
       <p className="save-status" role="status" data-testid="save-status" data-status={state.status}>

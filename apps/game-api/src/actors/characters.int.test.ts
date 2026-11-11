@@ -559,3 +559,86 @@ describe('readiness rule setting (T2.08)', () => {
     expect(await row(s.id)).toMatchObject({ creation_status: 'draft', version: '0' });
   });
 });
+
+describe('select a character for play (T2.09)', () => {
+  const select = (who: IdentityName, id: string, campaignId = A()) =>
+    call(who, 'POST', `/api/campaigns/${campaignId}/actors/${id}/select`);
+  const selected = async (who: IdentityName) =>
+    (
+      await pool.query<{ s: string | null }>(
+        `SELECT selected_actor_id AS s FROM campaign_members WHERE campaign_id = $1 AND profile_id = $2`,
+        [A(), pid(who)],
+      )
+    ).rows[0]?.s ?? null;
+  const selections = async () =>
+    Number(
+      (
+        await pool.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM audit_log WHERE campaign_id = $1 AND action = 'character.select' AND outcome = 'success'`,
+          [A()],
+        )
+      ).rows[0]?.n,
+    );
+
+  it('one selected character per player: choosing another switches; status and version never change', async () => {
+    const a = sheetOf(await create('bob', { name: 'First' }));
+    const b = sheetOf(await create('bob', FULL));
+    const r = await select('bob', a.id);
+    expect(r.statusCode).toBe(200);
+    expect(sheetOf(r)).toMatchObject({ isSelected: true, status: 'draft', version: 0 });
+    expect(await selected('bob')).toBe(a.id);
+
+    expect(sheetOf(await select('bob', b.id))).toMatchObject({ isSelected: true, version: 0 });
+    expect(await selected('bob')).toBe(b.id);
+    const list = CharacterListResponse.parse(
+      (await call('bob', 'GET', `/api/campaigns/${A()}/actors?kind=pc`)).json(),
+    ).data.flatMap((e) => (e.view === 'full' ? [[e.sheet.name, e.sheet.isSelected]] : []));
+    expect(Object.fromEntries(list)).toEqual({ First: false, Wren: true });
+
+    // Selecting the same one again changes nothing and is not re-audited.
+    const before = await selections();
+    expect((await select('bob', b.id)).statusCode).toBe(200);
+    expect(await selections()).toBe(before);
+    expect(before).toBe(2);
+  });
+
+  it('rejected and retired characters cannot be chosen', async () => {
+    const s = sheetOf(await create('bob', FULL));
+    for (const status of ['rejected', 'retired']) {
+      await pool.query(`UPDATE actors SET creation_status = $2 WHERE id = $1`, [s.id, status]);
+      expect((await select('bob', s.id)).statusCode, status).toBe(409);
+    }
+    expect(await selected('bob')).toBeNull();
+  });
+
+  it('only the owner chooses: others are refused (audited); outsiders and wrong campaign 404', async () => {
+    const s = sheetOf(await create('bob', FULL));
+    for (const who of ['alice', 'carmen', 'drew'] as const) {
+      expect((await select(who, s.id)).statusCode, who).toBe(403);
+    }
+    expect((await select('erin', s.id)).statusCode).toBe(404);
+    expect((await select('bob', s.id, B())).statusCode).toBe(404); // bob owns campaign B
+    expect(await selected('bob')).toBeNull();
+    expect(await selected('alice')).toBeNull();
+  });
+
+  it('two tabs choosing at once end with exactly one valid choice', async () => {
+    const a = sheetOf(await create('bob', { name: 'Left' }));
+    const b = sheetOf(await create('bob', { name: 'Right' }));
+    const rs = await Promise.all([select('bob', a.id), select('bob', b.id), select('bob', a.id)]);
+    expect(rs.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    expect([a.id, b.id]).toContain(await selected('bob'));
+  });
+
+  it('a removed member cannot choose; an archived campaign refuses', async () => {
+    const s = sheetOf(await create('bob', FULL));
+    await pool.query(`UPDATE campaigns SET status = 'archived' WHERE id = $1`, [A()]);
+    expect((await select('bob', s.id)).statusCode).toBe(409);
+    await pool.query(`UPDATE campaigns SET status = 'active' WHERE id = $1`, [A()]);
+    await pool.query(
+      `UPDATE campaign_members SET is_active = false WHERE campaign_id = $1 AND profile_id = $2`,
+      [A(), pid('bob')],
+    );
+    expect((await select('bob', s.id)).statusCode).toBe(404);
+  });
+});

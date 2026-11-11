@@ -64,6 +64,16 @@ export interface CharacterStore {
     changes: CharacterFields,
     requestId: string,
   ): Promise<CharacterResult>;
+  /**
+   * Owner chooses this as their one character for play in the campaign (§8.0 C, T2.09).
+   * Selection alone never makes a character eligible and never changes its status.
+   */
+  select(
+    campaignId: string,
+    profileId: string,
+    actorId: string,
+    requestId: string,
+  ): Promise<CharacterResult>;
   /** Owner marks the stored sheet ready, or submits it for review (§8.0 C/D, T2.10). */
   submit(
     campaignId: string,
@@ -642,6 +652,75 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
         });
         const row = await readRow(c, campaignId, actorId);
         if (!row) throw new Error('submitted character not readable');
+        return {
+          kind: 'ok',
+          entry: { view: 'full', sheet: toSheet(row, a) },
+          version: Number(row.version),
+        };
+      });
+    },
+
+    async select(campaignId, profileId, actorId, requestId) {
+      return inTransaction(pool, async (c): Promise<CharacterResult> => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' };
+        // Serialize selections by this person in this campaign (two tabs choosing at once).
+        const member = (
+          await c.query<{ selected: string | null }>(
+            `SELECT selected_actor_id AS selected FROM campaign_members
+              WHERE campaign_id = $1 AND profile_id = $2 AND is_active FOR UPDATE`,
+            [campaignId, profileId],
+          )
+        ).rows[0];
+        const cur = await readRow(c, campaignId, actorId, true);
+        if (!cur) return { kind: 'not_found' };
+        if (cur.owner_profile_id !== profileId) {
+          if (cur.creation_status === 'retired' && !can(a, 'characters.manage_all')) {
+            return { kind: 'not_found' };
+          }
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.select',
+            target: actorId,
+            requestId,
+          });
+          return { kind: 'forbidden', message: 'You can only choose your own character.' };
+        }
+        if (!member) return { kind: 'not_found' }; // no active membership row to hold the choice
+        if (a.status === 'archived') {
+          return {
+            kind: 'invalid_state',
+            message: 'Unarchive the campaign before choosing characters.',
+          };
+        }
+        if (cur.creation_status === 'rejected' || cur.creation_status === 'retired') {
+          return {
+            kind: 'invalid_state',
+            message:
+              cur.creation_status === 'rejected'
+                ? 'The DM rejected this character, so it cannot be played.'
+                : 'This character is retired, so it cannot be played.',
+          };
+        }
+        if (member.selected !== actorId) {
+          await c.query(
+            `UPDATE campaign_members SET selected_actor_id = $3
+              WHERE campaign_id = $1 AND profile_id = $2`,
+            [campaignId, profileId, actorId],
+          );
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.select',
+            target: actorId,
+            requestId,
+            outcome: 'success',
+            metadata: { previous: member.selected },
+          });
+        }
+        const row = await readRow(c, campaignId, actorId);
+        if (!row) throw new Error('selected character not readable');
         return {
           kind: 'ok',
           entry: { view: 'full', sheet: toSheet(row, a) },
