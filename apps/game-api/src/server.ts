@@ -2,7 +2,9 @@ import { buildApp } from './app.js';
 import { EnvValidationError, loadEnv } from './env.js';
 import { createDbPool, databaseProbe, schemaProbe } from './infra/database.js';
 import { createS3Client, storageProbe } from './infra/storage.js';
-import { attachRealtimeStub } from './realtime/handshake-stub.js';
+import { attachSocketServer } from './realtime/socket-server.js';
+import { createGameAccessVerifier } from './security/game-access.js';
+import { createSessionLookup } from './security/session-lookup.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -23,12 +25,14 @@ async function main(): Promise<void> {
   let closing = false;
   const pool = createDbPool(env.databaseUrl);
   const s3 = createS3Client(env.storage);
+  const verifier = createGameAccessVerifier(env.gameAccess, createSessionLookup(pool));
   const app = await buildApp({
     env,
+    verifier,
     isShuttingDown: () => closing,
     readinessProbes: [databaseProbe(pool), schemaProbe(pool), storageProbe(s3, env.storage.bucket)],
   });
-  attachRealtimeStub(app, env); // Phase 0 transport stub; real auth'd protocol in Phase 1-2
+  attachSocketServer(app, env, verifier); // authenticated handshake (T1.08)
   app.addHook('onClose', async () => {
     await pool.end();
     s3.destroy();

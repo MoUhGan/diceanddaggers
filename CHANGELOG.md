@@ -74,6 +74,13 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.08 game-api token verification (REST + Socket.IO)
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/game-api/src/security/{game-access,session-lookup,test-tokens}.ts` (+ tests, new), `src/http/api-error.ts` (new), `src/app.ts` (auth hook, ApiError handling), `src/realtime/socket-server.ts` (renamed from `handshake-stub.ts`; authenticated), `src/server.ts`, `apps/game-api/package.json` (+`jose`), root `package.json` (+`socket.io-client`), `tests/e2e/game-access-bridge.spec.ts` (new), `TASKS.md`.
+**Verification:** lint/format/typecheck exit 0; unit 77; integration 45; E2E 20.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.07 POST /api/game-access
 
 **Status:** Implemented and verified (LOCAL)

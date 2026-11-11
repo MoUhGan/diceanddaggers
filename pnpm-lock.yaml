@@ -190,6 +190,9 @@ importers:
       prettier:
         specifier: ^3.9.10
         version: 3.9.10
+      socket.io-client:
+        specifier: ^4.8.4
+        version: 4.8.4
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -223,6 +226,9 @@ importers:
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      jose:
+        specifier: ^6.2.15
+        version: 6.2.15
       pg:
         specifier: ^8.23.1
         version: 8.23.1

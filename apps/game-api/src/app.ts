@@ -8,6 +8,15 @@ import {
   type ReadinessResponse,
 } from '@vtt/shared';
 import type { Env } from './env.js';
+import { ApiError } from './http/api-error.js';
+import type { GameAccessVerifier, Principal } from './security/game-access.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set for every authenticated /api/* request (T1.08). */
+    principal: Principal | null;
+  }
+}
 
 const SERVICE = 'game-api';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,6 +34,11 @@ export type BuildAppOptions = {
   isShuttingDown?: () => boolean;
   /** Pino logger options override (tests pass `false`). */
   logger?: boolean;
+  /**
+   * Verifies game-access bearer tokens. When set, every /api/* route requires one
+   * (deny by default); health endpoints stay public.
+   */
+  verifier?: GameAccessVerifier;
   /** Test hook: write JSON logs to this stream instead of stdout. */
   logStream?: { write(msg: string): void };
 };
@@ -155,7 +169,21 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     reply.code(404).send(errorBody(req.id, ERROR_CODES.NOT_FOUND, 'Not found.'));
   });
 
+  app.decorateRequest('principal', null);
+  const verifier = opts.verifier;
+  app.addHook('onRequest', async (req) => {
+    if (!req.url.startsWith('/api/')) return;
+    if (!verifier) throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, 'Sign in to continue.');
+    req.principal = await verifier.verifyAuthorizationHeader(req.headers.authorization);
+  });
+
   app.setErrorHandler((err: unknown, req, reply) => {
+    if (err instanceof ApiError) {
+      for (const [k, v] of Object.entries(err.headers)) reply.header(k, v);
+      if (err.statusCode === 401) reply.header('www-authenticate', 'Bearer');
+      reply.code(err.statusCode).send(errorBody(req.id, err.code, err.message));
+      return;
+    }
     const status = statusCodeOf(err);
     if (status >= 500) {
       req.log.error({ err }, 'unhandled error');
