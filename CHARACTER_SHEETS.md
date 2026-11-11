@@ -179,6 +179,36 @@ A narrow Phase 2 slice, once `PHASES.md`/`TASKS.md` are formally updated, includ
 
 This early slice is intentionally **not** the complete guided class/race/spell/feat builder and must not delay Phase 2's core map objective.
 
+#### 4.1.1 Phase 2 field set — owner-confirmed 2026-11-11 (T2.01)
+
+The owner's PDF (`reference/Character-Sheet.pdf`, two blank pages) was checked against §2.1/§2.2: every section on it is listed there, with no gaps. From that inventory the Phase 2 sheet edits only these fields. All are entered manually, and nothing is calculated in Phase 2.
+
+| Field | Counts toward "ready" (`tabletop-basic-v1`) | Storage |
+| --- | --- | --- |
+| Character name | Yes | `actors.name` |
+| Class / role (free text) | Yes | `sheet_data.identity.classLabel` |
+| Species (free text) | No | `sheet_data.identity.speciesLabel` |
+| Background (free text) | No | `sheet_data.identity.backgroundLabel` |
+| Level | Yes | `actors.level` |
+| Six ability scores (scores only) | Yes | `actors.ability_scores` |
+| Current / max HP | Yes | `actors.hp_current`, `actors.hp_max` |
+| Temporary HP | No | `actors.temp_hp` |
+| Armor Class | Yes | `actors.armor_class` |
+| Speed | Yes | `actors.speed` (JSON, e.g. `{ "walk": 30 }`) |
+| Size | No | `sheet_data.combat.size` |
+| Portrait | No (placeholder until art uploads) | `actors.portrait_asset_id` |
+| Appearance (plain text, length-limited) | No | `sheet_data.profile.appearance` |
+| Backstory & personality (plain text, length-limited) | No | `sheet_data.profile.backstory` |
+
+- **Default readiness profile:** `tabletop-basic-v1` (§5.2). The DM may switch a campaign to `freeform-minimal-v1`. The optional fields never block readiness.
+- **Deliberately deferred to Phase 3:**
+  - Calculated fields: initiative and passive Perception. A manual value entered now would become an override that hides the Phase 3 calculation.
+  - The rest of Page 1: subclass, XP, hit dice, death saves, proficiency bonus, Heroic Inspiration, saves, skills, attacks, features, traits, feats, training.
+  - All of Page 2 except appearance and backstory.
+- **Known doc mismatches for T2.02** (not changed here):
+  - §6.2 shows readiness under `sheet_data.creation`. The implemented schema (ADR-042) uses server-only columns: `creation_status`, `creation_profile`, `submitted_revision`.
+  - `actors.speed` is JSON, not a single number.
+
 ### 4.2 Phase 3 — complete editable digital sheet
 
 Implement all page-1 and page-2 functional sections listed in §2 and connect to existing authoritative actor, inventory, spell, currency, and resource storage. Add:

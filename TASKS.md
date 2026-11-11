@@ -574,10 +574,19 @@ Do not mark these checkpoints complete merely because tests were described. A fe
 
 **P2-10 — Minimum digital sheet and persistent drafts**
 
-- [ ] **T2.01 — Confirm owner-sheet field mapping.** Inventory Page 1 identity, abilities, skills and combat essentials and Page 2 spells/equipment/backstory from the owner-supplied 2024 PDF; select only the minimum Phase 2 fields. Keep our sheet's layout, visual assets and explanatory text original. Do not copy copyrighted sheet art or unlicensed rules text.
+- [x] **T2.01 — Confirm owner-sheet field mapping.** Inventory Page 1 identity, abilities, skills and combat essentials and Page 2 spells/equipment/backstory from the owner-supplied 2024 PDF; select only the minimum Phase 2 fields. Keep our sheet's layout, visual assets and explanatory text original. Do not copy copyrighted sheet art or unlicensed rules text.
+  *Evidence 2026-11-11 (LOCAL, owner decision):*
+  - `reference/Character-Sheet.pdf` (2 blank pages) checked against `CHARACTER_SHEETS.md` §2.1/§2.2: every section is listed, with no gaps.
+  - Owner confirmed the Phase 2 field set and the default readiness profile `tabletop-basic-v1`. Recorded in `CHARACTER_SHEETS.md` §4.1.1.
+  - Owner added to the minimum: temp HP, size, appearance and backstory. All are optional and do not count toward readiness.
+  - Deferred to Phase 3: initiative and passive Perception (calculated then; a manual value now would hide the calculation), and the remaining Page 1 and Page 2 fields.
+  - Two doc mismatches were handed to T2.02: readiness lives in the server-only columns (ADR-042), not `sheet_data.creation`; `actors.speed` is JSON.
+  - Copyright stance unchanged (§2.3): original layout, field labels only, the PDF is not shipped.
+  - No code changed.
 - [ ] **T2.02 — Define actor/creation state contract.** Map player PC drafts to the existing `actors.kind=pc`, owner profile, campaign, ruleset, version and `sheet_data` contract. Propose any selected-PC/status/reviewer/waiver storage changes for `DATABASE_SCHEMA.md` and matching endpoints for `API_CONTRACTS.md`; require migration and reviewer approval before implementation. Never use client-submitted approval flags as authority.
 - [ ] **T2.03 — Build login → campaign → character route.** After authenticated campaign selection, show "Your Character" with Create, Continue Draft, Select Existing, and status; route a new player to a fillable form instead of the live map. Allow lobby access before eligibility. Show DM/co-DM and spectator navigation appropriate to role.
 - [ ] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
+  - **Owner-confirmed field list (T2.01, 2026-11-11):** `CHARACTER_SHEETS.md` §4.1.1. It adds temp HP, size, appearance and backstory (all optional) to the list above. Initiative and passive Perception wait for Phase 3.
 - [ ] **T2.05 — Implement draft CRUD + ownership.** Create/list/load/update only the current player's authorized campaign PCs; support multiple drafts, safe selection, and DM/co-DM view by permissions. Reject cross-campaign IDs and unowned character writes even if guessed.
 - [ ] **T2.06 — Autosave and conflict-safe versions.** Debounce changes, commit to PostgreSQL, display Saved/Saving/Error accurately, and handle stale versions/conflicting tabs without overwriting another device's edits. Keep drafts safe through sign-out, browser closure, API restart and PostgreSQL restart.
 - [ ] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
