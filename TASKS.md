@@ -583,7 +583,24 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - Two doc mismatches were handed to T2.02: readiness lives in the server-only columns (ADR-042), not `sheet_data.creation`; `actors.speed` is JSON.
   - Copyright stance unchanged (§2.3): original layout, field labels only, the PDF is not shipped.
   - No code changed.
-- [ ] **T2.02 — Define actor/creation state contract.** Map player PC drafts to the existing `actors.kind=pc`, owner profile, campaign, ruleset, version and `sheet_data` contract. Propose any selected-PC/status/reviewer/waiver storage changes for `DATABASE_SCHEMA.md` and matching endpoints for `API_CONTRACTS.md`; require migration and reviewer approval before implementation. Never use client-submitted approval flags as authority.
+- [x] **T2.02 — Define actor/creation state contract.** Map player PC drafts to the existing `actors.kind=pc`, owner profile, campaign, ruleset, version and `sheet_data` contract. Propose any selected-PC/status/reviewer/waiver storage changes for `DATABASE_SCHEMA.md` and matching endpoints for `API_CONTRACTS.md`; require migration and reviewer approval before implementation. Never use client-submitted approval flags as authority.
+  *Evidence 2026-11-11 (LOCAL, owner-approved contract; docs only):*
+  - Exact Phase 2 PC contract in `API_CONTRACTS.md` §8.0, implementing Amendment Set 2 B-01…B-03, D-1 and D-4:
+    - strict editable-field allowlist with bounds and column mapping;
+    - full vs summary views;
+    - 10 routes with authorization and REST error codes;
+    - status transitions, completeness profiles and one play-eligibility rule.
+  - Server-only fields (status, profile, revision, review, waiver, owner, selection) are never accepted in a body; tests will send each one.
+  - **No migration:** every column and table already exists (T2.29, `0005`).
+  - Two additions, both stored as JSON with no migration: campaign setting `characters.completenessProfile` (default `tabletop-basic-v1`) and co-DM grant `characters.review` (default off).
+  - Owner decisions:
+    - A `ready` PC needs approval if approval is turned on later (owner chose "locked until approved").
+    - Drafts may be selected but not played.
+    - Waivers need `allowTemporaryIncompleteOverride`, last at most 30 days, and are revocable.
+    - Other players see name, portrait and a health band only.
+    - Retiring a character waits for Phase 3.
+    - Owners cannot edit while a character is awaiting review.
+  - `CHARACTER_SHEETS.md` §6.2 corrected: no `sheet_data.creation`; `speed` is JSON.
 - [ ] **T2.03 — Build login → campaign → character route.** After authenticated campaign selection, show "Your Character" with Create, Continue Draft, Select Existing, and status; route a new player to a fillable form instead of the live map. Allow lobby access before eligibility. Show DM/co-DM and spectator navigation appropriate to role.
 - [ ] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
   - **Owner-confirmed field list (T2.01, 2026-11-11):** `CHARACTER_SHEETS.md` §4.1.1. It adds temp HP, size, appearance and backstory (all optional) to the list above. Initiative and passive Perception wait for Phase 3.

@@ -314,6 +314,12 @@ For a field already supported by a normalized table (`actor_items`, `actor_spell
 
 ### 6.2 Recommended versioned `actors.sheet_data` slice
 
+> **Corrected by T2.02 (2026-11-11):**
+> - The `creation` block below is **not used**. Readiness lives in server-only columns and tables (ADR-042).
+> - `actors.speed` is JSON (`{walk, fly, swim, climb, burrow}`).
+> - The Phase 2 editable fields, bounds and routes are in `API_CONTRACTS.md` §8.0. In Phase 2, `sheet_data` holds `identity`, `combat.size` and `profile.appearance/backstory`.
+> - The rest of this example is the Phase 3 direction.
+
 Proposed structure, to be aligned with `DATABASE_SCHEMA.md` before implementation:
 
 ```json

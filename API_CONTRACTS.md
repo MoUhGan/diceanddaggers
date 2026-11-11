@@ -200,7 +200,7 @@ The list below is a **target API catalog**, not an instruction to build every en
 
 **Omissions are intentional:** user passwords/session management are Better Auth endpoints; token movement, fog, public/secret dice, HP, combat, live chat sends, initiative, quest updates and in-session publication are **Socket.IO commands**. A scene geometry REST edit is an **offline/DM setup operation** and must reject or route through the live-authoritative service if an active scene is being edited. API catalog growth requires shared schema, ACL, milestone and realtime impact review.
 
-**Amendment Set 2 (ADR-040, 2026-11-11):** PC actor routes move from Phase 3 to **Phase 2**: `GET/POST …/actors`, `GET/PATCH …/actors/:actorId` (sheet-field allowlist; `If-Match`; status/review/waiver/owner never writable). Phase 2 also adds `POST …/actors/:actorId/submit`, `POST …/actors/:actorId/review` (DM; co-DM with new grant `characters.review`), `POST …/actors/:actorId/select`, `GET …/character-readiness`, and `POST/DELETE …/waivers` ("bypass" renamed waiver). Exact shapes are written into this file when T2.02 implements them. Upload intents use the `asset_upload_intents` table (ADR-043).
+**Amendment Set 2 (ADR-040, 2026-11-11):** PC actor routes move from Phase 3 to **Phase 2**: `GET/POST …/actors`, `GET/PATCH …/actors/:actorId` (sheet-field allowlist; `If-Match`; status/review/waiver/owner never writable). Phase 2 also adds `POST …/actors/:actorId/submit`, `POST …/actors/:actorId/review` (DM; co-DM with new grant `characters.review`), `POST …/actors/:actorId/select`, `GET …/character-readiness`, and `POST/DELETE …/waivers` ("bypass" renamed waiver). Exact shapes: §8.0 (T2.02). Upload intents use the `asset_upload_intents` table (ADR-043).
 
 ## 4. Authentication and identity routes
 
@@ -676,6 +676,93 @@ Authorized owner/editor only; mark `assets.deleted_at`, ensure no active referen
 - **Abandoned uploads:** `pnpm uploads:cleanup` reports them; adding `-- --apply` deletes their objects and marks them expired.
 
 ## 8. Characters, equipment, spells and progression (Phases 3 and 6)
+
+### 8.0 Phase 2 player-character routes (T2.02 — APPROVED by owner 2026-11-11)
+
+Implements Amendment Set 2 B-01…B-03, D-1 and D-4 (ADR-040…ADR-042) for the owner-confirmed Phase 2 field set (`CHARACTER_SHEETS.md` §4.1.1). Phase 2 handles **player characters only** (`kind = 'pc'`); NPCs, monsters and companions keep §8.1/§8.2 in Phase 3. **No database migration is needed**: every column and table below was created by T2.29 (`0005_phase2_actors_tokens_live`). Shared Zod schemas will live in `packages/shared/src/characters.ts`.
+
+**A. Sheet fields (the only editable fields).** The `CharacterFields` object is strict: an unknown key is `400 BAD_REQUEST`. All fields are optional in a patch.
+
+| Field | Type and bounds | Column |
+| --- | --- | --- |
+| `name` | trimmed text, 1–80 | `actors.name` |
+| `classLabel`, `speciesLabel`, `backgroundLabel` | trimmed text, ≤ 60, or `null` | `sheet_data.identity.*` |
+| `level` | integer 1–30, or `null` | `actors.level` |
+| `abilityScores` | `{str,dex,con,int,wis,cha}`, each an integer 1–30 or `null`; partial objects merge | `actors.ability_scores` |
+| `hpMax` | integer 1–9999 | `actors.hp_max` |
+| `hpCurrent` | integer 0–9999, never above `hpMax` (checked after merge) | `actors.hp_current` |
+| `tempHp` | integer 0–9999 | `actors.temp_hp` |
+| `armorClass` | integer 0–99, or `null` | `actors.armor_class` |
+| `speed` | `{walk, fly, swim, climb, burrow}`, each an integer 0–999 or `null`; partial objects merge | `actors.speed` |
+| `size` | `tiny\|small\|medium\|large\|huge\|gargantuan`, or `null` | `sheet_data.combat.size` |
+| `appearance` | plain text, ≤ 4,000 | `sheet_data.profile.appearance` |
+| `backstory` | plain text, ≤ 8,000 | `sheet_data.profile.backstory` |
+| `portraitAssetId` | uuid of a same-campaign `portrait` asset, or `null` (T2.07) | `actors.portrait_asset_id` |
+
+**Never accepted in any body:**
+- `id`, `campaignId`, `ownerProfileId`, `kind`, `version`
+- `creationStatus`, `creationProfile`, `submittedRevision`
+- review or waiver fields, `selected`
+
+All of these are refused by the strict schemas, and tests send each one. Unrelated `sheet_data` keys are preserved on every write.
+
+**B. Views.**
+- **`CharacterSheet`** (full): `id`, `campaignId`, `ownerProfileId`, `ownerDisplayName`, every field in A, `status`, `completenessProfile`, `submittedRevision`, `version`, `isSelected`, `latestReview` (`{decision, note, createdAt}` or `null`), `updatedAt`.
+  - Sent to the owner and the DM, and to a co-DM with `actor.manage_all`.
+  - `latestReview.note` goes only to the owner and to reviewers.
+- **`CharacterSummary`** (D-4): `id`, `ownerProfileId`, `ownerDisplayName`, `name`, `portraitAssetId`, `healthBand` (`healthy` > 50 %, `wounded` 1–50 %, `down` at 0 HP).
+  - Sent to other players and spectators.
+  - Never includes exact numbers, labels, status or text fields.
+
+Both carry `ETag: "<version>"` on single-resource responses.
+
+**C. Routes** (all under `/api/campaigns/:campaignId`; non-member, other-campaign or hidden ids → indistinguishable `404`; archived campaign → `409 INVALID_STATE` for writes; a write without `If-Match` where required → `428 PRECONDITION_REQUIRED`)
+
+| Route | Who | Request → response |
+| --- | --- | --- |
+| `GET /actors?kind=pc` | any member | The caller's own PCs, plus every PC for DM/co-DM with `actor.manage_all`, as `CharacterSheet`; everyone else's as `CharacterSummary`. Retired PCs are listed only to their owner and the DM. |
+| `POST /actors` | DM; a player when `characters.creationAllowed` | `Idempotency-Key` required. Body: `CharacterFields` with `name` required. Creates `kind='pc'`, owner = caller, status `draft`, profile = the campaign's current profile. → `201 CharacterSheet`. If `allowMultiplePlayerCharacters` is OFF and the caller already has a non-retired PC → `409 INVALID_STATE`. Spectators → `403`. |
+| `GET /actors/:actorId` | see B | `CharacterSheet` or `CharacterSummary`. |
+| `PATCH /actors/:actorId` | owner; DM; co-DM with `actor.manage_all` | `If-Match` required; body `{ "changes": CharacterFields }`. Stale → `412 PRECONDITION_FAILED`. → `200 CharacterSheet`. See D for status effects. |
+| `POST /actors/:actorId/submit` | owner | `If-Match` required: the version the player saw, which must be the stored one. Validates the **stored** row against its profile (E). Missing fields → `422 VALIDATION_FAILED` with `details: [{field, code: "required"}]` and no change. → `200 CharacterSheet`. |
+| `POST /actors/:actorId/review` | DM; co-DM with new grant `characters.review` | Body `{ decision: "approve"\|"request_changes"\|"reject", note?: ≤1000, revision }`. Only in `pending_review` and only if `revision === submittedRevision`; otherwise `409 INVALID_STATE`. Appends `character_reviews`, sets the status, audits. → `200 CharacterSheet`. |
+| `POST /actors/:actorId/select` | owner | No body. Sets `campaign_members.selected_actor_id`. Allowed for the owner's PC in any status except `rejected`/`retired`; selecting does **not** make a character eligible (F). Re-selecting is a no-op. → `200 CharacterSheet`. |
+| `GET /character-readiness` | any member | The campaign's profile and `approvalRequired`, plus one row per active player. DM/co-DM: `{profileId, displayName, selectedActor {id,name}\|null, status \| "not_started", eligible, waiver \| null}`. A player sees their own full row; for others only `{displayName, eligible}`. |
+| `POST /waivers` | DM | Only when `characters.allowTemporaryIncompleteOverride` is ON; otherwise `409 INVALID_STATE`. Body `{profileId, actorId?: uuid\|null, reason: 1–500, expiresAt}` with an expiry in the future and ≤ 30 days ahead; the target must be an active player and the actor theirs. Audited. → `201 {waiver}`. |
+| `DELETE /waivers/:waiverId` | DM | Sets `revoked_at` and `revoked_by_profile_id` (never deletes). Audited. → `204`. Revoking an expired or revoked waiver is a `204` no-op. |
+
+**D. Status transitions** (only the server writes `creation_status`; ADR-041 enum). Every transition runs in the same transaction as its row lock and audit entry.
+
+| From | Event | To |
+| --- | --- | --- |
+| `draft`, `changes_requested` | owner submits; profile satisfied; approval OFF | `ready` |
+| `draft`, `changes_requested` | owner submits; profile satisfied; approval ON | `pending_review` |
+| `pending_review` | review `approve` / `request_changes` / `reject` | `approved` / `changes_requested` / `rejected` |
+| `ready`, `approved` | any `PATCH` when `requireReviewAfterMajorEdit` is ON and a **required** field (E) changed | `draft` |
+
+Every other PATCH leaves the status alone.
+
+Owner PATCH is refused with `409 INVALID_STATE`:
+- while `pending_review`: wait for the review;
+- in `rejected` or `retired`.
+
+The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Retiring a character is deferred (Phase 3); no route exists in Phase 2.
+
+**E. Completeness profiles** (`creation_profile`, copied from the campaign at create and submit time)
+- `tabletop-basic-v1` (default) requires: `name`, `classLabel`, `level`, all six `abilityScores`, `hpMax`, `armorClass`, `speed.walk`.
+- `freeform-minimal-v1` requires: `name` only.
+
+**F. Play eligibility** (one shared server function, used by T2.14/T2.15)
+- DM, co-DM and spectators are always eligible in their own role, without a PC (T2.16).
+- If `requiredBeforePlay` is OFF, every active player is eligible.
+- Otherwise a player is eligible only when all of these hold:
+  - membership is active;
+  - `selected_actor_id` is set to their own PC that is neither `retired` nor `rejected`;
+  - the PC is **`approved`**, or **`ready` while `approvalRequired` is OFF**, **or** the player has a valid waiver: not expired, not revoked, and either not tied to an actor or tied to the selected one.
+
+**G. Contract changes this needs (no migration):**
+1. Campaign setting `characters.completenessProfile`: `"tabletop-basic-v1" | "freeform-minimal-v1"`, default `tabletop-basic-v1`. It goes in the existing `campaigns.settings` JSON, and the sanitize/merge logic is extended for this one enum.
+2. Co-DM grant `characters.review`, default off, added to the AUTH §5.3 allowlist.
 
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`
 
