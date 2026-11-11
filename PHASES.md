@@ -313,6 +313,7 @@ pnpm build
 - [ ] **P6-06 — Difficulty estimator:** Transparent assumptions, ruleset-specific formulas where permitted, editable DM judgement.
 - [ ] **P6-07 — Shared loot and shops:** Party inventory, currency, shops, purchase/transfer actions, transactional accounting, idempotency.
 - [ ] **P6-08 — Content tests:** Wizard builds valid actors, level changes persist, shop retries do not duplicate items/currency.
+- [ ] **P6-09 — Campaign templates and guided builder (ADR-051):** Guided in-app campaign builder; versioned campaign package (manifest + images) for Import campaign, Export / Save as template and New from template; imports always create a new owner-only campaign with hidden/DM-only content, verified images and no cross-campaign or permission data; `CAMPAIGN_TEMPLATES.md` spec approved first.
 
 ### Exit criteria
 
@@ -337,7 +338,7 @@ pnpm build
 
 - [ ] **P7-01 — Dice visuals:** Optional animated 3D dice and combat effects whose displayed result always matches the authoritative server roll.
 - [ ] **P7-02 — Weather/environment:** Rain, fog visuals, wind, and configurable environmental effects; effects do not inadvertently reveal hidden entities.
-- [ ] **P7-03 — AI assistant:** Optional prompt-driven NPC, encounter, quest, scene, recap, and session-prep drafts; private to the DM until publication.
+- [ ] **P7-03 — AI assistant:** Optional prompt-driven NPC, encounter, quest, scene, recap, and session-prep drafts; private to the DM until publication. Includes an optional conversational helper for the P6-09 campaign builder that drafts package content for the DM to review (ADR-051).
 - [ ] **P7-04 — AI security:** Server-side keys, opt-in use, input/output filtering where appropriate, budget controls, provenance labeling, and clear rules that generated content is not official rules text.
 - [ ] **P7-05 — Accessibility and polish:** Motion reduction, keyboard support, contrast checks, responsive layout, error messages, loading/empty states.
 - [ ] **P7-06 — Regression tests:** New visual/AI features do not alter dice results, authorization, save semantics, or active encounters.

@@ -328,6 +328,22 @@ Rules for Claude:
 
 - **Consequences:** Owning documents carry an "Amendment Set 2" note; the new tables and columns are created by Phase 2 migrations, not before. `TASKS.md` gains `T2.24+` for P2-01…P2-09; existing `T2.01`…`T2.23` keep their IDs.
 
+
+### ADR-051 — Campaign templates and a guided campaign builder (deferred to Phase 6)
+- **Date:** 2026-11-11
+- **Status:** **Accepted — owner** ("record it and move forward", in conversation, 2026-11-11)
+- **Context:** The owner wants to create campaigns from a filled-out template, upload new campaigns, and possibly get AI help building them. Today a campaign holds only its name, description, settings, members, invitations, scenes and maps; NPCs, encounters, lore, quests, handouts and items arrive in Phases 3–6.
+- **Decision:**
+  - **Guided form, in the app:** the owner chose a guided, in-app campaign builder (not an uploaded text document).
+  - **Campaign package:** one versioned file (manifest + images) used for "Import campaign", "Export / Save as template" and "New from template". The package grows with each content type.
+  - **Placement:** builder, templates and import/export are delivered in **Phase 6** (P6-09), when all content types exist and alongside the planned guided character wizard and reusable templates.
+  - **AI:** the optional AI campaign-building helper builds on the same form in **Phase 7** (P7-03 scope), opt-in and DM-private as AI_DM_SPEC requires.
+  - **Import safety:** an import always creates a new campaign owned by the importer; content starts hidden/DM-only; images pass the same verification as uploads; nothing in a file can grant permissions or reference other campaigns. Templates hold the owner's own or openly licensed material only.
+- **Consequences:**
+  - No code now; Phase 2 continues as planned.
+  - Phases 2–6 keep all content campaign-scoped (already the rule), so export/import slots in without schema rework.
+  - A short `CAMPAIGN_TEMPLATES.md` spec (package format, versioning, builder flow) is written at the start of P6-09 for owner approval.
+
 ---
 
 ## 4. Pending owner decisions — do not invent answers

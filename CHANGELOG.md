@@ -74,6 +74,12 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — Decision: campaign templates and guided builder (ADR-051)
+
+**Status:** Recorded; owner-approved deferral — no code.
+**Files changed:** `DECISIONS.md` (ADR-051), `PHASES.md` (new P6-09; P7-03 scope note), `TASKS.md` (Phase 6 checkpoint row).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.27 DM scene library page (milestone 2A complete)
 
 **Status:** Implemented and verified (LOCAL); milestone 2A (assets and scenes) complete — owner demo available
