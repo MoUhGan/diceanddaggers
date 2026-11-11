@@ -22,6 +22,7 @@ import {
 } from '../../../../features/live/use-campaign-live';
 import { callGameApi } from '../../../../lib/game-api';
 import { AddToMap, LayerLocks, ObjectList, ObjectPanel, toRenderObject } from './map-objects';
+import { Party } from './party';
 
 /**
  * The live table (T2.32; tokens T2.34; map objects and layer locks T2.35). Everyone sees
@@ -49,7 +50,7 @@ const cellText = (p: Point) => {
 type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
 
 export function LiveTable({ campaignId }: { campaignId: string }) {
-  const { status, snapshot, ghosts, activate, command, preview, patchToken } =
+  const { status, snapshot, ghosts, presence, activate, command, preview, patchToken } =
     useCampaignLive(campaignId);
   const scene = snapshot?.scene ?? null;
   const canManage = snapshot?.viewer.canManageScenes ?? false;
@@ -195,6 +196,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           {STATUS_TEXT[status]}
         </span>
       </p>
+      {snapshot && <Party campaignId={campaignId} presence={presence} />}
       {canManage && (
         <SceneSwitcher
           base={base}

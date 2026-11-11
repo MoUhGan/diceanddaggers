@@ -9,6 +9,7 @@ import { createSceneStore } from './scenes/scene-store.js';
 import { createSnapshotStore } from './live/snapshot-store.js';
 import { createViewCursorCodec } from './live/view-cursor.js';
 import { createCommandPipeline } from './live/command-pipeline.js';
+import { createLastSeenWriter } from './live/last-seen.js';
 import { previewTarget } from './live/token-commands.js';
 import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
@@ -69,6 +70,7 @@ async function main(): Promise<void> {
       snapshots,
       pipeline: createCommandPipeline(pool),
       previews: (access, campaignId, tokenId) => previewTarget(pool, access, campaignId, tokenId),
+      presence: { touch: createLastSeenWriter(pool) }, // T2.37
     },
   });
   revocations.bind(io);

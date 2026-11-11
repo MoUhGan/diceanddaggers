@@ -549,7 +549,7 @@ Do not replay optimistic drag previews or stale movement commands blindly. If th
 6. For pending durable commands, use stable command IDs and authoritative receipts; recheck current permissions and versions before retrying.
 7. Display a clear disconnected/reconnecting state; do not pretend a local token drag is saved before ACK.
 
-**As implemented (T2.36, Phase 2).** Client: `apps/web/src/features/live/use-campaign-live.ts` (states `connecting → syncing → live`, `reconnecting` on transport loss; every (re)connect fetches a fresh token, rejoins and replaces local state with the projected snapshot). Durable commands go through `sendReliably` (`apps/web/src/features/live/reliable-command.ts`): one `commandId` per intent, a lost ACK is retried after re-sync with the same id and body (max 3 attempts, then the outcome is reported as unknown), and an explicit refusal is never retried. The server answers a retried id from its receipt, so a retry after later changes still gets the original result. Tests: `realtime/reconnect.int.test.ts`, `test-support/live-restart.int.test.ts` (graceful restart and SIGKILL-after-commit of a real API process) and `tests/e2e/reconnect.spec.ts`.
+**As implemented (T2.36, Phase 2).** Client: `apps/web/src/features/live/use-campaign-live.ts` (states `connecting → syncing → live`, `reconnecting` on transport loss; every (re)connect fetches a fresh token, rejoins and replaces local state with the projected snapshot). Durable commands go through `sendReliably` (`apps/web/src/features/live/reliable-command.ts`): one `commandId` per intent, a lost ACK is retried after re-sync with the same id and body (max 3 attempts, then the outcome is reported as unknown), and an explicit refusal is never retried. A held command waits up to 45 s for the view to be live again. That is longer than the client's worst-case way back: an 8 s connect timeout, up to 10 s back-off and a 10 s join (`apps/web/src/features/live/reconnect-timing.ts`, T2.37 fix). The server answers a retried id from its receipt, so a retry after later changes still gets the original result. Tests: `realtime/reconnect.int.test.ts`, `test-support/live-restart.int.test.ts` (graceful restart and SIGKILL-after-commit of a real API process) and `tests/e2e/reconnect.spec.ts`.
 
 ### 10.3 Optional delta replay (after privacy audit)
 
@@ -568,6 +568,22 @@ Do not assume Socket.IO connection-state recovery works across process restart, 
 - Example initial tuning: client presence signal every ~15 seconds, mark stale/away after ~45 seconds without refreshed activity and disconnected after the transport closes and a short reconnection grace period. Keep these values configurable and test with fake clocks.
 - Do not write every heartbeat or cursor move to PostgreSQL. `campaign_members.last_seen_at` may update at a low rate for a useful historical display, not as the authoritative online indicator.
 - Player status is not a campaign permission and is not proof of action delivery. Handle tab suspension and mobile sleep gracefully.
+
+**As implemented (T2.37, Phase 2).**
+- **Tracker:** `apps/game-api/src/live/presence.ts`, in memory, single API process.
+  - One entry per (campaign, person), counting every tab.
+  - `online` while some tab sent a heartbeat (or joined) within 45 s; `away` after that while still connected.
+  - Offline after the last tab's transport closes plus a 10 s grace period (a reconnect inside it shows no change).
+  - Offline at once when the last tab leaves the campaign room while connected: `campaign.leave`, switching campaigns, or an access-change eviction (Socket.IO adapter `leave-room`).
+  - Timings are configurable (`LiveDeps.presence.timing`); a 5 s sweep applies the time-based changes.
+- **Wire** (`packages/shared/src/realtime.ts`):
+  - Client → server: `presence.heartbeat {protocolVersion, campaignId}`, no ACK. Ignored unless the socket has joined and been authorized in that campaign.
+  - To the joiner: `presence.state` (full list) right after a successful `campaign.join`.
+  - To subscribers: `presence.updated {profileId, status: online|away|offline}`, sent only to sockets subscribed AND authorized in that campaign.
+  - Only profile ids are sent; names come from the member roster.
+- **Client:** heartbeats every 15 s only while the tab is visible (a hidden tab turns `away`); the list is cleared on disconnect or an access change.
+- **`last_seen_at`:** written when a person comes online, at most once a minute while online, and when they go offline. `version` is not bumped and inactive members are skipped.
+- **Not done:** per-scene participation, and coordination across several API replicas.
 
 ## 11. Security specification and abuse controls
 

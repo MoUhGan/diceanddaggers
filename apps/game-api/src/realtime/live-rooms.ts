@@ -1,6 +1,8 @@
 import {
   CampaignJoinRequest,
   CampaignLeaveRequest,
+  PRESENCE_EVENTS,
+  PresenceHeartbeat,
   SceneViewRequest,
   TOKEN_EVENTS,
   TokenDragPreview,
@@ -9,6 +11,8 @@ import {
   type LeaveAck,
   type LiveError,
   type LiveErrorCode,
+  type PresenceStateEvent,
+  type PresenceUpdatedEvent,
   type Snapshot,
   type SnapshotAck,
   type TokenPreviewEvent,
@@ -17,6 +21,12 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Server, Socket } from 'socket.io';
 import type { ZodType } from 'zod';
 import type { BaseCommand, CommandPipeline, CommandSpec } from '../live/command-pipeline.js';
+import {
+  DEFAULT_PRESENCE_TIMING,
+  PresenceTracker,
+  type PresenceChange,
+  type PresenceTiming,
+} from '../live/presence.js';
 import type { SnapshotStore } from '../live/snapshot-store.js';
 import type { PreviewTarget } from '../live/token-commands.js';
 import type { CampaignAccess } from '../security/capabilities.js';
@@ -45,6 +55,13 @@ import { roomsOf } from './revocation-hub.js';
  *   reads the snapshot, ACKs it, then delivers only buffered commits newer than the
  *   snapshot — projected against the NEW view. Nothing is lost, nothing doubles.
  * - Single API process (one replica): rooms are read from the local adapter.
+ *
+ * Presence (T2.37, §10.4)
+ * - A socket counts once its join succeeded; `presence.heartbeat` keeps it fresh.
+ * - Transport closing (`disconnecting`) → offline after a grace period; leaving the campaign
+ *   room while connected (leave, access-change eviction — the adapter's `leave-room`) →
+ *   offline at once.
+ * - Changes go only to sockets subscribed AND authorized in that campaign.
  */
 
 /** What one subscriber is, for projection. */
@@ -121,6 +138,7 @@ const SUBSCRIPTION_EVENTS = ['campaign.join', 'campaign.leave', 'scene.view'] as
 export const liveEventNames = (commands: readonly LiveCommand[]) => [
   ...SUBSCRIPTION_EVENTS,
   TOKEN_EVENTS_IN.preview,
+  PRESENCE_EVENTS.heartbeat,
   ...commands.map((c) => c.event),
 ];
 
@@ -170,7 +188,14 @@ export type LiveDeps = {
   ) => Promise<PreviewTarget | null>;
   /** Per-request session check; omitted only in unit tests. */
   activeSessions?: ActiveSessionsQuery;
+  /** Presence tuning and the `last_seen_at` writer (T2.37); defaults apply when absent. */
+  presence?: PresenceDeps;
   log: FastifyBaseLogger;
+};
+
+export type PresenceDeps = {
+  timing?: Partial<PresenceTiming>;
+  touch?: (campaignId: string, profileId: string) => Promise<void>;
 };
 
 const err = (code: LiveErrorCode, message: string, retryable = false): LiveError => ({
@@ -186,7 +211,11 @@ const otherProtocol = (p: unknown) =>
 export type LiveRooms = Publisher & {
   /** Attach the live handlers to one authenticated socket. */
   register(socket: Socket): void;
+  /** Stop background timers (server shutdown). */
+  close(): void;
 };
+
+const CAMPAIGN_ROOM = /^campaign:([0-9a-f-]{36})$/i;
 
 export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
   const commands = deps.commands;
@@ -195,6 +224,57 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
 
   const subscribed = (socket: Socket, campaignId: string) =>
     socket.data.live?.campaignId === campaignId && socket.rooms.has(roomOf(campaignId));
+
+  // ---- Presence (T2.37) ----
+  const timing: PresenceTiming = { ...DEFAULT_PRESENCE_TIMING, ...deps.presence?.timing };
+  /** Sockets subscribed to AND authorized in a campaign. */
+  function audience(campaignId: string): Socket[] {
+    const out: Socket[] = [];
+    for (const id of io.sockets.adapter.rooms.get(roomOf(campaignId)) ?? []) {
+      const socket = io.sockets.sockets.get(id);
+      const sub = socket?.data.live;
+      if (socket && sub?.access && sub.campaignId === campaignId) out.push(socket);
+    }
+    return out;
+  }
+  const presence = new PresenceTracker(timing, {
+    changed(campaignId: string, profileId: string, status: PresenceChange) {
+      const event: PresenceUpdatedEvent = { protocolVersion: 1, campaignId, profileId, status };
+      for (const socket of audience(campaignId)) socket.emit(PRESENCE_EVENTS.updated, event);
+    },
+    touch(campaignId: string, profileId: string) {
+      deps.presence?.touch?.(campaignId, profileId).catch((e: unknown) => {
+        deps.log.warn({ err: e }, 'last_seen_at update failed');
+      });
+    },
+  });
+  // Every way out of a campaign room (leave, switching campaigns, revocation eviction).
+  // A closing transport is handled first by `disconnecting` (with grace), so it is no
+  // longer tracked by the time the adapter reports its room departures.
+  io.sockets.adapter.on('leave-room', (room: string, socketId: string) => {
+    const m = CAMPAIGN_ROOM.exec(room);
+    if (m?.[1]) presence.leave(socketId, Date.now(), m[1]);
+  });
+  const sweeper = setInterval(() => presence.tick(Date.now()), timing.sweepEveryMs);
+  sweeper.unref();
+
+  function presenceJoined(socket: Socket, sub: Sub) {
+    presence.connect(sub.campaignId, sub.profileId, socket.id, Date.now());
+    const state: PresenceStateEvent = {
+      protocolVersion: 1,
+      campaignId: sub.campaignId,
+      members: presence.list(sub.campaignId),
+    };
+    socket.emit(PRESENCE_EVENTS.state, state);
+  }
+
+  function heartbeat(socket: Socket, payload: unknown) {
+    const req = PresenceHeartbeat.safeParse(payload);
+    if (!req.success) return;
+    const sub = socket.data.live;
+    if (!sub?.access || !subscribed(socket, req.data.campaignId)) return;
+    presence.beat(req.data.campaignId, socket.id, Date.now());
+  }
 
   function leaveAll(socket: Socket) {
     const sub = socket.data.live;
@@ -302,6 +382,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     }
     adopt(socket, sub, r);
     ack({ ok: true, snapshot: r.snapshot });
+    if (mode === 'join') presenceJoined(socket, sub);
     flush();
   }
 
@@ -423,8 +504,16 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
   return {
     publish,
 
+    close() {
+      clearInterval(sweeper);
+    },
+
     register(socket) {
       const profileId = () => socket.data.principal?.profileId ?? '';
+
+      // Presence (T2.37): heartbeats carry no ACK and are never stored.
+      socket.on(PRESENCE_EVENTS.heartbeat, (payload: unknown) => heartbeat(socket, payload));
+      socket.on('disconnecting', () => presence.disconnect(socket.id, Date.now()));
 
       on<SnapshotAck>(
         socket,

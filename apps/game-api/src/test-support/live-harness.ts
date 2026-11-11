@@ -7,6 +7,8 @@ import { io as connect, type Socket } from 'socket.io-client';
 import { loadEnv, type Env } from '../env.js';
 import { createDbPool } from '../infra/database.js';
 import { createCommandPipeline } from '../live/command-pipeline.js';
+import { createLastSeenWriter } from '../live/last-seen.js';
+import type { PresenceTiming } from '../live/presence.js';
 import { createSnapshotStore } from '../live/snapshot-store.js';
 import { previewTarget } from '../live/token-commands.js';
 import { createViewCursorCodec } from '../live/view-cursor.js';
@@ -31,7 +33,9 @@ export type LiveHarness = {
   close(): Promise<void>;
 };
 
-export async function startLiveHarness(): Promise<LiveHarness> {
+export async function startLiveHarness(
+  opts: { presence?: Partial<PresenceTiming> } = {},
+): Promise<LiveHarness> {
   const env = loadEnv(process.env);
   const key = newTestKey();
   await runMigrations({ databaseUrl: env.databaseUrl });
@@ -50,6 +54,10 @@ export async function startLiveHarness(): Promise<LiveHarness> {
         snapshots,
         pipeline: createCommandPipeline(pool),
         previews: (a, c, t) => previewTarget(pool, a, c, t),
+        presence: {
+          touch: createLastSeenWriter(pool),
+          ...(opts.presence ? { timing: opts.presence } : {}),
+        },
       },
     },
   );
@@ -127,10 +135,17 @@ export const command = async (
 
 export type Inbox = { name: string; data: unknown }[];
 
-/** Record every server → client live event a socket receives. */
-export function inbox(s: Socket): Inbox {
+/**
+ * Record the server → client live events a socket receives. Presence (`presence.*`, T2.37)
+ * is a separate ephemeral stream and is left out unless asked for, so suites that count
+ * game events are not affected by who joins.
+ */
+export function inbox(s: Socket, opts: { presence?: boolean } = {}): Inbox {
   const got: Inbox = [];
-  s.onAny((name: string, data: unknown) => got.push({ name, data }));
+  s.onAny((name: string, data: unknown) => {
+    if (!opts.presence && name.startsWith('presence.')) return;
+    got.push({ name, data });
+  });
   return got;
 }
 

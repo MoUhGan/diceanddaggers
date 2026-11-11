@@ -6,6 +6,9 @@ import {
   GameAck,
   LayerUpdatedEvent,
   OBJECT_EVENTS,
+  PRESENCE_EVENTS,
+  PresenceStateEvent,
+  PresenceUpdatedEvent,
   SceneObjectEvent,
   SceneObjectRemovedEvent,
   SceneActivatedEvent,
@@ -19,6 +22,7 @@ import {
   type MemberSceneObject,
   type ManagerToken,
   type MemberToken,
+  type PresenceStatus,
   type Snapshot,
 } from '@vtt/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,6 +31,7 @@ import { authClient } from '../../lib/auth-client';
 import { gameAccess, NotSignedInError } from '../../lib/game-access-client';
 import { connectGameSocket } from '../../lib/game-socket';
 import { publicConfig } from '../../lib/public-config';
+import { JOIN_TIMEOUT_MS } from './reconnect-timing';
 import { sendReliably, type Ack, type Transport } from './reliable-command';
 
 /**
@@ -37,6 +42,8 @@ import { sendReliably, type Ack, type Transport } from './reliable-command';
  * - Token events patch the current scene's token list; they are already projected for us.
  * - When access changes, or a command is refused as stale, the view is re-fetched.
  * - Drag previews are ephemeral: sent throttled, received as "ghosts".
+ * - Presence (T2.37) is ephemeral too: heartbeats while visible; the list is replaced on
+ *   every join and cleared whenever the connection or access is lost.
  */
 
 /**
@@ -55,6 +62,10 @@ export type CommandResult =
   | { ok: false; code: LiveErrorCode | 'TIMEOUT'; message: string };
 
 const PREVIEW_EVERY_MS = 70;
+/** Presence heartbeat (T2.37): only while this tab is visible, so a hidden tab turns "away". */
+const HEARTBEAT_EVERY_MS = 15_000;
+/** Who is at the table: profileId → status. Anyone missing is offline. */
+export type Presence = ReadonlyMap<string, PresenceStatus>;
 
 function withTokens(s: Snapshot, f: (ts: AnyToken[]) => AnyToken[]): Snapshot {
   return s.view === 'manager'
@@ -72,6 +83,7 @@ export function useCampaignLive(campaignId: string) {
   const [status, setStatus] = useState<LiveStatus>('connecting');
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [ghosts, setGhosts] = useState<ReadonlyMap<string, Point>>(new Map());
+  const [presence, setPresence] = useState<Presence>(new Map());
   const socketRef = useRef<Socket | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
   const lastPreview = useRef(0);
@@ -87,7 +99,7 @@ export function useCampaignLive(campaignId: string) {
       setStatus((s) => (s === 'gone' || s === 'signed-out' ? s : 'syncing'));
       try {
         const raw: unknown = await socket
-          .timeout(10_000)
+          .timeout(JOIN_TIMEOUT_MS)
           .emitWithAck('campaign.join', { protocolVersion: 1, campaignId });
         if (cancelled) return;
         const ack = SnapshotAck.parse(raw);
@@ -155,6 +167,7 @@ export function useCampaignLive(campaignId: string) {
         socket.on('disconnect', () => {
           if (cancelled) return;
           setGhosts(new Map());
+          setPresence(new Map()); // unknown until the next join sends the full list
           setStatus((s) => (s === 'signed-out' || s === 'gone' ? s : 'reconnecting'));
         });
         socket.on('scene.activated', (e: unknown) => {
@@ -218,11 +231,29 @@ export function useCampaignLive(campaignId: string) {
           if (position === null) clearGhost(tokenId);
           else setGhosts((g) => new Map(g).set(tokenId, position));
         });
+        // Presence (T2.37): the full list after each join, then single changes.
+        socket.on(PRESENCE_EVENTS.state, (e: unknown) => {
+          const ev = PresenceStateEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          setPresence(new Map(ev.data.members.map((m) => [m.profileId, m.status])));
+        });
+        socket.on(PRESENCE_EVENTS.updated, (e: unknown) => {
+          const ev = PresenceUpdatedEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          const { profileId, status } = ev.data;
+          setPresence((p) => {
+            const next = new Map(p);
+            if (status === 'offline') next.delete(profileId);
+            else next.set(profileId, status);
+            return next;
+          });
+        });
         socket.on('campaign.access_changed', (e: unknown) => {
           const ev = AccessChangedEvent.safeParse(e);
           if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
           setSnapshot(null); // drop any privileged view first
           setGhosts(new Map());
+          setPresence(new Map());
           setStatus('connecting');
           void join();
         });
@@ -236,8 +267,18 @@ export function useCampaignLive(campaignId: string) {
         if (!cancelled) setStatus(e instanceof NotSignedInError ? 'signed-out' : 'error');
       });
 
+    // Heartbeat only while the tab is visible; coming back sends one at once.
+    const heartbeat = () => {
+      if (cancelled || !socket?.connected || document.visibilityState !== 'visible') return;
+      socket.emit(PRESENCE_EVENTS.heartbeat, { protocolVersion: 1, campaignId });
+    };
+    const beatTimer = setInterval(heartbeat, HEARTBEAT_EVERY_MS);
+    document.addEventListener('visibilitychange', heartbeat);
+
     return () => {
       cancelled = true;
+      clearInterval(beatTimer);
+      document.removeEventListener('visibilitychange', heartbeat);
       socketRef.current = null;
       socket?.close();
     };
@@ -314,5 +355,5 @@ export function useCampaignLive(campaignId: string) {
     );
   }, []);
 
-  return { status, snapshot, ghosts, activate, command, preview, patchToken };
+  return { status, snapshot, ghosts, presence, activate, command, preview, patchToken };
 }

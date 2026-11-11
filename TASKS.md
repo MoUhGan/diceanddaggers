@@ -479,7 +479,37 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
   - **Mutation check:** `MAX_ATTEMPTS = 1` made the reconnect E2E fail; restored.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 220, integration 269 and E2E 48 all passed.
   - **Docs:** `REALTIME_PROTOCOL.md` §10.2 "As implemented".
-- [ ] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.
+- [x] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Tracker** `apps/game-api/src/live/presence.ts` (in memory, configurable timing):
+    - One entry per person per campaign, counting all their tabs.
+    - Online until 45 s pass without a heartbeat, then away. Offline 10 s (grace) after the last tab's transport closes.
+    - Offline at once when the last tab leaves the campaign room while connected (leave, campaign switch, access-change eviction via the adapter's `leave-room`).
+    - Unit 13 (`presence.test.ts`, fake clock).
+  - **Wire** (`packages/shared/src/realtime.ts`): `presence.heartbeat` (no ACK), `presence.state` after a successful join, `presence.updated` only to sockets subscribed AND authorized in that campaign. Only profile ids are sent.
+  - **`last_seen_at`** (`live/last-seen.ts`): written on coming online, at most once a minute, and on going offline. `version` is untouched; inactive members are skipped.
+  - **Client:**
+    - `use-campaign-live.ts`: heartbeat every 15 s only while the tab is visible; presence list cleared on disconnect or an access change.
+    - `play/party.tsx`: "At the table" list on the play page, with status written out (not colour only).
+  - **Integration** `realtime/presence.int.test.ts` (8, real sockets, short timings):
+    - Join sends the full list and "online" to others; `last_seen_at` is set without a version bump.
+    - Two tabs count once; closing one changes nothing; closing the last goes offline only after the grace period; a quick reconnect shows no offline.
+    - Away, then online again.
+    - Isolation: B presence never reaches an A-only member. A non-member's join is refused and its heartbeats are ignored, and it hears nothing. A heartbeat naming another campaign does not count.
+    - A removed member goes offline at once and hears nothing more.
+  - **E2E** `tests/e2e/presence.spec.ts`: DM and player each see the other online; a second player tab is still one entry; closing one tab keeps "online" past grace plus one sweep; closing the last tab → "Offline" on the DM's page; no page errors.
+  - **Mutation checks:**
+    - Ignoring `leave-room` failed the removed-member test.
+    - Removing the grace period failed the two-tab and quick-reconnect tests.
+    - Both were restored.
+  - **Test helper:** `inbox()` now leaves out `presence.*` unless asked, so suites that count game events are unaffected (4 layers tests failed before this).
+  - **T2.36 defect found and fixed:** the reconnect E2E failed 3 of 6 under repetition.
+    - Cause (from the trace): one hanging connection attempt used Socket.IO's 20 s default timeout, so the reconnect took 20.4 s. The held offline move's 20 s wait expired first and showed "Lost connection".
+    - Fix (`apps/web/src/features/live/reconnect-timing.ts`): connect timeout 8 s, and the hold raised to 45 s, above the worst case of hanging attempt + 10 s back-off + 10 s join. A unit test pins that relationship.
+    - After the fix: 6 of 6 passed.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 234, integration 277 and E2E 49 all passed.
+  - **Docs:** `REALTIME_PROTOCOL.md` §10.4 "As implemented" and a §10.2 timing note.
+  - **Not in Phase 2:** per-scene participation and coordination across several API replicas.
 - [ ] **T2.38 — Live-command rate limits.** Per REALTIME_PROTOCOL §11.2 (moves, previews, joins).
 
 **Milestone 2C — Characters and the play gate (P2-10…P2-12):** tasks **T2.01…T2.17** below (now active).

@@ -121,3 +121,44 @@ export const AccessChangedEvent = z
   })
   .strict();
 export type AccessChangedEvent = z.infer<typeof AccessChangedEvent>;
+
+/**
+ * Presence (T2.37, REALTIME_PROTOCOL.md §10.4) — ephemeral, never stored as game state.
+ * Client → server `presence.heartbeat` (no ACK) about every 15 s while the tab is in use.
+ * Server → subscribers: `presence.state` (the full list, right after a successful join) and
+ * `presence.updated` (one person changed). Only profile ids and a status: names come from
+ * the roster every member may already read.
+ */
+export const PRESENCE_EVENTS = {
+  heartbeat: 'presence.heartbeat',
+  state: 'presence.state',
+  updated: 'presence.updated',
+} as const;
+
+export const PresenceHeartbeat = z
+  .object({ protocolVersion: ProtocolVersion, campaignId: z.uuid() })
+  .strict();
+export type PresenceHeartbeat = z.infer<typeof PresenceHeartbeat>;
+
+export const PresenceStatus = z.enum(['online', 'away']);
+export type PresenceStatus = z.infer<typeof PresenceStatus>;
+
+export const PresenceStateEvent = z
+  .object({
+    protocolVersion: ProtocolVersion,
+    campaignId: z.uuid(),
+    /** Everyone present; anyone missing is offline. */
+    members: z.array(z.object({ profileId: z.uuid(), status: PresenceStatus }).strict()),
+  })
+  .strict();
+export type PresenceStateEvent = z.infer<typeof PresenceStateEvent>;
+
+export const PresenceUpdatedEvent = z
+  .object({
+    protocolVersion: ProtocolVersion,
+    campaignId: z.uuid(),
+    profileId: z.uuid(),
+    status: z.enum(['online', 'away', 'offline']),
+  })
+  .strict();
+export type PresenceUpdatedEvent = z.infer<typeof PresenceUpdatedEvent>;

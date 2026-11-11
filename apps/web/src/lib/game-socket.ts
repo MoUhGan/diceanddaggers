@@ -1,4 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
+import { CONNECT_TIMEOUT_MS, RECONNECT_DELAY_MAX_MS } from '../features/live/reconnect-timing';
 import { gameAccess, NotSignedInError, type GameAccessClient } from './game-access-client';
 
 /**
@@ -11,7 +12,9 @@ export function connectGameSocket(apiUrl: string, client: GameAccessClient = gam
   const socket = io(apiUrl, {
     transports: ['websocket'],
     autoConnect: false,
-    reconnectionDelayMax: 10_000,
+    // Bounded so a held offline command outlasts a reconnect (features/live/reconnect-timing).
+    reconnectionDelayMax: RECONNECT_DELAY_MAX_MS,
+    timeout: CONNECT_TIMEOUT_MS, // socket.io's default is 20 s per hanging attempt
     auth: (cb) => {
       client.getToken().then(
         (token) => cb({ token }),

@@ -32,7 +32,7 @@ export type SocketServerOptions = {
   activeSessions?: ActiveSessionsQuery;
   revalidateEveryMs?: number;
   /** Campaign rooms and live commands (T2.32). Without it only the handshake exists. */
-  live?: Pick<LiveDeps, 'snapshots' | 'pipeline' | 'previews'> & {
+  live?: Pick<LiveDeps, 'snapshots' | 'pipeline' | 'previews' | 'presence'> & {
     commands?: LiveDeps['commands'];
   };
 };
@@ -165,6 +165,7 @@ export function attachSocketServer(
   // Graceful shutdown: drop clients BEFORE Fastify closes the HTTP server.
   app.addHook('preClose', async () => {
     if (revalidator) clearInterval(revalidator);
+    live?.close();
     io.disconnectSockets(true);
     io.engine.close();
   });

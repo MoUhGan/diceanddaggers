@@ -9,6 +9,7 @@
  *
  * Pure logic with injected transport, so it is unit-tested without a socket.
  */
+import { WAIT_FOR_LIVE_MS } from './reconnect-timing';
 
 export type AckOk = {
   ok: true;
@@ -39,7 +40,7 @@ export type ReliableResult =
     };
 
 export const MAX_ATTEMPTS = 3;
-export const WAIT_FOR_LIVE_MS = 20_000;
+export { WAIT_FOR_LIVE_MS };
 
 export async function sendReliably(
   t: Transport,

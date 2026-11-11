@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ATTEMPTS, sendReliably, type Ack, type Transport } from './reliable-command';
+import { CONNECT_TIMEOUT_MS, JOIN_TIMEOUT_MS, RECONNECT_DELAY_MAX_MS } from './reconnect-timing';
+import {
+  MAX_ATTEMPTS,
+  WAIT_FOR_LIVE_MS,
+  sendReliably,
+  type Ack,
+  type Transport,
+} from './reliable-command';
+
+describe('reconnect timing', () => {
+  it('a held command waits longer than the worst-case way back (hanging attempt + back-off + join)', () => {
+    // Socket.IO's back-off is clamped to the maximum after jitter.
+    const worst = CONNECT_TIMEOUT_MS + RECONNECT_DELAY_MAX_MS + JOIN_TIMEOUT_MS;
+    expect(WAIT_FOR_LIVE_MS).toBeGreaterThan(worst + 5_000);
+  });
+});
 
 /** T2.36 — one intent, one commandId; lost answers are retried with the SAME command. */
 

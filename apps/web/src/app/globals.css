@@ -492,3 +492,29 @@ button.danger {
 .link-button[aria-pressed='true'] {
   font-weight: 600;
 }
+
+/* Presence (T2.37): status is also written out in text. */
+.party-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+.presence-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+.presence-online {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.presence-away {
+  background: var(--focus);
+  border-color: var(--focus);
+}
+.presence-offline {
+  background: transparent;
+}

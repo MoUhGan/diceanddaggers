@@ -74,6 +74,24 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.37: presence (and a T2.36 reconnect-timing fix)
+
+**Status:** Implemented and verified (LOCAL). T2.37 is complete.
+**Files changed:**
+- New:
+  - `apps/game-api/src/live/{presence,presence.test,last-seen}.ts`, `apps/game-api/src/realtime/presence.int.test.ts`.
+  - `apps/web/src/app/campaigns/[id]/play/party.tsx`, `apps/web/src/features/live/reconnect-timing.ts`, `tests/e2e/presence.spec.ts`.
+- Edited:
+  - `packages/shared/src/realtime.ts`.
+  - `apps/game-api/src/realtime/{live-rooms,socket-server}.ts`, `apps/game-api/src/server.ts`, `apps/game-api/src/test-support/live-harness.ts`.
+  - `apps/web/src/features/live/{use-campaign-live,reliable-command,reliable-command.test}.ts`, `apps/web/src/lib/game-socket.ts`, `apps/web/src/app/campaigns/[id]/play/live-table.tsx`, `apps/web/src/app/globals.css`.
+- Docs: `REALTIME_PROTOCOL.md` §10.2 and §10.4, `TASKS.md`.
+
+**Fix:** a move made while offline could be dropped with "Lost connection" although the connection came back. A hanging connect attempt (20 s default) outlasted the 20 s hold. The connect timeout is now 8 s and the hold 45 s.
+**Migrations:** none (uses the existing `campaign_members.last_seen_at`).
+**Verification:** format, lint and typecheck exit 0. Unit 234, integration 277, E2E 49 — all passed. The reconnect E2E passed 6 of 6 under repetition after the fix (3 of 6 failed before it).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.36: reconnect and restart
 
 **Status:** Implemented and verified (LOCAL). T2.36 is complete.
