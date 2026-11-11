@@ -187,6 +187,13 @@ Map viewport / scene root
 
 **Rendering detail:** Fog/lighting sometimes needs a render texture or mask composition outside its apparent z-index; explain any actual implementation changes in a code comment. Avoid an effect that unintentionally illuminates an otherwise hidden token.
 
+> **Implemented (T2.30, 2026-11-11):** `@vtt/map-renderer` with `pixi.js` pinned to 8.22.0, WebGL only.
+> - **Camera:** local and transient. It is the same center + zoom camera as `@vtt/game-engine`, applied as the `world` container transform. `pixi-viewport` is not used.
+> - **Layers:** only `background` and `grid` exist so far.
+> - **Background image:** loaded through an `<img crossOrigin="anonymous">` from a 60-second authorized URL, then turned into a texture. The URL is never stored.
+> - **Entry points:** browser code sits behind `@vtt/map-renderer/browser` and is imported dynamically; the pure math comes from the package root.
+> - **Mount:** for now the board lives on the DM-only `/campaigns/[id]/scenes/[sceneId]` page. `/play` comes with T2.31–T2.32.
+
 ### 4.3 Image/background handling
 
 - Respect intrinsic image dimensions; default world space is the image's pixel rectangle (`0..width_px`, `0..height_px`). Avoid nonuniform stretching unless a DM explicitly chooses it.

@@ -411,6 +411,14 @@ function SceneCard({
           {s.grid.cellPixels} px cells · {s.grid.unitsPerCell} {s.grid.unitLabel}
         </span>
       </p>
+      <p className="small">
+        <Link
+          href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${s.id}`}
+          aria-label={`Open map view of ${s.name}`}
+        >
+          Open map view
+        </Link>
+      </p>
       {!readOnly && !editing && (
         <div className="actions">
           <button type="button" onClick={() => setEditing(true)}>

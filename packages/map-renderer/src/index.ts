@@ -1,0 +1,5 @@
+// Pure helpers are safe to import anywhere; `createMapRenderer` touches the DOM and
+// WebGL, so client components should load it with a dynamic import.
+export * from './camera';
+export * from './grid-lines';
+export type { MapRenderer, MapRendererCallbacks, MapSceneView } from './renderer';

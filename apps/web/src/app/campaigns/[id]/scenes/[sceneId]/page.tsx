@@ -1,0 +1,22 @@
+import type { Metadata } from 'next';
+import { requireSession } from '../../../../../lib/session';
+import { SceneMapView } from './scene-map-view';
+
+export const metadata: Metadata = { title: 'Map view · Tabletop' };
+export const dynamic = 'force-dynamic';
+
+export default async function SceneMapPage({
+  params,
+}: {
+  params: Promise<{ id: string; sceneId: string }>;
+}) {
+  const { id, sceneId } = await params;
+  await requireSession(
+    `/campaigns/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}`,
+  );
+  return (
+    <main className="wide">
+      <SceneMapView campaignId={id} sceneId={sceneId} />
+    </main>
+  );
+}

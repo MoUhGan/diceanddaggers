@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   // Workspace packages ship TypeScript source.
-  transpilePackages: ['@vtt/shared', '@vtt/db'],
+  transpilePackages: ['@vtt/shared', '@vtt/db', '@vtt/game-engine', '@vtt/map-renderer'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

@@ -74,6 +74,20 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.30 PixiJS map renderer (`@vtt/map-renderer`)
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:**
+- New package: `packages/map-renderer/{package.json,tsconfig.json,src/index.ts,src/browser.ts,src/camera.ts,src/grid-lines.ts,src/renderer.ts,src/camera.test.ts}`. New dependency `pixi.js` 8.22.0; see `pnpm-lock.yaml`.
+- New web files: `apps/web/src/features/map/map-board.tsx` and `apps/web/src/app/campaigns/[id]/scenes/[sceneId]/{page,scene-map-view}.tsx`.
+- Edited web files: `apps/web/src/app/campaigns/[id]/scenes/scene-library.tsx` (map view link), `apps/web/src/app/globals.css`, `apps/web/package.json`, `apps/web/next.config.ts`.
+- Tests: `tests/e2e/map-view.spec.ts` (new) and `tests/e2e/fixtures/png.ts` (adds a PNG reader).
+- Docs: `MAP_ENGINE.md` §4 note, `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 186 (12 new), integration 196, E2E 44 (2 new) — all passed. Mutation check passed.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.29 Phase 2 schema part 2 (actors, tokens, live tables)
 
 **Status:** Implemented and verified (LOCAL)

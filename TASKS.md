@@ -256,7 +256,24 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
   - `world.cleanup()` covers the new tables.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 174, integration 196 and E2E 42 all passed.
   - **Also fixed:** a duplicated 223-line block in `DATABASE_SCHEMA.md` from T2.24. §4.4a notes added.
-- [ ] **T2.30 — `@vtt/map-renderer` (PixiJS 8).** Client-only mount/teardown, background, pan/zoom/fit/fullscreen, responsive sizing, square-grid overlay.
+- [x] **T2.30 — `@vtt/map-renderer` (PixiJS 8).** Client-only mount/teardown, background, pan/zoom/fit/fullscreen, responsive sizing, square-grid overlay.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Package:** new `@vtt/map-renderer`, using `pixi.js` pinned to 8.22.0 (8.23.0 is under the 7-day release-age rule).
+    - Pure `camera.ts`: fit, limits, clamp, pan, zoom about a point, world transform. The camera is local and transient.
+    - Pure `grid-lines.ts`: square-grid lines honouring the offset, capped in density.
+    - Browser-only `renderer.ts` (`@vtt/map-renderer/browser`, dynamically imported): WebGL app sized to its host; background image loaded via the short-lived authorized URL, which is never stored; grid overlay; drag pan, wheel zoom and a hover cell readout; resize keeps the map point; handles a lost graphics context; `destroy()` frees GPU resources and removes the canvas. A late image from a previous scene is ignored.
+  - **Web:**
+    - `features/map/map-board.tsx`: toolbar (zoom ± / Fit / Full screen), readout, and keyboard (+ − 0 F, arrows) only while the board has focus. Handles the strict-mode double mount and shows a no-WebGL message.
+    - DM-only page `/campaigns/[id]/scenes/[sceneId]` (server-decided `canManageScenes`), plus an "Open map view" link on each scene card. Card thumbnails stay SVG, so there is one WebGL context per page.
+  - **Tests:**
+    - 12 unit tests: fit and padding, limits, clamp, drag follows the pointer, wheel zoom keeps the anchored point at several anchors and factors and at the limit, Pixi transform equals `mapToScreen`, same cell after resize, grid lines with offset, edges and density cap.
+    - **Mutation check:** breaking the zoom anchor made 2 tests fail; restored.
+    - E2E `map-view.spec.ts` (real Chromium/WebGL):
+      - Screenshot pixels show the red map inside, a grid line at x = 250, and the board colour outside.
+      - Hover gives the right cell after fit, toolbar zoom, wheel zoom (anchor fixed within 1 px), drag pan, Fit, keys and a window resize.
+      - Full screen enters and exits; leaving the page removes the canvas; no page errors.
+      - A player opening the URL gets no board and makes no asset-access request.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 186, integration 196 and E2E 44 all passed.
 - [ ] **T2.31 — Per-viewer projection + snapshot.** One projection module from rows to DM/player/spectator DTOs; `GET …/snapshot` (opaque `viewCursor` for players); secret-canary test helper reused by every later phase.
 - [ ] **T2.32 — Socket rooms.** `campaign.join`/`leave`, `scene.view`, `scene.activate` through `requireCampaignAccess`; race-free join (buffer during snapshot); eviction (T1.17) applies.
 - [ ] **T2.33 — Durable command pipeline.** Zod → session/membership/capability → one transaction (receipt-first dedupe, deterministic row locks, per-resource version check, write, `state_version++`, one `game_events` row) → ACK → per-viewer fan-out after commit.
