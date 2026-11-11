@@ -246,6 +246,8 @@ export const CampaignDetail = z
     myRole: z.enum(CAMPAIGN_ROLES),
     isOwner: z.boolean(),
     canEdit: z.boolean(),
+    /** Whether the caller may create/list/revoke invitations (owner, or co-DM grant). */
+    canInvite: z.boolean(),
     version: z.number().int().nonnegative(),
     createdAt: z.string(),
     updatedAt: z.string(),

@@ -1,0 +1,381 @@
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  INVITE_CREATE_PER_HOUR,
+  INVITE_OPEN_LIMIT,
+  type CampaignRole,
+  type CampaignStatus,
+  type CreateInviteBody,
+  type InvitableRole,
+} from '@vtt/shared';
+import type pg from 'pg';
+import { invitableRoles, isInviteManager, mayHandleInviteFor } from './invite-policy.js';
+import type { Actor } from './member-policy.js';
+
+/**
+ * Invitation persistence (T1.14). The one-time code is generated here, returned to the
+ * caller exactly once and NEVER stored: only its SHA-256 hash goes into `token_hash`.
+ * Idempotency receipts and audit rows hold metadata only (ADR-034/ADR-036).
+ */
+
+export type InviteRecord = {
+  id: string;
+  invitedRole: InvitableRole;
+  expiresAt: Date;
+  maxUses: number;
+  usesCount: number;
+  revokedAt: Date | null;
+  createdAt: Date;
+  createdBy: { profileId: string; displayName: string };
+};
+
+export type IdempotencyScope = { routeKey: string; key: string; requestHash: string };
+
+type Refusal =
+  | { kind: 'not_found' }
+  | { kind: 'forbidden'; message: string }
+  | { kind: 'invalid_state'; message: string };
+
+export type CreateInviteResult =
+  | { kind: 'created'; invite: InviteRecord; code: string }
+  | { kind: 'replay'; body: unknown }
+  | { kind: 'key_reused' }
+  | { kind: 'in_progress' }
+  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  | { kind: 'too_many_open' }
+  | Refusal;
+
+export type ListInvitesResult = { kind: 'ok'; invites: InviteRecord[] } | Refusal;
+export type RevokeInviteResult = { kind: 'ok' } | Refusal;
+
+export interface InviteStore {
+  create(
+    campaignId: string,
+    actorProfileId: string,
+    body: CreateInviteBody,
+    idem: IdempotencyScope,
+    requestId: string,
+    /** Builds the replay-safe stored response (metadata only) from the new record. */
+    receipt: (invite: InviteRecord) => unknown,
+  ): Promise<CreateInviteResult>;
+  list(campaignId: string, actorProfileId: string): Promise<ListInvitesResult>;
+  revoke(
+    campaignId: string,
+    actorProfileId: string,
+    inviteId: string,
+    requestId: string,
+  ): Promise<RevokeInviteResult>;
+}
+
+/** Hash used for lookup at redemption (T1.15). High-entropy secret → plain SHA-256. */
+export const hashInviteCode = (code: string): string =>
+  createHash('sha256').update(code, 'utf8').digest('hex');
+
+export const newInviteCode = (): string => randomBytes(32).toString('base64url');
+
+type Row = {
+  id: string;
+  invited_role: InvitableRole;
+  expires_at: Date;
+  max_uses: number;
+  uses_count: number;
+  revoked_at: Date | null;
+  created_at: Date;
+  created_by_profile_id: string;
+  creator_name: string;
+};
+
+const INVITE_COLUMNS = `
+  i.id, i.invited_role, i.expires_at, i.max_uses, i.uses_count, i.revoked_at, i.created_at,
+  i.created_by_profile_id, p.display_name AS creator_name`;
+
+const toRecord = (r: Row): InviteRecord => ({
+  id: r.id,
+  invitedRole: r.invited_role,
+  expiresAt: r.expires_at,
+  maxUses: r.max_uses,
+  usesCount: r.uses_count,
+  revokedAt: r.revoked_at,
+  createdAt: r.created_at,
+  createdBy: { profileId: r.created_by_profile_id, displayName: r.creator_name },
+});
+
+async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const out = await fn(c);
+    await c.query('COMMIT');
+    return out;
+  } catch (err) {
+    await c.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+
+type Ctx = { status: CampaignStatus; actor: Actor };
+
+/** Live campaign + the caller's ACTIVE membership, or null (→ 404). */
+async function context(
+  c: pg.PoolClient | pg.Pool,
+  campaignId: string,
+  actorId: string,
+  lock: '' | 'FOR UPDATE OF c' | 'FOR SHARE OF c',
+): Promise<Ctx | null> {
+  const r = await c.query<{
+    status: CampaignStatus;
+    owner_profile_id: string;
+    role: CampaignRole | null;
+    is_active: boolean | null;
+    permissions: unknown;
+  }>(
+    `SELECT c.status, c.owner_profile_id, m.role, m.is_active, m.permissions
+       FROM campaigns c
+       LEFT JOIN campaign_members m ON m.campaign_id = c.id AND m.profile_id = $2
+      WHERE c.id = $1 AND c.deleted_at IS NULL ${lock}`,
+    [campaignId, actorId],
+  );
+  const row = r.rows[0];
+  if (!row) return null;
+  const isOwner = row.owner_profile_id === actorId;
+  if (!isOwner && !(row.role && row.is_active)) return null;
+  return {
+    status: row.status,
+    actor: {
+      profileId: actorId,
+      role: isOwner ? 'dm' : (row.role as CampaignRole),
+      isOwner,
+      permissions: row.permissions,
+    },
+  };
+}
+
+async function audit(
+  c: pg.PoolClient,
+  a: {
+    actor: string;
+    campaignId: string;
+    action: string;
+    target: string | null;
+    outcome: 'success' | 'denied';
+    requestId: string;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<void> {
+  await c.query(
+    `INSERT INTO audit_log (actor_profile_id, campaign_id, action, target_type, target_id,
+                            outcome, request_id, metadata)
+     VALUES ($1, $2, $3, 'campaign_invite', $4, $5, $6, $7)`,
+    [
+      a.actor,
+      a.campaignId,
+      a.action,
+      a.target,
+      a.outcome,
+      a.requestId,
+      JSON.stringify(a.metadata ?? {}),
+    ],
+  );
+}
+
+const NOT_ALLOWED = 'You cannot manage invitations for this campaign.';
+
+export function createInviteStore(pool: pg.Pool): InviteStore {
+  return {
+    async create(campaignId, actorProfileId, body, idem, requestId, receipt) {
+      return inTransaction(pool, async (c): Promise<CreateInviteResult> => {
+        // Serialize this person's invite creation (rate limit) and this campaign's
+        // (open-invite cap), so concurrent requests cannot slip past either count.
+        await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('invite-create:' || $1, 0))`, [
+          actorProfileId,
+        ]);
+        const ctx = await context(c, campaignId, actorProfileId, 'FOR UPDATE OF c');
+        if (!ctx) return { kind: 'not_found' };
+        if (!mayHandleInviteFor(ctx.actor, body.invitedRole)) {
+          await audit(c, {
+            actor: actorProfileId,
+            campaignId,
+            action: 'invite.create',
+            target: null,
+            outcome: 'denied',
+            requestId,
+            metadata: { invitedRole: body.invitedRole },
+          });
+          return {
+            kind: 'forbidden',
+            message: isInviteManager(ctx.actor)
+              ? 'You can only invite players and spectators.'
+              : NOT_ALLOWED,
+          };
+        }
+        if (ctx.status === 'archived') {
+          return {
+            kind: 'invalid_state',
+            message: 'Unarchive the campaign before inviting people.',
+          };
+        }
+
+        // Idempotency (ADR-034): same key + same body → replay the stored METADATA.
+        await c.query(
+          `DELETE FROM http_idempotency_keys
+            WHERE profile_id = $1 AND route_key = $2 AND idempotency_key = $3 AND expires_at < now()`,
+          [actorProfileId, idem.routeKey, idem.key],
+        );
+        const claimed = await c.query<{ id: string }>(
+          `INSERT INTO http_idempotency_keys (profile_id, route_key, idempotency_key, request_hash, status)
+           VALUES ($1, $2, $3, $4, 'in_progress')
+           ON CONFLICT ON CONSTRAINT http_idempotency_keys_scope_unique DO NOTHING
+           RETURNING id`,
+          [actorProfileId, idem.routeKey, idem.key, idem.requestHash],
+        );
+        const keyId = claimed.rows[0]?.id;
+        if (!keyId) {
+          const prior = await c.query<{
+            request_hash: string;
+            status: string;
+            response_json: unknown;
+          }>(
+            `SELECT request_hash, status, response_json FROM http_idempotency_keys
+              WHERE profile_id = $1 AND route_key = $2 AND idempotency_key = $3`,
+            [actorProfileId, idem.routeKey, idem.key],
+          );
+          const p = prior.rows[0];
+          if (!p) return { kind: 'in_progress' };
+          if (p.request_hash !== idem.requestHash) return { kind: 'key_reused' };
+          if (p.status === 'completed' && p.response_json)
+            return { kind: 'replay', body: p.response_json };
+          return { kind: 'in_progress' };
+        }
+
+        const recent = await c.query<{ n: string; oldest: Date | null }>(
+          `SELECT count(*) AS n, min(created_at) AS oldest FROM campaign_invites
+            WHERE created_by_profile_id = $1 AND created_at > now() - interval '1 hour'`,
+          [actorProfileId],
+        );
+        const n = Number(recent.rows[0]?.n ?? 0);
+        if (n >= INVITE_CREATE_PER_HOUR) {
+          const oldest = recent.rows[0]?.oldest?.getTime() ?? Date.now();
+          const retry = Math.max(1, Math.ceil((oldest + 3_600_000 - Date.now()) / 1000));
+          // Roll back the key claim too: a later retry with the same key may succeed.
+          throw new RateLimited(retry);
+        }
+        const open = await c.query<{ n: string }>(
+          `SELECT count(*) AS n FROM campaign_invites
+            WHERE campaign_id = $1 AND revoked_at IS NULL AND expires_at > now() AND uses_count < max_uses`,
+          [campaignId],
+        );
+        if (Number(open.rows[0]?.n ?? 0) >= INVITE_OPEN_LIMIT) throw new TooManyOpen();
+
+        const code = newInviteCode();
+        const inserted = await c.query<{ id: string }>(
+          `INSERT INTO campaign_invites
+             (campaign_id, created_by_profile_id, token_hash, invited_role, expires_at, max_uses)
+           VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5), $6)
+           RETURNING id`,
+          [
+            campaignId,
+            actorProfileId,
+            hashInviteCode(code),
+            body.invitedRole,
+            body.expiresInHours,
+            body.maxUses,
+          ],
+        );
+        const id = inserted.rows[0]?.id ?? '';
+        const row = (
+          await c.query<Row>(
+            `SELECT ${INVITE_COLUMNS} FROM campaign_invites i
+               JOIN profiles p ON p.id = i.created_by_profile_id WHERE i.id = $1`,
+            [id],
+          )
+        ).rows[0];
+        if (!row) throw new Error('created invite not readable');
+        const invite = toRecord(row);
+        await audit(c, {
+          actor: actorProfileId,
+          campaignId,
+          action: 'invite.create',
+          target: id,
+          outcome: 'success',
+          requestId,
+          metadata: {
+            invitedRole: body.invitedRole,
+            maxUses: body.maxUses,
+            expiresInHours: body.expiresInHours,
+          },
+        });
+        await c.query(
+          `UPDATE http_idempotency_keys SET status = 'completed', response_status = 201, response_json = $2
+            WHERE id = $1`,
+          [keyId, JSON.stringify(receipt(invite))],
+        );
+        return { kind: 'created', invite, code };
+      }).catch((err: unknown) => {
+        if (err instanceof RateLimited)
+          return { kind: 'rate_limited', retryAfterSeconds: err.retryAfterSeconds };
+        if (err instanceof TooManyOpen) return { kind: 'too_many_open' };
+        throw err;
+      });
+    },
+
+    async list(campaignId, actorProfileId) {
+      const ctx = await context(pool, campaignId, actorProfileId, '');
+      if (!ctx) return { kind: 'not_found' };
+      const roles = invitableRoles(ctx.actor);
+      if (roles.length === 0) return { kind: 'forbidden', message: NOT_ALLOWED };
+      const r = await pool.query<Row>(
+        `SELECT ${INVITE_COLUMNS} FROM campaign_invites i
+           JOIN profiles p ON p.id = i.created_by_profile_id
+          WHERE i.campaign_id = $1 AND i.invited_role = ANY($2)
+          ORDER BY i.created_at DESC, i.id DESC
+          LIMIT 200`,
+        [campaignId, roles],
+      );
+      return { kind: 'ok', invites: r.rows.map(toRecord) };
+    },
+
+    async revoke(campaignId, actorProfileId, inviteId, requestId) {
+      return inTransaction(pool, async (c): Promise<RevokeInviteResult> => {
+        const ctx = await context(c, campaignId, actorProfileId, 'FOR SHARE OF c');
+        if (!ctx) return { kind: 'not_found' };
+        if (!isInviteManager(ctx.actor)) return { kind: 'forbidden', message: NOT_ALLOWED };
+        // Scoped by campaign: an invite id from another campaign is simply not found.
+        const r = await c.query<{ invited_role: InvitableRole; revoked_at: Date | null }>(
+          `SELECT invited_role, revoked_at FROM campaign_invites
+            WHERE id = $1 AND campaign_id = $2 FOR UPDATE`,
+          [inviteId, campaignId],
+        );
+        const inv = r.rows[0];
+        if (!inv) return { kind: 'not_found' };
+        if (!mayHandleInviteFor(ctx.actor, inv.invited_role)) {
+          // A limited co-DM cannot see co-DM invites, so do not confirm they exist.
+          return { kind: 'not_found' };
+        }
+        if (inv.revoked_at) return { kind: 'ok' }; // idempotent
+        await c.query(`UPDATE campaign_invites SET revoked_at = now() WHERE id = $1`, [inviteId]);
+        await audit(c, {
+          actor: actorProfileId,
+          campaignId,
+          action: 'invite.revoke',
+          target: inviteId,
+          outcome: 'success',
+          requestId,
+          metadata: { invitedRole: inv.invited_role },
+        });
+        return { kind: 'ok' };
+      });
+    },
+  };
+}
+
+class RateLimited extends Error {
+  constructor(public readonly retryAfterSeconds: number) {
+    super('rate limited');
+  }
+}
+class TooManyOpen extends Error {
+  constructor() {
+    super('too many open invites');
+  }
+}

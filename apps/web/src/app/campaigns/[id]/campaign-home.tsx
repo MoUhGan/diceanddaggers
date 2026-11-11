@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { roleLabel } from '../../../lib/campaign-labels';
 import { callGameApi, describeFailure, GameApiError } from '../../../lib/game-api';
+import { InvitePanel } from './invite-panel';
 import { MemberPanel } from './member-panel';
 
 /**
@@ -115,6 +116,9 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
       </section>
 
       <MemberPanel campaignId={c.id} archived={c.status === 'archived'} />
+      {c.canInvite && (
+        <InvitePanel campaignId={c.id} isOwner={c.isOwner} archived={c.status === 'archived'} />
+      )}
 
       {c.canEdit && <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />}
     </>

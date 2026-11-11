@@ -333,3 +333,21 @@ button.danger {
   flex-basis: 100%;
   margin-top: 0.5rem;
 }
+
+/* --- Invitations (T1.14) --- */
+.invite-link {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--focus);
+  border-radius: 0.375rem;
+}
+
+.invite-link input {
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--muted);
+  background: var(--surface);
+  color: var(--text);
+}

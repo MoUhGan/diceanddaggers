@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.14 invitations: create, list, revoke
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/shared/src/{invites,index,campaigns}.ts`, `apps/game-api/src/campaigns/{invite-policy,invite-store,invite-routes}.ts` (+ `invite-policy.test.ts`, `invites.int.test.ts`, new), `apps/game-api/src/campaigns/{campaign-store,campaign-routes}.ts` (`canInvite`), `apps/game-api/src/{app,server}.ts` (routes, log redaction), `apps/web/src/app/campaigns/[id]/{invite-panel,campaign-home}.tsx`, `apps/web/src/app/join/page.tsx` (placeholder), `apps/web/src/app/globals.css`, `tests/e2e/invites.spec.ts` (new), `API_CONTRACTS.md` §5.9 note, `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 127; integration 98; E2E 35 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.13 campaign members: roster, roles, grants, deactivate/leave
 
 **Status:** Implemented and verified (LOCAL)

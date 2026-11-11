@@ -1,5 +1,6 @@
 import {
   canTransition,
+  hasGrant,
   mergeCampaignSettings,
   RESTORE_WINDOW_DAYS,
   sanitizeCampaignSettings,
@@ -57,6 +58,7 @@ type DetailRow = {
   archived_at: Date | null;
   deleted_at: Date | null;
   member_role: CampaignRole | null;
+  member_permissions: unknown;
 };
 
 const MICROS = `(extract(epoch FROM c.updated_at) * 1000000)::bigint`;
@@ -66,7 +68,7 @@ const RESTORE_INTERVAL = `interval '${RESTORE_WINDOW_DAYS} days'`;
 const DETAIL_SELECT = `
   SELECT c.id, c.owner_profile_id, c.name, c.description, c.status, c.ruleset_id,
          c.settings, c.version::text AS version, c.created_at, c.updated_at,
-         c.archived_at, c.deleted_at, m.role AS member_role
+         c.archived_at, c.deleted_at, m.role AS member_role, m.permissions AS member_permissions
     FROM campaigns c
     LEFT JOIN campaign_members m
       ON m.campaign_id = c.id AND m.profile_id = $2 AND m.is_active`;
@@ -88,6 +90,9 @@ function toRecord(r: DetailRow, profileId: string): CampaignRecord | null {
     archivedAt: r.archived_at,
     myRole: role,
     isOwner,
+    canInvite:
+      isOwner ||
+      (role === 'co_dm' && hasGrant(r.member_permissions, 'co_dm', 'invites.manage_limited')),
   };
 }
 

@@ -58,6 +58,7 @@ export type CampaignRecord = {
   archivedAt: Date | null;
   myRole: CampaignRole;
   isOwner: boolean;
+  canInvite: boolean;
 };
 
 export type ListPosition = { updatedMicros: string; id: string };
@@ -187,6 +188,7 @@ export function toDetail(r: CampaignRecord): CampaignDetail {
     myRole: r.myRole,
     isOwner: r.isOwner,
     canEdit: r.isOwner,
+    canInvite: r.canInvite,
     version: r.version,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),

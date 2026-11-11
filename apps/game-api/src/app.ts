@@ -10,6 +10,8 @@ import {
 import type { Env } from './env.js';
 import { ApiError } from './http/api-error.js';
 import { registerCampaignRoutes, type CampaignStore } from './campaigns/campaign-routes.js';
+import { registerInviteRoutes } from './campaigns/invite-routes.js';
+import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
 import type { MemberStore } from './campaigns/member-store.js';
 import { registerMeRoutes, type ProfileStore } from './profile/me-routes.js';
@@ -49,6 +51,8 @@ export type BuildAppOptions = {
   campaignStore?: CampaignStore;
   /** Campaign membership management (T1.13). Routes are registered when set. */
   memberStore?: MemberStore;
+  /** Campaign invitations (T1.14). Routes are registered when set. */
+  inviteStore?: InviteStore;
   /** Test hook: write JSON logs to this stream instead of stdout. */
   logStream?: { write(msg: string): void };
 };
@@ -74,6 +78,8 @@ const REDACT_PATHS = [
   '*.accessToken',
   '*.secret',
   '*.inviteCode',
+  '*.inviteUrl',
+  '*.code',
   '*.databaseUrl',
   '*.connectionString',
   '*.secretAccessKey',
@@ -195,6 +201,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.profileStore) registerMeRoutes(app, opts.profileStore);
   if (opts.campaignStore) registerCampaignRoutes(app, opts.campaignStore);
   if (opts.memberStore) registerMemberRoutes(app, opts.memberStore);
+  if (opts.inviteStore) registerInviteRoutes(app, opts.inviteStore, env.webOrigin);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

@@ -426,6 +426,33 @@ Do not accidentally persist a plaintext invite in idempotency receipt/logs; a on
 
 - `DELETE /.../invites/:inviteId`: revoke, never reveal raw code; owner or granted inviter under appropriate constraints. Return `204`.
 
+**As implemented (T1.14, 2026-11-11; contracts in `packages/shared/src/invites.ts`, routes in `apps/game-api/src/campaigns/invite-*.ts`):**
+
+- **The code:** 32 random bytes, base64url (43 characters). Only its SHA-256 hex is stored, in `token_hash`. The plaintext never reaches the database, idempotency receipts, audit rows or logs (verified by test). Log redaction also covers `inviteUrl` and `code`.
+- **`inviteUrl`** is `<WEB_ORIGIN>/join#<code>`. Because the code is in the URL **fragment**, browsers never send it to any server, so it can't leak through logs or the Referer header. The `/join` page is a placeholder until T1.15.
+- **`POST` body** (strict; an empty `{}` uses the defaults): `invitedRole` (`player` default | `spectator` | `co_dm`), `expiresInHours` (1–720, default 168), `maxUses` (1–20, default 1).
+  - `Idempotency-Key` is required.
+  - The response is `201` with `Cache-Control: no-store`.
+  - A replay returns `201` with metadata, `inviteCode: null`, `inviteUrl: null`, `codeUnavailable: true` and the header `Idempotent-Replayed: true`.
+  - The same key with a different body returns `422 IDEMPOTENCY_KEY_REUSED`.
+- **Who may invite:**
+  - The owner: any of `co_dm`, `player`, `spectator`.
+  - A co-DM with `invites.manage_limited`: `player` and `spectator` only. Asking for `co_dm` returns `403`.
+  - Everyone else: `403`. Non-members: `404`.
+  - Archived campaigns: `409`.
+  - Denied attempts are audited.
+- **Limits**, counted inside the create transaction behind a per-person advisory lock and the campaign row lock:
+  - 20 creations per person per rolling hour, then `429` with `Retry-After`. Tested: with 15 already used, 10 concurrent requests give exactly 5 successes.
+  - 25 **open** invitations per campaign, then `409 TOO_MANY_OPEN_INVITES`. Revoked, expired and used-up invitations don't count.
+- **`GET`** returns `InviteSummary[]`: `id`, `invitedRole`, `status` (`open`|`expired`|`revoked`|`used_up`), `expiresAt`, `maxUses`, `usesCount`, `revokedAt`, `createdAt`, `createdBy {profileId, displayName}`. Never a code or hash.
+  - The owner sees all of them. A limited co-DM sees only player and spectator invitations.
+  - Newest first, max 200.
+- **`DELETE`** sets `revoked_at` and returns `204`; repeating it is idempotent with no extra audit row.
+  - A limited co-DM gets `404` for co-DM invitations, so it doesn't learn they exist.
+  - An invitation id from another campaign returns `404`.
+  - Revoking is allowed while the campaign is archived.
+- **`CampaignDetail.canInvite`** tells the UI whether to show the invitation tools. The server re-checks on every call.
+
 ### 5.10 `POST /api/invites/redeem`
 
 **Auth:** Valid logged-in account, not an anonymous link visit. **Body:** `{ "inviteCode": "..." }` plus a fresh `Idempotency-Key`. Always resolve invite by hash; verify not expired, revoked or exhausted, confirm owner-approved role, and create/activate `campaign_members` atomically while incrementing `uses_count` **once** under concurrency locking. Existing active member redemption must not silently consume a use or elevate their role. Use a generic failure for invalid/guessable codes. Rate-limit by user and IP without leaking invite existence.
