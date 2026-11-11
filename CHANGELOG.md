@@ -74,6 +74,13 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.21 Phase 1 gate prepared (awaiting owner approval)
+
+**Status:** Evidence prepared; owner demo and approval pending
+**Files changed:** `docs/PHASE1_GATE.md` (new), `PHASES.md` (Phase 1 items ticked, status IN PROGRESS awaiting approval), `TASKS.md`.
+**Checks:** dev smoke (`pnpm dev` → API ready, web 200), dev DB migrations current.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.20 concurrency and persistence
 
 **Status:** Implemented and verified (LOCAL)
