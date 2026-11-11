@@ -74,6 +74,13 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — Contract Amendment Set 2 approved; Phase 2 planned
+
+**Status:** Owner approved Set 2 ("Approve all") — ADR-040…ADR-050 recorded in `DECISIONS.md`.
+**Files changed:** `docs/CONTRACT_AMENDMENT_SET_2.md` (approved), `DECISIONS.md` (ADRs; OPEN-002 resolved), Amendment Set 2 notes in `API_CONTRACTS.md`, `CHARACTER_SHEETS.md` (×2), `DATABASE_SCHEMA.md` (M2/M4/M5), `ASSET_STORAGE.md`, `MAP_ENGINE.md`, `AUTH_AND_PERMISSIONS.md` (×2), `TEST_PLAN.md` (FX-08), `UI_UX_SPEC.md`; `TASKS.md` §4B (Phase 2 active, T2.24–T2.39 added, T2.01–T2.23 activated).
+**Code:** none.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — Phase 1 VERIFIED (owner approved)
 
 **Status:** Owner ran the two-browser demo locally and approved Phase 1; Phase 2 authorized (local only).

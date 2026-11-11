@@ -307,6 +307,27 @@ Rules for Claude:
 
 - **Consequences:** Owning documents are edited to match (see `CHANGELOG.md`); the new tables and columns are created by Phase 1 migrations, not before.
 
+### ADR-040 … ADR-050 — Contract Amendment Set 2 (pre-Phase 2)
+- **Date:** 2026-11-11
+- **Status:** **Accepted — owner** ("Approve all", in conversation, 2026-11-11)
+- **Source:** `docs/CONTRACT_AMENDMENT_SET_2.md` (full reasoning).
+
+| ADR | Item | Decision |
+|---|---|---|
+| ADR-040 | B-01 (C-03) | Actor REST for PCs moves to **Phase 2** (`GET/POST/PATCH …/actors`, `GET …/actors/:actorId`) with sheet-field allowlists, plus `submit`, `review`, `select`, `GET …/character-readiness`, `POST/DELETE …/waivers`. "Bypass" is renamed **waiver**. New allowlisted grant `characters.review` (default off) lets a co-DM review. |
+| ADR-041 | B-02 (C-09) | Canonical character lifecycle: `draft`, `ready`, `pending_review`, `approved`, `changes_requested`, `rejected`, `retired`. Review OFF: draft → ready (eligible). Review ON: draft → pending_review → approved (eligible) / changes_requested / rejected. UI "Awaiting Approval" = `pending_review`. |
+| ADR-042 | B-03 (G-01) | Readiness is server-only data: `actors.creation_status`, `actors.creation_profile`, `actors.submitted_revision`; append-only `character_reviews`; `character_waivers` (scoped, expiring, revocable); `campaign_members.selected_actor_id` with a same-campaign composite FK. Never writable through PATCH or socket payloads. |
+| ADR-043 | B-04 (G-04) | New table `asset_upload_intents` (ASSET_STORAGE §7.3): intent → private direct upload → server-verified confirm creating exactly one `assets` row; report-first cleanup of expired intents. |
+| ADR-044 | B-05 (C-07) | A simple `scene_objects` table is created in Phase 2 (M2) and extended in Phase 5 (M5). |
+| ADR-045 | B-06 (C-08) | The `game_sessions` **table** is created in Phase 2 (M2) so `game_events.game_session_id` can reference it (nullable); session workflow/UI stays Phase 4. |
+| ADR-046 | D-1 (OPEN-002) | DM approval of new PCs is a per-campaign switch, **default OFF** (the existing `settings.characters.approvalRequired`). |
+| ADR-047 | D-2 (NEW-C) | Token positions are stored as the **center** in grid units, `positionAnchorVersion = 1` (1×1 in cell (2,3) → (2.5, 3.5); 2×2 over cells 2–3 × 3–4 → (3, 4)); the same pure shared functions snap/convert in browser and server. |
+| ADR-048 | D-3 (NEW-D) | Phases 2–3: fog is drawn over a player-safe map image; truly secret areas need spoiler-safe art or a separate scene (stated in the DM upload UI). Hidden tokens/objects are never sent to unauthorized viewers. Tiled/server-masked secrecy deferred (revisit Phase 5). |
+| ADR-049 | D-4 (NEW-E) | Other players and spectators see a **published summary** of a PC (name, portrait, health band — never exact numbers); the full sheet is visible to its owner, the DM and a co-DM with `actor.manage_all`. |
+| ADR-050 | L-1 | Add `pixi.js` 8.x (map canvas, play page only) and `sharp` (server-side image verification on upload); versions pinned in the lockfile. |
+
+- **Consequences:** Owning documents carry an "Amendment Set 2" note; the new tables and columns are created by Phase 2 migrations, not before. `TASKS.md` gains `T2.24+` for P2-01…P2-09; existing `T2.01`…`T2.23` keep their IDs.
+
 ---
 
 ## 4. Pending owner decisions — do not invent answers
@@ -314,7 +335,7 @@ Rules for Claude:
 | ID | Question | Current safe default / treatment | Needed before |
 |---|---|---|---|
 | **OPEN-001** | Which ruleset/edition should be the default: 2014, 2024, SRD-compatible custom, or edition-neutral? | Versioned rule packs; edition-neutral manual entry; no edition-specific automation assumed. | Implementing edition-bound character calculations, spells, advancement or challenge ratings. |
-| **OPEN-002** | Is DM approval mandatory for every new PC, or configurable per campaign? | Configurable, default **not requiring review** unless enabled by DM; completed and selected PC still required. | Shipping Phase 2 onboarding UI/settings. |
+| ~~OPEN-002~~ **Resolved — ADR-046** | Is DM approval mandatory for every new PC, or configurable per campaign? | Configurable, default **not requiring review** unless enabled by DM; completed and selected PC still required. | Shipping Phase 2 onboarding UI/settings. |
 | **OPEN-003** | May co-DMs edit rules and approve PCs by default? | **No** broad default grants; owner DM explicitly delegates. | Phase 1/2 permissions and rule admin UI. |
 | **OPEN-004** | Which playable character creation methods should be the guided wizard's default (standard array, point buy, roll, manual)? | Allow basic **manual entry** first; defer mechanical point-buy/generation until selected ruleset. | Phase 6 guided builder and edition-specific checks. |
 | **OPEN-005** | Which gameplay settings can change while a combat encounter is active? | Preview, confirmation, and postponement of high-risk changes. | Advanced settings/turn enforcement. |

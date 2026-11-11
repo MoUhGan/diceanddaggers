@@ -230,14 +230,45 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 - [x] **T1.20 — Concurrency and persistence.** 10 parallel redemptions of a 3-use invite → exactly 3 memberships; duplicate creates → one campaign; data survives refresh, sign-out, API and PostgreSQL restart. *Evidence 2026-11-11 (LOCAL): **Concurrency:** 10 parallel redemptions of a 3-use invite → exactly 3 memberships and uses_count 3 (`redeem.int`); one user ×5 parallel → 1 join (`redeem.int`); 10 concurrent duplicate campaign creates → 1 campaign (`campaign-lifecycle.int`); concurrent campaign/member edits → exactly one wins (`campaign-lifecycle.int`, `members.int`); invite-creation rate limit under 10 concurrent requests exact (`invites.int`); matrix races (`authorization-matrix.int`). **Persistence:** `test-support/persistence.int.test.ts` runs a full scenario (create + activate + settings, three invitations, four joins, a grant, a removal, a profile change) over HTTP against the REAL server process, stops it (exit 0), starts a new process → all 25 identity views identical; sign-out → 401, sign in again → identical lists and profile. **PostgreSQL restart drill** (`pnpm drill:persistence`, test DB only): seed 25 views → control verify reported “INCONCLUSIVE (no restart)” → `Restart-Service postgresql-x64-17` (elevated, approved) → verify: PostgreSQL start time 2026-11-10T23:13:38Z → 2026-11-11T12:25:17Z, 25/25 views identical, RESULT PASS (each verify is also a fresh API process) → cleanup removed rows and file; `services:status` HEALTHY afterwards. Browser refresh persistence covered by E2E (`table-profile`, `campaign-lifecycle`, `members`).*
 - [x] **T1.21 — Phase 1 gate.** Map evidence to `PHASES.md` Phase 1 exit criteria; two-browser demo (DM + invited player); owner approval before Phase 2. *Progress 2026-11-11 (LOCAL) — evidence map prepared in `docs/PHASE1_GATE.md` (all five exit criteria + release gate → tests that ran); PHASES.md P1-01…P1-07 and exit criteria ticked; dev environment smoke-tested (`pnpm dev`: API ready with database/schema/storage ok, web home 200; stopped by PID, ports freed); dev DB migrations current (4 recorded, none pending). **Owner ran the two-browser demo on the local dev servers and approved on 2026-11-11 (“looks good and works … move on”); recorded in PHASE1_GATE.md §6. Dev servers stopped afterwards (ports 3000/4000 freed).***
 
+## 4B. ACTIVE: Phase 2 — maps, tokens, live rooms, persistence, character onboarding (local only)
+
+**Authority:** `PHASES.md` P2-01…P2-13 and exit criteria; `IMPLEMENTATION_PLAN.md` Phase 2 (milestones 2A–2D); **Contract Amendment Set 2** (ADR-040…ADR-050, approved 2026-11-11); `MAP_ENGINE.md`, `REALTIME_PROTOCOL.md`, `ASSET_STORAGE.md`, `CHARACTER_SHEETS.md`. Everything runs on local PostgreSQL and the local private S3 store. New tasks for P2-01…P2-09 are `T2.24+`; the character tasks `T2.01`…`T2.23` (backlog below) keep their IDs. Each milestone ends with a short owner demo.
+
+**Milestone 2A — Assets and scenes (P2-01, P2-02)**
+
+- [ ] **T2.24 — Phase 2 schema, part 1.** Migration for `assets`, `asset_upload_intents` (ADR-043), `scenes`, `scene_layers`, simple `scene_objects` (ADR-044), `game_sessions` table (ADR-045); composite same-campaign FKs; `campaign_state` scene pointer FK. Tested on clean and populated local databases.
+- [ ] **T2.25 — Private uploads.** Storage adapter; `upload-intent` → direct private upload → `confirm` (server HEAD + `sharp` verification of type/dimensions/size, exactly one `assets` row); short-lived authorized reads tied to the resource that uses the asset; report-first cleanup of expired intents.
+- [ ] **T2.26 — Scene REST.** List (visible scenes only), create, read, patch with `If-Match`, archive; square grid metadata (hex rejected until Phase 5); default layers per scene; DM / co-DM with `scene.manage` only.
+- [ ] **T2.27 — DM scene library UI.** Scene list, map upload with progress and the spoiler-safe-art notice (ADR-048), grid size/offset form, switch scenes.
+
+**Milestone 2B — Live map (P2-03…P2-08)**
+
+- [ ] **T2.28 — `@vtt/game-engine` grid math.** Pure center-anchor (ADR-047) snapping and screen ↔ world ↔ grid transforms shared by browser and server; exhaustive unit tests (1×1, 2×2, borders, zoom).
+- [ ] **T2.29 — Phase 2 schema, part 2.** `actors` minimal + `creation_status`/`creation_profile`/`submitted_revision`, `character_reviews`, `character_waivers`, `campaign_members.selected_actor_id` (ADR-042), `tokens`, `game_events`, `command_receipts`, `game_snapshots`.
+- [ ] **T2.30 — `@vtt/map-renderer` (PixiJS 8).** Client-only mount/teardown, background, pan/zoom/fit/fullscreen, responsive sizing, square-grid overlay.
+- [ ] **T2.31 — Per-viewer projection + snapshot.** One projection module from rows to DM/player/spectator DTOs; `GET …/snapshot` (opaque `viewCursor` for players); secret-canary test helper reused by every later phase.
+- [ ] **T2.32 — Socket rooms.** `campaign.join`/`leave`, `scene.view`, `scene.activate` through `requireCampaignAccess`; race-free join (buffer during snapshot); eviction (T1.17) applies.
+- [ ] **T2.33 — Durable command pipeline.** Zod → session/membership/capability → one transaction (receipt-first dedupe, deterministic row locks, per-resource version check, write, `state_version++`, one `game_events` row) → ACK → per-viewer fan-out after commit.
+- [ ] **T2.34 — Tokens.** `token.create/move/update/delete` + throttled volatile drag preview; UI to place, select, drag, snap, rotate, label and assign to an actor/player; players move only their own token.
+- [ ] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).
+- [ ] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.
+- [ ] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.
+- [ ] **T2.38 — Live-command rate limits.** Per REALTIME_PROTOCOL §11.2 (moves, previews, joins).
+
+**Milestone 2C — Characters and the play gate (P2-10…P2-12):** tasks **T2.01…T2.17** below (now active).
+
+**Milestone 2D — Hardening and gate (P2-09, P2-13):** tasks **T2.18…T2.23** below, plus:
+
+- [ ] **T2.39 — Multi-user map E2E.** 1 DM + 5 players + spectator in separate browser contexts: consistent positions, unauthorized moves refused, simultaneous moves, refresh/reconnect, simulated one-week resume, throttled network.
+
 ## 5. Future-phase checkpoints (not active)
 
 When a future phase starts, expand its `P{N}-xx` packages from `PHASES.md` into task-level checkboxes. Keep this tracker as the working board and `PHASES.md` as the phase-level authority. **Everything in Phases 1–7 runs locally**; no Railway DB connection or remote Git push.
 
 | Phase | Work to implement **locally** | Verification checkpoint | Status |
 |---|---|---|---|
-| **1** | Better Auth; DM/player/co-DM/spectator permissions; campaign dashboard; hashed invitations; multi-campaign persistence | Distinct local browser accounts, invites/revocation, campaign ownership and authorization isolation | NOT STARTED |
-| **2** | Local S3 map uploads, grids/PixiJS/tokens, scenes/layers, Socket.IO persistence **plus basic owned character draft, autosave, selection, readiness, optional DM review/waiver and pre-game participation gate** | DM + 4–5 browsers sync; new player cannot enter live play without eligible PC or audited waiver; restart/resume and privacy checks pass | NOT STARTED |
+| **1** | Better Auth; DM/player/co-DM/spectator permissions; campaign dashboard; hashed invitations; multi-campaign persistence | Distinct local browser accounts, invites/revocation, campaign ownership and authorization isolation | VERIFIED 2026-11-11 (owner-approved) |
+| **2** | Local S3 map uploads, grids/PixiJS/tokens, scenes/layers, Socket.IO persistence **plus basic owned character draft, autosave, selection, readiness, optional DM review/waiver and pre-game participation gate** | DM + 4–5 browsers sync; new player cannot enter live play without eligible PC or audited waiver; restart/resume and privacy checks pass | IN PROGRESS (§4B) |
 | **3** | **Full digital sheet covering both supplied PDF pages**; combat/dice/HP/conditions/spells/inventory, fog, rulers, pings | All fields editable/derived correctly and persist; sheet/combat share actor authority; hidden rolls and fog never leak | NOT STARTED |
 | **4** | Journals, lore, NPCs, quests, whispers and chat, secret handouts, session notes; local/test LiveKit media adapter | Recipient permissions, campaign notes across sessions, media fallback when external service absent | NOT STARTED |
 | **5** | Hex grids, walls/doors, line of sight, dynamic lights, darkvision, terrain, spell templates | Geometry, visibility privacy and rendering performance tested locally | NOT STARTED |
@@ -250,7 +281,7 @@ When a future phase starts, expand its `P{N}-xx` packages from `PHASES.md` into 
 
 Do not mark these checkpoints complete merely because tests were described. A feature complete locally is **not** equivalent to a feature verified on Railway.
 
-### Phase 2 implementation backlog — pre-game character creation (PLANNED, NOT ACTIVE)
+### Phase 2 character-onboarding tasks — milestone 2C/2D (ACTIVE since 2026-11-11; see §4B)
 
 **Phase authority:** `PHASES.md` v1.2, `P2-10`–`P2-13`; **field and lifecycle authority:** `CHARACTER_SHEETS.md`. **Do not start these tasks before Phases 0 and 1, and P2 core dependencies, are verified.** These are detailed future work items, not completed work or permission to skip `P2-01`–`P2-09` map/socket tasks. All DB writes use **local PostgreSQL**; uploads use **local S3-compatible storage**. Use the existing `actors`/`campaign_members`/`rulesets` models and extend schema/contracts only through reviewed, separately scoped implementation migrations—not invented fields in this document.
 

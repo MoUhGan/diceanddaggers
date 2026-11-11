@@ -200,6 +200,8 @@ The list below is a **target API catalog**, not an instruction to build every en
 
 **Omissions are intentional:** user passwords/session management are Better Auth endpoints; token movement, fog, public/secret dice, HP, combat, live chat sends, initiative, quest updates and in-session publication are **Socket.IO commands**. A scene geometry REST edit is an **offline/DM setup operation** and must reject or route through the live-authoritative service if an active scene is being edited. API catalog growth requires shared schema, ACL, milestone and realtime impact review.
 
+**Amendment Set 2 (ADR-040, 2026-11-11):** PC actor routes move from Phase 3 to **Phase 2**: `GET/POST …/actors`, `GET/PATCH …/actors/:actorId` (sheet-field allowlist; `If-Match`; status/review/waiver/owner never writable). Phase 2 also adds `POST …/actors/:actorId/submit`, `POST …/actors/:actorId/review` (DM; co-DM with new grant `characters.review`), `POST …/actors/:actorId/select`, `GET …/character-readiness`, and `POST/DELETE …/waivers` ("bypass" renamed waiver). Exact shapes are written into this file when T2.02 implements them. Upload intents use the `asset_upload_intents` table (ADR-043).
+
 ## 4. Authentication and identity routes
 
 ### 4.1 Better Auth routes (web only, Phase 0/1)

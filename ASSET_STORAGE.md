@@ -247,6 +247,8 @@ These are **application defaults, not Railway platform limits**. Additional sugg
 
 **Existing schema gap, do not silently edit:** `DATABASE_SCHEMA.md` has the `assets` table but lacks a dedicated `asset_upload_intents` table. `API_CONTRACTS.md` intentionally leaves a choice between a pending-intent table and a signed short-lived receipt. **Recommended for reliable local-first behavior:** propose a minimal `asset_upload_intents` migration with `id`, `campaign_id`, `created_by_profile_id`, `intended_use`, `kind`, `object_key`, expected size/MIME/hash, `expires_at`, `confirmed_asset_id NULL`, status, timestamps, and idempotency scope; obtain owner/doc approval and update the owning schema/API spec separately before implementation. Do not silently invent extra production tables. If an alternative receipt design is chosen, it must pass equivalent restart, replay, and cleanup tests.
 
+> **Resolved by Amendment Set 2 (ADR-043, 2026-11-11):** the `asset_upload_intents` table above is approved and is created in the Phase 2 (M2) migration; the receipt alternative is not used.
+
 ## 8. Reads — permission-aware and short-lived
 
 The stable game view contains an `assetId`; use:

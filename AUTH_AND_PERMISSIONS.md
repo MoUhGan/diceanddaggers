@@ -205,6 +205,8 @@ Legend: **A** = allowed by role, subject to normal object/scene restrictions; **
     "media.moderate": false,
     "spectator.chat_public": false,
     "spectator.media_join": false
+
+    // Amendment Set 2 (ADR-040): "characters.review": false — lets a co-DM approve/request changes/reject PCs
   }
 }
 ```
@@ -358,6 +360,8 @@ The policy layer lives in `apps/game-api/src/security/`:
 **Authorization of an action** and **authorization to view data** are different decisions. Even a member allowed to request a scene snapshot may see only a fraction of that scene.
 
 ### 8.1 Classes of content
+
+> **Amendment Set 2 (ADR-049):** another player's PC is visible to players/spectators only as a published summary (name, portrait, health band, never exact numbers); the full sheet is owner + DM + co-DM with `actor.manage_all`.
 
 | Content | Default rule | Explicit exception |
 |---|---|---|

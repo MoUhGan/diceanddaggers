@@ -729,10 +729,10 @@ Both transactions must roll back fully on validation failure or partial write er
 |---|---|
 | M0 | Better Auth generated schema, `profiles`, `rulesets`, migration runner, seed infrastructure |
 | M1 | `campaigns` (+`version`), `campaign_members` (+`version`), `campaign_invites`, baseline `campaign_state`, invite constraints, `http_idempotency_keys`, `audit_log` |
-| M2 | `assets`, `scenes`, `scene_layers`, `actors` minimal, `tokens`, `game_events`, `command_receipts`, `game_snapshots` |
+| M2 | `assets`, `asset_upload_intents` (ADR-043), `scenes`, `scene_layers`, simple `scene_objects` (ADR-044), `game_sessions` table only (ADR-045), `actors` minimal + `creation_status`/`creation_profile`/`submitted_revision`, `character_reviews`, `character_waivers`, `campaign_members.selected_actor_id` (ADR-042), `tokens`, `game_events`, `command_receipts`, `game_snapshots` |
 | M3 | Detailed actors, `actor_conditions`, `actor_items`, `actor_spells`, `actor_spell_slots`, `actor_abilities`, `encounters`, `encounter_combatants`, `dice_rolls`, `fog_regions` |
-| M4 | `game_sessions`, chat tables, `journal_entries`, `journal_grants`, `quests`, `quest_objectives`, `media_rooms` |
-| M5 | `scene_walls`, `scene_lights`, `scene_objects`, `scene_effects`, advanced grid metadata |
+| M4 | session workflow on the existing `game_sessions` table, chat tables, `journal_entries`, `journal_grants`, `quests`, `quest_objectives`, `media_rooms` |
+| M5 | `scene_walls`, `scene_lights`, `scene_objects` extensions, `scene_effects`, advanced grid metadata |
 | M6 | `actor_level_history`, `compendium_sources`, `compendium_entries`, `homebrew_entries`, loot/shop tables, creation-wizard ruleset definitions |
 | M7 | `ai_drafts`, richer effects metadata and retention logic |
 | M8 | Final composite FK audit, permissions security tests, restore drills, query performance analysis |

@@ -122,7 +122,7 @@ Use fixture builders, not a shared uncontrolled database.
 | `FX-05` | Campaign A invite valid, expired, revoked, used-up, duplicate | Atomic redemption and token hash checks |
 | `FX-06` | Campaign A square-grid scene, two backgrounds/objects, PC tokens, hidden monster/token, DM layer | Map transforms and privacy projections |
 | `FX-07` | Campaign A second scene; Campaign B independent scene | Scene switching and isolation |
-| `FX-08` | PC drafts `draftEmpty`, `draftIncomplete`, `ready`, `submitted`, `approved`, `changesRequested`, `retired` | Character lifecycle and readiness |
+| `FX-08` | PC drafts `draftEmpty`, `draftIncomplete`, `ready`, `pending_review` (was "submitted", ADR-041), `approved`, `changes_requested`, `rejected`, `retired` | Character lifecycle and readiness |
 | `FX-09` | Two owned PCs for `p1`, different owner PC for `p2`; optional DM waiver | Single selected PC/ownership and eligibility |
 | `FX-10` | Rules presets Freeform, Rules-Light, Standard, Strict, Custom | Disabled/advisory/enforced game rules |
 | `FX-11` | Encounter with initiative, HP, conditions, private roll, public roll | Combat transactions and audience |

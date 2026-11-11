@@ -135,6 +135,8 @@ Recommended canonical concept: `draft → ready → approved` with optional `cha
 
 State metadata may initially live in **versioned `actors.sheet_data.creation`** to respect the existing canonical schema. Any new normalized table, constraint, index, or status column must be added by explicit, separately reviewed `DATABASE_SCHEMA.md` amendment and Drizzle migration; no undocumented schema invention.
 
+> **Superseded by Amendment Set 2 (ADR-041/ADR-042, 2026-11-11):** the lifecycle enum is `draft`, `ready`, `pending_review`, `approved`, `changes_requested`, `rejected`, `retired` (review OFF: draft → ready; review ON: draft → pending_review → approved). Status, review and waiver data are **server-only** columns/tables (`actors.creation_status`, `creation_profile`, `submitted_revision`, `character_reviews`, `character_waivers`, `campaign_members.selected_actor_id`) — never stored in player-editable `sheet_data`.
+
 ### 3.4 Campaign setup controls (owner DM)
 
 - `characterRequiredBeforePlay` — **ON by default** for players.
@@ -392,6 +394,8 @@ Use numeric/boolean bounded validation. These are **examples**, not grounds to r
 | **Proposed:** `POST /api/campaigns/:id/actors/:actorId/bypass` | DM override with reason/expiry | Owner DM; explicit audit |
 
 **Socket.IO** remains authoritative for combat updates and multi-user state sync, not routine text entry. If readiness changes are broadcast, send **minimal member-safe events** (e.g. ready boolean and display name only to allowed users); do not broadcast entire sheets, review messages, private stats, or DM notes.
+
+> **Amendment Set 2 (ADR-040, ADR-049):** the "Proposed" routes above are accepted for Phase 2; `…/bypass` becomes `POST/DELETE …/waivers`. Other players and spectators see only a published summary of a PC (name, portrait, health band); the full sheet is owner + DM (+ co-DM with `actor.manage_all`).
 
 ### 7.1 Example submit request / response (proposal)
 

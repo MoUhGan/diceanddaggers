@@ -1,6 +1,6 @@
 # Contract Amendment Set 2: before Phase 2 coding
 
-> **Status:** **PROPOSED, awaiting owner approval**
+> **Status:** **APPROVED by the owner 2026-11-11 ("Approve all")**, recorded as ADR-040…ADR-050 and applied to the owning specs. The new tables and columns are created by Phase 2 migrations.
 > **Prepared:** 2026-11-11 by Claude
 > **Why now:** `IMPLEMENTATION_PLAN.md` §5 and its Phase 2 section require these conflicts, gaps and decisions to be settled before Phase 2 (maps, tokens, live rooms, character onboarding). Phase 2 database migrations and routes depend on every item below.
 > **How to approve:** reply "approve Set 2" (everything as recommended), or name items to change (e.g. "approve all, but D-4: players can see other sheets"). After approval I record each item as an ADR, edit the owning documents **one file at a time**, expand Phase 2 into tasks in `TASKS.md`, and only then start coding.

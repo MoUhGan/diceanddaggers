@@ -248,6 +248,8 @@ y = (worldY - originY) / cellPixels;
 
 **Anchor convention to finalize before code:** Use **grid-line coordinates for token top-left footprint origin** in the underlying domain if token placement and resizing require top-left anchoring, or use **center anchors** with consistent footprint rules. The previous examples show token `(6,4)` as coordinates without an explicit anchor declaration, so **do not silently assume** either. Recommended design: canonical token center anchor in grid units; square grid cell `(col,row)` has center `(col + 0.5,row + 0.5)`; even-width token centers snap to grid intersections and odd-width token centers to cell centers. For example, a 1×1 token at cell (2,3) has center `(2.5,3.5)`; a 2×2 token occupying cells (2..3,3..4) has center `(3,4)`. Document/implement this as a single `positionAnchorVersion=1` domain convention in shared code **after owner/implementation review**, and migrate example fixtures accordingly. Do not change database columns for the convention alone.
 
+> **Decided (ADR-047, 2026-11-11):** center anchor in grid units, `positionAnchorVersion = 1`, exactly as recommended above. Fog in Phases 2–3 is drawn over a player-safe image; truly secret areas need spoiler-safe art or a separate scene (ADR-048).
+
 For preview operations, allow fractional grid coordinates; snapped commit operations follow canonical server snapping, footprint size and optional DM free-placement override. Validate `cellPixels`, offsets and scene bounds server-side.
 
 ### 5.4 Hex grid math

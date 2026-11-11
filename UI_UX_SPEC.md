@@ -121,6 +121,8 @@ This is a **functional design system**, not a requirement to copy Roll20, Foundr
 - **Icons:** Always pair ambiguous icons with text, tooltip or accessible name; no icon-only mystery buttons.
 - **Key action hierarchy:** One primary action per screen (e.g. **Create Campaign**, **Continue Character**, **Join Tabletop**); destructive actions use secondary styling and confirmation.
 - **Action status vocabulary:** `Draft`, `Incomplete`, `Ready`, `Awaiting Approval`, `Approved`, `Changes Requested`, `Retired`; `Saving…`, `Saved`, `Offline`, `Reconnecting…`, `Conflict`, `Failed to Save`.
+
+  - *Amendment Set 2 (ADR-041):* "Awaiting Approval" is the label for `pending_review`; "Rejected" is added for `rejected`.
 - **No fabricated system claims:** A green **Saved** indicator requires an acknowledged committed write; a green **Connected** indicator requires a validated, active session connection.
 - **Native controls:** Use DOM inputs, buttons, listboxes, dialogs and overlays around the PixiJS canvas. PixiJS handles graphical map content, not accessible text forms.
 
