@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.28 shared grid math (`@vtt/game-engine`)
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/game-engine/{package.json,tsconfig.json,src/index.ts,src/grid.ts,src/grid.test.ts}` (new), `pnpm-lock.yaml`, `MAP_ENGINE.md` §5.3 note, `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 174 (12 new); mutation check passed. Integration/E2E not rerun (no app code changed).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — Decision: campaign templates and guided builder (ADR-051)
 
 **Status:** Recorded; owner-approved deferral — no code.

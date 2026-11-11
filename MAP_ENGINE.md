@@ -250,6 +250,13 @@ y = (worldY - originY) / cellPixels;
 
 > **Decided (ADR-047, 2026-11-11):** center anchor in grid units, `positionAnchorVersion = 1`, exactly as recommended above. Fog in Phases 2–3 is drawn over a player-safe image; truly secret areas need spoiler-safe art or a separate scene (ADR-048).
 
+> **Implemented (T2.28):** `@vtt/game-engine` (`packages/game-engine/src/grid.ts`).
+> - **Sizes:** ½ (tiny), 1, 2, 3 and 4.
+> - **Snapping and cells:** `snapCenter` snaps to the nearest legal center, ties rounding up; `footprintCells` and `cellAt` give the cells a token covers and the cell under a point.
+> - **Conversions:** `gridToPixel` / `pixelToGrid` (honouring the grid offset) and `screenToMap` / `mapToScreen` (camera center + zoom).
+> - **Bounds and distance:** `isWithinScene` (whole footprint, inclusive edges) and `gridDistanceCells` (a diagonal counts as 1).
+> - **`canonicalTokenPosition`:** snapped and inside, otherwise **refused** — never clamped. The server uses it for every move.
+
 For preview operations, allow fractional grid coordinates; snapped commit operations follow canonical server snapping, footprint size and optional DM free-placement override. Validate `cellPixels`, offsets and scene bounds server-side.
 
 ### 5.4 Hex grid math
