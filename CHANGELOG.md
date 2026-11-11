@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.27 DM scene library page (milestone 2A complete)
+
+**Status:** Implemented and verified (LOCAL); milestone 2A (assets and scenes) complete — owner demo available
+**Files changed:** `apps/web/src/lib/upload.ts` (new), `apps/web/src/app/campaigns/[id]/scenes/{page,scene-library,map-preview}.tsx` (new), `apps/web/src/app/campaigns/[id]/campaign-home.tsx` (Scenes link), `apps/web/src/app/globals.css`, `packages/shared/src/campaigns.ts` + `apps/game-api/src/campaigns/campaign-routes.ts` (`canManageScenes`), `tests/e2e/{scenes.spec,fixtures/png}.ts` (new), `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 162; integration 184; E2E 42.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.26 scene REST (create, list, edit, archive)
 
 **Status:** Implemented and verified (LOCAL)

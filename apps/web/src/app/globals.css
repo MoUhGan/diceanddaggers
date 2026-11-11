@@ -351,3 +351,53 @@ button.danger {
   background: var(--surface);
   color: var(--text);
 }
+
+/* --- Scene library (T2.27) --- */
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+
+.scene-card {
+  padding: 1rem;
+  background: var(--surface);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.scene-card h3 {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.map-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 22rem;
+  border-radius: 0.375rem;
+  background: #1a1f24;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.field-row .field {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.upload-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.upload-progress progress {
+  flex: 1;
+  max-width: 20rem;
+}

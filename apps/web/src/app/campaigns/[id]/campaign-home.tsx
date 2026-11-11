@@ -95,6 +95,7 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
       {/* Role-aware campaign navigation: only implemented sections are listed. */}
       <nav aria-label="Campaign" className="campaign-nav">
         <span aria-current="page">Overview</span>
+        {c.canManageScenes && <Link href={`/campaigns/${c.id}/scenes`}>Scenes</Link>}
       </nav>
 
       <section className="card" aria-labelledby="overview-heading">

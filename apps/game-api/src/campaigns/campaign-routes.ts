@@ -192,6 +192,7 @@ export function toDetail(r: CampaignRecord): CampaignDetail {
     isOwner: r.isOwner,
     canEdit: can(r.access, 'campaign.update'),
     canInvite: can(r.access, 'invites.manage'),
+    canManageScenes: can(r.access, 'scenes.manage'),
     version: r.version,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
