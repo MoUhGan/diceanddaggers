@@ -1,6 +1,7 @@
 import type { Snapshot } from '@vtt/shared';
 import type pg from 'pg';
 import { loadCampaignAccess } from '../security/campaign-access.js';
+import type { CampaignAccess } from '../security/capabilities.js';
 import { SCENE_COLUMNS, SCENE_FROM, type LayerRow, type SceneRow } from '../scenes/scene-store.js';
 import { isManagerView, projectSnapshot, type TokenRow } from './projection.js';
 import type { ViewCursorCodec } from './view-cursor.js';
@@ -24,6 +25,8 @@ export type SnapshotResult =
       /** Internal commit order the snapshot reflects — for server-side dedupe only. */
       stateVersion: number;
       manager: boolean;
+      /** The viewer's access as resolved inside the snapshot transaction. */
+      access: CampaignAccess;
     }
   | { kind: 'not_found' };
 
@@ -106,6 +109,7 @@ export function createSnapshotStore(pool: pg.Pool, cursors: ViewCursorCodec): Sn
           kind: 'ok',
           stateVersion,
           manager,
+          access,
           snapshot: projectSnapshot(
             access,
             { campaignId, stateVersion, activeSceneId, scene, layers, tokens },

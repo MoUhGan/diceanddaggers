@@ -91,6 +91,8 @@ export const GameAck = z.union([
       ok: z.literal(true),
       commandId: z.uuid(),
       committedVersion: DecimalVersion,
+      /** New version of the command's main resource (e.g. the moved token), if any. */
+      resourceVersion: DecimalVersion.optional(),
       wasDuplicate: z.boolean(),
     })
     .strict(),

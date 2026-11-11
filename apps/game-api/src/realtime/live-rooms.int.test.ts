@@ -20,7 +20,9 @@ import { io as connect, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../env.js';
 import { createDbPool } from '../infra/database.js';
-import { createSceneCommands } from '../live/scene-commands.js';
+import { z } from 'zod';
+import { createCommandPipeline, lockRows, type CommandSpec } from '../live/command-pipeline.js';
+import { can } from '../security/capabilities.js';
 import { createSnapshotStore, type SnapshotStore } from '../live/snapshot-store.js';
 import { createViewCursorCodec } from '../live/view-cursor.js';
 import { createGameAccessVerifier } from '../security/game-access.js';
@@ -30,7 +32,71 @@ import { buildFullApp } from '../test-support/full-app.js';
 import { createCanaries, type Canaries } from '../test-support/secret-canary.js';
 import { createWorld, type IdentityName, type World } from '../test-support/world.js';
 import { SocketRevocationHub } from './revocation-hub.js';
+import { defineLiveCommand, LIVE_COMMANDS } from './live-rooms.js';
 import { attachSocketServer } from './socket-server.js';
+
+// TEST-ONLY durable command exercising the generic per-viewer fan-out (T2.33).
+const Relabel = z
+  .object({
+    protocolVersion: z.literal(1),
+    commandId: z.uuid(),
+    campaignId: z.uuid(),
+    payload: z.object({ tokenId: z.uuid(), label: z.string().max(120) }).strict(),
+  })
+  .strict();
+type Relabel = z.infer<typeof Relabel>;
+type Relabelled = { tokenId: string; label: string; visibility: string; sceneId: string };
+const relabelSpec: CommandSpec<Relabel, Relabelled> = {
+  type: 'test.relabel',
+  eventType: 'test.relabelled',
+  allowed: (a) => can(a, 'scenes.manage'),
+  denied: { message: 'No.', targetType: 'token', targetId: (c) => c.payload.tokenId },
+  async execute({ tx, cmd }) {
+    const rows = await lockRows<{
+      id: string;
+      visibility: string;
+      scene_id: string;
+      version: string;
+    }>(
+      tx,
+      'tokens',
+      cmd.campaignId,
+      [cmd.payload.tokenId],
+      'id, visibility, scene_id, version::text',
+    );
+    const t = rows.get(cmd.payload.tokenId.toLowerCase());
+    if (!t) return { reject: 'NOT_FOUND', message: 'Not found.' };
+    await tx.query('UPDATE tokens SET label = $2, version = version + 1 WHERE id = $1', [
+      t.id,
+      cmd.payload.label,
+    ]);
+    const data = {
+      tokenId: t.id,
+      label: cmd.payload.label,
+      visibility: t.visibility,
+      sceneId: t.scene_id,
+    };
+    return {
+      event: { sceneId: t.scene_id, payload: data },
+      data,
+      resourceVersion: Number(t.version) + 1,
+    };
+  },
+};
+const relabelCommand = defineLiveCommand({
+  schema: Relabel,
+  spec: relabelSpec,
+  fanout: (p, { cmd, committedVersion, data }) =>
+    p.publish(cmd.campaignId, committedVersion, (v) => {
+      if (v.sceneId !== data.sceneId) return null; // only viewers of that scene
+      if (!v.manager && data.visibility !== 'party') return null; // hidden: absent
+      return {
+        kind: 'event',
+        name: 'test.relabelled',
+        payload: v.manager ? data : { tokenId: data.tokenId, label: data.label },
+      };
+    }),
+});
 
 const env = loadEnv(process.env);
 const key = newTestKey();
@@ -188,7 +254,11 @@ beforeAll(async () => {
     {
       activeSessions: createActiveSessionsQuery(pool),
       revalidateEveryMs: 60_000,
-      live: { snapshots: gated, commands: createSceneCommands(pool) },
+      live: {
+        snapshots: gated,
+        pipeline: createCommandPipeline(pool),
+        commands: [...LIVE_COMMANDS, relabelCommand],
+      },
     },
   );
   hub.bind(io);
@@ -569,5 +639,131 @@ describe('eviction (T1.17 applies to rooms)', () => {
     const again = await joined(carmen);
     expect(again.view).toBe('member');
     canary.assertAbsent(again, 'co-DM after losing the grant');
+  });
+});
+
+describe('generic per-viewer fan-out (T2.33)', () => {
+  const relabel = (s2: Socket, tokenId: string, label: string) =>
+    ask(s2, 'test.relabel', {
+      protocolVersion: 1,
+      commandId: randomUUID(),
+      campaignId: A(),
+      payload: { tokenId, label },
+    }).then((r) => GameAck.parse(r));
+  type Got = { tokenId: string; label: string; visibility?: string };
+  const events = (s2: Socket) => {
+    const got: Got[] = [];
+    s2.on('test.relabelled', (e: Got) => got.push(e));
+    return got;
+  };
+
+  it('each viewer gets its own projection; hidden changes reach managers only', async () => {
+    const npc = await token(cave, 'Innkeeper');
+    const hidden = must(canary.all.find((c) => c.label === 'hidden cave token')).value;
+    const alice = await sock('alice');
+    const bob = await sock('bob');
+    const drew = await sock('drew');
+    for (const s2 of [alice, bob, drew]) await joined(s2);
+    const got = { alice: events(alice), bob: events(bob), drew: events(drew) };
+
+    const secretLabel = canary.text('renamed hidden token');
+    const a1 = await relabel(alice, hidden, secretLabel);
+    expect(a1).toMatchObject({ ok: true, resourceVersion: '1' });
+    const a2 = await relabel(alice, npc, 'Barkeep');
+    expect(a2.ok).toBe(true);
+    await until(() => got.alice.length === 2 && got.bob.length === 1 && got.drew.length === 1);
+    await quiet();
+    expect(got.alice.map((e) => e.label)).toEqual([secretLabel, 'Barkeep']);
+    expect(got.alice[0]?.visibility).toBe('dm');
+    for (const who of ['bob', 'drew'] as const) {
+      expect(got[who], who).toEqual([{ tokenId: npc, label: 'Barkeep' }]);
+      canary.assertAbsent(got[who], `${who} events`);
+    }
+  });
+
+  it('the sender gets its ACK before the event, and every socket sees commits in order', async () => {
+    const npc = await token(cave, 'Innkeeper');
+    const alice = await sock('alice');
+    const bob = await sock('bob');
+    await joined(alice);
+    await joined(bob);
+    const log: string[] = [];
+    alice.on('test.relabelled', (e: Got) => log.push(`event:${e.label}`));
+    const bobGot = events(bob);
+    await new Promise<void>((res) => {
+      alice.emit(
+        'test.relabel',
+        {
+          protocolVersion: 1,
+          commandId: randomUUID(),
+          campaignId: A(),
+          payload: { tokenId: npc, label: 'first' },
+        },
+        () => {
+          log.push('ack');
+          res();
+        },
+      );
+    });
+    await until(() => log.length === 2);
+    expect(log).toEqual(['ack', 'event:first']);
+
+    // A burst from two DM sockets: Bob receives the labels in commit order.
+    const alice2 = await sock('alice');
+    const acks = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => relabel(i % 2 ? alice : alice2, npc, `n${i}`)),
+    );
+    const byVersion = acks
+      .map((a, i) => ({ v: a.ok ? Number(a.committedVersion) : -1, label: `n${i}` }))
+      .sort((x, y) => x.v - y.v)
+      .map((x) => x.label);
+    await until(() => bobGot.length === 13);
+    expect(bobGot.slice(1).map((e) => e.label)).toEqual(byVersion);
+  });
+
+  it('a duplicate retry is ACKed but not fanned out again', async () => {
+    const npc = await token(cave, 'Innkeeper');
+    const alice = await sock('alice');
+    const bob = await sock('bob');
+    await joined(bob);
+    const got = events(bob);
+    const payload = {
+      protocolVersion: 1,
+      commandId: randomUUID(),
+      campaignId: A(),
+      payload: { tokenId: npc, label: 'x' },
+    };
+    const first = GameAck.parse(await ask(alice, 'test.relabel', payload));
+    const second = GameAck.parse(await ask(alice, 'test.relabel', payload));
+    expect(second).toEqual({ ...first, wasDuplicate: true });
+    await until(() => got.length === 1);
+    await quiet();
+    expect(got).toHaveLength(1);
+  });
+
+  it('a commit made while a viewer re-syncs is projected against its NEW view', async () => {
+    const npc = await token(cave, 'Innkeeper');
+    const lairNpc = await token(lair, 'Lair guard');
+    const alice = await sock('alice');
+    await w.grant('A', 'carmen', ['scene.manage']);
+    const carmen = await sock('carmen');
+    await joined(carmen); // viewing the cave
+    const got = events(carmen);
+    // Carmen switches to the lair; her snapshot read is paused AFTER the DB read.
+    const g = pause('carmen', 'after');
+    const viewing = ask(carmen, 'scene.view', {
+      protocolVersion: 1,
+      campaignId: A(),
+      sceneId: lair.id,
+    });
+    await g.reached;
+    await relabel(alice, npc, 'cave change'); // for the OLD view: must not arrive
+    await relabel(alice, lairNpc, 'lair change'); // for the NEW view: must arrive
+    await quiet(100);
+    g.release();
+    expect(SnapshotAck.parse(await viewing).ok).toBe(true);
+    await until(() => got.length >= 1);
+    await quiet();
+    expect(got.map((e) => e.label)).toEqual(['lair change']);
   });
 });

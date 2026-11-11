@@ -463,6 +463,27 @@ async function applyDurableCommand(principal, command) {
 
 In real code the `receipt` lookup/lock and domain mutation must be made race-safe under concurrent identical requests. A unique constraint and retry-safe conflict handler are mandatory. Lock ordering prevents common deadlocks; timeout/retry only safe SQL failures, with bounded attempts and no duplicate game effect.
 
+**As implemented (T2.33, Phase 2).** Pipeline: `apps/game-api/src/live/command-pipeline.ts`. Socket wiring: `defineLiveCommand` and `publish` in `apps/game-api/src/realtime/live-rooms.ts`.
+
+- **Steps in one transaction:**
+  1. Access: campaign row FOR SHARE and current membership. Non-member → `NOT_FOUND`. Member without permission → `FORBIDDEN`, audited with the commandId as request id. Archived campaign → `READ_ONLY`.
+  2. `campaign_state` FOR UPDATE.
+  3. Receipt lookup:
+     - The same body returns the stored result with `wasDuplicate`, but only after step 1 re-authorized the caller.
+     - The same id with another body or command type → `INVALID_PAYLOAD`.
+  4. The command's `execute`. It locks its rows only through `lockRows` (whitelisted tables, one campaign, `ORDER BY id FOR UPDATE`), checks per-resource versions with `versionMatches`, and writes or rejects.
+  5. `state_version++`, one `game_events` row, one `command_receipts` row (request hash, result data, resource version), then COMMIT.
+- **Lock order:** campaigns (share) → `campaign_state` → resource rows by ascending id.
+- **Failure handling:**
+  - Any rejection or throw rolls back everything.
+  - A receipt unique-violation resolves as a duplicate.
+  - Only `40001`/`40P01` are retried, at most 3 attempts.
+- **After commit:** the ACK is sent first, then `fanout` (never for duplicates) calls `publish(campaignId, committedVersion, projector)`.
+  - The projector runs per subscriber at delivery time, against that socket's current access and viewed scene. It returns an event, a fresh snapshot, or nothing.
+  - Each socket has an ordered output chain.
+  - A re-syncing socket buffers deliveries, drains its chain, reads the snapshot, ACKs it, and then delivers only newer buffered commits.
+- **Rejections are not stored as receipts:** a retry of a rejected command is evaluated again.
+
 ### 9.2 Unknown outcome versus failure
 
 - **ACK received `ok:true`:** commit succeeded; clear pending intent.

@@ -4,7 +4,13 @@ import { z } from 'zod';
 import type { Env } from '../env.js';
 import type { GameAccessVerifier, Principal } from '../security/game-access.js';
 import type { ActiveSessionsQuery } from '../security/session-lookup.js';
-import { createLiveRooms, LIVE_EVENTS, type LiveDeps, type LiveRooms } from './live-rooms.js';
+import {
+  createLiveRooms,
+  LIVE_COMMANDS,
+  liveEventNames,
+  type LiveDeps,
+  type LiveRooms,
+} from './live-rooms.js';
 
 /**
  * Socket.IO server (T1.08). Every connection must present a valid game-access token in
@@ -31,7 +37,7 @@ export type SocketServerOptions = {
   activeSessions?: ActiveSessionsQuery;
   revalidateEveryMs?: number;
   /** Campaign rooms and live commands (T2.32). Without it only the handshake exists. */
-  live?: Pick<LiveDeps, 'snapshots' | 'commands'>;
+  live?: Pick<LiveDeps, 'snapshots' | 'pipeline' | 'commands'>;
 };
 export const PROTOCOL_VERSION = 1;
 
@@ -74,7 +80,10 @@ export function attachSocketServer(
         ...(opts.activeSessions ? { activeSessions: opts.activeSessions } : {}),
       })
     : undefined;
-  const allowed = new Set<string>(['handshake.hello', ...(live ? LIVE_EVENTS : [])]);
+  const allowed = new Set<string>([
+    'handshake.hello',
+    ...(live ? liveEventNames(opts.live?.commands ?? LIVE_COMMANDS) : []),
+  ]);
 
   // Authentication runs once per connection, before any event handler (AUTH §9).
   io.use((socket, next) => {

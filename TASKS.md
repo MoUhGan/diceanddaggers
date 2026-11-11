@@ -335,7 +335,38 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
     - A UI retry after an ACK timeout uses a new commandId; this is harmless for `scene.activate`. Lost-ACK retry with the same id is T2.36.
     - Live-command rate limits are T2.38.
   - **Docs:** `REALTIME_PROTOCOL.md` §8.1 "As implemented".
-- [ ] **T2.33 — Durable command pipeline.** Zod → session/membership/capability → one transaction (receipt-first dedupe, deterministic row locks, per-resource version check, write, `state_version++`, one `game_events` row) → ACK → per-viewer fan-out after commit.
+- [x] **T2.33 — Durable command pipeline.** Zod → session/membership/capability → one transaction (receipt-first dedupe, deterministic row locks, per-resource version check, write, `state_version++`, one `game_events` row) → ACK → per-viewer fan-out after commit.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Pipeline** `apps/game-api/src/live/command-pipeline.ts`:
+    - Steps: access (campaign FOR SHARE; non-member `NOT_FOUND`; no permission `FORBIDDEN` + audit; archived `READ_ONLY`) → `campaign_state` FOR UPDATE → receipt dedupe, after re-authorization → `spec.execute` → `state_version++` + one event + one receipt → COMMIT.
+    - `execute` locks only through `lockRows`: whitelisted tables, one campaign, ascending id. Versions are checked with `versionMatches`.
+    - A receipt unique-violation resolves as a duplicate. Only `40001`/`40P01` are retried (max 3, observable through `onRetry`).
+  - **`scene.activate`** is now a pipeline spec (`live/scene-commands.ts`).
+  - **Socket wiring:** `defineLiveCommand` + `LIVE_COMMANDS` registry in `realtime/live-rooms.ts`.
+    - The ACK goes out after commit, then `fanout` (skipped for duplicates).
+    - `publish(campaignId, version, projector)` projects per subscriber at delivery time, against current access and viewed scene. The result is an event, a fresh snapshot, or nothing.
+    - Each socket has an ordered output chain. A resync drains it before reading its snapshot.
+  - **`GameAck`** gains an optional `resourceVersion`.
+  - **Tests:**
+    - Integration 11 (`live/command-pipeline.int.test.ts`, test-only relabel command on real token rows):
+      - One commit = one version + event + receipt. 25 concurrent commands get contiguous versions.
+      - Six concurrent copies apply once. Reused id with another body/type is refused, and receipts are per person. A removed member's retry → `NOT_FOUND`.
+      - Stale version is refused. A throw or rejection after writing rolls back everything.
+      - Serialization failure is retried once and applied once; a check violation is not retried.
+      - Opposite id orders vs a raw ascending-lock transaction: zero deadlocks or retries.
+      - `lockRows` whitelist and campaign scoping; non-member / forbidden (audited ×3) / archived, and `execute` never ran.
+    - Integration 4 (`realtime/live-rooms.int.test.ts`, test-only command over real sockets):
+      - Per-viewer projection: a hidden-token change reaches managers only, canary-checked.
+      - The sender gets its ACK before the event, and a 12-command burst arrives in commit order.
+      - A duplicate is not fanned out.
+      - A commit during a resync is projected on the NEW view.
+  - **Mutation checks:**
+    - Reversed lock order → deadlock test failed.
+    - No dedupe → 2 tests failed.
+    - Projection at publish time → 2 tests failed.
+    - All restored.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 203, integration 239 and E2E 45 all passed.
+  - **Docs:** `REALTIME_PROTOCOL.md` §9.1 "As implemented".
 - [ ] **T2.34 — Tokens.** `token.create/move/update/delete` + throttled volatile drag preview; UI to place, select, drag, snap, rotate, label and assign to an actor/player; players move only their own token.
 - [ ] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).
 - [ ] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.

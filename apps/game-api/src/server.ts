@@ -8,7 +8,7 @@ import { createCampaignStore } from './campaigns/campaign-store.js';
 import { createSceneStore } from './scenes/scene-store.js';
 import { createSnapshotStore } from './live/snapshot-store.js';
 import { createViewCursorCodec } from './live/view-cursor.js';
-import { createSceneCommands } from './live/scene-commands.js';
+import { createCommandPipeline } from './live/command-pipeline.js';
 import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
 import { createRedeemStore } from './campaigns/redeem-store.js';
@@ -64,7 +64,7 @@ async function main(): Promise<void> {
   // Authenticated handshake (T1.08) + 15 s session revalidation (T1.17).
   const io = attachSocketServer(app, env, verifier, {
     activeSessions: createActiveSessionsQuery(pool),
-    live: { snapshots, commands: createSceneCommands(pool) },
+    live: { snapshots, pipeline: createCommandPipeline(pool) },
   });
   revocations.bind(io);
   app.addHook('onClose', async () => {

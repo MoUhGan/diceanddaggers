@@ -74,6 +74,24 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.33 durable command pipeline
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:**
+- New: `apps/game-api/src/live/command-pipeline{,.int.test}.ts`.
+- Edited:
+  - `apps/game-api/src/live/scene-commands.ts` (now a pipeline spec).
+  - `apps/game-api/src/live/snapshot-store.ts` (returns access).
+  - `apps/game-api/src/realtime/{live-rooms,socket-server}.ts` (command registry, generic per-viewer `publish`, ordered output chain).
+  - `apps/game-api/src/realtime/live-rooms.int.test.ts` (+4 fan-out tests).
+  - `apps/game-api/src/server.ts`.
+  - `packages/shared/src/realtime.ts` (`GameAck.resourceVersion`).
+- Docs: `REALTIME_PROTOCOL.md` §9.1, `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 203, integration 239 (15 new), E2E 45 — all passed. Three mutation checks passed.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.32 socket rooms and live scene switching
 
 **Status:** Implemented and verified (LOCAL)
