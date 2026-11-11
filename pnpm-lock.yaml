@@ -175,6 +175,9 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      '@vtt/db':
+        specifier: workspace:*
+        version: link:packages/db
       eslint:
         specifier: ^10.14.0
         version: 10.14.0(jiti@2.7.0)

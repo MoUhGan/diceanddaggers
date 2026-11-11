@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MIGRATIONS_FOLDER } from './migrate.js';
+import { MIGRATIONS_FOLDER } from './migrate';
 
 type Journal = { entries: { idx: number; tag: string; when: number }[] };
 const journal = JSON.parse(

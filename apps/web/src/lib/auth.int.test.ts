@@ -24,6 +24,10 @@ afterAll(async () => {
   const c = new pg.Client({ connectionString: databaseUrl });
   await c.connect();
   try {
+    await c.query(
+      `DELETE FROM profiles WHERE auth_user_id IN (SELECT id FROM "user" WHERE email = $1)`,
+      [email],
+    );
     await c.query(`DELETE FROM "user" WHERE email = $1`, [email]); // cascades session/account
   } finally {
     await c.end();
@@ -55,6 +59,33 @@ describe('local login with Better Auth (P0-08)', () => {
     } finally {
       await c.end();
     }
+
+    // ADR-033: the sign-up hook created exactly one profile, and re-running is a no-op.
+    const { ensureProfile } = await import('./profile');
+    const { authDb } = await import('./auth');
+    const profileCount = async () => {
+      const pc = new pg.Client({ connectionString: databaseUrl });
+      await pc.connect();
+      try {
+        const r = await pc.query<{ n: number; name: string }>(
+          `SELECT count(*)::int AS n, max(p.display_name) AS name FROM profiles p
+           JOIN "user" u ON u.id = p.auth_user_id WHERE u.email = $1`,
+          [email],
+        );
+        return r.rows[0];
+      } finally {
+        await pc.end();
+      }
+    };
+    expect(await profileCount()).toEqual({ n: 1, name: 'Login Test' });
+    const userRow = await new pg.Client({ connectionString: databaseUrl });
+    await userRow.connect();
+    const u = await userRow.query<{ id: string }>('SELECT id FROM "user" WHERE email = $1', [
+      email,
+    ]);
+    await userRow.end();
+    await ensureProfile(authDb, { id: u.rows[0]?.id ?? '', name: 'Other', email });
+    expect(await profileCount()).toEqual({ n: 1, name: 'Login Test' });
 
     const res = await auth.api.signInEmail({ body: { email, password }, asResponse: true });
     expect(res.status).toBe(200);

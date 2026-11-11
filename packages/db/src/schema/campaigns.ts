@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { profiles, rulesets } from './core.js';
+import { profiles, rulesets } from './core';
 
 /**
  * Phase 1 (milestone M1) tables — DATABASE_SCHEMA.md §3.3–§3.6, §3.8, §3.9 and

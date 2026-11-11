@@ -5,7 +5,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runMigrations } from './migrate.js';
+import { runMigrations } from './migrate';
 
 const databaseUrl = process.env.DATABASE_URL ?? '';
 let c: pg.Client;

@@ -45,3 +45,13 @@ describe('web server env (Better Auth config)', () => {
     ).toBe('https://vtt.example.com');
   });
 });
+
+describe('profile display names (ADR-033)', () => {
+  it('trims, collapses spaces, falls back to the email name and caps at 80 characters', async () => {
+    const { profileDisplayName } = await import('./profile');
+    expect(profileDisplayName('  Sir   Clumsy ', 'x@example.test')).toBe('Sir Clumsy');
+    expect(profileDisplayName('', 'alice@example.test')).toBe('alice');
+    expect(profileDisplayName(null, 'bob@example.test')).toBe('bob');
+    expect([...profileDisplayName('é'.repeat(100), 'x@example.test')]).toHaveLength(80);
+  });
+});

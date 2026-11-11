@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { user } from './auth.js';
+import { user } from './auth';
 
 /**
  * Foundational game-domain tables (DATABASE_SCHEMA.md §3.1, §3.2, §9 — milestone M0).

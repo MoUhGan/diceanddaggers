@@ -1,4 +1,4 @@
-import { runMigrations } from './migrate.js';
+import { runMigrations } from './migrate';
 
 // `pnpm db:migrate` (dev) / `pnpm db:migrate:test` (disposable test DB).
 // Prints the database name and migration tags only, never the connection string.

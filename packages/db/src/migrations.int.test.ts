@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { MIGRATIONS_FOLDER, runMigrations } from './migrate.js';
-import { migrationStatus } from './status.js';
+import { MIGRATIONS_FOLDER, runMigrations } from './migrate';
+import { migrationStatus } from './status';
 
 const databaseUrl = process.env.DATABASE_URL ?? '';
 type Journal = { entries: { tag: string }[] };

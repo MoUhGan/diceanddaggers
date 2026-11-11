@@ -1,3 +1,3 @@
-export * from './auth.js';
-export * from './core.js';
-export * from './campaigns.js';
+export * from './auth';
+export * from './core';
+export * from './campaigns';

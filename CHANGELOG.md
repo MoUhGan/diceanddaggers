@@ -74,6 +74,13 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.02 Better Auth route and profile hook
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/web/src/app/api/auth/[...all]/route.ts` (new), `src/lib/{auth,profile,session}.ts`, web tests, `playwright.config.ts` + `tests/e2e/{global-setup,auth.spec}.ts` (E2E now on the test environment), `packages/db/src/**` (extensionless imports for Turbopack), `eslint.config.mjs`, root `package.json` (`@vtt/db` dev dependency), `TASKS.md`.
+**Verification:** lint/format/typecheck exit 0; unit 49; integration 38; E2E 8 (3 new auth flows); dev DB untouched by tests.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-10 — Phase 1 started: task breakdown and schema (T1.01)
 
 **Status:** Implemented and verified (LOCAL)
