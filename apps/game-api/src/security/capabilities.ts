@@ -26,6 +26,8 @@ export const CAPABILITIES = [
   'members.manage',
   /** Manage co-DMs too and grant co-DM permissions (owner only). */
   'members.manage_any_role',
+  /** Create, edit, archive scenes and see every scene (owner, or co-DM with scene.manage). */
+  'scenes.manage',
   /** Upload, list all and delete campaign images (owner, or co-DM with scene.manage). */
   'assets.manage',
   /** Create/list/revoke player and spectator invitations. */
@@ -69,6 +71,7 @@ export function can(a: Standing, capability: Capability): boolean {
     case 'invites.manage':
       return a.isOwner || coDmWith(a, 'invites.manage_limited');
     case 'assets.manage':
+    case 'scenes.manage':
       return a.isOwner || coDmWith(a, 'scene.manage');
   }
 }

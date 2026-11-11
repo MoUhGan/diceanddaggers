@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.26 scene REST (create, list, edit, archive)
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/shared/src/{scenes,index}.ts`, `apps/game-api/src/scenes/{scene-store,scene-routes,scenes.int.test}.ts` (new), `apps/game-api/src/security/{capabilities,policy.test,authorization-matrix.int.test}.ts`, `apps/game-api/src/{app,server}.ts`, `apps/game-api/src/test-support/{full-app,world}.ts`, `API_CONTRACTS.md` §6 note, `TASKS.md`.
+**Migrations:** none (uses 0004).
+**Verification:** lint/format/typecheck exit 0; unit 162; integration 184; E2E 39.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.25 private uploads (intent → direct upload → verified confirm) and reads
 
 **Status:** Implemented and verified (LOCAL)

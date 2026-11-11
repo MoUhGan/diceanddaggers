@@ -13,6 +13,8 @@ import { registerCampaignRoutes, type CampaignStore } from './campaigns/campaign
 import { registerAssetRoutes } from './assets/asset-routes.js';
 import type { AssetService } from './assets/asset-service.js';
 import { registerInviteRoutes } from './campaigns/invite-routes.js';
+import { registerSceneRoutes } from './scenes/scene-routes.js';
+import type { SceneStore } from './scenes/scene-store.js';
 import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
 import { registerRedeemRoute, type RedeemLimits } from './campaigns/redeem-routes.js';
@@ -64,6 +66,8 @@ export type BuildAppOptions = {
   redeemStore?: RedeemStore;
   /** Private uploads and reads (T2.25). Routes are registered when set (needs accessDb). */
   assetService?: AssetService;
+  /** Scenes (T2.26). Routes are registered when set (needs accessDb). */
+  sceneStore?: SceneStore;
   /** Override redeem attempt limits (tests). */
   redeemLimits?: RedeemLimits;
   /**
@@ -231,6 +235,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.redeemStore) registerRedeemRoute(app, opts.redeemStore, opts.redeemLimits);
   if (opts.assetService && opts.accessDb)
     registerAssetRoutes(app, opts.assetService, opts.accessDb);
+  if (opts.sceneStore && opts.accessDb) registerSceneRoutes(app, opts.sceneStore, opts.accessDb);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

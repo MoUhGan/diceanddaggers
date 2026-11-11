@@ -554,6 +554,27 @@ Map-grid/geometry must map to existing `scenes.grid_type`, `hex_orientation`, `g
 
 **Scene switching and live placement are Socket.IO `scene.activate`, `token.*` commands**, not HTTP PATCH shortcuts.
 
+**As implemented (T2.26, 2026-11-11; `packages/shared/src/scenes.ts`, `apps/game-api/src/scenes/`):**
+
+- **Visibility:**
+  - New capability `scenes.manage` (the owner, or a co-DM with `scene.manage`).
+  - Managers see every scene; archived ones appear with `?includeArchived=true`.
+  - Players and spectators see **only the active, unarchived scene**. Prepared maps are absent, and a direct `GET` returns the same `404` as a nonexistent id.
+  - The `gm` layer is stripped for non-managers.
+- **`POST`:**
+  - `Idempotency-Key` required. A rejected create does not use up the key.
+  - Body `{ name, backgroundAssetId?, grid{ type, cellPixels 8–512, originX/Y ±512, unitsPerCell, unitLabel? }, dimensions?, sortOrder? }`.
+  - **Hex grids are refused** with `422` until Phase 5.
+  - The background must be a live `map` asset of the same campaign. Its image size fills in `dimensions` when omitted; otherwise `dimensions` is required (≤ 16384 px per side).
+  - `unitLabel` defaults to the campaign's `gridDistanceUnit`.
+  - Creates the layers `background` (locked), `objects`, `tokens` and `gm` (DM-only).
+  - Returns `201` with `Location` and `ETag`.
+- **`PATCH`:**
+  - `If-Match` required (`428` / `412`). Grid fields merge.
+  - An archived scene accepts only `{ archived: false }`; anything else returns `409`.
+- **`DELETE`:** archives the scene and returns `204`; repeating it is idempotent. The **active** scene can't be archived (`409`, "Switch to another scene first").
+- Switching the active scene is the live `scene.activate` command (T2.32).
+
 ### 6.4 `GET/PATCH /api/campaigns/:campaignId/scenes/:sceneId/geometry` (Phase 5)
 
 DM scene-editor bulk geometry for `scene_walls`, `scene_lights`, `scene_objects`, `scene_effects` and scene layer configuration. Validate transforms, coordinate bounds, collision/visibility defaults, shape count and payload limits. Treat this REST route as **offline/setup edits only**; if the scene is active with participants, reject `409 INVALID_STATE` or use a **single approved live command service** with authoritative versioning and safe fanout. Never send hidden wall/door/light geometry or DM-only props to unauthorized players. Batching is transactional and revision-controlled; a failed batch commits nothing.

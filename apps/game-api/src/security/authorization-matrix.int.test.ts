@@ -108,6 +108,11 @@ function allRoutes(): [Method, string][] {
     ['POST', `/api/campaigns/${c}/assets/confirm`],
     ['GET', `/api/campaigns/${c}/assets/${randomUUID()}/access`],
     ['DELETE', `/api/campaigns/${c}/assets/${randomUUID()}`],
+    ['GET', `/api/campaigns/${c}/scenes`],
+    ['POST', `/api/campaigns/${c}/scenes`],
+    ['GET', `/api/campaigns/${c}/scenes/${randomUUID()}`],
+    ['PATCH', `/api/campaigns/${c}/scenes/${randomUUID()}`],
+    ['DELETE', `/api/campaigns/${c}/scenes/${randomUUID()}`],
   ];
 }
 
@@ -116,9 +121,9 @@ function allRoutes(): [Method, string][] {
 // ---------------------------------------------------------------------------
 
 describe('API-002: no credentials → 401 on every protected route, no data', () => {
-  it('all 20 routes', async () => {
+  it('all 25 routes', async () => {
     const routes = allRoutes();
-    expect(routes).toHaveLength(20); // same set as the reviewed policy table (policy.test.ts)
+    expect(routes).toHaveLength(25); // same set as the reviewed policy table (policy.test.ts)
     for (const [method, url] of routes) {
       const r = await app.inject({
         method,

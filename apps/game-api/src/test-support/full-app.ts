@@ -11,6 +11,7 @@ import { createRedeemStore } from '../campaigns/redeem-store.js';
 import type { Env } from '../env.js';
 import { createS3Client } from '../infra/storage.js';
 import { createProfileStore } from '../profile/profile-store.js';
+import { createSceneStore } from '../scenes/scene-store.js';
 import { createGameAccessVerifier } from '../security/game-access.js';
 import { createSessionLookup } from '../security/session-lookup.js';
 import { gameAccessConfig, type TestKey } from '../security/test-tokens.js';
@@ -35,6 +36,7 @@ export function buildFullApp(
     memberStore: createMemberStore(pool),
     inviteStore: createInviteStore(pool),
     redeemStore: createRedeemStore(pool),
+    sceneStore: createSceneStore(pool),
     assetService: createAssetService(
       pool,
       new PrivateAssetStore(createS3Client(env.storage), env.storage.bucket),

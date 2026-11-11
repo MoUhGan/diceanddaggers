@@ -6,6 +6,7 @@ import type { InviteStore } from '../campaigns/invite-store.js';
 import type { MemberStore } from '../campaigns/member-store.js';
 import type { RedeemStore } from '../campaigns/redeem-store.js';
 import type { AssetService } from '../assets/asset-service.js';
+import type { SceneStore } from '../scenes/scene-store.js';
 import { loadEnv } from '../env.js';
 import type { ProfileStore } from '../profile/me-routes.js';
 import { BASE_TEST_ENV } from '../test-env.js';
@@ -68,6 +69,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     'members.manage': [owner, coDmMembers],
     'invites.manage': [owner, coDmInvites],
     'assets.manage': [owner, coDmScenes],
+    'scenes.manage': [owner, coDmScenes],
   };
   const everyone = [
     owner,
@@ -153,6 +155,7 @@ describe('every /api route declares its access policy — T1.16', () => {
       inviteStore: stub as InviteStore,
       redeemStore: stub as RedeemStore,
       assetService: stub as AssetService,
+      sceneStore: stub as SceneStore,
     });
     await app.ready();
     await app.close();
@@ -178,6 +181,11 @@ describe('every /api route declares its access policy — T1.16', () => {
         'POST /api/campaigns/:campaignId/assets/confirm → assets.manage',
         'GET /api/campaigns/:campaignId/assets/:assetId/access → campaign.read',
         'DELETE /api/campaigns/:campaignId/assets/:assetId → assets.manage',
+        'GET /api/campaigns/:campaignId/scenes → campaign.read',
+        'POST /api/campaigns/:campaignId/scenes → scenes.manage',
+        'GET /api/campaigns/:campaignId/scenes/:sceneId → campaign.read',
+        'PATCH /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
+        'DELETE /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
       ].sort(),
     );
   });

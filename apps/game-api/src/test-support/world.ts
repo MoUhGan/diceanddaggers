@@ -270,6 +270,18 @@ function handle(
         [profileIds],
       );
       await pool.query(`DELETE FROM campaign_state WHERE campaign_id IN (${owned})`, [profileIds]);
+      // Phase 2 content (T2.24+): rows only — test-bucket objects are removed by the
+      // suites that create them.
+      for (const table of [
+        'scene_objects',
+        'scene_layers',
+        'scenes',
+        'asset_upload_intents',
+        'assets',
+        'game_sessions',
+      ]) {
+        await pool.query(`DELETE FROM ${table} WHERE campaign_id IN (${owned})`, [profileIds]);
+      }
       await pool.query(
         `DELETE FROM campaign_members WHERE campaign_id IN (${owned}) OR profile_id = ANY($1)`,
         [profileIds],

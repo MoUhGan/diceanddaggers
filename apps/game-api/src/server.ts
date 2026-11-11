@@ -5,6 +5,7 @@ import { createS3Client, storageProbe } from './infra/storage.js';
 import { createAssetService } from './assets/asset-service.js';
 import { PrivateAssetStore } from './assets/private-asset-store.js';
 import { createCampaignStore } from './campaigns/campaign-store.js';
+import { createSceneStore } from './scenes/scene-store.js';
 import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
 import { createRedeemStore } from './campaigns/redeem-store.js';
@@ -45,6 +46,7 @@ async function main(): Promise<void> {
     memberStore: createMemberStore(pool),
     inviteStore: createInviteStore(pool),
     redeemStore: createRedeemStore(pool),
+    sceneStore: createSceneStore(pool),
     assetService: createAssetService(
       pool,
       new PrivateAssetStore(s3, env.storage.bucket),

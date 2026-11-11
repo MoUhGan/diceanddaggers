@@ -12,3 +12,4 @@ export * from './http';
 export * from './invites';
 export * from './members';
 export * from './me';
+export * from './scenes';
