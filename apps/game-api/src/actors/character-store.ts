@@ -64,6 +64,14 @@ export interface CharacterStore {
     changes: CharacterFields,
     requestId: string,
   ): Promise<CharacterResult>;
+  /** Owner marks the stored sheet ready, or submits it for review (§8.0 C/D, T2.10). */
+  submit(
+    campaignId: string,
+    profileId: string,
+    actorId: string,
+    expectedVersion: number | null,
+    requestId: string,
+  ): Promise<CharacterResult>;
 }
 
 type Row = {
@@ -214,12 +222,28 @@ class Reject extends Error {
 
 async function audit(
   c: Queryable,
-  a: { actor: string; campaignId: string; action: string; target: string; requestId: string },
+  a: {
+    actor: string;
+    campaignId: string;
+    action: string;
+    target: string;
+    requestId: string;
+    outcome?: 'denied' | 'success';
+    metadata?: Record<string, unknown>;
+  },
 ) {
   await c.query(
     `INSERT INTO audit_log (actor_profile_id, campaign_id, action, target_type, target_id, outcome, request_id, metadata)
-     VALUES ($1, $2, $3, 'actor', $4, 'denied', $5, '{}')`,
-    [a.actor, a.campaignId, a.action, a.target, a.requestId],
+     VALUES ($1, $2, $3, 'actor', $4, $5, $6, $7)`,
+    [
+      a.actor,
+      a.campaignId,
+      a.action,
+      a.target,
+      a.outcome ?? 'denied',
+      a.requestId,
+      JSON.stringify(a.metadata ?? {}),
+    ],
   );
 }
 
@@ -534,6 +558,89 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
         );
         const row = await readRow(c, campaignId, actorId);
         if (!row) throw new Error('updated character not readable');
+        return {
+          kind: 'ok',
+          entry: { view: 'full', sheet: toSheet(row, a) },
+          version: Number(row.version),
+        };
+      });
+    },
+
+    async submit(campaignId, profileId, actorId, expectedVersion, requestId) {
+      return inTransaction(pool, async (c): Promise<CharacterResult> => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' };
+        const cur = await readRow(c, campaignId, actorId, true);
+        if (!cur) return { kind: 'not_found' };
+        if (cur.owner_profile_id !== profileId) {
+          // Only the owner submits. Others who cannot even see it get 404.
+          if (cur.creation_status === 'retired' && !can(a, 'characters.manage_all')) {
+            return { kind: 'not_found' };
+          }
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.submit',
+            target: actorId,
+            requestId,
+          });
+          return { kind: 'forbidden', message: 'Only the character’s player can submit it.' };
+        }
+        if (a.status === 'archived') {
+          return {
+            kind: 'invalid_state',
+            message: 'Unarchive the campaign before submitting characters.',
+          };
+        }
+        if (expectedVersion === null) return { kind: 'precondition_required' };
+        if (Number(cur.version) !== expectedVersion) return { kind: 'stale' };
+        if (cur.creation_status !== 'draft' && cur.creation_status !== 'changes_requested') {
+          return {
+            kind: 'invalid_state',
+            message:
+              cur.creation_status === 'pending_review'
+                ? 'This character is already waiting for the DM’s review.'
+                : cur.creation_status === 'ready' || cur.creation_status === 'approved'
+                  ? 'This character is already ready to play.'
+                  : 'This character cannot be submitted.',
+          };
+        }
+        // Validate the STORED row against the profile it was created under.
+        const profileName = cur.creation_profile ?? DEFAULT_COMPLETENESS_PROFILE;
+        const missing = missingFields(profileName, toSheet(cur, a));
+        if (missing.length > 0) {
+          return {
+            kind: 'invalid',
+            details: missing.map((field) => ({ field, message: 'This is required.' })),
+          };
+        }
+        const settings = sanitizeCampaignSettings(
+          (
+            await c.query<{ settings: unknown }>(`SELECT settings FROM campaigns WHERE id = $1`, [
+              campaignId,
+            ])
+          ).rows[0]?.settings,
+        ).characters;
+        const next: CreationStatus = settings.approvalRequired ? 'pending_review' : 'ready';
+        // The submitted revision is the version this transition produces: any later edit
+        // moves past it, so a review can tell it is looking at exactly what was submitted.
+        await c.query(
+          `UPDATE actors SET creation_status = $3, version = version + 1,
+                  submitted_revision = version + 1, updated_at = now()
+            WHERE id = $1 AND campaign_id = $2`,
+          [actorId, campaignId, next],
+        );
+        await audit(c, {
+          actor: profileId,
+          campaignId,
+          action: 'character.submit',
+          target: actorId,
+          requestId,
+          outcome: 'success',
+          metadata: { from: cur.creation_status, to: next, profile: profileName },
+        });
+        const row = await readRow(c, campaignId, actorId);
+        if (!row) throw new Error('submitted character not readable');
         return {
           kind: 'ok',
           entry: { view: 'full', sheet: toSheet(row, a) },

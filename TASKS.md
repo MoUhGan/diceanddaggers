@@ -689,7 +689,28 @@ Do not mark these checkpoints complete merely because tests were described. A fe
 
 - [ ] **T2.08 — Implement configurable completeness profiles.** Default `tabletop-basic-v1` and optional `freeform-minimal-v1`; validate server-side only the fields required by the chosen campaign profile. Honor optional *gameplay* rule toggles but never disable ownership/privacy checks or the eligibility gate solely because automation is OFF.
 - [ ] **T2.09 — Add explicit character selection.** A player may have multiple drafts but only one selected playable PC per campaign at a time; store selection as authoritative, verify owned/campaign/active character and ensure reselecting never duplicates tokens or bypasses review.
-- [ ] **T2.10 — Submit/mark ready.** Flush outstanding draft saves, validate the stored revision transactionally, change `draft → ready` (or pending review according to the canonical lifecycle), record timestamps/revision and return actionable missing-field errors. Reject stale resubmissions.
+- [x] **T2.10 — Submit/mark ready.** Flush outstanding draft saves, validate the stored revision transactionally, change `draft → ready` (or pending review according to the canonical lifecycle), record timestamps/revision and return actionable missing-field errors. Reject stale resubmissions.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Server** `POST …/actors/:actorId/submit` (`character-store.ts` `submit`, `actor-routes.ts`), per API_CONTRACTS §8.0:
+    - Owner only; `If-Match` required (428/412).
+    - Validates the **stored** row against its `creation_profile`; missing fields → `422` listing each field, with nothing changed.
+    - `draft`/`changes_requested` → `ready` (approval OFF) or `pending_review` (approval ON); any other state → `409`.
+    - One transaction: version +1, `submitted_revision` = that new version, audit row `character.submit` (success, with from/to/profile). Denials audited too.
+    - A forged body cannot pick the status. Archived campaign → `409`.
+  - **Integration** (`characters.int.test.ts`, 7 new): incomplete → 422 field list; approval OFF → ready + revision + audit + no double submit; approval ON → pending_review and owner edits locked; changes requested → fix → resubmit; DM/co-DM/spectator 403 (audited ×3), outsider and wrong campaign 404; freeform profile needs only a name; archived.
+  - **Mutation checks:** skipping validation and dropping the owner check each failed a test; restored.
+  - **Client:** a "Mark ready" / "Submit for DM review" button (label from the campaign approval setting).
+    - Owner only, disabled until the ready check is complete.
+    - It first saves anything pending (`flush`), then submits the saved version.
+    - The editor adopts the result (`SheetSaver.adopt`, unit 1): stays editable when Ready; becomes read-only when Awaiting Approval.
+    - Plain messages for 412/422/409.
+  - **E2E** `tests/e2e/character-submit.spec.ts`:
+    - The button is disabled until complete.
+    - The last field typed and clicked at once is saved before validation (DB checked).
+    - Approval OFF → Ready, still editable, survives reload.
+    - Approval ON → Awaiting Approval, read-only.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 269, integration 305 and E2E 53 all passed.
+  - **Not here:** the submit time is the audit entry, as there is no separate `submitted_at` column. The readiness profile setting is T2.08.
 - [ ] **T2.11 — DM review and correction loop.** Campaign-level approval ON/OFF, DM/co-DM approved-role queue, Approve, Request Changes, Re-submit, and status feedback. Store decision actor/time/revision; prevent a player from setting `approved`, reviewer IDs, or review outcomes via body/Socket.IO payload.
 - [ ] **T2.12 — Scoped DM waiver.** If the DM chooses to allow an unfinished PC into a session, issue a narrowly scoped auditable authorization with purpose, actor, campaign and revocation path. Expired/revoked waivers stop future participation. No blanket user-controlled "skip character" flag.
 - [ ] **T2.13 — Player and DM readiness views.** Player sees Not Started/Draft/Ready/Awaiting Approval/Approved/Changes Requested and next action. DM sees member roster, selected character, readiness, reviewer actions and waivers. Only publish safe status aggregates; keep other players' sheet details and private review comments inaccessible.

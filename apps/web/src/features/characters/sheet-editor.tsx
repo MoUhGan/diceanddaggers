@@ -105,19 +105,27 @@ function missingNow(profile: string, v: FormValues): string[] {
 export function SheetEditor({
   url,
   sheet,
-  locked,
+  lockFor,
+  submitAs,
 }: {
   /** The character's API path. */
   url: string;
   sheet: CharacterSheet;
-  /** Why this viewer cannot edit, or null. */
-  locked: string | null;
+  /** Why this viewer cannot edit a given copy of the sheet, or null. */
+  lockFor: (s: CharacterSheet) => string | null;
+  /** The owner's submit action (T2.10): mark ready, or send for review; null = not the owner. */
+  submitAs: 'ready' | 'review' | null;
 }) {
   const [state, setState] = useState<SaverState | null>(null);
   const saverRef = useRef<SheetSaver | null>(null);
 
   useEffect(() => {
-    const saver = new SheetSaver({ sheet, transport: transport(url), onChange: setState, locked });
+    const saver = new SheetSaver({
+      sheet,
+      transport: transport(url),
+      onChange: setState,
+      locked: lockFor(sheet),
+    });
     saverRef.current = saver;
     setState(saver.state);
     const warn = (e: BeforeUnloadEvent) => {
@@ -189,7 +197,11 @@ export function SheetEditor({
         {SAVE_TEXT[state.status]}
       </p>
       {state.notice && (
-        <p className={ro ? 'notice' : 'alert'} role="alert" data-testid="save-notice">
+        <p
+          className={state.noticeTone === 'info' ? 'notice' : 'alert'}
+          role={state.noticeTone === 'info' ? 'status' : 'alert'}
+          data-testid="save-notice"
+        >
           {state.notice}
         </p>
       )}
@@ -214,6 +226,18 @@ export function SheetEditor({
             </ul>
           </>
         )}
+        {submitAs &&
+          !ro &&
+          (s.status === 'draft' || s.status === 'changes_requested') &&
+          saverRef.current && (
+            <Submit
+              url={url}
+              saver={saverRef.current}
+              as={submitAs}
+              blocked={missing.length > 0}
+              lockFor={lockFor}
+            />
+          )}
       </section>
 
       <form
@@ -285,6 +309,95 @@ export function SheetEditor({
           <p className="muted small">Portraits can be added in a later update.</p>
         </fieldset>
       </form>
+    </div>
+  );
+}
+
+/**
+ * Mark ready / submit for review (T2.10). Saves anything pending first, then asks the
+ * server, which validates what it has STORED — the checklist above is only a preview.
+ */
+function Submit({
+  url,
+  saver,
+  as,
+  blocked,
+  lockFor,
+}: {
+  url: string;
+  saver: SheetSaver;
+  as: 'ready' | 'review';
+  blocked: boolean;
+  lockFor: (s: CharacterSheet) => string | null;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const label = as === 'ready' ? 'Mark ready' : 'Submit for DM review';
+
+  const go = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      await saver.flush();
+      if (saver.dirty || saver.state.status === 'error') {
+        setResult({ ok: false, text: 'Fix the highlighted fields first, then try again.' });
+        return;
+      }
+      const { json } = await callGameApi(`${url}/submit`, {
+        method: 'POST',
+        headers: { 'if-match': `"${saver.state.sheet.version}"` },
+      });
+      const d = CharacterResponse.parse(json).data;
+      if (d.view !== 'full') throw new Error('unexpected view');
+      const done =
+        as === 'ready' ? 'Marked ready. You can still edit it.' : 'Sent to the DM for review.';
+      saver.adopt(d.sheet, lockFor(d.sheet), done);
+      setResult({ ok: true, text: done });
+    } catch (err) {
+      if (err instanceof GameApiError && err.failure.status === 412) {
+        setResult({
+          ok: false,
+          text: 'This character changed somewhere else. Check it, then try again.',
+        });
+      } else if (err instanceof GameApiError && err.failure.status === 422) {
+        setResult({ ok: false, text: 'Some required fields are still empty (see the list).' });
+      } else if (err instanceof GameApiError) {
+        setResult({ ok: false, text: err.failure.message });
+      } else {
+        setResult({ ok: false, text: 'Could not reach the game server. Try again.' });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack">
+      {result && (
+        <p
+          role={result.ok ? 'status' : 'alert'}
+          className={result.ok ? 'notice' : 'alert'}
+          data-testid="submit-result"
+        >
+          {result.text}
+        </p>
+      )}
+      <p className="hint" id="submit-hint">
+        {blocked
+          ? 'Fill in everything on the list first.'
+          : as === 'ready'
+            ? 'Marking it ready lets you play with it.'
+            : 'The DM reviews it before you can play. You cannot edit it while it waits.'}
+      </p>
+      <button
+        type="button"
+        className="primary"
+        disabled={busy || blocked}
+        aria-describedby="submit-hint"
+        onClick={() => void go()}
+      >
+        {busy ? 'Submitting…' : label}
+      </button>
     </div>
   );
 }

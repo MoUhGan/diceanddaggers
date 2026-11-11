@@ -110,7 +110,14 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
       <SheetEditor
         url={url}
         sheet={e.sheet}
-        locked={lockReason(e.sheet, state.me, state.campaign)}
+        lockFor={(s) => lockReason(s, state.me, state.campaign)}
+        submitAs={
+          e.sheet.ownerProfileId !== state.me
+            ? null
+            : state.campaign.settings.characters.approvalRequired
+              ? 'review'
+              : 'ready'
+        }
       />
     </>
   );

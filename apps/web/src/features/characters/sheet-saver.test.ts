@@ -256,3 +256,26 @@ describe('SheetSaver.flush before sign-out (T2.06)', () => {
     expect(saver.state.status).toBe('error');
   });
 });
+
+describe('SheetSaver.adopt after submit (T2.10)', () => {
+  it('takes the server copy and re-evaluates the lock; never while edits are unsaved', async () => {
+    const { saver } = setup();
+    const ready = { ...base, status: 'ready', version: 1, submittedRevision: 1 } as CharacterSheet;
+    saver.adopt(ready, null, 'Marked ready.');
+    expect(saver.state).toMatchObject({
+      status: 'saved',
+      notice: 'Marked ready.',
+      noticeTone: 'info',
+    });
+    expect(saver.state.sheet.status).toBe('ready');
+    const review = { ...ready, status: 'pending_review', version: 2 } as CharacterSheet;
+    saver.adopt(review, 'Waiting for the DM');
+    expect(saver.state).toMatchObject({ status: 'locked', notice: 'Waiting for the DM' });
+
+    const other = setup();
+    other.saver.set('level', '9');
+    other.saver.adopt(ready, null);
+    expect(other.saver.state.values.level).toBe('9'); // unsaved edit kept
+    expect(other.saver.state.sheet.version).toBe(0);
+  });
+});

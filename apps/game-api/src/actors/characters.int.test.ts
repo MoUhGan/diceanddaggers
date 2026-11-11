@@ -403,3 +403,104 @@ describe('update (T2.05)', () => {
     expect((await call('bob', 'GET', `/api/campaigns/${A()}/actors/${s.id}`)).statusCode).toBe(200);
   });
 });
+
+describe('submit / mark ready (T2.10)', () => {
+  const submit = (who: IdentityName, id: string, version: number | null, body?: unknown) =>
+    call(who, 'POST', `/api/campaigns/${A()}/actors/${id}/submit`, {
+      ...(body !== undefined ? { body } : {}),
+      headers: version === null ? {} : { 'if-match': `"${version}"` },
+    });
+  const audits = async (outcome: string) =>
+    Number(
+      (
+        await pool.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM audit_log WHERE campaign_id = $1 AND action = 'character.submit' AND outcome = $2`,
+          [A(), outcome],
+        )
+      ).rows[0]?.n,
+    );
+
+  it('an incomplete sheet is refused with every missing field, and nothing changes', async () => {
+    const s = sheetOf(await create('bob', { name: 'Half done', classLabel: 'Bard' }));
+    const r = await submit('bob', s.id, 0);
+    expect(r.statusCode).toBe(422);
+    const fields = (r.json() as { error: { details: { field: string }[] } }).error.details.map(
+      (d) => d.field,
+    );
+    expect(fields).toEqual([
+      'level',
+      'abilityScores.str',
+      'abilityScores.dex',
+      'abilityScores.con',
+      'abilityScores.int',
+      'abilityScores.wis',
+      'abilityScores.cha',
+      'armorClass',
+      'speed.walk',
+    ]);
+    expect(await row(s.id)).toMatchObject({ creation_status: 'draft', version: '0' });
+  });
+
+  it('approval OFF: a complete draft becomes ready; the revision is recorded; audited; no double submit', async () => {
+    const s = sheetOf(await create('bob', FULL));
+    expect((await submit('bob', s.id, null)).statusCode).toBe(428);
+    expect((await submit('bob', s.id, 7)).statusCode).toBe(412);
+    const r = await submit('bob', s.id, 0);
+    expect(r.statusCode).toBe(200);
+    expect(r.headers.etag).toBe('"1"');
+    expect(sheetOf(r)).toMatchObject({ status: 'ready', version: 1, submittedRevision: 1 });
+    expect(await audits('success')).toBe(1);
+    const again = await submit('bob', s.id, 1);
+    expect(again.statusCode).toBe(409);
+  });
+
+  it('approval ON: it waits for review, and the owner can no longer edit it', async () => {
+    await setCharacters({ approvalRequired: true });
+    const s = sheetOf(await create('bob', FULL));
+    // A forged body changes nothing: the server decides the next status.
+    const r = await submit('bob', s.id, 0, { creationStatus: 'approved', status: 'approved' });
+    expect(sheetOf(r).status).toBe('pending_review');
+    expect((await patch('bob', s.id, 1, { level: 9 })).statusCode).toBe(409);
+    expect((await submit('bob', s.id, 1)).statusCode).toBe(409);
+  });
+
+  it('changes requested → fix → submit again', async () => {
+    const s = sheetOf(await create('bob', FULL));
+    await pool.query(`UPDATE actors SET creation_status = 'changes_requested' WHERE id = $1`, [
+      s.id,
+    ]);
+    const fixed = sheetOf(await patch('bob', s.id, 0, { backstory: 'Now with more detail.' }));
+    expect(sheetOf(await submit('bob', s.id, fixed.version)).status).toBe('ready');
+  });
+
+  it('only the owner submits: the DM and others are refused (audited), outsiders get 404', async () => {
+    const s = sheetOf(await create('bob', FULL));
+    for (const who of ['alice', 'carmen', 'drew'] as const) {
+      expect((await submit(who, s.id, 0)).statusCode, who).toBe(403);
+    }
+    expect(await audits('denied')).toBe(3);
+    expect((await submit('erin', s.id, 0)).statusCode).toBe(404);
+    expect(
+      (
+        await w.as(app, 'alice', 'POST', `/api/campaigns/${B()}/actors/${s.id}/submit`, {
+          headers: { 'if-match': '"0"' },
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(await row(s.id)).toMatchObject({ creation_status: 'draft', version: '0' });
+  });
+
+  it('the freeform profile needs only a name', async () => {
+    const s = sheetOf(await create('bob', { name: 'Just a name' }));
+    await pool.query(`UPDATE actors SET creation_profile = 'freeform-minimal-v1' WHERE id = $1`, [
+      s.id,
+    ]);
+    expect(sheetOf(await submit('bob', s.id, 0)).status).toBe('ready');
+  });
+
+  it('an archived campaign refuses submissions', async () => {
+    const s = sheetOf(await create('bob', FULL));
+    await pool.query(`UPDATE campaigns SET status = 'archived' WHERE id = $1`, [A()]);
+    expect((await submit('bob', s.id, 0)).statusCode).toBe(409);
+  });
+});

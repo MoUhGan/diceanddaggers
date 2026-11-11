@@ -43,6 +43,8 @@ export type SaverState = {
   status: SaveStatus;
   /** A one-off message (conflict outcome, lock reason, retrying). */
   notice: string | null;
+  /** `info` for neutral news (locked, submitted); `warning` for conflicts and retries. */
+  noticeTone: 'info' | 'warning';
 };
 
 type Timers = {
@@ -109,6 +111,7 @@ export class SheetSaver {
       errors: {},
       status: opts.locked ? 'locked' : 'saved',
       notice: opts.locked ?? null,
+      noticeTone: 'info',
     };
   }
 
@@ -160,6 +163,24 @@ export class SheetSaver {
   close(): void {
     this.#closed = true;
     this.#cancelTimer();
+  }
+
+  /**
+   * Take a newer server copy produced by another action (submit, review) while nothing is
+   * unsaved here. `locked` re-evaluates whether this viewer may still edit it.
+   */
+  adopt(sheet: CharacterSheet, locked: string | null, notice: string | null = null): void {
+    if (this.dirty) return; // never drop unsaved edits; the next save will reconcile
+    this.#cancelTimer();
+    this.#base = fromSheet(sheet);
+    this.#emit({
+      sheet,
+      values: { ...this.#base },
+      errors: {},
+      status: locked ? 'locked' : 'saved',
+      notice: locked ?? notice,
+      noticeTone: 'info',
+    });
   }
 
   #idleStatus(): SaveStatus {
@@ -253,7 +274,7 @@ export class SheetSaver {
         try {
           latest = await this.#t.load();
         } catch {
-          this.#emit({ status: 'error', notice: RETRYING });
+          this.#emit({ status: 'error', notice: RETRYING, noticeTone: 'warning' });
           this.#schedule(this.#retryMs);
           return;
         }
@@ -272,6 +293,7 @@ export class SheetSaver {
           values: merged.values,
           status: this.#pending.size ? 'unsaved' : 'saved',
           notice,
+          noticeTone: 'warning',
         });
         if (this.#pending.size) this.#schedule(0);
         return;
@@ -284,10 +306,10 @@ export class SheetSaver {
         return;
       case 'locked':
         this.#cancelTimer();
-        this.#emit({ status: 'locked', notice: r.message });
+        this.#emit({ status: 'locked', notice: r.message, noticeTone: 'info' });
         return;
       case 'failed':
-        this.#emit({ status: 'error', notice: RETRYING });
+        this.#emit({ status: 'error', notice: RETRYING, noticeTone: 'warning' });
         this.#schedule(this.#retryMs);
         return;
     }

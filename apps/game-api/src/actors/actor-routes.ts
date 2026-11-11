@@ -227,4 +227,23 @@ export function registerActorRoutes(
       return { data: r.entry, meta: { requestId: req.id } };
     },
   );
+
+  // Mark ready / submit for review (T2.10): owner only; validates the STORED sheet.
+  app.post(
+    '/api/campaigns/:campaignId/actors/:actorId/submit',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply): Promise<CharacterResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const r = await characters.submit(
+        campaignId,
+        requirePrincipal(req.principal).profileId,
+        uuidParam(req, 'actorId'),
+        ifMatch(req),
+        req.id,
+      );
+      if (r.kind !== 'ok') refuse(r);
+      reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
+      return { data: r.entry, meta: { requestId: req.id } };
+    },
+  );
 }
