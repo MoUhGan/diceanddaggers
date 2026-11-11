@@ -234,230 +234,7 @@ Map image dimensions are distinct from scene/grid logical units. Grid alignment 
   - `assets`: kind and MIME allowlists (PNG/JPEG/WebP/PDF only); positive sizes and dimensions; hex SHA-256; **object key must start with `campaigns/<own campaign_id>/`**.
   - `asset_upload_intents`: status `pending|confirmed|expired|failed|cancelled`, with **confirmed ⇔ asset set**; one intent per `(profile, idempotency_key)`.
   - `scenes`: `hex_orientation` present exactly when `grid_type = 'hex'`; positive sizes, cell size and units; name 1–120, unit label 1–16.
-  - `scene_layers`: unique `(scene_id, layer_key)`; key format `^[a-z][a-z0-9_]{0,31}# Custom D&D VTT — PostgreSQL Database Schema
-
-> **Status:** Domain schema specification, v1.1 — local-first aligned; no implementation or migration claimed complete  
-> **Prepared:** 2026-11-09  
-> **Development database:** PostgreSQL in local local service scripts (`pnpm services:*`) (development and disposable test instances)  
-> **Final hosted database:** Railway PostgreSQL (isolated staging and production; **only after owner approval at Phase 8**)  
-> **Asset storage:** Local private S3-compatible store (SeaweedFS locally, ADR-026) during development → separate Railway private Buckets after approved release  
-> **ORM / migration approach:** Drizzle ORM + Drizzle Kit; **same committed migrations** for local and Railway  
-> **Authentication:** Better Auth (generates its own tables)  
-> **Release order:** Local build/test → approved remote Git push → approved Railway staging → approved Railway production  
-> **Companion documents:** [`MASTER_PLAN.md`](./MASTER_PLAN.md) · [`PHASES.md`](./PHASES.md) · [`TASKS.md`](./TASKS.md) · [`CLAUDE.md`](./CLAUDE.md) · [`RAILWAY_DEPLOYMENT.md`](./RAILWAY_DEPLOYMENT.md)  
-> **Provider constraint:** **No Supabase** database, auth, storage, SDK, or realtime dependencies
-
-## 0. Purpose and how to implement
-
-This is a **Claude implementation specification**, not an instruction to create all tables in milestone M0. Implement tables incrementally in the milestone where they become necessary, using committed, versioned Drizzle migrations. Sections 3–8 define the target relational model; section 9 supplies a foundational SQL reference. The source of truth for implemented schema in **every environment** will be the **same versioned migrations** in `packages/db`, not a hand-edited production database.
-
-**Development timing:** All schema design, coding, migrations, fixture loading, automated tests, and recovery rehearsals in Phases 0–7 are performed against **local PostgreSQL**. Phase 8 starts with a local release candidate and approval Gate A. Only afterward may Claude push to a Git remote (Gate B), provision/migrate Railway **staging** (Gate C), and provision/migrate Railway **production** (Gate D), each under the explicit approvals in `PHASES.md` and `RAILWAY_DEPLOYMENT.md`. Railway is the final database provider, **not** the default local development connection.
-
-**Rules**
-
-1. **Local development:** local PostgreSQL stores durable game state, and a local private S3-compatible store holds map/token/handout bytes. **Final deployment only:** separate Railway PostgreSQL and private Railway Buckets store that same logical data in staging and production. Preserve one schema and one asset-storage abstraction; never use Supabase.
-2. Better Auth owns auth-related `user`, `session`, `account`, verification, and any configured plugin tables. **Generate its schema from the chosen adapter; do not manually overwrite it.** The app's `profiles.auth_user_id` maps to the generated user ID.
-3. All client access goes through an authorized server API/game server. No public Postgres credentials, no direct browser DB queries.
-4. Every campaign-scoped data access filters by `campaign_id` **and** active membership/role, with ownership/visibility checks where applicable. Never rely on UI hiding or client-supplied `campaign_id` alone.
-5. Primary keys are UUIDs (`gen_random_uuid()`) for game-domain tables. Better Auth IDs stay whatever type its generated schema uses; use an `auth_user_id text` mapping only if the generated adapter actually uses text IDs.
-6. Timestamps are `timestamptz` in UTC. Store game-world time separately as structured campaign data.
-7. Explicit columns cover frequently filtered gameplay facts; `jsonb` covers evolving ruleset-specific fields, shapes, and rich-text documents. JSON never replaces FK, ownership, or monetary consistency checks.
-8. Do not embed raw asset bytes, voice/video, passwords, session tokens, invitation codes, or API secrets into domain tables.
-9. Use optimistic `version`/`state_version` and **transactions** for authoritative game mutations, inventory transfers, damage/HP, invitation redemption, and initiative advances.
-10. `DELETE` of a campaign is soft-delete first with a recovery window and a controlled cleanup job; DB backups are a separate operational system, not an application table.
-
-### 0.1 Environment and data-boundary contract
-
-| Environment | PostgreSQL target | Asset bytes | May contain real player data? | When allowed |
-|---|---|---|---|---|
-| Local development | local PostgreSQL, persisted data folder | Local private S3-compatible bucket / data folder | Only owner-approved local data | Phases 0–7 and Phase 8 Gate A |
-| Local automated tests | Separate disposable PostgreSQL database/container | Separate disposable local bucket | **No**; use deterministic synthetic fixtures | Every local phase |
-| Railway staging | **Railway PostgreSQL, staging only** | **Railway private staging Bucket** | Prefer synthetic data; no production copy by default | Phase 8 Gate C after Gate B approval |
-| Railway production | **Independent Railway PostgreSQL** | **Independent Railway private production Bucket** | Yes, after launch | Phase 8 Gate D after Gate C approval |
-
-- **PostgreSQL major version: 17** locally (ADR-026/ADR-039); confirm Railway runs a compatible major at Gate C.
-- Keep **database major versions** and required extensions compatible between the local PostgreSQL service and the selected Railway PostgreSQL image. Verify the hosted versions at Gate C; never assume them in advance.
-- Define a single server-only `DATABASE_URL` contract for the game API and auth adapter. During local work, resolve it **only to local PostgreSQL**. At Railway, configure separate protected values per environment using Railway service references/runtime configuration. Do **not** commit live URLs or connect local processes to hosted databases.
-- Example placeholders only (the definitive setup and variable names are in `RAILWAY_DEPLOYMENT.md`):
-
-  ```dotenv
-  # Ignored local .env; illustrative placeholders, NOT live credentials
-  DATABASE_URL=postgresql://LOCAL_USER:LOCAL_PASSWORD@127.0.0.1:5432/vtt_dev
-  S3_ENDPOINT=http://127.0.0.1:8333
-  S3_BUCKET=vtt-local-dev
-  S3_ACCESS_KEY_ID=LOCAL_ONLY_KEY
-  S3_SECRET_ACCESS_KEY=LOCAL_ONLY_SECRET
-  ```
-
-- The client receives neither `DATABASE_URL` nor DB, S3, Better Auth or signing secrets. Configure separate local dev/test database and bucket names; never point tests at developer or production data. Use persistent volumes for local *working* data and disposable volumes/databases for tests.
-- Keep `assets.bucket` and `assets.object_key` as **logical metadata**, not environment-specific permanent URLs. The same schema works locally and on Railway, but the bytes must be copied/verified **separately and only when a migration is explicitly approved**. A schema migration does not itself transfer player files or database rows from local to Railway.
-- Local data is **not automatically promoted** to staging or production. Default deployment initializes a clean database, applies the reviewed migrations, and seeds only permitted reference data. If the owner later requests a campaign-data migration, prepare a separate documented, approved export/import with secret-scrubbing, ownership checks, object copying, row counts, and rollback plan.
-- Use locally generated synthetic fixture accounts, characters, maps, invites and campaign events for integration tests. Do not mark a hosted migration or hosted restore as verified based solely on local results.
-
-### 0.2 Schema authority and migration safety
-
-- Use the schema defined below without dropping or renaming any existing target table or relationship merely to simplify the local-first transition. The environment change affects **connections, operations and timing**, not the relational model.
-- Generate/review Drizzle SQL migrations and commit them with application code. At each phase, apply to (1) a clean disposable local DB and (2) a populated local test DB, confirming rollback/run-forward strategy and preservation of existing campaign data.
-- Use `drizzle-kit generate` or the configured migration workflow for versioned changes. Do not use an interactive schema-push/reset shortcut against staging or production; destructive migrations need explicit planning and owner approval.
-- Auth tables are generated from the **chosen Better Auth adapter**. Resolve their actual key types before creating `profiles.auth_user_id` FKs. Keep auth migrations and game-schema migrations in a documented consistent order.
-- One designated migrator applies migrations **exactly once** per hosted environment after approval, with a pre-migration backup/recovery decision and compatible deploy order. Never run independent concurrent migrations from every app replica.
-- **M0–M7 are schema milestones aligned with feature Phases 0–7; M8 is the schema/security and release audit in Phase 8.** Milestone labels are not permission to deploy early. `PHASES.md` and `TASKS.md` govern when work may advance.
-
-## 1. Domain entity relationships
-
-```mermaid
-erDiagram
-    PROFILES ||--o{ CAMPAIGNS : owns
-    PROFILES ||--o{ CAMPAIGN_MEMBERS : joins
-    CAMPAIGNS ||--o{ CAMPAIGN_MEMBERS : has
-    CAMPAIGNS ||--o{ CAMPAIGN_INVITES : issues
-    CAMPAIGNS ||--|| CAMPAIGN_STATE : tracks
-    CAMPAIGNS ||--o{ GAME_SESSIONS : records
-    CAMPAIGNS ||--o{ SCENES : contains
-    SCENES ||--o{ SCENE_LAYERS : includes
-    SCENES ||--o{ TOKENS : shows
-    SCENES ||--o{ SCENE_WALLS : blocks
-    SCENES ||--o{ SCENE_LIGHTS : lights
-    SCENES ||--o{ FOG_REGIONS : reveals
-    CAMPAIGNS ||--o{ ACTORS : includes
-    ACTORS ||--o{ TOKENS : represented_by
-    ACTORS ||--o{ ACTOR_ITEMS : holds
-    ACTORS ||--o{ ACTOR_SPELLS : knows
-    ACTORS ||--o{ ACTOR_CONDITIONS : suffers
-    CAMPAIGNS ||--o{ ENCOUNTERS : uses
-    ENCOUNTERS ||--o{ ENCOUNTER_COMBATANTS : contains
-    CAMPAIGNS ||--o{ CHAT_CHANNELS : owns
-    CHAT_CHANNELS ||--o{ CHAT_MESSAGES : contains
-    CAMPAIGNS ||--o{ JOURNAL_ENTRIES : documents
-    CAMPAIGNS ||--o{ QUESTS : tracks
-    QUESTS ||--o{ QUEST_OBJECTIVES : includes
-    CAMPAIGNS ||--o{ GAME_EVENTS : records
-    CAMPAIGNS ||--o{ GAME_SNAPSHOTS : checkpoints
-    CAMPAIGNS ||--o{ ASSETS : stores
-```
-
-**Design convention:** table names are `snake_case` and plural. The exact final names of Better Auth tables are generated by Better Auth; do not assume the diagram represents its auth internals.
-
-## 2. Shared data types and conventions
-
-| Concept | Storage | Constraint/meaning |
-|---|---|---|
-| Domain record ID | `uuid` | `PRIMARY KEY DEFAULT gen_random_uuid()` |
-| External auth user ID | `text` or generated ID type | Reference generated auth user schema after inspection |
-| Campaign ownership | `campaign_id uuid` | Required for all tenant-scoped durable tables, directly or transitively |
-| Server state version | `bigint` | Monotonic per campaign; never decremented |
-| Audit time | `timestamptz` | UTC, `DEFAULT now()` |
-| Role | `text` | `dm`, `co_dm`, `player`, `spectator` |
-| Visibility | `text` | `dm`, `party`, `owner`, `custom`, `public` as appropriate per entity |
-| Game position | `numeric(12,4)` | Scene/grid units, not raw browser screen pixels |
-| Dice/effects/state | `jsonb` | Validated with versioned Zod schema at API boundary |
-| Money | `bigint` | Normalized smallest supported coin unit (e.g. copper), avoiding floats |
-| Asset URL | Do not store | Derive short-lived signed URLs from authorized `object_key` |
-
-Prefer `text CHECK (...)` for evolving enum values initially instead of a large number of PostgreSQL enum migrations. Use `ON DELETE RESTRICT` for important content parents until the domain's cascade/soft-delete policy is implemented intentionally.
-
-## 3. Core schema: identity, membership, campaigns (M0–M1)
-
-### 3.1 `profiles`
-
-| Column | Type | Details |
-|---|---|---|
-| `id` | uuid PK | Internal domain user identifier |
-| `auth_user_id` | text UNIQUE NOT NULL | Maps to Better Auth generated user; add FK after auth table confirmed |
-| `display_name` | text NOT NULL | Sanitized length bounded |
-| `avatar_asset_id` | uuid NULL | Optional future relation to managed profile asset |
-| `preferences` | jsonb NOT NULL | Accessibility, map UI, dice animations; never permissions |
-| `created_at`, `updated_at` | timestamptz | Audit fields |
-
-**Important:** A profile is global, but campaign membership is not. Store role in `campaign_members`, not in `profiles`.
-
-### 3.2 `rulesets`
-
-`id uuid PK`, `slug text UNIQUE`, `name text`, `edition_tag text`, `version text`, `attribution text`, `license_uri text`, `settings_schema jsonb`, `created_at timestamptz`.
-
-Rulesets are versioned and should not be silently overwritten once campaigns depend on them. Campaigns may initially have `ruleset_id = NULL` to support manual play without a chosen edition.
-
-### 3.3 `campaigns`
-
-`id uuid PK`, `owner_profile_id uuid FK profiles`, `ruleset_id uuid NULL FK rulesets`, `name text`, `description text`, `status text CHECK (draft|active|archived)`, `settings jsonb`, `created_at`, `updated_at`, `archived_at NULL`, `deleted_at NULL`, `version bigint NOT NULL DEFAULT 0` (ADR-035: incremented by every update; REST `If-Match` / `412` on mismatch).
-
-The owner must always have an active `dm` membership (enforced in application transaction and integration tests). A campaign belongs to one profile but can have multiple co-DMs.
-
-### 3.4 `campaign_members`
-
-Composite PK `(campaign_id, profile_id)`; columns `role text`, `is_active boolean`, `permissions jsonb`, `joined_at`, `last_seen_at NULL`, `version bigint NOT NULL DEFAULT 0` (ADR-035). FKs to campaign and profile.
-
-Permissions override fine-grained co-DM/spectator grants; **never** interpret arbitrary JSON as an unconditional allow. Add indexes `(profile_id, is_active)` and `(campaign_id, role)`.
-
-### 3.5 `campaign_invites`
-
-`id uuid PK`, `campaign_id FK`, `created_by_profile_id FK`, `token_hash text UNIQUE`, `invited_role text`, `expires_at`, `max_uses int`, `uses_count int DEFAULT 0`, `revoked_at NULL`, `created_at`.
-
-- Store **hash of a cryptographically random invite secret**, not the secret itself.
-- Redeem within a single transaction using `SELECT ... FOR UPDATE`; reject expired, revoked, used-up codes; increment `uses_count` and create/activate membership atomically.
-- Default invitation role `player`; grant co-DM/spectator only if creator is permitted to invite those roles.
-
-### 3.6 `campaign_state`
-
-`campaign_id uuid PK`, `active_scene_id uuid NULL`, `active_game_session_id uuid NULL`, `active_encounter_id uuid NULL`, `state_version bigint DEFAULT 0`, `updated_at`.
-
-Persist the *current pointer* here. Actual scenes, combats, and events live in their own tables. Some FKs are added after referenced tables exist to avoid migration-order cycles.
-
-### 3.7 `game_sessions`
-
-`id uuid PK`, `campaign_id FK`, `session_number int NULL`, `title text`, `status text` (`planned|live|ended`), `started_at NULL`, `ended_at NULL`, `summary text`, `dm_private_notes jsonb`, `created_by_profile_id FK`, `created_at`, `updated_at`.
-
-This is a tabletop **game session**, not an authentication session. Index `(campaign_id, started_at DESC)`; enforce a partial unique constraint for non-null session numbers if numbering is used.
-
-### 3.7a Implemented Phase 1 constraints (migration `0003_phase1_campaigns`)
-
-Database-level guards for rules stated elsewhere in the specs:
-
-- `campaigns`: name 1–120 characters, description ≤ 5000, status `draft|active|archived` (default `draft`), `version ≥ 0`; owner and ruleset FKs `ON DELETE RESTRICT`.
-- `campaign_members`: role `dm|co_dm|player|spectator`; **at most one `dm` per campaign** (partial unique index — the protected owner, AUTH §5.1); co-DMs use `co_dm`.
-- `campaign_invites`: `token_hash` must be 64 lowercase hex characters (a SHA-256, never a raw code) and unique; `invited_role` cannot be `dm`; `max_uses` 1–50; `0 ≤ uses_count ≤ max_uses`.
-- `campaign_state`: one row per campaign; `state_version ≥ 0`; scene/session/encounter pointers stay FK-less until their tables exist.
-- `http_idempotency_keys`: unique `(profile_id, route_key, idempotency_key)`; `request_hash` is hex SHA-256; default expiry 24 h.
-- `audit_log`: `outcome` `success|denied|error`; `action` is dotted lowercase (`invite.create`).
-- Every FK uses `ON DELETE RESTRICT`: campaigns and profiles are soft-deleted, never cascade-deleted.
-
-### 3.8 `http_idempotency_keys` (Phase 1, ADR-034)
-
-Retry protection for non-idempotent REST operations that require an `Idempotency-Key` (campaign create, invite create/redeem, upload intent, session create). Separate from `command_receipts`, which serves realtime commands.
-
-`id uuid PK`, `profile_id uuid FK profiles`, `route_key text` (e.g. `POST /api/campaigns`), `idempotency_key uuid`, `request_hash text` (SHA-256 of the canonical body), `status text CHECK (in_progress|completed|failed)`, `response_status int NULL`, `response_json jsonb NULL`, `created_at`, `expires_at` (default now() + 24 h); UNIQUE `(profile_id, route_key, idempotency_key)`; index `(expires_at)`.
-
-- Same key + same body → replay the stored response. Same key + different body → `422 IDEMPOTENCY_KEY_REUSED`. Concurrent duplicates serialize on the unique constraint.
-- `response_json` **never** stores secrets: an invite-create replay returns metadata with `codeUnavailable: true` (`API_CONTRACTS.md` §5.9).
-- Expired rows are removed by a dry-run-by-default cleanup task.
-
-### 3.9 `audit_log` (Phase 1, ADR-036)
-
-Append-only record of account, membership and security events (`AUTH_AND_PERMISSIONS.md` §12). Gameplay history stays in `game_events`.
-
-`id uuid PK`, `occurred_at timestamptz`, `actor_profile_id uuid NULL FK profiles` (NULL for anonymous/failed attempts), `campaign_id uuid NULL FK campaigns`, `action text` (e.g. `invite.create`, `member.role_change`), `target_type text NULL`, `target_id text NULL`, `outcome text CHECK (success|denied|error)`, `request_id uuid NULL`, `metadata jsonb` (safe facts only — never codes, tokens or bodies); indexes `(campaign_id, occurred_at DESC)`, `(actor_profile_id, occurred_at DESC)`.
-
-No UPDATE or DELETE paths exist in the application. Visible to the owning DM for their own campaign only. Proposed retention: 1 year (confirm with NEW-G).
-
-## 4. Maps, assets, realtime-visible scene state (M2, M3, M5, M6, M7)
-
-### 4.1 `assets`
-
-`id uuid PK`, `campaign_id FK`, `uploaded_by_profile_id FK`, `kind text` (`map|token|portrait|handout|prop|other`), `bucket text`, `object_key text UNIQUE`, `mime_type text`, `byte_size bigint`, `checksum_sha256 text NULL`, `image_width int NULL`, `image_height int NULL`, `metadata jsonb`, `created_at`, `deleted_at NULL`.
-
-**Never store signed URLs.** A backend endpoint grants access only after checking the caller may view the underlying campaign object. Prevent arbitrary user-supplied S3 keys and validate uploads. **Both the local S3-compatible bucket and later Railway Buckets must be private**; browser reads use time-limited signed URLs or a checked backend proxy. Confirm equivalent access behavior in staging before production.
-
-### 4.2 `scenes`
-
-`id uuid PK`, `campaign_id FK`, `name text`, `background_asset_id uuid NULL FK assets`, `grid_type text` (`square|hex`), `hex_orientation text NULL` (`pointy|flat`), `grid_cell_px numeric`, `grid_offset_x numeric`, `grid_offset_y numeric`, `width_px int`, `height_px int`, `grid_units_per_cell numeric`, `grid_unit_label text`, `settings jsonb`, `sort_order int`, `is_archived boolean`, `version bigint`, `created_at`, `updated_at`.
-
-Map image dimensions are distinct from scene/grid logical units. Grid alignment is saved; the UI does not infer it differently per client. Hex snapping uses axial/cube coordinates derived from canonical scene transform.
-
-### 4.3 `scene_layers`
-
-`id uuid PK`, `scene_id FK scenes`, `layer_key text` (`background|terrain|objects|tokens|effects|drawings|gm`), `sort_order int`, `default_visibility text` (`party|dm`), `is_locked boolean`, `settings jsonb`; `UNIQUE(scene_id, layer_key)` for built-in layers. Custom layers may use unique names.
-
-; **the `gm` layer can only default to `dm`**.
+  - `scene_layers`: unique `(scene_id, layer_key)`; key format `^[a-z][a-z0-9_]{0,31}$`; **the `gm` layer can only default to `dm`**.
   - `scene_objects`: kind `prop|pin|shape|text|drawing`; visibility `party|dm`.
 - **Deletes:** RESTRICT everywhere (archive or soft-delete instead).
 - **Code layout:** `campaign_state` moved from `schema/campaigns.ts` to `schema/state.ts` (code layout only; no table change).
@@ -475,6 +252,42 @@ Map image dimensions are distinct from scene/grid logical units. Grid alignment 
 `id uuid PK`, `campaign_id FK`, `scene_id FK`, `layer_id FK scene_layers`, `actor_id uuid NULL FK actors`, `image_asset_id uuid NULL FK assets`, `label text`, `position_x numeric`, `position_y numeric`, `grid_q int NULL`, `grid_r int NULL`, `width_cells numeric`, `height_cells numeric`, `rotation_degrees numeric`, `visibility text` (`party|dm|conditional`), `vision_settings jsonb`, `status_markers jsonb`, `render_settings jsonb`, `is_locked boolean`, `version bigint`, `created_at`, `updated_at`.
 
 **Required cross-entity checks:** token.scene, token.actor, token.layer, and token image must all belong to the same campaign (or be explicitly globally licensed content). Use composite FK design wherever practical and server-side checks in the same transaction. Player movement requires authorization on the linked actor/token; co-DM and DM have broader rights.
+
+### 4.4a Implemented in migration `0005_phase2_actors_tokens_live` (T2.29, 2026-11-11)
+
+- **Tables:**
+  - `actors`: minimal, with the §4.4 columns plus the ADR-042 fields `creation_status`, `creation_profile` and `submitted_revision`.
+  - `character_reviews`: append-only.
+  - `character_waivers`.
+  - `tokens`.
+  - `game_events`, `command_receipts` and `game_snapshots` (§6.4).
+  - **`campaign_members.selected_actor_id`** is added. It is nullable, so existing rows are unaffected.
+- **Code layout:** `campaign_members` moved from `schema/campaigns.ts` to `schema/membership.ts`. This is a code-layout change only; the only table change is the new column.
+- **Same-campaign composite foreign keys:**
+  - `actors`: parent and portrait.
+  - `character_reviews`: actor.
+  - `character_waivers`: actor. Its `(campaign_id, profile_id)` points to `campaign_members`, so **waivers exist only for members**.
+  - `campaign_members.selected_actor_id`: actor.
+  - `tokens`: scene, actor and image asset. The layer is tied to the token's own scene via `(layer_id, scene_id) → scene_layers(id, scene_id)`.
+  - `game_events`: session and scene.
+- **Checks:**
+  - `actors`:
+    - Every PC has an owner.
+    - **`(kind = 'pc') = (creation_status IS NOT NULL)`**, and the status is one of the 7 ADR-041 values.
+    - Kind, visibility, name 1–120, level 1–30, XP ≥ 0, `hp_max` ≥ 1, `temp_hp` ≥ 0.
+    - `creation_profile` slug format; `sheet_data` must be an object; an actor cannot be its own parent.
+  - `character_reviews`: decision is `approve`, `request_changes` or `reject`.
+  - `character_waivers`: expiry after creation; revocation must record who revoked it.
+  - `tokens`:
+    - Width and height in **{½, 1, 2, 3, 4}**, matching `@vtt/game-engine`.
+    - Rotation in [0, 360); visibility `party|dm|conditional`; label ≤ 120; markers must be an array.
+    - The default position is (0.5, 0.5), a legal 1×1 centre (ADR-047).
+  - `game_events`: **unique `(campaign_id, state_version)`**; version > 0; dotted lowercase event type (e.g. `token.moved`); audience allowlist; payload must be an object.
+  - `command_receipts`:
+    - **Unique `(campaign_id, submitted_by_profile_id, command_id)`**.
+    - Status is `applied` or `rejected`, and **applied ⇔ `committed_state_version` is set**.
+  - `game_snapshots`: unique `(campaign_id, state_version)`; data must be an object.
+- **Deletes:** RESTRICT everywhere. Selecting an actor protects it from deletion.
 
 ### 4.5 `scene_objects`, `scene_walls`, `scene_lights`, `fog_regions`
 

@@ -36,6 +36,13 @@
       "when": 1794401211779,
       "tag": "0004_phase2_assets_scenes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794404573894,
+      "tag": "0005_phase2_actors_tokens_live",
+      "breakpoints": true
     }
   ]
 }

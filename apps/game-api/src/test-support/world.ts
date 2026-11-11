@@ -272,7 +272,22 @@ function handle(
       await pool.query(`DELETE FROM campaign_state WHERE campaign_id IN (${owned})`, [profileIds]);
       // Phase 2 content (T2.24+): rows only — test-bucket objects are removed by the
       // suites that create them.
+      await pool.query(
+        `UPDATE campaign_members SET selected_actor_id = NULL WHERE campaign_id IN (${owned}) OR profile_id = ANY($1)`,
+        [profileIds],
+      );
+      await pool.query(
+        `UPDATE actors SET parent_actor_id = NULL WHERE campaign_id IN (${owned}) AND parent_actor_id IS NOT NULL`,
+        [profileIds],
+      );
       for (const table of [
+        'tokens',
+        'game_events',
+        'command_receipts',
+        'game_snapshots',
+        'character_waivers',
+        'character_reviews',
+        'actors',
         'scene_objects',
         'scene_layers',
         'scenes',

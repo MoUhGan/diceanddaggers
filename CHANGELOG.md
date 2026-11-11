@@ -74,6 +74,24 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.29 Phase 2 schema part 2 (actors, tokens, live tables)
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:**
+- New: `packages/db/src/schema/{characters,membership,live}.ts`, `packages/db/drizzle/0005_phase2_actors_tokens_live.sql` with `meta/0005_snapshot.json`, `packages/db/src/phase2b-schema.int.test.ts`.
+- Edited: `packages/db/src/schema/{campaigns,index}.ts`, `packages/db/drizzle/meta/_journal.json`, `packages/db/src/migrations.int.test.ts`, `apps/game-api/src/test-support/world.ts` (cleanup now also covers the new tables).
+- Docs: `DATABASE_SCHEMA.md` §4.4a, `TASKS.md`.
+
+**Migrations:** `0005_phase2_actors_tokens_live` applied to the disposable test DB and to local `vtt_dev` (after `pnpm backup`). A re-run applied nothing.
+**Verification:** format, lint and typecheck exit 0. Unit 174, integration 196 (db 37, of which 12 are new: 11 schema-rule tests and 1 populated 0004→0005 upgrade; web 9; game-api 150), E2E 42 — all passed.
+
+**Fix:** `DATABASE_SCHEMA.md` contained a 223-line duplicated copy of its own beginning, introduced by a script error in the T2.24 commit (a98e5cd).
+- Removed it.
+- The result differs from the pre-T2.24 version only by the added §4.3a/§4.4a notes.
+- Other `.md`/`.ts` files were scanned and are unaffected.
+
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.28 shared grid math (`@vtt/game-engine`)
 
 **Status:** Implemented and verified (LOCAL)

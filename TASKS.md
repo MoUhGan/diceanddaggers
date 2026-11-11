@@ -244,7 +244,18 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 **Milestone 2B — Live map (P2-03…P2-08)**
 
 - [x] **T2.28 — `@vtt/game-engine` grid math.** Pure center-anchor (ADR-047) snapping and screen ↔ world ↔ grid transforms shared by browser and server; exhaustive unit tests (1×1, 2×2, borders, zoom). *Evidence 2026-11-11 (LOCAL): new workspace package `@vtt/game-engine` (`packages/game-engine/src/grid.ts`, pure functions, no I/O). Center anchor per ADR-047 for sizes ½/1/2/3/4; snapping (odd → cell centres, even → intersections, tiny → cell centre, ties up), footprint cells, grid ↔ pixel with offset, screen ↔ map with camera, scene bounds, inclusive whole-footprint bounds check, diagonal-as-one distance, and `canonicalTokenPosition` (snap + bounds, refuse otherwise — never clamp). 12 unit tests: MAP_ENGINE worked examples, exhaustive sweeps (parity per size, nearest centre, idempotence, ≤ ½ cell movement), cell coverage counts, exact round trips at several zooms/offsets, full screen-click → cell chain, edge cases, refusal of non-finite/unsupported sizes. **Mutation check:** breaking even-size snapping made 3 tests fail; restored. Repo checks: lint/format/typecheck exit 0; unit 174 (12 new). Integration/E2E not rerun (no app code changed).*
-- [ ] **T2.29 — Phase 2 schema, part 2.** `actors` minimal + `creation_status`/`creation_profile`/`submitted_revision`, `character_reviews`, `character_waivers`, `campaign_members.selected_actor_id` (ADR-042), `tokens`, `game_events`, `command_receipts`, `game_snapshots`.
+- [x] **T2.29 — Phase 2 schema, part 2.** `actors` minimal + `creation_status`/`creation_profile`/`submitted_revision`, `character_reviews`, `character_waivers`, `campaign_members.selected_actor_id` (ADR-042), `tokens`, `game_events`, `command_receipts`, `game_snapshots`.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Migration** `0005_phase2_actors_tokens_live` creates 7 tables and adds `campaign_members.selected_actor_id`, with no DROPs. Applied to the test DB, and to `vtt_dev` after `pnpm backup`; a re-run applied nothing.
+  - **Same-campaign composite foreign keys:** actor parent and portrait; review actor; waiver actor and waiver → `campaign_members` (members only); selected actor; token scene, actor and image; token layer → its own scene; event session and scene.
+  - **Checks:**
+    - PC ⇔ owner plus a status from the 7 ADR-041 values; non-PCs have none.
+    - Token sizes {½, 1, 2, 3, 4}, matching the grid engine.
+    - Unique event and snapshot per `(campaign, state_version)`; unique receipt per `(campaign, person, command_id)`; applied ⇔ committed version.
+  - **Tests:** `phase2b-schema.int.test.ts` has 11 tests that break each rule on purpose and assert the exact SQLSTATE (23514 check, 23503 foreign key, 23505 unique). A new populated 0004 → 0005 upgrade test keeps old members, scenes and layers, and creates an actor, a token and a selection on them.
+  - `world.cleanup()` covers the new tables.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 174, integration 196 and E2E 42 all passed.
+  - **Also fixed:** a duplicated 223-line block in `DATABASE_SCHEMA.md` from T2.24. §4.4a notes added.
 - [ ] **T2.30 — `@vtt/map-renderer` (PixiJS 8).** Client-only mount/teardown, background, pan/zoom/fit/fullscreen, responsive sizing, square-grid overlay.
 - [ ] **T2.31 — Per-viewer projection + snapshot.** One projection module from rows to DM/player/spectator DTOs; `GET …/snapshot` (opaque `viewCursor` for players); secret-canary test helper reused by every later phase.
 - [ ] **T2.32 — Socket rooms.** `campaign.join`/`leave`, `scene.view`, `scene.activate` through `requireCampaignAccess`; race-free join (buffer during snapshot); eviction (T1.17) applies.

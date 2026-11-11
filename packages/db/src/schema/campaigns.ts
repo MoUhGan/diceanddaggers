@@ -1,17 +1,14 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
-  boolean,
   check,
   index,
   integer,
   jsonb,
   pgTable,
-  primaryKey,
   text,
   timestamp,
   unique,
-  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { profiles, rulesets } from './core';
@@ -52,38 +49,6 @@ export const campaigns = pgTable(
     check('campaigns_status', sql`${t.status} IN ('draft', 'active', 'archived')`),
     check('campaigns_version_nonnegative', sql`${t.version} >= 0`),
     index('campaigns_owner_idx').on(t.ownerProfileId),
-  ],
-);
-
-export const campaignMembers = pgTable(
-  'campaign_members',
-  {
-    campaignId: uuid('campaign_id')
-      .notNull()
-      .references(() => campaigns.id, { onDelete: 'restrict' }),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'restrict' }),
-    role: text('role').notNull(),
-    isActive: boolean('is_active').notNull().default(true),
-    // Typed, allowlisted capability grants (AUTH_AND_PERMISSIONS.md §5.3) — validated by
-    // game-api; never interpreted as an unconditional allow.
-    permissions: jsonb('permissions')
-      .notNull()
-      .default(sql`'{}'::jsonb`),
-    version: bigint('version', { mode: 'number' }).notNull().default(0),
-    joinedAt: ts('joined_at').notNull().defaultNow(),
-    lastSeenAt: ts('last_seen_at'),
-  },
-  (t) => [
-    primaryKey({ columns: [t.campaignId, t.profileId] }),
-    check('campaign_members_role', sql`${t.role} IN ('dm', 'co_dm', 'player', 'spectator')`),
-    // Exactly one protected owner DM per campaign (AUTH §5.1); co-DMs use 'co_dm'.
-    uniqueIndex('campaign_members_one_dm_idx')
-      .on(t.campaignId)
-      .where(sql`${t.role} = 'dm'`),
-    index('campaign_members_profile_idx').on(t.profileId, t.isActive),
-    index('campaign_members_role_idx').on(t.campaignId, t.role),
   ],
 );
 

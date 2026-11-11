@@ -76,6 +76,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0002_seed_manual_core_ruleset',
       '0003_phase1_campaigns',
       '0004_phase2_assets_scenes',
+      '0005_phase2_actors_tokens_live',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -88,6 +89,7 @@ describe('migrations on a fresh database (T0.26)', () => {
     );
     expect(tables.rows.map((r) => r.t)).toEqual([
       'account',
+      'actors',
       'asset_upload_intents',
       'assets',
       'audit_log',
@@ -95,7 +97,12 @@ describe('migrations on a fresh database (T0.26)', () => {
       'campaign_members',
       'campaign_state',
       'campaigns',
+      'character_reviews',
+      'character_waivers',
+      'command_receipts',
+      'game_events',
       'game_sessions',
+      'game_snapshots',
       'http_idempotency_keys',
       'profiles',
       'rulesets',
@@ -103,6 +110,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       'scene_objects',
       'scenes',
       'session',
+      'tokens',
       'user',
       'verification',
     ]);
@@ -222,7 +230,7 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
     });
 
     const r1 = await runMigrations({ databaseUrl });
-    expect(r1.applied).toEqual(['0004_phase2_assets_scenes']);
+    expect(r1.applied).toEqual(['0004_phase2_assets_scenes', '0005_phase2_actors_tokens_live']);
 
     await withClient(async (c) => {
       const old = await c.query(
@@ -244,6 +252,79 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
           c.query(`UPDATE campaign_state SET active_scene_id = $2 WHERE campaign_id = $1`, [
             ids.campaign,
             scene.rows[0]?.id,
+          ]),
+        ),
+      ).toBe('OK');
+    });
+  });
+});
+
+describe('upgrade of a populated Phase 2a database to Phase 2b (T2.29)', () => {
+  it('keeps members, scenes and layers; actors, tokens and selection work on the old rows', async () => {
+    const r0 = await runMigrations({ databaseUrl, migrationsFolder: migrationsPrefix(5) });
+    expect(r0.applied.at(-1)).toBe('0004_phase2_assets_scenes');
+
+    const ids = await withClient(async (c) => {
+      await c.query(
+        `INSERT INTO "user" (id, name, email) VALUES ('u_dm2', 'DM', 'dm2@example.test')`,
+      );
+      const p = await c.query<{ id: string }>(
+        `INSERT INTO profiles (auth_user_id, display_name) VALUES ('u_dm2', 'DM') RETURNING id`,
+      );
+      const profile = p.rows[0]?.id ?? '';
+      const camp = await c.query<{ id: string }>(
+        `INSERT INTO campaigns (owner_profile_id, name) VALUES ($1, 'Phase 2a Campaign') RETURNING id`,
+        [profile],
+      );
+      const campaign = camp.rows[0]?.id ?? '';
+      await c.query(
+        `INSERT INTO campaign_members (campaign_id, profile_id, role) VALUES ($1, $2, 'dm')`,
+        [campaign, profile],
+      );
+      await c.query(`INSERT INTO campaign_state (campaign_id, state_version) VALUES ($1, 3)`, [
+        campaign,
+      ]);
+      const s = await c.query<{ id: string }>(
+        `INSERT INTO scenes (campaign_id, name, width_px, height_px) VALUES ($1, 'Old Map', 500, 500) RETURNING id`,
+        [campaign],
+      );
+      const scene = s.rows[0]?.id ?? '';
+      const l = await c.query<{ id: string }>(
+        `INSERT INTO scene_layers (campaign_id, scene_id, layer_key) VALUES ($1, $2, 'tokens') RETURNING id`,
+        [campaign, scene],
+      );
+      return { profile, campaign, scene, layer: l.rows[0]?.id ?? '' };
+    });
+
+    const r1 = await runMigrations({ databaseUrl });
+    expect(r1.applied).toEqual(['0005_phase2_actors_tokens_live']);
+
+    await withClient(async (c) => {
+      const old = await c.query(
+        `SELECT m.role, m.selected_actor_id, s.state_version::int AS v, sc.name AS scene
+           FROM campaign_members m JOIN campaign_state s ON s.campaign_id = m.campaign_id
+           JOIN scenes sc ON sc.campaign_id = m.campaign_id WHERE m.campaign_id = $1`,
+        [ids.campaign],
+      );
+      expect(old.rows).toEqual([{ role: 'dm', selected_actor_id: null, v: 3, scene: 'Old Map' }]);
+      const a = await c.query<{ id: string }>(
+        `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, creation_status) VALUES ($1, $2, 'pc', 'Hero', 'draft') RETURNING id`,
+        [ids.campaign, ids.profile],
+      );
+      const actor = a.rows[0]?.id ?? '';
+      expect(
+        await sqlState(
+          c.query(
+            `INSERT INTO tokens (campaign_id, scene_id, layer_id, actor_id) VALUES ($1, $2, $3, $4)`,
+            [ids.campaign, ids.scene, ids.layer, actor],
+          ),
+        ),
+      ).toBe('OK');
+      expect(
+        await sqlState(
+          c.query(`UPDATE campaign_members SET selected_actor_id = $2 WHERE campaign_id = $1`, [
+            ids.campaign,
+            actor,
           ]),
         ),
       ).toBe('OK');
