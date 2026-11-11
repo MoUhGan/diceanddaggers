@@ -55,3 +55,23 @@ describe('profile display names (ADR-033)', () => {
     expect([...profileDisplayName('é'.repeat(100), 'x@example.test')]).toHaveLength(80);
   });
 });
+
+describe('mail settings (T1.03)', () => {
+  it('defaults to the local Mailpit inbox and refuses a remote server for a local origin', () => {
+    const env = loadServerEnv(BASE);
+    expect(env.mail).toMatchObject({ host: '127.0.0.1', port: 1025, local: true });
+    expect(() => loadServerEnv({ ...BASE, SMTP_HOST: 'smtp.example.com' })).toThrow(/SMTP_HOST/);
+  });
+});
+
+describe('account email templates (T1.03)', () => {
+  it('escapes user-controlled names in HTML and keeps the link intact in text', async () => {
+    const { verificationEmail, passwordResetEmail } = await import('./mailer');
+    const url = 'http://localhost:3000/api/auth/verify-email?token=abc&callbackURL=%2F';
+    const v = verificationEmail('<script>alert(1)</script>', url);
+    expect(v.html).not.toContain('<script>');
+    expect(v.html).toContain('&#60;script&#62;');
+    expect(v.text).toContain(url);
+    expect(passwordResetEmail('Bob', url).subject).toBe('Reset your Tabletop password');
+  });
+});

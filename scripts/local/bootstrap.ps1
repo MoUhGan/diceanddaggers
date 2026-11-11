@@ -31,7 +31,7 @@ Write-TextNoBom $S3IdentityFile $identityJson
 Write-Host "  wrote $S3IdentityFile (identities: $(($identities | ForEach-Object { $_.name }) -join ', '); no anonymous access)"
 
 Write-Host '== Data folder permissions'
-foreach ($dir in @($SeaweedDataDir, $BackupDir, $LogDir)) {
+foreach ($dir in @($SeaweedDataDir, $BackupDir, $LogDir, $MailpitDataDir)) {
   Protect-Folder $dir
   Write-Host "  $dir -> owner, Administrators, SYSTEM only"
 }

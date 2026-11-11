@@ -22,6 +22,21 @@ $script:WeedExe = Join-Path $DataRoot 'bin\seaweedfs\weed.exe'
 $script:WeedPidFile = Join-Path $RunDir 'seaweedfs.pid'
 $script:BackupDir = Join-Path $DataRoot 'backups'
 
+# Mailpit: local-only test inbox for verification / password-reset emails (NEW-A, T1.03).
+$script:MailpitDataDir = Join-Path $DataRoot 'mailpit'
+$script:MailpitPidFile = Join-Path $RunDir 'mailpit.pid'
+$script:MailpitUi = 'http://127.0.0.1:8025'
+$script:MailpitPorts = @(8025, 1025)
+
+function Get-MailpitExe {
+  if ($env:VTT_MAILPIT_EXE -and (Test-Path $env:VTT_MAILPIT_EXE)) { return $env:VTT_MAILPIT_EXE }
+  $cmd = Get-Command mailpit -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  $found = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Recurse -Filter mailpit.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($found) { return $found.FullName }
+  throw 'Mailpit not found. Install it with: winget install axllent.mailpit'
+}
+
 # Restrict a data folder to the current user, Administrators and SYSTEM (C:\vtt-data
 # itself inherits read access for every local account).
 function Protect-Folder([string]$Path) {

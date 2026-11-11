@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.03 local email (Mailpit): verification and password reset
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `scripts/local/{common,services,bootstrap}.ps1` (Mailpit service), `scripts/ci/setup-services.sh`, `apps/web/src/lib/{auth,mailer,server-env}.ts`, web tests (`email.int.test.ts` new), `apps/web/package.json` (+`nodemailer`), `.env.example`, `README.md`, `TASKS.md`.
+**Owner-side install:** Mailpit 1.33.0 via `winget install axllent.mailpit` (user scope).
+**Verification:** lint/format/typecheck exit 0; unit 51; integration 41; E2E 8.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.02 Better Auth route and profile hook
 
 **Status:** Implemented and verified (LOCAL)

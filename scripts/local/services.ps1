@@ -102,6 +102,55 @@ function Stop-Weed {
   Write-Host "SeaweedFS stopped (pid $($p.Id)). Data kept in $SeaweedDataDir."
 }
 
+function Get-MailpitProcess {
+  if (-not (Test-Path $MailpitPidFile)) { return $null }
+  $procId = (Get-Content -Raw $MailpitPidFile).Trim()
+  if (-not $procId) { return $null }
+  $p = Get-Process -Id ([int]$procId) -ErrorAction SilentlyContinue
+  if ($p -and $p.ProcessName -eq 'mailpit') { return $p }
+  return $null
+}
+
+function Start-Mailpit {
+  $existing = Get-MailpitProcess
+  if ($existing) { Write-Host "Mailpit already running (pid $($existing.Id))."; return }
+  $stray = Get-Process -Name mailpit -ErrorAction SilentlyContinue
+  if ($stray) { throw "A mailpit process not started by this script is running (pid $($stray.Id -join ',')). Stop it first." }
+  $exe = Get-MailpitExe
+  foreach ($d in @($RunDir, $LogDir, $MailpitDataDir)) {
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+  }
+  # Loopback-only (its defaults listen on every interface), Host-header allowlist against
+  # DNS rebinding, no remote assets in the UI, messages expire after 7 days.
+  $mailArgs = @(
+    '--listen=127.0.0.1:8025',
+    '--smtp=127.0.0.1:1025',
+    '--smtp-auth-accept-any',
+    '--smtp-auth-allow-insecure',
+    '--smtp-disable-rdns',
+    "--database=$(Join-Path $MailpitDataDir 'mailpit.db')",
+    '--allowed-hosts=127.0.0.1:8025,localhost:8025',
+    '--max-age=7d',
+    '--block-remote-css-and-fonts',
+    '--disable-version-check',
+    "--log-file=$(Join-Path $LogDir 'mailpit.log')"
+  )
+  # No -Redirect*: see Start-Weed (avoids inheriting the caller's pipes).
+  $p = Start-Process -FilePath $exe -ArgumentList $mailArgs -WorkingDirectory $MailpitDataDir -WindowStyle Hidden -PassThru
+  Write-TextNoBom $MailpitPidFile "$($p.Id)"
+  Wait-Until { (Get-HttpStatus "$MailpitUi/livez") -eq 200 } 30 'Mailpit'
+  Write-Host "Mailpit is up (pid $($p.Id)); inbox at $MailpitUi"
+}
+
+function Stop-Mailpit {
+  $p = Get-MailpitProcess
+  if (-not $p) { Write-Host 'Mailpit is not running (no tracked process).'; Remove-Item $MailpitPidFile -ErrorAction SilentlyContinue; return }
+  Stop-Process -Id $p.Id
+  $p.WaitForExit(15000) | Out-Null
+  Remove-Item $MailpitPidFile -ErrorAction SilentlyContinue
+  Write-Host "Mailpit stopped (pid $($p.Id)). Messages kept in $MailpitDataDir."
+}
+
 function Show-Status {
   $ok = $true
 
@@ -124,8 +173,15 @@ function Show-Status {
   if ($p -and ($s3 -ne 403)) { Write-Host '  WARNING: anonymous S3 request was not refused with 403'; $ok = $false }
   if ($p -and ($filer -ne 401)) { Write-Host '  WARNING: anonymous filer request was not refused with 401'; $ok = $false }
 
+  # --- Mailpit ---
+  $m = Get-MailpitProcess
+  $live = Get-HttpStatus "$MailpitUi/livez"
+  $mPid = if ($m) { "$($m.Id)" } else { '-' }
+  Write-Host ("Mailpit      pid={0,-8} livez={1} smtp_1025={2}" -f $mPid, $live, (Test-TcpPort '127.0.0.1' 1025))
+  if (-not $m -or $live -ne 200) { $ok = $false }
+
   # --- Loopback-only binding check ---
-  $ports = @(5432) + $WeedPorts
+  $ports = @(5432) + $WeedPorts + $MailpitPorts
   $listeners = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ports -contains $_.LocalPort }
   $exposed = $listeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1', '::1') }
   if ($exposed) {
@@ -139,7 +195,7 @@ function Show-Status {
 }
 
 switch ($Command) {
-  'start' { Start-Weed; Show-Status }
-  'stop' { Stop-Weed }
+  'start' { Start-Weed; Start-Mailpit; Show-Status }
+  'stop' { Stop-Weed; Stop-Mailpit }
   'status' { Show-Status }
 }

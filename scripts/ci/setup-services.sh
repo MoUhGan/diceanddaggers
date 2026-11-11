@@ -73,6 +73,16 @@ echo "anonymous S3 request refused: $code"
 printf 's3.bucket.create -name vtt-local-dev\ns3.bucket.create -name vtt-local-test\ns3.bucket.create -name vtt-local-restore\nexit\n' \
   | "$WEED" shell -master=127.0.0.1:9333
 
+echo "== Mailpit (local test inbox)"
+MAILPIT_VERSION="v1.33.0"
+curl -fsSL -o "$DATA_ROOT/mailpit.tar.gz"   "https://github.com/axllent/mailpit/releases/download/${MAILPIT_VERSION}/mailpit-linux-amd64.tar.gz"
+tar -xzf "$DATA_ROOT/mailpit.tar.gz" -C "$DATA_ROOT/bin" mailpit
+nohup "$DATA_ROOT/bin/mailpit" --listen=127.0.0.1:8025 --smtp=127.0.0.1:1025   --smtp-auth-accept-any --smtp-auth-allow-insecure --smtp-disable-rdns   --allowed-hosts=127.0.0.1:8025,localhost:8025 --disable-version-check >/dev/null 2>&1 &
+for _ in $(seq 1 30); do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8025/livez || true)" = "200" ] && break
+  sleep 1
+done
+
 echo "== App env files (git-ignored)"
 write_api_env() { # $1=file $2=env
   local env="$2" up; up="$(echo "$env" | tr a-z A-Z)"

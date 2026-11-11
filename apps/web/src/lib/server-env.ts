@@ -12,6 +12,12 @@ const ServerEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   // The WEB origin (decision C-04): Better Auth is mounted on web, not game-api.
   BETTER_AUTH_URL: z.url(),
+  // Outgoing mail (T1.03). Locally: the Mailpit inbox on 127.0.0.1:1025 (NEW-A).
+  SMTP_HOST: z.string().min(1).default('127.0.0.1'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(3).default('Tabletop <no-reply@localhost>'),
 });
 
 export type ServerEnv = {
@@ -19,6 +25,15 @@ export type ServerEnv = {
   databaseUrl: string;
   authSecret: string;
   authUrl: string;
+  mail: {
+    host: string;
+    port: number;
+    user?: string;
+    password?: string;
+    from: string;
+    /** Local Mailpit: plain SMTP. Anything else must use TLS. */
+    local: boolean;
+  };
 };
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
@@ -37,6 +52,9 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
   if (localAuth && !LOOPBACK.has(new URL(e.DATABASE_URL).hostname)) {
     throw new Error('A local web origin must use a local database: DATABASE_URL');
   }
+  if (localAuth && !LOOPBACK.has(e.SMTP_HOST)) {
+    throw new Error('A local web origin must use a local mail server: SMTP_HOST');
+  }
   if (!localAuth && authUrl.protocol !== 'https:') {
     throw new Error('A hosted web origin must be https://: BETTER_AUTH_URL');
   }
@@ -45,5 +63,13 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
     databaseUrl: e.DATABASE_URL,
     authSecret: e.BETTER_AUTH_SECRET,
     authUrl: authUrl.origin,
+    mail: {
+      host: e.SMTP_HOST,
+      port: e.SMTP_PORT,
+      ...(e.SMTP_USER ? { user: e.SMTP_USER } : {}),
+      ...(e.SMTP_PASSWORD ? { password: e.SMTP_PASSWORD } : {}),
+      from: e.MAIL_FROM,
+      local: LOOPBACK.has(e.SMTP_HOST),
+    },
   };
 }

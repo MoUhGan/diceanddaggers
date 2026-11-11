@@ -15,6 +15,7 @@ A persistent, browser-based virtual tabletop for one DM and ~4–5 players. **St
 | pnpm | 12.x | `npm install -g pnpm` |
 | Git | 2.56+ | `winget install Git.Git` |
 | PostgreSQL | 17.11 (Windows service, localhost only) | `winget install PostgreSQL.PostgreSQL.17`; superuser secret kept in `C:\vtt-data\secrets\` |
+| Mailpit (local test inbox) | 1.33 | `winget install axllent.mailpit` (user install, no admin). Catches verification/reset emails; inbox at http://127.0.0.1:8025 |
 | SeaweedFS (S3-compatible) | 4.52 | GitHub release `windows_amd64.zip` → `C:\vtt-data\bin\seaweedfs` (MinIO binaries are no longer distributed — ADR-026). |
 
 The PostgreSQL superuser password must be in `C:\vtt-data\secrets\postgres-superuser.txt` (one line). Everything under `C:\vtt-data` stays outside the repo.
@@ -74,6 +75,7 @@ Restores never target dev data. Targets, retention and the manual owner-approved
 |---|---|---|---|
 | PostgreSQL 17 | Windows service `postgresql-x64-17` (auto-start) | `127.0.0.1:5432` | Status only from our scripts; start/stop needs an admin shell |
 | SeaweedFS 4.52 | Background process via `pnpm services:start` / `services:stop` | S3 at `127.0.0.1:8333` | Data in `C:\vtt-data\seaweedfs`, logs in `C:\vtt-data\logs` |
+| Mailpit 1.33 | Background process via `pnpm services:start` / `services:stop` | SMTP `127.0.0.1:1025`, inbox `http://127.0.0.1:8025` | Loopback only, Host-header allowlist, 7-day retention; data in `C:tt-datamailpit` |
 
 | Environment | Database / role | Bucket | May be reset? |
 |---|---|---|---|
