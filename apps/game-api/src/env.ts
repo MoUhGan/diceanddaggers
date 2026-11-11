@@ -1,6 +1,22 @@
 import { z } from 'zod';
 
 /**
+ * A public Ed25519 verification key (JWK). Strict: a JWK carrying private material (`d`)
+ * or any other algorithm is rejected — game-api must only ever hold public keys (ADR-032).
+ */
+export const PublicEd25519Jwk = z.strictObject({
+  kty: z.literal('OKP'),
+  crv: z.literal('Ed25519'),
+  x: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  kid: z.string().min(1).max(100),
+  alg: z.literal('EdDSA').optional(),
+  use: z.literal('sig').optional(),
+});
+export type PublicEd25519Jwk = z.infer<typeof PublicEd25519Jwk>;
+
+const Jwks = z.strictObject({ keys: z.array(PublicEd25519Jwk).min(1).max(4) });
+
+/**
  * Server-only configuration for game-api. Values are validated at startup;
  * on failure we report only the offending variable NAMES, never values.
  *
@@ -28,6 +44,11 @@ const EnvSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+
+  // Game-access JWT verification (ADR-032): public JWKS (current + optional previous key).
+  GAME_ACCESS_JWT_PUBLIC_KEYS: z.string().min(2),
+  GAME_ACCESS_JWT_ISSUER: z.url(),
+  GAME_ACCESS_JWT_AUDIENCE: z.string().min(1).max(100),
 });
 
 /** Every variable game-api reads; .env.example must document each one (env-example.test.ts). */
@@ -50,6 +71,11 @@ export type Env = {
     accessKeyId: string;
     secretAccessKey: string;
     forcePathStyle: boolean;
+  };
+  gameAccess: {
+    publicKeys: PublicEd25519Jwk[];
+    issuer: string;
+    audience: string;
   };
 };
 
@@ -78,6 +104,16 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   }
   const e = parsed.data;
 
+  let jwks: z.infer<typeof Jwks>;
+  try {
+    jwks = Jwks.parse(JSON.parse(e.GAME_ACCESS_JWT_PUBLIC_KEYS));
+  } catch {
+    throw new EnvValidationError(['GAME_ACCESS_JWT_PUBLIC_KEYS']);
+  }
+  if (new Set(jwks.keys.map((k) => k.kid)).size !== jwks.keys.length) {
+    throw new EnvValidationError(['GAME_ACCESS_JWT_PUBLIC_KEYS'], 'Duplicate key ids in');
+  }
+
   // Guard against "local dev process pointed at hosted data" (ARCHITECTURE.md §12.3):
   // outside production, the database and object store must be on this machine.
   // The browser origin allowed by CORS follows the same rule (T0.20).
@@ -86,6 +122,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
       ...(isLoopbackUrl(e.DATABASE_URL) ? [] : ['DATABASE_URL']),
       ...(isLoopbackUrl(e.S3_ENDPOINT) ? [] : ['S3_ENDPOINT']),
       ...(isLoopbackUrl(e.WEB_ORIGIN) ? [] : ['WEB_ORIGIN']),
+      ...(isLoopbackUrl(e.GAME_ACCESS_JWT_ISSUER) ? [] : ['GAME_ACCESS_JWT_ISSUER']),
     ];
     if (remote.length > 0) {
       throw new EnvValidationError(
@@ -93,9 +130,17 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
         'Outside production these must point to 127.0.0.1/localhost',
       );
     }
-  } else if (new URL(e.WEB_ORIGIN).protocol !== 'https:') {
+  } else {
     // Hosted (Gate C/D) browsers must reach the app over TLS only.
-    throw new EnvValidationError(['WEB_ORIGIN'], 'In production this must be an https:// origin');
+    const insecure = [e.WEB_ORIGIN, e.GAME_ACCESS_JWT_ISSUER].some(
+      (u) => new URL(u).protocol !== 'https:',
+    );
+    if (insecure) {
+      throw new EnvValidationError(
+        ['WEB_ORIGIN', 'GAME_ACCESS_JWT_ISSUER'],
+        'In production these must be https:// origins',
+      );
+    }
   }
 
   return {
@@ -112,6 +157,11 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
       accessKeyId: e.S3_ACCESS_KEY_ID,
       secretAccessKey: e.S3_SECRET_ACCESS_KEY,
       forcePathStyle: e.S3_FORCE_PATH_STYLE,
+    },
+    gameAccess: {
+      publicKeys: jwks.keys,
+      issuer: new URL(e.GAME_ACCESS_JWT_ISSUER).origin,
+      audience: e.GAME_ACCESS_JWT_AUDIENCE,
     },
   };
 }

@@ -32,6 +32,9 @@ describe('.env.example (T0.17)', () => {
     const filled = Object.fromEntries(
       Object.entries(example).map(([k, v]) => [k, (v ?? '').replace(/<[a-z-]+>/g, 'x')]),
     );
+    filled.GAME_ACCESS_JWT_PUBLIC_KEYS = JSON.stringify({
+      keys: [{ kty: 'OKP', crv: 'Ed25519', x: 'A'.repeat(43), kid: 'example' }],
+    });
     expect(() => loadEnv(filled)).not.toThrow();
   });
 

@@ -83,6 +83,13 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
+echo "== Game-access signing key (throwaway, this run only)"
+GA_JSON="$(node scripts/local/gen-game-access-key.mjs)"
+GA_KID="$(node -e 'const k=JSON.parse(process.argv[1]);process.stdout.write(k.kid)' "$GA_JSON")"
+GA_JWKS="$(node -e 'const k=JSON.parse(process.argv[1]);process.stdout.write(JSON.stringify({keys:[k.publicJwk]}))' "$GA_JSON")"
+GA_PEM="$(node -e 'const k=JSON.parse(process.argv[1]);process.stdout.write(k.privateKeyPem.trim().replace(/
+/g,"\n"))' "$GA_JSON")"
+
 echo "== App env files (git-ignored)"
 write_api_env() { # $1=file $2=env
   local env="$2" up; up="$(echo "$env" | tr a-z A-Z)"
@@ -95,6 +102,9 @@ S3_BUCKET=vtt-local-${env}
 S3_ACCESS_KEY_ID=${!key_var}
 S3_SECRET_ACCESS_KEY=${!sec_var}
 S3_FORCE_PATH_STYLE=true
+GAME_ACCESS_JWT_PUBLIC_KEYS='${GA_JWKS}'
+GAME_ACCESS_JWT_ISSUER=http://localhost:3000
+GAME_ACCESS_JWT_AUDIENCE=dnd-vtt-game-api
 ENV
 }
 write_api_env apps/game-api/.env.local dev
@@ -105,5 +115,9 @@ DATABASE_URL=postgres://vtt_dev_app:${PG_DEV_PW}@127.0.0.1:5432/vtt_dev
 BETTER_AUTH_SECRET=${AUTH_SECRET}
 BETTER_AUTH_URL=http://localhost:3000
 NEXT_PUBLIC_GAME_API_URL=http://localhost:4000
+GAME_ACCESS_JWT_PRIVATE_KEY="${GA_PEM}"
+GAME_ACCESS_JWT_KID=${GA_KID}
+GAME_ACCESS_JWT_ISSUER=http://localhost:3000
+GAME_ACCESS_JWT_AUDIENCE=dnd-vtt-game-api
 ENV
 echo "CI services ready."

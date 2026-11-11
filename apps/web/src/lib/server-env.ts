@@ -1,3 +1,4 @@
+import { createPrivateKey, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
 
 /**
@@ -21,6 +22,11 @@ const ServerEnvSchema = z.object({
   // Login/sign-up rate limiting. 'off' is accepted ONLY for a local *_test database
   // (browser test suites sign up many accounts from one IP in seconds).
   AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
+  // Game-access JWT signing (ADR-032). The private key never leaves this server.
+  GAME_ACCESS_JWT_PRIVATE_KEY: z.string().includes('PRIVATE KEY'),
+  GAME_ACCESS_JWT_KID: z.string().min(1).max(100),
+  GAME_ACCESS_JWT_ISSUER: z.url(),
+  GAME_ACCESS_JWT_AUDIENCE: z.string().min(1).max(100),
 });
 
 export type ServerEnv = {
@@ -29,6 +35,7 @@ export type ServerEnv = {
   authSecret: string;
   authUrl: string;
   rateLimit: boolean;
+  gameAccess: { privateKey: KeyObject; kid: string; issuer: string; audience: string };
   mail: {
     host: string;
     port: number;
@@ -67,8 +74,20 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
       );
     }
   }
+  let privateKey: KeyObject;
+  try {
+    privateKey = createPrivateKey(e.GAME_ACCESS_JWT_PRIVATE_KEY);
+  } catch {
+    throw new Error('Invalid web server environment variables: GAME_ACCESS_JWT_PRIVATE_KEY');
+  }
+  if (privateKey.asymmetricKeyType !== 'ed25519') {
+    throw new Error('The game-access key must be Ed25519: GAME_ACCESS_JWT_PRIVATE_KEY');
+  }
   if (!localAuth && authUrl.protocol !== 'https:') {
     throw new Error('A hosted web origin must be https://: BETTER_AUTH_URL');
+  }
+  if (new URL(e.GAME_ACCESS_JWT_ISSUER).origin !== authUrl.origin) {
+    throw new Error('The token issuer must be the web origin: GAME_ACCESS_JWT_ISSUER');
   }
   return {
     nodeEnv: e.NODE_ENV,
@@ -76,6 +95,12 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
     authSecret: e.BETTER_AUTH_SECRET,
     authUrl: authUrl.origin,
     rateLimit: e.AUTH_RATE_LIMIT === 'on',
+    gameAccess: {
+      privateKey,
+      kid: e.GAME_ACCESS_JWT_KID,
+      issuer: authUrl.origin,
+      audience: e.GAME_ACCESS_JWT_AUDIENCE,
+    },
     mail: {
       host: e.SMTP_HOST,
       port: e.SMTP_PORT,

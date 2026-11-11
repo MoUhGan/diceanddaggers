@@ -8,4 +8,10 @@ export const BASE_TEST_ENV: Record<string, string> = {
   S3_BUCKET: 'vtt-local-test',
   S3_ACCESS_KEY_ID: 'PLACEHOLDERKEY',
   S3_SECRET_ACCESS_KEY: 'placeholder-secret',
+  // Well-formed but meaningless public key (no matching private key exists).
+  GAME_ACCESS_JWT_PUBLIC_KEYS: JSON.stringify({
+    keys: [{ kty: 'OKP', crv: 'Ed25519', x: 'A'.repeat(43), kid: 'test-key', alg: 'EdDSA' }],
+  }),
+  GAME_ACCESS_JWT_ISSUER: 'http://localhost:3000',
+  GAME_ACCESS_JWT_AUDIENCE: 'dnd-vtt-game-api',
 };

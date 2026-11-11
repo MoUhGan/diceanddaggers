@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.06 game-access signing keys
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `scripts/local/gen-game-access-key.mjs` (new), `scripts/local/bootstrap.ps1`, `scripts/ci/setup-services.sh`, `apps/game-api/src/{env,test-env,env.test,env-example.test}.ts`, `apps/web/src/lib/{server-env,server-env.test}.ts`, `apps/web/vitest.integration.config.ts`, `playwright.config.ts`, `.env.example`, `TASKS.md`.
+**Verification:** lint/format/typecheck exit 0; unit 60; integration 42; E2E 15; key round-trip (sign on web / verify on game-api) and real dev start checked.
+**Secrets:** private key only in `C:tt-datasecrets` and the git-ignored `apps/web/.env.local`; tracked-file scan 0 hits.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.04/T1.05 account pages and protected routes
 
 **Status:** Implemented and verified (LOCAL)

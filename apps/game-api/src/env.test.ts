@@ -76,7 +76,11 @@ describe('env validation (T0.15 / T0.19)', () => {
       S3_ENDPOINT: 'https://storage.example.com',
     };
     expect(() => loadEnv(hosted)).toThrowError(/WEB_ORIGIN/); // http://localhost:3000
-    const env = loadEnv({ ...hosted, WEB_ORIGIN: 'https://vtt.example.com' });
+    const env = loadEnv({
+      ...hosted,
+      WEB_ORIGIN: 'https://vtt.example.com',
+      GAME_ACCESS_JWT_ISSUER: 'https://vtt.example.com',
+    });
     expect(env.databaseUrl).toContain('railway.internal');
     expect(env.webOrigin).toBe('https://vtt.example.com');
   });
@@ -98,5 +102,51 @@ describe('env validation (T0.15 / T0.19)', () => {
     expect(isLoopbackUrl('http://[::1]:8333')).toBe(true);
     expect(isLoopbackUrl('http://192.168.1.251:8333')).toBe(false);
     expect(isLoopbackUrl('http://127.0.0.1.evil.example')).toBe(false);
+  });
+});
+
+describe('game-access JWT settings (T1.06, ADR-032)', () => {
+  const key = { kty: 'OKP', crv: 'Ed25519', x: 'B'.repeat(43), kid: 'k2' };
+  const withKeys = (keys: unknown) => ({
+    ...BASE_TEST_ENV,
+    GAME_ACCESS_JWT_PUBLIC_KEYS: JSON.stringify(keys),
+  });
+
+  it('accepts a JWKS with a current and a previous public Ed25519 key', () => {
+    const env = loadEnv(withKeys({ keys: [{ ...key, kid: 'k1' }, key] }));
+    expect(env.gameAccess.publicKeys.map((k) => k.kid)).toEqual(['k1', 'k2']);
+    expect(env.gameAccess.issuer).toBe('http://localhost:3000');
+    expect(env.gameAccess.audience).toBe('dnd-vtt-game-api');
+  });
+
+  it('rejects private key material, other algorithms, bad JSON and duplicate key ids', () => {
+    for (const bad of [
+      { keys: [{ ...key, d: 'C'.repeat(43) }] }, // private part must never be here
+      { keys: [{ kty: 'RSA', n: 'x', e: 'AQAB', kid: 'r' }] },
+      { keys: [{ ...key, crv: 'Ed448' }] },
+      { keys: [] },
+      { keys: [key, key] },
+    ]) {
+      expect(() => loadEnv(withKeys(bad)), JSON.stringify(bad)).toThrow(
+        /GAME_ACCESS_JWT_PUBLIC_KEYS/,
+      );
+    }
+    expect(() => loadEnv({ ...BASE_TEST_ENV, GAME_ACCESS_JWT_PUBLIC_KEYS: 'not json' })).toThrow(
+      /GAME_ACCESS_JWT_PUBLIC_KEYS/,
+    );
+  });
+
+  it('requires a local issuer outside production and https in production', () => {
+    expect(() =>
+      loadEnv({ ...BASE_TEST_ENV, GAME_ACCESS_JWT_ISSUER: 'https://vtt.example.com' }),
+    ).toThrow(/GAME_ACCESS_JWT_ISSUER/);
+    expect(() =>
+      loadEnv({
+        ...BASE_TEST_ENV,
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://vtt.example.com',
+        GAME_ACCESS_JWT_ISSUER: 'http://vtt.example.com',
+      }),
+    ).toThrow(/GAME_ACCESS_JWT_ISSUER/);
   });
 });

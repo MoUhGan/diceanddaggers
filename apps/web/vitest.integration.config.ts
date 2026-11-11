@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
@@ -29,6 +29,13 @@ export default defineConfig({
       BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
       BETTER_AUTH_URL: 'http://localhost:3000',
       NODE_ENV: 'test',
+      // Throwaway signing key for this run only.
+      GAME_ACCESS_JWT_PRIVATE_KEY: generateKeyPairSync('ed25519')
+        .privateKey.export({ type: 'pkcs8', format: 'pem' })
+        .toString(),
+      GAME_ACCESS_JWT_KID: 'integration-test',
+      GAME_ACCESS_JWT_ISSUER: 'http://localhost:3000',
+      GAME_ACCESS_JWT_AUDIENCE: 'dnd-vtt-game-api',
     },
   },
 });

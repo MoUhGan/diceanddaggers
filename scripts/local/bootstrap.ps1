@@ -121,4 +121,49 @@ NEXT_PUBLIC_GAME_API_URL=http://localhost:4000
   Write-Host '  wrote apps/web/.env.local (dev: vtt_dev, Better Auth secret)'
 }
 
+Write-Host '== Game-access signing key (Ed25519, ADR-032)'
+if (-not (Test-Prop $secrets 'gameAccess')) {
+  $ErrorActionPreference = 'Continue'
+  $json = & node (Join-Path $PSScriptRoot 'gen-game-access-key.mjs')
+  $ErrorActionPreference = 'Stop'
+  if ($LASTEXITCODE -ne 0 -or -not $json) { throw 'Could not generate the game-access key (is Node installed?)' }
+  $secrets | Add-Member -NotePropertyName 'gameAccess' -NotePropertyValue ($json | ConvertFrom-Json)
+  Write-TextNoBom $SecretsFile ($secrets | ConvertTo-Json -Depth 6)
+  Write-Host "  generated key $($secrets.gameAccess.kid) into $SecretsFile"
+} else {
+  Write-Host "  key $($secrets.gameAccess.kid) already present"
+}
+$ga = $secrets.gameAccess
+$jwks = (@{ keys = @($ga.publicJwk) } | ConvertTo-Json -Depth 5 -Compress)
+$pemOneLine = ($ga.privateKeyPem.Trim() -replace "`r", '' -replace "`n", '\n')
+
+# Append any missing managed lines; never rewrite lines the developer may have changed.
+function Add-MissingEnvLines([string]$File, [System.Collections.Specialized.OrderedDictionary]$Lines) {
+  if (-not (Test-Path $File)) { return }
+  $current = Get-Content -Raw $File
+  $add = @()
+  foreach ($k in $Lines.Keys) {
+    if ($current -notmatch "(?m)^$([regex]::Escape($k))=") { $add += "$k=$($Lines[$k])" }
+  }
+  if ($add.Count -gt 0) {
+    $sep = if ($current.EndsWith("`n")) { '' } else { "`n" }
+    Write-TextNoBom $File ($current + $sep + ($add -join "`n") + "`n")
+    Write-Host "  $([IO.Path]::GetFileName($File)): added $($add.Count) game-access setting(s)"
+  }
+}
+$apiLines = [ordered]@{
+  GAME_ACCESS_JWT_PUBLIC_KEYS = "'$jwks'"
+  GAME_ACCESS_JWT_ISSUER      = 'http://localhost:3000'
+  GAME_ACCESS_JWT_AUDIENCE    = 'dnd-vtt-game-api'
+}
+foreach ($f in @('.env.local', '.env.test.local', '.env.restore.local')) {
+  Add-MissingEnvLines (Join-Path $apiDir $f) $apiLines
+}
+Add-MissingEnvLines $webEnv ([ordered]@{
+    GAME_ACCESS_JWT_PRIVATE_KEY = "`"$pemOneLine`""
+    GAME_ACCESS_JWT_KID         = $ga.kid
+    GAME_ACCESS_JWT_ISSUER      = 'http://localhost:3000'
+    GAME_ACCESS_JWT_AUDIENCE    = 'dnd-vtt-game-api'
+  })
+
 Write-Host 'Bootstrap complete.'

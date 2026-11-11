@@ -1,10 +1,23 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { loadServerEnv } from './server-env';
+
+const pem = (type: 'ed25519' | 'rsa') =>
+  (type === 'rsa'
+    ? generateKeyPairSync('rsa', { modulusLength: 2048 })
+    : generateKeyPairSync('ed25519')
+  ).privateKey
+    .export({ type: 'pkcs8', format: 'pem' })
+    .toString();
 
 const BASE = {
   DATABASE_URL: 'postgres://placeholder_user:placeholder_pw@127.0.0.1:5432/vtt_dev',
   BETTER_AUTH_SECRET: 'x'.repeat(64),
   BETTER_AUTH_URL: 'http://localhost:3000',
+  GAME_ACCESS_JWT_PRIVATE_KEY: pem('ed25519'),
+  GAME_ACCESS_JWT_KID: 'test-key',
+  GAME_ACCESS_JWT_ISSUER: 'http://localhost:3000',
+  GAME_ACCESS_JWT_AUDIENCE: 'dnd-vtt-game-api',
 };
 
 describe('web server env (Better Auth config)', () => {
@@ -40,6 +53,8 @@ describe('web server env (Better Auth config)', () => {
       loadServerEnv({
         ...BASE,
         BETTER_AUTH_URL: 'https://vtt.example.com',
+        GAME_ACCESS_JWT_ISSUER: 'https://vtt.example.com',
+        SMTP_HOST: 'smtp.example.com',
         DATABASE_URL: 'postgres://u:p@db.railway.internal:5432/railway',
       }).authUrl,
     ).toBe('https://vtt.example.com');
@@ -82,5 +97,35 @@ describe('auth rate limit switch', () => {
     expect(() => loadServerEnv({ ...BASE, AUTH_RATE_LIMIT: 'off' })).toThrow(/AUTH_RATE_LIMIT/);
     const testDb = { ...BASE, DATABASE_URL: 'postgres://u:p@127.0.0.1:5432/vtt_test' };
     expect(loadServerEnv({ ...testDb, AUTH_RATE_LIMIT: 'off' }).rateLimit).toBe(false);
+  });
+});
+
+describe('game-access signing key (T1.06, ADR-032)', () => {
+  it('loads an Ed25519 private key and uses the web origin as issuer', () => {
+    const env = loadServerEnv(BASE);
+    expect(env.gameAccess.privateKey.asymmetricKeyType).toBe('ed25519');
+    expect(env.gameAccess).toMatchObject({ kid: 'test-key', issuer: 'http://localhost:3000' });
+  });
+
+  it('refuses another key type, garbage, or an issuer that is not the web origin', () => {
+    expect(() => loadServerEnv({ ...BASE, GAME_ACCESS_JWT_PRIVATE_KEY: pem('rsa') })).toThrow(
+      /GAME_ACCESS_JWT_PRIVATE_KEY/,
+    );
+    expect(() =>
+      loadServerEnv({ ...BASE, GAME_ACCESS_JWT_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----\nnope' }),
+    ).toThrow(/GAME_ACCESS_JWT_PRIVATE_KEY/);
+    expect(() =>
+      loadServerEnv({ ...BASE, GAME_ACCESS_JWT_ISSUER: 'http://localhost:4000' }),
+    ).toThrow(/GAME_ACCESS_JWT_ISSUER/);
+  });
+
+  it('never echoes key material in errors', () => {
+    const bad = '-----BEGIN PRIVATE KEY-----\nSECRETKEYMATERIAL\n-----END PRIVATE KEY-----';
+    try {
+      loadServerEnv({ ...BASE, GAME_ACCESS_JWT_PRIVATE_KEY: bad });
+      expect.unreachable();
+    } catch (e) {
+      expect(String(e)).not.toContain('SECRETKEYMATERIAL');
+    }
   });
 });
