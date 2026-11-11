@@ -1,0 +1,227 @@
+import { randomUUID } from 'node:crypto';
+import { noGrants, type CampaignRole, type GrantName } from '@vtt/shared';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type pg from 'pg';
+import { hashInviteCode, newInviteCode } from '../campaigns/invite-store.js';
+import { signTestToken, type TestKey } from '../security/test-tokens.js';
+
+/**
+ * Standard fixture identities (AUTH_AND_PERMISSIONS.md §13.1) — T1.18. TEST-ONLY.
+ *
+ *   Alice  — owner DM of Campaign A; player in Campaign B
+ *   Bob    — player in Campaign A;   owner DM of Campaign B
+ *   Carmen — co-DM of Campaign A with NO grants
+ *   Drew   — spectator in Campaign A with no grants
+ *   Erin   — no Campaign A membership; player in Campaign B
+ *
+ * Both campaigns get the SAME name so an accidental cross-campaign join shows up as
+ * wrong data rather than slipping by on a name match. Every row is tagged with a run id,
+ * so worlds built in parallel never overlap, and `cleanup()` removes exactly this run.
+ * Scenes, tokens, notes, rolls and handouts from §13.1 are added when their phases land.
+ *
+ * Refuses to touch anything but a local `*_test` database.
+ */
+
+export const IDENTITY_NAMES = ['alice', 'bob', 'carmen', 'drew', 'erin'] as const;
+export type IdentityName = (typeof IDENTITY_NAMES)[number];
+
+export type Identity = {
+  name: IdentityName;
+  displayName: string;
+  authUserId: string;
+  sessionId: string;
+  profileId: string;
+  email: string;
+  /** A fresh, valid game-access token for this identity. */
+  token(): Promise<string>;
+};
+
+export type FixtureCampaign = {
+  id: string;
+  name: string;
+  /** A usable one-time code for an open player invite (max 5 uses). */
+  inviteCode: string;
+  inviteId: string;
+};
+
+export type World = {
+  runId: string;
+  people: Record<IdentityName, Identity>;
+  campaigns: { A: FixtureCampaign; B: FixtureCampaign };
+  /** `app.inject` as one identity (JSON body, bearer token, optional headers). */
+  as(
+    app: FastifyInstance,
+    who: IdentityName,
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    url: string,
+    opts?: { body?: unknown; headers?: Record<string, string> },
+  ): Promise<LightMyRequestResponse>;
+  /** Give someone grants in a campaign (e.g. turn Carmen into a member manager). */
+  grant(campaign: 'A' | 'B', who: IdentityName, grants: GrantName[]): Promise<void>;
+  /** Remove every row this world created (and anything those people did). */
+  cleanup(): Promise<void>;
+};
+
+const MEMBERSHIPS: Record<
+  'A' | 'B',
+  { owner: IdentityName; members: [IdentityName, CampaignRole][] }
+> = {
+  A: {
+    owner: 'alice',
+    members: [
+      ['bob', 'player'],
+      ['carmen', 'co_dm'],
+      ['drew', 'spectator'],
+    ],
+  },
+  B: {
+    owner: 'bob',
+    members: [
+      ['alice', 'player'],
+      ['erin', 'player'],
+    ],
+  },
+};
+
+/** Same name on purpose (see above). */
+export const FIXTURE_CAMPAIGN_NAME = 'The Sunless Citadel';
+
+async function assertTestDatabase(pool: pg.Pool): Promise<void> {
+  const r = await pool.query<{ db: string }>('SELECT current_database() AS db');
+  const db = r.rows[0]?.db ?? '';
+  if (!db.endsWith('_test')) throw new Error(`fixture refused: ${db} is not a *_test database`);
+}
+
+export async function createWorld(pool: pg.Pool, key: TestKey): Promise<World> {
+  await assertTestDatabase(pool);
+  const runId = randomUUID().slice(0, 8);
+  const people = {} as Record<IdentityName, Identity>;
+
+  for (const name of IDENTITY_NAMES) {
+    const authUserId = `fx-${name}-${runId}`;
+    const sessionId = `fx-s-${name}-${runId}`;
+    const displayName = `${name[0]?.toUpperCase()}${name.slice(1)}`;
+    const email = `${authUserId}@example.test`;
+    await pool.query(
+      `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)`,
+      [authUserId, displayName, email],
+    );
+    const profileId =
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO profiles (auth_user_id, display_name) VALUES ($1, $2) RETURNING id`,
+          [authUserId, displayName],
+        )
+      ).rows[0]?.id ?? '';
+    await pool.query(
+      `INSERT INTO session (id, user_id, token, expires_at, updated_at)
+       VALUES ($1, $2, $3, now() + interval '2 hours', now())`,
+      [sessionId, authUserId, `fx-tok-${sessionId}`],
+    );
+    people[name] = {
+      name,
+      displayName,
+      authUserId,
+      sessionId,
+      profileId,
+      email,
+      token: () => signTestToken({ key, sub: authUserId, sid: sessionId }),
+    };
+  }
+
+  const campaigns = {} as World['campaigns'];
+  for (const label of ['A', 'B'] as const) {
+    const spec = MEMBERSHIPS[label];
+    const owner = people[spec.owner];
+    const id =
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO campaigns (owner_profile_id, name, description, status)
+           VALUES ($1, $2, $3, 'active') RETURNING id`,
+          [owner.profileId, FIXTURE_CAMPAIGN_NAME, `Fixture campaign ${label} (${runId})`],
+        )
+      ).rows[0]?.id ?? '';
+    await pool.query(`INSERT INTO campaign_state (campaign_id) VALUES ($1)`, [id]);
+    const none = JSON.stringify({ schemaVersion: 1, grants: noGrants() });
+    await pool.query(
+      `INSERT INTO campaign_members (campaign_id, profile_id, role, permissions) VALUES ($1, $2, 'dm', $3)`,
+      [id, owner.profileId, none],
+    );
+    for (const [who, role] of spec.members) {
+      await pool.query(
+        `INSERT INTO campaign_members (campaign_id, profile_id, role, permissions) VALUES ($1, $2, $3, $4)`,
+        [id, people[who].profileId, role, none],
+      );
+    }
+    const inviteCode = newInviteCode();
+    const inviteId =
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO campaign_invites (campaign_id, created_by_profile_id, token_hash, invited_role, expires_at, max_uses)
+           VALUES ($1, $2, $3, 'player', now() + interval '1 day', 5) RETURNING id`,
+          [id, owner.profileId, hashInviteCode(inviteCode)],
+        )
+      ).rows[0]?.id ?? '';
+    campaigns[label] = { id, name: FIXTURE_CAMPAIGN_NAME, inviteCode, inviteId };
+  }
+
+  const profileIds = IDENTITY_NAMES.map((n) => people[n].profileId);
+  const authIds = IDENTITY_NAMES.map((n) => people[n].authUserId);
+
+  return {
+    runId,
+    people,
+    campaigns,
+
+    async as(app, who, method, url, opts = {}) {
+      return app.inject({
+        method,
+        url,
+        headers: {
+          authorization: `Bearer ${await people[who].token()}`,
+          ...(opts.body !== undefined ? { 'content-type': 'application/json' } : {}),
+          ...opts.headers,
+        },
+        ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
+      });
+    },
+
+    async grant(campaign, who, grants) {
+      const permissions = {
+        schemaVersion: 1,
+        grants: { ...noGrants(), ...Object.fromEntries(grants.map((g) => [g, true])) },
+      };
+      await pool.query(
+        `UPDATE campaign_members SET permissions = $3, version = version + 1
+          WHERE campaign_id = $1 AND profile_id = $2`,
+        [campaigns[campaign].id, people[who].profileId, JSON.stringify(permissions)],
+      );
+    },
+
+    async cleanup() {
+      // Everything owned by, or done by, this run's five people (incl. campaigns they
+      // created during tests). Order respects the RESTRICT foreign keys.
+      const owned = `SELECT id FROM campaigns WHERE owner_profile_id = ANY($1)`;
+      await pool.query(
+        `DELETE FROM audit_log WHERE campaign_id IN (${owned}) OR actor_profile_id = ANY($1)`,
+        [profileIds],
+      );
+      await pool.query(
+        `DELETE FROM campaign_invites WHERE campaign_id IN (${owned}) OR created_by_profile_id = ANY($1)`,
+        [profileIds],
+      );
+      await pool.query(`DELETE FROM campaign_state WHERE campaign_id IN (${owned})`, [profileIds]);
+      await pool.query(
+        `DELETE FROM campaign_members WHERE campaign_id IN (${owned}) OR profile_id = ANY($1)`,
+        [profileIds],
+      );
+      await pool.query(`DELETE FROM http_idempotency_keys WHERE profile_id = ANY($1)`, [
+        profileIds,
+      ]);
+      await pool.query(`DELETE FROM campaigns WHERE owner_profile_id = ANY($1)`, [profileIds]);
+      await pool.query(`DELETE FROM session WHERE user_id = ANY($1)`, [authIds]);
+      await pool.query(`DELETE FROM profiles WHERE auth_user_id = ANY($1)`, [authIds]);
+      await pool.query(`DELETE FROM "user" WHERE id = ANY($1)`, [authIds]);
+    },
+  };
+}

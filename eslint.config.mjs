@@ -64,4 +64,16 @@ export default tseslint.config(
     ],
     rules: { 'no-restricted-imports': 'off' },
   },
+  {
+    // T1.18: fixture identities and test wiring are for tests only — application code
+    // must never import them (they create users and sessions with known tokens).
+    files: ['apps/game-api/src/**/*.ts'],
+    ignores: ['**/*.test.ts', 'apps/game-api/src/test-support/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/test-support/*'], message: 'Test-only module.' }] },
+      ],
+    },
+  },
 );

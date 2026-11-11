@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.18 standard fixture identities
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/game-api/src/test-support/{world,full-app,world.int.test}.ts` (new), `eslint.config.mjs` (test-support import ban), `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 156; integration 120; build exit 0 (fixtures absent from bundle). E2E not rerun (no runtime change).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.17 revocation and account audit
 
 **Status:** Implemented and verified (LOCAL)
