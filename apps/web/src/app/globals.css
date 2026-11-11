@@ -71,3 +71,69 @@ button {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* --- Forms and account pages (T1.04) --- */
+a {
+  color: var(--focus);
+}
+
+.site-nav {
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 0;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  max-width: 24rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field input {
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--muted);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.alert {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--fail);
+  color: var(--fail);
+}
+
+.notice {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--ok);
+  color: var(--ok);
+}
+
+button.primary {
+  background: var(--focus);
+  border-color: var(--focus);
+  color: #1b1b1b;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

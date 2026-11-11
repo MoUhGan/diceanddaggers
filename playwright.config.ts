@@ -55,6 +55,8 @@ export default defineConfig({
         BETTER_AUTH_SECRET: randomBytes(32).toString('hex'), // throwaway per run
         BETTER_AUTH_URL: 'http://localhost:3000',
         NEXT_PUBLIC_GAME_API_URL: 'http://localhost:4000',
+        // Many sign-ups from one IP in seconds; only accepted for a *_test database.
+        AUTH_RATE_LIMIT: 'off',
       },
     },
   ],

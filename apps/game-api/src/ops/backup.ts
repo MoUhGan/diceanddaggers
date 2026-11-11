@@ -36,23 +36,28 @@ export type BackupManifest = {
   };
 };
 
-/** Exact row count of every user table, keyed "schema.table". */
+/** Exact row count of every user table, keyed "schema.table", using `client`'s snapshot. */
+async function countTables(client: pg.Client): Promise<Record<string, number>> {
+  const tables = await client.query<{ s: string; t: string }>(
+    `SELECT schemaname AS s, tablename AS t FROM pg_tables
+     WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2`,
+  );
+  const counts: Record<string, number> = {};
+  for (const { s, t } of tables.rows) {
+    const r = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM ${pg.escapeIdentifier(s)}.${pg.escapeIdentifier(t)}`,
+    );
+    counts[`${s}.${t}`] = r.rows[0]?.n ?? 0;
+  }
+  return counts;
+}
+
+/** Exact row counts at this moment (used to verify a restore). */
 export async function tableCounts(databaseUrl: string): Promise<Record<string, number>> {
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {
-    const tables = await client.query<{ s: string; t: string }>(
-      `SELECT schemaname AS s, tablename AS t FROM pg_tables
-       WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2`,
-    );
-    const counts: Record<string, number> = {};
-    for (const { s, t } of tables.rows) {
-      const r = await client.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM ${pg.escapeIdentifier(s)}.${pg.escapeIdentifier(t)}`,
-      );
-      counts[`${s}.${t}`] = r.rows[0]?.n ?? 0;
-    }
-    return counts;
+    return await countTables(client);
   } finally {
     await client.end();
   }
@@ -73,27 +78,41 @@ export async function createBackup(opts: {
   mkdirSync(join(dir, 'objects'), { recursive: true });
 
   // --- Database half -------------------------------------------------------------
-  const counts = await tableCounts(opts.databaseUrl);
+  // Counts and dump must describe the SAME data even while the app keeps writing: hold one
+  // REPEATABLE READ snapshot open, count inside it, and let pg_dump reuse it (--snapshot).
   const dumpPath = join(dir, 'database.dump');
-  await runPgTool(
-    'pg_dump',
-    [
-      '--format=custom',
-      '--no-owner',
-      '--no-privileges',
-      '-h',
-      conn.host,
-      '-p',
-      conn.port,
-      '-U',
-      conn.user,
-      '-d',
-      conn.database,
-      '-f',
-      dumpPath,
-    ],
-    conn,
-  );
+  const snap = new pg.Client({ connectionString: opts.databaseUrl });
+  await snap.connect();
+  let counts: Record<string, number>;
+  try {
+    await snap.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const id = (await snap.query<{ id: string }>('SELECT pg_export_snapshot() AS id')).rows[0]?.id;
+    if (!id) throw new Error('could not export a database snapshot');
+    counts = await countTables(snap);
+    await runPgTool(
+      'pg_dump',
+      [
+        '--format=custom',
+        '--no-owner',
+        '--no-privileges',
+        `--snapshot=${id}`,
+        '-h',
+        conn.host,
+        '-p',
+        conn.port,
+        '-U',
+        conn.user,
+        '-d',
+        conn.database,
+        '-f',
+        dumpPath,
+      ],
+      conn,
+    );
+    await snap.query('COMMIT');
+  } finally {
+    await snap.end();
+  }
   // Prove the archive is readable before calling the backup good.
   await runPgTool('pg_restore', ['--list', dumpPath], conn);
 

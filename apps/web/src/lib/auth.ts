@@ -77,7 +77,9 @@ export const auth = betterAuth({
   rateLimit: {
     // Throttle sign-in, sign-up and reset attempts (AUTH §12). In-memory is adequate
     // for the single local web process; revisit before multiple hosted instances.
-    enabled: true,
+    // Better Auth adds stricter built-in rules: sign-in/sign-up 3 per 10 s, reset and
+    // verification emails 3 per minute, per client IP.
+    enabled: env.rateLimit,
     window: 60,
     max: 30,
   },

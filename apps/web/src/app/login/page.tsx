@@ -1,0 +1,21 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Suspense } from 'react';
+import { LoginForm } from './login-form';
+
+export const metadata: Metadata = { title: 'Sign in · Tabletop' };
+
+export default function LoginPage() {
+  return (
+    <main>
+      <h1>Sign in</h1>
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+      <p className="muted">
+        <Link href="/forgot-password">Forgot your password?</Link> ·{' '}
+        <Link href="/register">Create an account</Link>
+      </p>
+    </main>
+  );
+}

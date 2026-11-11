@@ -1,0 +1,21 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { RegisterForm } from './register-form';
+
+export const metadata: Metadata = { title: 'Create account · Tabletop' };
+
+export default function RegisterPage() {
+  return (
+    <main>
+      <h1>Create your account</h1>
+      <p className="muted">
+        We will email you a link to confirm your address. You need a confirmed address to join a
+        campaign.
+      </p>
+      <RegisterForm />
+      <p className="muted">
+        Already have an account? <Link href="/login">Sign in</Link>
+      </p>
+    </main>
+  );
+}

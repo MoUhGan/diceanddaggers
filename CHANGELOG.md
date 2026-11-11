@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.04/T1.05 account pages and protected routes
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/web/src/app/{register,login,forgot-password,reset-password,profile,_components}/**` (new), `src/app/{layout.tsx,globals.css}`, `src/lib/{auth-client,safe-next,session,server-env,auth}.ts`, web tests (`safe-next.test.ts`, `rate-limit.int.test.ts` new), `tests/e2e/{account.spec,mailpit}.ts` (new), `playwright.config.ts`, `apps/game-api/src/ops/backup.ts`, `TASKS.md`.
+**Fixed:** local backups now count rows and dump inside one exported REPEATABLE READ snapshot (`pg_dump --snapshot`); before, writes between the two steps could make a manifest disagree with its dump (surfaced by parallel integration runs).
+**Verification:** lint/format/typecheck exit 0; unit 54; integration 42 (three consecutive passing runs); E2E 15.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.03 local email (Mailpit): verification and password reset
 
 **Status:** Implemented and verified (LOCAL)

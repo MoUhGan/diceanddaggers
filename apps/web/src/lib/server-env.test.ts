@@ -75,3 +75,12 @@ describe('account email templates (T1.03)', () => {
     expect(passwordResetEmail('Bob', url).subject).toBe('Reset your Tabletop password');
   });
 });
+
+describe('auth rate limit switch', () => {
+  it('is on by default and can only be turned off for a local *_test database', () => {
+    expect(loadServerEnv(BASE).rateLimit).toBe(true);
+    expect(() => loadServerEnv({ ...BASE, AUTH_RATE_LIMIT: 'off' })).toThrow(/AUTH_RATE_LIMIT/);
+    const testDb = { ...BASE, DATABASE_URL: 'postgres://u:p@127.0.0.1:5432/vtt_test' };
+    expect(loadServerEnv({ ...testDb, AUTH_RATE_LIMIT: 'off' }).rateLimit).toBe(false);
+  });
+});

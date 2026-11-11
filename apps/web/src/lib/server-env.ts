@@ -18,6 +18,9 @@ const ServerEnvSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASSWORD: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(3).default('Tabletop <no-reply@localhost>'),
+  // Login/sign-up rate limiting. 'off' is accepted ONLY for a local *_test database
+  // (browser test suites sign up many accounts from one IP in seconds).
+  AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
 });
 
 export type ServerEnv = {
@@ -25,6 +28,7 @@ export type ServerEnv = {
   databaseUrl: string;
   authSecret: string;
   authUrl: string;
+  rateLimit: boolean;
   mail: {
     host: string;
     port: number;
@@ -55,6 +59,14 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
   if (localAuth && !LOOPBACK.has(e.SMTP_HOST)) {
     throw new Error('A local web origin must use a local mail server: SMTP_HOST');
   }
+  if (e.AUTH_RATE_LIMIT === 'off') {
+    const db = new URL(e.DATABASE_URL);
+    if (!localAuth || !LOOPBACK.has(db.hostname) || !db.pathname.endsWith('_test')) {
+      throw new Error(
+        'Rate limiting can only be turned off for a local *_test database: AUTH_RATE_LIMIT',
+      );
+    }
+  }
   if (!localAuth && authUrl.protocol !== 'https:') {
     throw new Error('A hosted web origin must be https://: BETTER_AUTH_URL');
   }
@@ -63,6 +75,7 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
     databaseUrl: e.DATABASE_URL,
     authSecret: e.BETTER_AUTH_SECRET,
     authUrl: authUrl.origin,
+    rateLimit: e.AUTH_RATE_LIMIT === 'on',
     mail: {
       host: e.SMTP_HOST,
       port: e.SMTP_PORT,
