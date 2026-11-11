@@ -6,6 +6,12 @@ import type { GameAccessVerifier, Principal } from '../security/game-access.js';
 import type { ActiveSessionsQuery } from '../security/session-lookup.js';
 import { createLiveRooms, liveEventNames, type LiveDeps, type LiveRooms } from './live-rooms.js';
 import { LIVE_COMMANDS } from './commands.js';
+import {
+  DEFAULT_LIVE_RATE_LIMITS,
+  RateLimiter,
+  RefusalLog,
+  type LiveRateLimits,
+} from './rate-limits.js';
 
 /**
  * Socket.IO server (T1.08). Every connection must present a valid game-access token in
@@ -31,6 +37,8 @@ export type SocketServerOptions = {
   /** Batch session check; when omitted, idle revalidation is disabled (unit tests). */
   activeSessions?: ActiveSessionsQuery;
   revalidateEveryMs?: number;
+  /** Live-traffic limits (T2.38); defaults apply when absent. */
+  rateLimits?: Partial<LiveRateLimits>;
   /** Campaign rooms and live commands (T2.32). Without it only the handshake exists. */
   live?: Pick<LiveDeps, 'snapshots' | 'pipeline' | 'previews' | 'presence'> & {
     commands?: LiveDeps['commands'];
@@ -75,6 +83,7 @@ export function attachSocketServer(
         ...opts.live,
         commands: opts.live.commands ?? LIVE_COMMANDS,
         log: app.log,
+        ...(opts.rateLimits ? { rateLimits: opts.rateLimits } : {}),
         ...(opts.activeSessions ? { activeSessions: opts.activeSessions } : {}),
       })
     : undefined;
@@ -84,10 +93,33 @@ export function attachSocketServer(
   ]);
 
   // Authentication runs once per connection, before any event handler (AUTH §9).
+  // Failed handshakes are limited per client address (T2.38, §11.2). Once exhausted,
+  // handshakes from that address are refused with the same generic reason, unverified.
+  // NOTE: behind a proxy (Railway, Gate C) the address must come from a trusted header.
+  const authFailures = new RateLimiter(
+    opts.rateLimits?.authFailure ?? DEFAULT_LIVE_RATE_LIMITS.authFailure,
+  );
+  const authRefusals = new RefusalLog();
+  const failed = (address: string, next: (err?: Error) => void) => {
+    const now = Date.now();
+    if (!authFailures.take(address, now) && authRefusals.shouldLog(address, now)) {
+      app.log.warn({ address }, 'socket handshake failures over limit');
+    }
+    next(new Error('UNAUTHENTICATED')); // one generic reason, no details
+  };
   io.use((socket, next) => {
+    const address = socket.handshake.address;
+    const now = Date.now();
+    if (authFailures.exhausted(address, now)) {
+      if (authRefusals.shouldLog(address, now)) {
+        app.log.warn({ address }, 'socket handshake refused: too many failures');
+      }
+      next(new Error('UNAUTHENTICATED'));
+      return;
+    }
     const parsed = HandshakeAuth.safeParse(socket.handshake.auth);
     if (!parsed.success) {
-      next(new Error('UNAUTHENTICATED'));
+      failed(address, next);
       return;
     }
     verifier
@@ -96,7 +128,7 @@ export function attachSocketServer(
         socket.data.principal = principal;
         next();
       })
-      .catch(() => next(new Error('UNAUTHENTICATED'))); // one generic reason, no details
+      .catch(() => failed(address, next));
   });
 
   io.on('connection', (socket) => {

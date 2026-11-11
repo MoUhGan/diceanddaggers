@@ -9,6 +9,7 @@ import { createDbPool } from '../infra/database.js';
 import { createCommandPipeline } from '../live/command-pipeline.js';
 import { createLastSeenWriter } from '../live/last-seen.js';
 import type { PresenceTiming } from '../live/presence.js';
+import type { LiveRateLimits } from '../realtime/rate-limits.js';
 import { createSnapshotStore } from '../live/snapshot-store.js';
 import { previewTarget } from '../live/token-commands.js';
 import { createViewCursorCodec } from '../live/view-cursor.js';
@@ -34,7 +35,7 @@ export type LiveHarness = {
 };
 
 export async function startLiveHarness(
-  opts: { presence?: Partial<PresenceTiming> } = {},
+  opts: { presence?: Partial<PresenceTiming>; rateLimits?: Partial<LiveRateLimits> } = {},
 ): Promise<LiveHarness> {
   const env = loadEnv(process.env);
   const key = newTestKey();
@@ -50,6 +51,7 @@ export async function startLiveHarness(
     {
       activeSessions: createActiveSessionsQuery(pool),
       revalidateEveryMs: 60_000,
+      ...(opts.rateLimits ? { rateLimits: opts.rateLimits } : {}),
       live: {
         snapshots,
         pipeline: createCommandPipeline(pool),

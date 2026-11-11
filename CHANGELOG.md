@@ -74,6 +74,18 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.38: live-command rate limits
+
+**Status:** Implemented and verified (LOCAL). T2.38 is complete.
+**Files changed:**
+- New: `apps/game-api/src/realtime/rate-limits.ts`, `rate-limits.test.ts`, `rate-limits.int.test.ts`.
+- Edited: `apps/game-api/src/realtime/{live-rooms,socket-server}.ts`, `apps/game-api/src/test-support/live-harness.ts`.
+- Docs: `REALTIME_PROTOCOL.md` §11.2, `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 242, integration 284, E2E 49 — all passed. Three mutation checks were each caught.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.37: presence (and a T2.36 reconnect-timing fix)
 
 **Status:** Implemented and verified (LOCAL). T2.37 is complete.

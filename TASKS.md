@@ -510,7 +510,37 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
   - **Repo checks:** format, lint and typecheck exit 0. Unit 234, integration 277 and E2E 49 all passed.
   - **Docs:** `REALTIME_PROTOCOL.md` §10.4 "As implemented" and a §10.2 timing note.
   - **Not in Phase 2:** per-scene participation and coordination across several API replicas.
-- [ ] **T2.38 — Live-command rate limits.** Per REALTIME_PROTOCOL §11.2 (moves, previews, joins).
+- [x] **T2.38 — Live-command rate limits.** Per REALTIME_PROTOCOL §11.2 (moves, previews, joins).
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Limiter** `apps/game-api/src/realtime/rate-limits.ts`: in-memory token buckets.
+    - Memory is bounded: refilled buckets are pruned on the 5 s sweep, and a full table refuses new keys instead of growing.
+    - Refusals are logged at most once per 10 s per key, with no payloads or tokens.
+    - Unit 8 (`rate-limits.test.ts`).
+  - **Defaults** (`DEFAULT_LIVE_RATE_LIMITS`, overridable per server):
+    - `token.move`: 10/s, burst 20.
+    - Every other durable command, DM ones included: 10/s, burst 30.
+    - Drag previews: 15/s per person across tabs, dropped; the end-of-drag `null` is never dropped.
+    - `campaign.join` + `scene.view`: burst 10, then 1 per 2 s.
+    - Heartbeats: 1/s per socket, dropped.
+    - At most 32 unanswered requests per socket.
+    - Failed socket handshakes: burst 10, then 1 per 6 s per client address. Over the limit, handshakes get the same generic `UNAUTHENTICATED`, unverified.
+  - **Keys:** commands and previews are limited per person, not per (person, campaign id from the payload), so invented campaign ids cannot create unlimited keys.
+  - **Wiring** `realtime/live-rooms.ts`, `realtime/socket-server.ts`:
+    - Limits are checked before queuing and before any database work.
+    - Refusals are a `RATE_LIMITED` ACK, retryable. Nothing is committed, so the same commandId applies once later.
+  - **Integration** `realtime/rate-limits.int.test.ts` (7, real sockets, tight limits):
+    - Move burst: 3 applied, 2 `RATE_LIMITED`. Exactly 3 events committed. The refused commandId later applies once, then answers as a duplicate.
+    - The limit is shared across a person's tabs; the DM keeps a separate allowance.
+    - A DM `token.create` past the limit is refused, and exactly 3 tokens exist.
+    - Join and scene view share the bound.
+    - 20 queued requests on one socket: the excess is answered `RATE_LIMITED` at once and the socket still works.
+    - Previews from two tabs are limited per person, and the end-of-drag still arrives.
+    - After 3 bad tokens, even a valid login from that address is refused, generically.
+  - **Mutation checks:** removing the command limit, the queue cap, or the end-of-drag exemption each failed tests (3, 1 and 1). All were restored.
+  - **Legitimate use under the defaults:** the full E2E suite (drags, keyboard moves, reconnects, two-tab presence) passed with no refusals.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 242, integration 284 and E2E 49 all passed.
+  - **Open for Gate C:** behind Railway's proxy the client address must come from a trusted forwarded header (now `handshake.address`). Limits are per process, which fits the single API replica.
+  - **Docs:** `REALTIME_PROTOCOL.md` §11.2 "As implemented".
 
 **Milestone 2C — Characters and the play gate (P2-10…P2-12):** tasks **T2.01…T2.17** below (now active).
 

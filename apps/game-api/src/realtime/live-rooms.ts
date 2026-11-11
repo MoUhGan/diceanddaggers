@@ -31,7 +31,15 @@ import type { SnapshotStore } from '../live/snapshot-store.js';
 import type { PreviewTarget } from '../live/token-commands.js';
 import type { CampaignAccess } from '../security/capabilities.js';
 import type { ActiveSessionsQuery } from '../security/session-lookup.js';
+import {
+  DEFAULT_LIVE_RATE_LIMITS,
+  RateLimiter,
+  RefusalLog,
+  type LiveRateLimits,
+} from './rate-limits.js';
 import { roomsOf } from './revocation-hub.js';
+
+type LimitName = 'move' | 'command' | 'preview' | 'join' | 'heartbeat';
 
 /**
  * Campaign rooms and live commands (REALTIME_PROTOCOL.md §4.2, §5, §6.5, §8.1) — T2.32,
@@ -173,6 +181,8 @@ declare module 'socket.io' {
   interface SocketData {
     live?: Sub;
     liveQueue?: Promise<unknown>;
+    /** Requests accepted but not yet answered (T2.38 cap). */
+    livePending?: number;
   }
 }
 
@@ -190,6 +200,8 @@ export type LiveDeps = {
   activeSessions?: ActiveSessionsQuery;
   /** Presence tuning and the `last_seen_at` writer (T2.37); defaults apply when absent. */
   presence?: PresenceDeps;
+  /** Live-traffic limits (T2.38); defaults apply when absent. */
+  rateLimits?: Partial<LiveRateLimits>;
   log: FastifyBaseLogger;
 };
 
@@ -204,6 +216,7 @@ const err = (code: LiveErrorCode, message: string, retryable = false): LiveError
   retryable,
 });
 const INVALID = err('INVALID_PAYLOAD', 'The request was not valid.');
+const RATE_LIMITED = err('RATE_LIMITED', 'Too many requests. Slow down and try again.', true);
 
 const otherProtocol = (p: unknown) =>
   typeof p === 'object' && p !== null && 'protocolVersion' in p && p.protocolVersion !== 1;
@@ -255,7 +268,22 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     const m = CAMPAIGN_ROOM.exec(room);
     if (m?.[1]) presence.leave(socketId, Date.now(), m[1]);
   });
-  const sweeper = setInterval(() => presence.tick(Date.now()), timing.sweepEveryMs);
+  // ---- Rate limits (T2.38, §11.2) ----
+  const limits: LiveRateLimits = { ...DEFAULT_LIVE_RATE_LIMITS, ...deps.rateLimits };
+  const limiters: Record<LimitName, RateLimiter> = {
+    move: new RateLimiter(limits.move),
+    command: new RateLimiter(limits.command),
+    preview: new RateLimiter(limits.preview),
+    join: new RateLimiter(limits.join),
+    heartbeat: new RateLimiter(limits.heartbeat),
+  };
+  const refusals = new RefusalLog();
+
+  const sweeper = setInterval(() => {
+    const now = Date.now();
+    presence.tick(now);
+    for (const l of Object.values(limiters)) l.prune(now);
+  }, timing.sweepEveryMs);
   sweeper.unref();
 
   function presenceJoined(socket: Socket, sub: Sub) {
@@ -273,6 +301,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     if (!req.success) return;
     const sub = socket.data.live;
     if (!sub?.access || !subscribed(socket, req.data.campaignId)) return;
+    if (!allowed(socket, 'heartbeat', socket.id, PRESENCE_EVENTS.heartbeat)) return;
     presence.beat(req.data.campaignId, socket.id, Date.now());
   }
 
@@ -402,16 +431,52 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     return run;
   }
 
+  /** Refuse (and log, rate-limited) when `limiter` has no token for `key`. */
+  function allowed(socket: Socket, limit: LimitName, key: string, event: string): boolean {
+    const now = Date.now();
+    if (limiters[limit].take(key, now)) return true;
+    if (refusals.shouldLog(`${limit}:${key}`, now)) {
+      deps.log.warn(
+        { event, limit, socketId: socket.id, profileId: socket.data.principal?.profileId },
+        'live rate limit exceeded',
+      );
+    }
+    return false;
+  }
+
   function on<T>(
     socket: Socket,
     name: string,
     handler: (payload: unknown, ack: (r: T) => void) => Promise<void>,
     fail: (e: LiveError) => T,
+    limit?: LimitName,
   ) {
     socket.on(name, (payload: unknown, ack?: unknown) => {
       if (typeof ack !== 'function') return; // every live request needs an answer channel
       const reply = ack as (r: T) => void;
+      // Checked BEFORE queuing, so a flood costs neither memory nor database work (§11.2).
+      const pending = socket.data.livePending ?? 0;
+      if (pending >= limits.maxPendingPerSocket) {
+        if (refusals.shouldLog(`pending:${socket.id}`, Date.now())) {
+          deps.log.warn({ event: name, socketId: socket.id }, 'live request queue full');
+        }
+        reply(fail(RATE_LIMITED));
+        return;
+      }
+      const who = socket.data.principal?.profileId ?? socket.id;
+      if (limit && !allowed(socket, limit, who, name)) {
+        reply(fail(RATE_LIMITED));
+        return;
+      }
+      socket.data.livePending = pending + 1;
       void queued(socket, async () => {
+        try {
+          await run();
+        } finally {
+          socket.data.livePending = (socket.data.livePending ?? 1) - 1;
+        }
+      });
+      async function run() {
         try {
           if (otherProtocol(payload)) {
             reply(fail(err('UNSUPPORTED_PROTOCOL', 'Unsupported protocol version.')));
@@ -428,7 +493,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
           deps.log.error({ err: e, event: name, socketId: socket.id }, 'live request failed');
           reply(fail(err('INTERNAL_ERROR', 'Something went wrong.', true)));
         }
-      });
+      }
     });
   }
 
@@ -447,6 +512,11 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     const now = Date.now();
     // Throttle synchronously, so dropped packets never queue up.
     if (position !== null && now - sub.lastPreviewAt < PREVIEW_MIN_INTERVAL_MS) return;
+    // Per person across all their tabs (T2.38). The end-of-drag `null` is never dropped,
+    // or a ghost would stay on other screens.
+    if (position !== null && !allowed(socket, 'preview', sub.profileId, TOKEN_EVENTS_IN.preview)) {
+      return;
+    }
     sub.lastPreviewAt = now;
     // One drag's packets must leave in order (the final `null` last), even when the first
     // one waits for the permission lookup: run them on a per-socket chain.
@@ -543,6 +613,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
           await sync(socket, sub, req.data.sceneId ?? null, 'join', ack);
         },
         snapFail,
+        'join',
       );
 
       on<SnapshotAck>(
@@ -558,6 +629,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
           await sync(socket, sub, req.data.sceneId, 'view', ack);
         },
         snapFail,
+        'join',
       );
 
       on<LeaveAck>(
@@ -589,6 +661,9 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
             fanout?.({ publish });
           },
           (e) => ({ ok: false, error: e }),
+          // Refused before the pipeline: nothing is committed, so the same commandId may
+          // be sent again later and applies once.
+          command.event === 'token.move' ? 'move' : 'command',
         );
       }
     },

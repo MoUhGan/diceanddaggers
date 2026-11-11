@@ -612,6 +612,24 @@ Do not assume Socket.IO connection-state recovery works across process restart, 
 
 Tune after real local tests. DM commands may need different legitimate-use limits but must not be unlimited by default. No client should exhaust a process's memory by flooding large packets or queued acknowledgements.
 
+**As implemented (T2.38, Phase 2).**
+- **Limiter:** `apps/game-api/src/realtime/rate-limits.ts`, in-memory token buckets, one API process. Memory is bounded (refilled buckets are pruned; a full table refuses new keys). Defaults (`DEFAULT_LIVE_RATE_LIMITS`, configurable):
+
+| Traffic | Key | Limit | Over the limit |
+|---|---|---|---|
+| `token.move` | person | 10/s, burst 20 | `RATE_LIMITED` ACK (retryable) |
+| other durable commands, DM included | person | 10/s, burst 30 | `RATE_LIMITED` ACK |
+| `token.dragPreview` | person, all tabs | 15/s (plus the 66 ms per-socket throttle) | dropped; end-of-drag `null` never dropped |
+| `campaign.join`, `scene.view` | person | burst 10, then 1 per 2 s | `RATE_LIMITED` ACK |
+| `presence.heartbeat` | socket | 1/s, burst 5 | dropped |
+| unanswered requests | socket | 32 | `RATE_LIMITED` ACK at once |
+| failed socket handshakes | client address | burst 10, then 1 per 6 s | generic `UNAUTHENTICATED`, token not verified |
+
+- **Order:** limits are checked before a request is queued or touches the database. A refused command commits nothing, so the same `commandId` can be sent again and applies once.
+- **Logs:** refusals are logged at most once per 10 s per key, with no payloads or tokens.
+- **Keys:** commands are keyed by person, not by the campaign id a client sends, so invented ids cannot create unlimited keys.
+- **Gate C:** behind a proxy, the handshake address must come from a trusted forwarded header.
+
 ### 11.3 Sensitive flows requiring negative tests
 
 - Unauthorized player guesses another campaign UUID, token ID, encounter ID or private channel ID.
