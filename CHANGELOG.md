@@ -77,7 +77,7 @@ Rules:
 ### 2026-11-11 — T2.28 shared grid math (`@vtt/game-engine`)
 
 **Status:** Implemented and verified (LOCAL)
-**Files changed:** `packages/game-engine/{package.json,tsconfig.json,src/index.ts,src/grid.ts,src/grid.test.ts}` (new), `pnpm-lock.yaml`, `MAP_ENGINE.md` §5.3 note, `TASKS.md`.
+**Files changed:** `packages/game-engine/{package.json,tsconfig.json,src/index.ts,src/grid.ts,src/grid.test.ts}` (new; no new dependencies), `MAP_ENGINE.md` §5.3 note, `TASKS.md`.
 **Migrations:** none.
 **Verification:** lint/format/typecheck exit 0; unit 174 (12 new); mutation check passed. Integration/E2E not rerun (no app code changed).
 **Git commit:** local only; not pushed.
