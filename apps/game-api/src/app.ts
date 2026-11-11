@@ -13,6 +13,8 @@ import { registerCampaignRoutes, type CampaignStore } from './campaigns/campaign
 import { registerInviteRoutes } from './campaigns/invite-routes.js';
 import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
+import { registerRedeemRoute, type RedeemLimits } from './campaigns/redeem-routes.js';
+import type { RedeemStore } from './campaigns/redeem-store.js';
 import type { MemberStore } from './campaigns/member-store.js';
 import { registerMeRoutes, type ProfileStore } from './profile/me-routes.js';
 import type { GameAccessVerifier, Principal } from './security/game-access.js';
@@ -53,6 +55,10 @@ export type BuildAppOptions = {
   memberStore?: MemberStore;
   /** Campaign invitations (T1.14). Routes are registered when set. */
   inviteStore?: InviteStore;
+  /** Invitation redemption (T1.15). Route registered when set. */
+  redeemStore?: RedeemStore;
+  /** Override redeem attempt limits (tests). */
+  redeemLimits?: RedeemLimits;
   /** Test hook: write JSON logs to this stream instead of stdout. */
   logStream?: { write(msg: string): void };
 };
@@ -202,6 +208,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.campaignStore) registerCampaignRoutes(app, opts.campaignStore);
   if (opts.memberStore) registerMemberRoutes(app, opts.memberStore);
   if (opts.inviteStore) registerInviteRoutes(app, opts.inviteStore, env.webOrigin);
+  if (opts.redeemStore) registerRedeemRoute(app, opts.redeemStore, opts.redeemLimits);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

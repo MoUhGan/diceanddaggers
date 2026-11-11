@@ -3,7 +3,13 @@
 import { useState } from 'react';
 import { authClient } from '../../lib/auth-client';
 
-export function ResendVerification({ email }: { email: string }) {
+export function ResendVerification({
+  email,
+  callbackURL = '/profile',
+}: {
+  email: string;
+  callbackURL?: string;
+}) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   if (state === 'sent') {
     return (
@@ -21,7 +27,7 @@ export function ResendVerification({ email }: { email: string }) {
           setState('sending');
           const { error } = await authClient.sendVerificationEmail({
             email,
-            callbackURL: '/profile',
+            callbackURL,
           });
           setState(error ? 'error' : 'sent');
         }}

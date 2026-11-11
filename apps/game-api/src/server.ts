@@ -5,6 +5,7 @@ import { createS3Client, storageProbe } from './infra/storage.js';
 import { createCampaignStore } from './campaigns/campaign-store.js';
 import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
+import { createRedeemStore } from './campaigns/redeem-store.js';
 import { createProfileStore } from './profile/profile-store.js';
 import { attachSocketServer } from './realtime/socket-server.js';
 import { createGameAccessVerifier } from './security/game-access.js';
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
     campaignStore: createCampaignStore(pool),
     memberStore: createMemberStore(pool),
     inviteStore: createInviteStore(pool),
+    redeemStore: createRedeemStore(pool),
     isShuttingDown: () => closing,
     readinessProbes: [databaseProbe(pool), schemaProbe(pool), storageProbe(s3, env.storage.bucket)],
   });

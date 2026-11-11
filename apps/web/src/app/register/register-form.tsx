@@ -1,12 +1,15 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '../../lib/auth-client';
+import { safeNextPath } from '../../lib/safe-next';
 import { Field, FormError } from '../_components/field';
 
 export function RegisterForm() {
   const router = useRouter();
+  // Where to continue after sign-up (e.g. /join from an invitation); same-origin only.
+  const next = safeNextPath(useSearchParams().get('next'));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -24,7 +27,7 @@ export function RegisterForm() {
       name: String(f.get('name') ?? '').trim(),
       email: String(f.get('email') ?? '').trim(),
       password,
-      callbackURL: '/profile', // where the confirmation link lands
+      callbackURL: next, // where the confirmation link lands
     });
     setBusy(false);
     if (err) {
@@ -35,7 +38,7 @@ export function RegisterForm() {
       );
       return;
     }
-    router.push('/profile');
+    router.push(next);
     router.refresh();
   }
 

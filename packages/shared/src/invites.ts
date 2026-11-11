@@ -87,3 +87,27 @@ export function inviteStatus(
   if (new Date(i.expiresAt).getTime() <= now.getTime()) return 'expired';
   return 'open';
 }
+
+// ---------------------------------------------------------------------------
+// Redemption (T1.15) — API_CONTRACTS.md §5.10, AUTH_AND_PERMISSIONS.md §6.2
+// ---------------------------------------------------------------------------
+
+export const RedeemInviteRequest = z
+  .object({ inviteCode: z.string().regex(INVITE_CODE_RE) })
+  .strict();
+export type RedeemInviteRequest = z.infer<typeof RedeemInviteRequest>;
+
+/** `joined: false` = already a member: nothing was consumed and nothing changed. */
+export const RedeemInviteResult = z
+  .object({
+    campaignId: z.uuid(),
+    campaignName: z.string(),
+    myRole: z.enum(['dm', 'co_dm', 'player', 'spectator']),
+    joined: z.boolean(),
+  })
+  .strict();
+export type RedeemInviteResult = z.infer<typeof RedeemInviteResult>;
+
+/** The single, deliberately generic answer for any unusable code. */
+export const INVITE_INVALID_MESSAGE =
+  'This invitation link is not valid any more. Ask for a new one.';

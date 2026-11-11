@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.15 joining with an invitation
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/shared/src/invites.ts`, `apps/game-api/src/campaigns/{redeem-routes,redeem-store,redeem.int.test}.ts` (new), `apps/game-api/src/security/attempt-limiter{,.test}.ts` (new), `apps/game-api/src/{app,server}.ts`, `apps/web/src/app/join/{page,join-flow}.tsx`, `apps/web/src/lib/pending-invite{,.test}.ts` (new), `apps/web/src/app/register/{page,register-form}.tsx` (`?next=`), `apps/web/src/app/profile/account-actions.tsx` (resend `callbackURL`), `apps/web/src/app/_components/sign-out-button.tsx`, `tests/e2e/join.spec.ts` (new), `API_CONTRACTS.md` §5.10 note, `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 133; integration 109; E2E 38 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.14 invitations: create, list, revoke
 
 **Status:** Implemented and verified (LOCAL)

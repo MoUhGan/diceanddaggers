@@ -1,22 +1,18 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { JoinFlow } from './join-flow';
 
 export const metadata: Metadata = { title: 'Join a campaign · Tabletop' };
 
 /**
- * Invitation links land here (`/join#<code>`; the code stays in the URL fragment, which
- * is never sent to any server). Redemption is built in T1.15; until then this page
- * explains instead of showing a dead link.
+ * Invitation links land here: `/join#<code>`. The code lives in the URL fragment, which
+ * is never sent to any server; the browser-side flow handles sign-in, email confirmation
+ * and the explicit "Join campaign" step (T1.15).
  */
 export default function JoinPage() {
   return (
     <main>
       <h1>Join a campaign</h1>
-      <p>Joining with an invitation link arrives in the next update.</p>
-      <p className="muted">
-        Keep your link — it will work once joining is available, until it expires.
-      </p>
-      <Link href="/campaigns">Go to your campaigns</Link>
+      <JoinFlow />
     </main>
   );
 }

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { authClient } from '../../lib/auth-client';
 import { gameAccess } from '../../lib/game-access-client';
+import { clearPendingInvite } from '../../lib/pending-invite';
 
 /** Ends the Better Auth session and drops all in-memory game state (UI_UX_SPEC §5.1). */
 export function SignOutButton() {
@@ -16,6 +17,7 @@ export function SignOutButton() {
       onClick={async () => {
         setBusy(true);
         gameAccess.clear(); // drop the in-memory game token immediately
+        clearPendingInvite(); // a shared device must not keep someone else’s invitation
         await authClient.signOut();
         router.push('/login');
         router.refresh();

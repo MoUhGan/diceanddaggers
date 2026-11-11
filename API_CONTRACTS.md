@@ -470,6 +470,28 @@ Successful `200`:
 }
 ```
 
+**As implemented (T1.15, 2026-11-11; `apps/game-api/src/campaigns/redeem-{routes,store}.ts`):**
+
+- **Order of checks:**
+  1. Signed in (`401`).
+  2. Attempt limits: per account (10 per 10 min) and per IP (30 per 10 min). Over the limit returns `429` with `Retry-After`, even for a valid code. The counters are in memory, which suits the single game-api instance; multiple replicas need a shared store (Gate C note).
+  3. `Idempotency-Key` (`400`).
+  4. Body is `{ inviteCode }` only; any other field returns `422`.
+  5. **Confirmed email** (NEW-B): otherwise `403 EMAIL_NOT_VERIFIED`. This is checked *before* the code is looked up, so an unconfirmed account learns nothing.
+- **One transaction:**
+  - The idempotency claim is keyed by a hash of the code's hash. The code itself is never stored.
+  - The invite is fetched by hash with `FOR UPDATE`.
+  - The owner, or an active member, gets `200 { joined: false }` with their **current** role. No use is consumed and nothing changes, even if the link has since expired or been used up.
+  - Otherwise the invite must be open and the campaign live and not archived. The membership is inserted, or reactivated for a former member, with the invited role and **no grants**. `uses_count` goes up by 1, and the `invite.redeem` audit row is written.
+- **Generic failure:** unknown, malformed, revoked, expired, used-up, archived-campaign and deleted-campaign codes all get the identical `404 INVITE_INVALID` with one message.
+- **Response:** `{ campaignId, campaignName, myRole, joined }`.
+- **Concurrency (tested):** 10 users racing for a 3-use invite give exactly 3 joins. One user's 5 parallel attempts give one join and one use consumed.
+- **Web `/join`:**
+  - It takes the code from `#fragment`, removes it from the address bar, and keeps it in localStorage for at most 1 hour so it survives sign-in, sign-up and email confirmation (`?next=/join`; the confirmation email returns to `/join`).
+  - Joining needs an explicit "Join campaign" click.
+  - The code is cleared after use, after rejection, and at sign-out.
+  - The browser test confirms the code travels only in the body of the redeem request to game-api.
+
 ## 6. Scenes, current snapshot and map setup (Phase 2, extensions Phase 5)
 
 ### 6.1 `GET /api/campaigns/:campaignId/snapshot`
