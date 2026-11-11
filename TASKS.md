@@ -423,8 +423,8 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
     - Token art (above).
     - Free (unsnapped) movement and multi-select, by spec (MAP_ENGINE §6.2).
     - Players placing their own token: their PC must first exist (Milestone 2C).
-- [ ] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).
-  *Progress 2026-11-11 (LOCAL) — part 1 of 2 (server) verified; UI still open, so this task stays unchecked:*
+- [x] **T2.35 — Layers.** Background, objects, tokens and DM-only `gm` layer; hidden records never sent to players or spectators (canary-tested).
+  *Evidence 2026-11-11 (LOCAL) — part 1 (server, commit 5a829c0):*
   - **Contracts** `packages/shared/src/objects.ts`:
     - Phase 2 object kinds with typed property whitelists: `pin` {label, colour}, `shape` {label, colour}, `text` {text, colour}. `prop`/`drawing` are refused for now.
     - Transform in grid units; create/update/delete commands; `layer.update` (lock/unlock).
@@ -451,7 +451,22 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
   - **Mutation checks:**
     - No lock check, members seeing DM objects, and members told of `gm` lock changes were each caught. All restored.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 213, integration 264 and E2E 46 all passed.
-  - **Still to do (part 2):** draw objects on the map, DM object tools and layer locks in the UI, accessible marker list, and E2E.
+  *Part 2 (UI):*
+  - **Renderer:** an objects layer under the tokens. Areas are translucent coloured rectangles, pins are markers with a label, notes are text. Objects that are DM-only are translucent in the DM's view. `colorNumber` has a unit test.
+  - **Live hook:** applies `object.*` and `layer.updated` events.
+  - **Table page** `play/map-objects.tsx`:
+    - "On the map" list for everyone, holding only what they were sent.
+    - DM tools: add a Marker/Area/Note (optionally DM-only); an object panel to move by one square, rename/edit, move on/off the DM layer, and remove; layer lock toggles.
+  - **Accessibility fix found by the E2E:** the "Add" form and its select had the same accessible name; the select is now "What to add".
+  - **E2E** `tests/e2e/layers.spec.ts`, two browsers:
+    - The DM adds a public marker plus a DM-only area and note.
+    - The player's list has only the marker, and the secret texts are absent from the player's page HTML.
+    - A DM move appears live. Moving the marker to the DM layer removes it for the player; moving it back brings it back.
+    - A locked tokens layer refuses the player's move with a readable "locked" message and the token stays put; unlocking lets it move.
+    - State survives a reload. No page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 214, integration 264 and E2E 47 all passed.
+  - **Docs:** `MAP_ENGINE.md` §12 "Implemented".
+  - **Not in Phase 2:** layer reorder, whole-layer visibility changes, image props (art permissions), drawings (Phase 3), and dragging objects on the canvas (move buttons instead).
 - [ ] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.
 - [ ] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.
 - [ ] **T2.38 — Live-command rate limits.** Per REALTIME_PROTOCOL §11.2 (moves, previews, joins).

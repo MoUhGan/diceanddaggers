@@ -74,6 +74,21 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.35 part 2: map objects and layer locks on the live table (UI)
+
+**Status:** Implemented and verified (LOCAL). T2.35 is complete.
+**Files changed:**
+- New: `apps/web/src/app/campaigns/[id]/play/map-objects.tsx` and `tests/e2e/layers.spec.ts`.
+- Edited:
+  - `packages/map-renderer/src/{renderer,tokens,tokens.test}.ts`.
+  - `apps/web/src/features/{map/map-board.tsx,live/use-campaign-live.ts}`.
+  - `apps/web/src/app/campaigns/[id]/play/live-table.tsx`.
+- Docs: `MAP_ENGINE.md` §12, `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 214, integration 264, E2E 47 (1 new) — all passed.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.35 part 1: scene objects, DM-only layer secrecy, layer locks (server)
 
 **Status:** Implemented and verified (LOCAL). T2.35 is still open: the UI is part 2.

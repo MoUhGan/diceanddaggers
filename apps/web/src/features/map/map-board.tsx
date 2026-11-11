@@ -1,7 +1,7 @@
 'use client';
 
 import type { Camera, Cell, Point } from '@vtt/game-engine';
-import type { MapRenderer, MapSceneView, RenderToken } from '@vtt/map-renderer';
+import type { MapRenderer, MapSceneView, RenderObject, RenderToken } from '@vtt/map-renderer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -19,6 +19,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type MapBoardTokens = {
   tokens: readonly RenderToken[];
   selectedId: string | null;
+  /** Map objects (T2.35), drawn under the tokens; selected from the side list. */
+  objects: readonly RenderObject[];
+  selectedObjectId: string | null;
   ghosts: ReadonlyMap<string, Point>;
   onSelect: (id: string | null) => void;
   onDrag: (id: string, target: Point | null) => void;
@@ -104,6 +107,12 @@ export function MapBoard({
   const tokens = live?.tokens;
   const selectedId = live?.selectedId ?? null;
   const ghosts = live?.ghosts;
+  const objects = live?.objects;
+  const selectedObjectId = live?.selectedObjectId ?? null;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setObjects(objects ?? [], selectedObjectId);
+  }, [status, view, objects, selectedObjectId]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setTokens(tokens ?? [], selectedId);

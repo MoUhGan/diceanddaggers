@@ -29,7 +29,14 @@ import {
   type ZoomLimits,
 } from './camera';
 import { squareGridLines } from './grid-lines';
-import { CLICK_SLOP_PX, dragTarget, tokenAt, type RenderToken } from './tokens';
+import {
+  CLICK_SLOP_PX,
+  colorNumber,
+  dragTarget,
+  tokenAt,
+  type RenderObject,
+  type RenderToken,
+} from './tokens';
 
 /** What the renderer is allowed to show for one scene. */
 export type MapSceneView = {
@@ -71,6 +78,8 @@ export type MapRenderer = {
   setTokens(tokens: readonly RenderToken[], selectedId: string | null): void;
   /** Other people's drags in progress: token id → previewed centre (grid units). */
   setGhosts(ghosts: ReadonlyMap<string, Point>): void;
+  /** Replace the drawn map objects (T2.35), drawn under the tokens. */
+  setObjects(objects: readonly RenderObject[], selectedId: string | null): void;
   destroy(): void;
 };
 
@@ -104,9 +113,10 @@ export async function createMapRenderer(
   const world = new Container({ label: 'world' });
   const backgroundLayer = new Container({ label: 'background' });
   const gridLayer = new Graphics({ label: 'grid' });
+  const objectLayer = new Container({ label: 'objects' });
   const tokenLayer = new Container({ label: 'tokens' });
   const ghostLayer = new Graphics({ label: 'drag-ghosts' });
-  world.addChild(backgroundLayer, gridLayer, tokenLayer, ghostLayer);
+  world.addChild(backgroundLayer, gridLayer, objectLayer, tokenLayer, ghostLayer);
   app.stage.addChild(world);
 
   let scene: MapSceneView | null = null;
@@ -118,6 +128,8 @@ export async function createMapRenderer(
   let tokens: readonly RenderToken[] = [];
   let selectedId: string | null = null;
   let ghosts: ReadonlyMap<string, Point> = new Map();
+  let objects: readonly RenderObject[] = [];
+  let selectedObjectId: string | null = null;
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
 
@@ -216,6 +228,59 @@ export async function createMapRenderer(
         c.addChild(label);
       }
       tokenLayer.addChild(c);
+    }
+  }
+
+  function drawObjects(): void {
+    objectLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    const grid = scene?.grid;
+    if (!grid) return;
+    const cell = grid.cellPixels;
+    for (const o of objects) {
+      const c = new Container({ label: `object:${o.id}` });
+      const at = gridToPixel({ x: o.x, y: o.y }, grid);
+      c.position.set(at.x, at.y);
+      c.rotation = (o.rotation * Math.PI) / 180;
+      c.alpha = o.hiddenFromPlayers ? 0.55 : 1;
+      const color = colorNumber(o.color);
+      const selected = o.id === selectedObjectId;
+      const w = o.width * cell;
+      const h = o.height * cell;
+      const g = new Graphics();
+      if (o.kind === 'shape') {
+        g.rect(-w / 2, -h / 2, w, h).fill({ color, alpha: 0.3 });
+        g.rect(-w / 2, -h / 2, w, h).stroke({
+          width: selected ? cell * 0.08 : cell * 0.04,
+          color: selected ? SELECTED_COLOR : color,
+        });
+      } else if (o.kind === 'pin') {
+        const r = Math.min(w, h) * 0.22;
+        g.circle(0, 0, r).fill({ color });
+        g.circle(0, 0, r).stroke({
+          width: selected ? cell * 0.07 : cell * 0.03,
+          color: selected ? SELECTED_COLOR : 0x111111,
+        });
+      } else if (selected) {
+        g.rect(-w / 2, -h / 2, w, h).stroke({ width: cell * 0.05, color: SELECTED_COLOR });
+      }
+      c.addChild(g);
+      if (o.text) {
+        const t = new Text({
+          text: o.text.length > 80 ? `${o.text.slice(0, 79)}…` : o.text,
+          style: {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: Math.max(10, cell * (o.kind === 'text' ? 0.32 : 0.24)),
+            fill: o.kind === 'text' ? color : 0xffffff,
+            stroke: { color: 0x000000, width: Math.max(2, cell * 0.05) },
+            wordWrap: true,
+            wordWrapWidth: Math.max(w, cell * 2),
+            align: 'center',
+          },
+        });
+        t.anchor.set(0.5, o.kind === 'pin' ? -0.6 : 0.5);
+        c.addChild(t);
+      }
+      objectLayer.addChild(c);
     }
   }
 
@@ -337,6 +402,7 @@ export async function createMapRenderer(
       backgroundLayer.addChild(plain);
       apply(fitCamera(next, view()));
       dragging = null;
+      drawObjects();
       drawTokens();
       drawGhosts();
       if (!next.backgroundUrl) return;
@@ -376,6 +442,11 @@ export async function createMapRenderer(
       }
       drawTokens();
       drawGhosts();
+    },
+    setObjects(next, selected) {
+      objects = next;
+      selectedObjectId = selected;
+      drawObjects();
     },
     setGhosts(next) {
       ghosts = next;

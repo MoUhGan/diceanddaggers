@@ -63,3 +63,26 @@ export function dragTarget(grabbed: Point, grabCenter: Point, pointer: Point, f:
 
 /** Pointer travel (screen px) below which a press is a click, not a drag. */
 export const CLICK_SLOP_PX = 4;
+
+/** A placed map object as the renderer draws it (already authorized for this viewer). */
+export type RenderObject = {
+  id: string;
+  kind: 'pin' | 'shape' | 'text';
+  /** Centre and size in grid units. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  /** Label (pin, shape) or the text itself. */
+  text: string;
+  /** `#rrggbb` */
+  color: string;
+  /** DM view only: on the DM-only layer or hidden from players (drawn translucent). */
+  hiddenFromPlayers?: boolean;
+};
+
+/** `#rrggbb` → 0xRRGGBB, with a neutral fallback for anything else. */
+export function colorNumber(hex: string): number {
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? Number.parseInt(hex.slice(1), 16) : 0x999999;
+}

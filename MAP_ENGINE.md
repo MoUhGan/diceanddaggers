@@ -537,6 +537,13 @@ Use `scene_lights` with optional linked `token_id`, x/y, radius, color, brightne
 - Phase 5: terrain tags, furniture art, blockers and lighting properties; asset packs with explicit licensing.
 - Phase 6: reuse objects as dungeon-editor templates and saved presets.
 
+> **Implemented (T2.35, 2026-11-11):**
+> - **Object kinds:** Phase 2 has `pin` (labelled marker), `shape` (labelled rectangle, called "Area" in the UI) and `text` (note), each with a typed property whitelist (`packages/shared/src/objects.ts`). `prop` (needs art permissions) and `drawing` (Phase 3) are refused.
+> - **Placement:** objects sit on the `objects` layer or the DM-only `gm` layer. The whole rectangle must lie inside the map.
+> - **Projection:** members receive only party objects on party layers, re-validated against the whitelist on the way out, through snapshots and per-viewer live events.
+> - **Layer locks:** `layer.update` locks or unlocks `tokens`, `objects` and `gm`. A locked layer refuses every token and object write for everyone, the DM included (`READ_ONLY`). A member addressing a hidden token still gets `NOT_FOUND`.
+> - **Not in Phase 2:** layer reordering and changing a whole layer's visibility.
+
 **Locked layers** block editing server-side, regardless of UI control state. A co-DM needs explicit `scene.manage`/equivalent grant; a player may own a token but not get authority to move a DM-locked wall or secret prop. Layer list and object access must be filtered at the query level or projection layer.
 
 Performance: avoid one massive Graphics object for all mutable shapes if it forces expensive redraws; batch static grid/terrain, cull out-of-view objects, and pool ephemeral ping markers. Remove textures on scene unload only when no other references need them.

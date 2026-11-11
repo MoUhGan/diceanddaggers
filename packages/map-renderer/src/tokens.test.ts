@@ -54,3 +54,12 @@ describe('token geometry (T2.34)', () => {
     });
   });
 });
+
+describe('object colours (T2.35)', () => {
+  it('parses #rrggbb and falls back for anything else', async () => {
+    const { colorNumber } = await import('./tokens');
+    expect(colorNumber('#3a7bd5')).toBe(0x3a7bd5);
+    expect(colorNumber('red')).toBe(0x999999);
+    expect(colorNumber('#12345')).toBe(0x999999);
+  });
+});

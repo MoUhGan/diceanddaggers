@@ -1,7 +1,7 @@
 'use client';
 
 import { cellAt, sceneGridBounds, snapCenter, type Point } from '@vtt/game-engine';
-import type { MapSceneView, RenderToken } from '@vtt/map-renderer';
+import type { MapSceneView, RenderObject, RenderToken } from '@vtt/map-renderer';
 import {
   ActorListResponse,
   AssetAccess,
@@ -15,14 +15,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapBoard, type MapBoardTokens } from '../../../../features/map/map-board';
 import {
   useCampaignLive,
+  type AnyObject,
   type AnyToken,
   type CommandResult,
   type LiveStatus,
 } from '../../../../features/live/use-campaign-live';
 import { callGameApi } from '../../../../lib/game-api';
+import { AddToMap, LayerLocks, ObjectList, ObjectPanel, toRenderObject } from './map-objects';
 
 /**
- * The live table (T2.32; tokens T2.34). Everyone sees the scene in play and its tokens,
+ * The live table (T2.32; tokens T2.34; map objects and layer locks T2.35). Everyone sees
+ * the scene in play, its tokens and map objects,
  * each exactly as the server projected them for this viewer. Moves are requests: the token
  * is shown at its new spot at once, then confirmed by the server — or put back with a
  * message if refused. DM controls appear only when the snapshot says `canManageScenes`.
@@ -51,11 +54,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const canManage = snapshot?.viewer.canManageScenes ?? false;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
   const tokens: AnyToken[] = useMemo(() => snapshot?.tokens ?? [], [snapshot]);
+  const objects: AnyObject[] = useMemo(() => snapshot?.objects ?? [], [snapshot]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pending, setPending] = useState<ReadonlyMap<string, Point>>(new Map());
   const [notice, setNotice] = useState<string | null>(null);
   const selected = tokens.find((t) => t.id === selectedId) ?? null;
+  const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const selectedObject = objects.find((o) => o.id === selectedObjectId) ?? null;
 
   // Background: a short-lived authorized URL fetched per scene; never stored.
   const [bg, setBg] = useState<{ assetId: string; url: string } | null>(null);
@@ -114,6 +120,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [tokens, pending, canManage, dmLayerIds],
   );
 
+  const renderObjects = useMemo<RenderObject[]>(
+    () => objects.map((o) => toRenderObject(o, dmLayerIds)),
+    [objects, dmLayerIds],
+  );
+
   const move = useCallback(
     async (id: string, target: Point) => {
       const t = tokens.find((x) => x.id === id);
@@ -138,6 +149,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     () => ({
       tokens: renderTokens,
       selectedId,
+      objects: renderObjects,
+      selectedObjectId,
       ghosts,
       onSelect: setSelectedId,
       onDrag: (id, target) => preview(id, target),
@@ -147,7 +160,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         if (t) void move(id, { x: t.position.x + dx, y: t.position.y + dy });
       },
     }),
-    [renderTokens, selectedId, ghosts, preview, move],
+    [renderTokens, selectedId, renderObjects, selectedObjectId, ghosts, preview, move],
   );
 
   if (status === 'gone') {
@@ -201,8 +214,20 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       {view && scene ? (
         <div className="table-layout">
           <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
-          <aside className="table-side" aria-label="Tokens">
+          <aside className="table-side" aria-label="Table tools">
+            {canManage && <LayerLocks scene={scene} command={command} onDone={setNotice} />}
             {canManage && <AddToken scene={scene} command={command} onDone={setNotice} />}
+            {canManage && <AddToMap scene={scene} command={command} onDone={setNotice} />}
+            {canManage && selectedObject && (
+              <ObjectPanel
+                key={selectedObject.id}
+                object={selectedObject}
+                dmLayerIds={dmLayerIds}
+                command={command}
+                onDone={setNotice}
+                onClose={() => setSelectedObjectId(null)}
+              />
+            )}
             {selected && (
               <TokenPanel
                 key={selected.id}
@@ -219,6 +244,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               canManage={canManage}
               selectedId={selectedId}
               onSelect={setSelectedId}
+            />
+            <ObjectList
+              objects={objects}
+              dmLayerIds={dmLayerIds}
+              selectedId={selectedObjectId}
+              onSelect={canManage ? setSelectedObjectId : null}
             />
           </aside>
         </div>

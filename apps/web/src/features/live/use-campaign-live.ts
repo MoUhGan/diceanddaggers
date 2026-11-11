@@ -4,6 +4,10 @@ import type { Point } from '@vtt/game-engine';
 import {
   AccessChangedEvent,
   GameAck,
+  LayerUpdatedEvent,
+  OBJECT_EVENTS,
+  SceneObjectEvent,
+  SceneObjectRemovedEvent,
   SceneActivatedEvent,
   SnapshotAck,
   TOKEN_EVENTS,
@@ -11,6 +15,8 @@ import {
   TokenPreviewEvent,
   TokenRemovedEvent,
   type LiveErrorCode,
+  type ManagerSceneObject,
+  type MemberSceneObject,
   type ManagerToken,
   type MemberToken,
   type Snapshot,
@@ -34,6 +40,7 @@ import { publicConfig } from '../../lib/public-config';
 
 export type LiveStatus = 'connecting' | 'live' | 'reconnecting' | 'gone' | 'signed-out' | 'error';
 export type AnyToken = ManagerToken | MemberToken;
+export type AnyObject = ManagerSceneObject | MemberSceneObject;
 export type CommandResult =
   | { ok: true; resourceVersion: number | null }
   | { ok: false; code: LiveErrorCode | 'TIMEOUT'; message: string };
@@ -44,6 +51,12 @@ function withTokens(s: Snapshot, f: (ts: AnyToken[]) => AnyToken[]): Snapshot {
   return s.view === 'manager'
     ? { ...s, tokens: f(s.tokens) as ManagerToken[] }
     : { ...s, tokens: f(s.tokens) as MemberToken[] };
+}
+
+function withObjects(s: Snapshot, f: (os: AnyObject[]) => AnyObject[]): Snapshot {
+  return s.view === 'manager'
+    ? { ...s, objects: f(s.objects) as ManagerSceneObject[] }
+    : { ...s, objects: f(s.objects) as MemberSceneObject[] };
 }
 
 export function useCampaignLive(campaignId: string) {
@@ -140,6 +153,49 @@ export function useCampaignLive(campaignId: string) {
         socket.on(TOKEN_EVENTS.moved, onToken('upsert'));
         socket.on(TOKEN_EVENTS.updated, onToken('upsert'));
         socket.on(TOKEN_EVENTS.deleted, onToken('remove'));
+        // Map objects and layer locks (T2.35): already projected for us.
+        const upsertObject = (e: unknown) => {
+          const ev = SceneObjectEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          const o = ev.data.object;
+          setSnapshot((s) =>
+            s && s.scene?.id === ev.data.sceneId
+              ? withObjects(s, (os) =>
+                  os.some((x) => x.id === o.id)
+                    ? os.map((x) => (x.id === o.id ? o : x))
+                    : [...os, o],
+                )
+              : s,
+          );
+        };
+        socket.on(OBJECT_EVENTS.created, upsertObject);
+        socket.on(OBJECT_EVENTS.updated, upsertObject);
+        socket.on(OBJECT_EVENTS.deleted, (e: unknown) => {
+          const ev = SceneObjectRemovedEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          setSnapshot((s) =>
+            s && s.scene?.id === ev.data.sceneId
+              ? withObjects(s, (os) => os.filter((x) => x.id !== ev.data.objectId))
+              : s,
+          );
+        });
+        socket.on(OBJECT_EVENTS.layerUpdated, (e: unknown) => {
+          const ev = LayerUpdatedEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          setSnapshot((s) =>
+            s?.scene && s.scene.id === ev.data.sceneId
+              ? {
+                  ...s,
+                  scene: {
+                    ...s.scene,
+                    layers: s.scene.layers.map((l) =>
+                      l.id === ev.data.layerId ? { ...l, isLocked: ev.data.isLocked } : l,
+                    ),
+                  },
+                }
+              : s,
+          );
+        });
         socket.on(TOKEN_EVENTS.preview, (e: unknown) => {
           const ev = TokenPreviewEvent.safeParse(e);
           if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
