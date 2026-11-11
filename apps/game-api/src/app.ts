@@ -17,6 +17,7 @@ import { registerRedeemRoute, type RedeemLimits } from './campaigns/redeem-route
 import type { RedeemStore } from './campaigns/redeem-store.js';
 import type { MemberStore } from './campaigns/member-store.js';
 import { registerMeRoutes, type ProfileStore } from './profile/me-routes.js';
+import type { RevocationHub } from './realtime/revocation-hub.js';
 import type { Queryable } from './security/campaign-access.js';
 import type { GameAccessVerifier, Principal } from './security/game-access.js';
 import { enforceRouteAccess } from './security/route-access.js';
@@ -66,6 +67,8 @@ export type BuildAppOptions = {
    * Required whenever such routes are registered; the app refuses to start otherwise.
    */
   accessDb?: Queryable;
+  /** Post-commit socket revocation (T1.17); a no-op when no socket server is attached. */
+  revocations?: RevocationHub;
   /** Test hook: observe every registered route (used to review the route policy table). */
   onRouteForTests?: (route: RouteOptions) => void;
   /** Test hook: write JSON logs to this stream instead of stdout. */
@@ -218,8 +221,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   });
 
   if (opts.profileStore) registerMeRoutes(app, opts.profileStore);
-  if (opts.campaignStore) registerCampaignRoutes(app, opts.campaignStore);
-  if (opts.memberStore) registerMemberRoutes(app, opts.memberStore);
+  if (opts.campaignStore) registerCampaignRoutes(app, opts.campaignStore, opts.revocations);
+  if (opts.memberStore) registerMemberRoutes(app, opts.memberStore, opts.revocations);
   if (opts.inviteStore) registerInviteRoutes(app, opts.inviteStore, env.webOrigin);
   if (opts.redeemStore) registerRedeemRoute(app, opts.redeemStore, opts.redeemLimits);
 

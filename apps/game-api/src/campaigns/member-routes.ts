@@ -8,6 +8,7 @@ import {
   type MemberListResponse,
 } from '@vtt/shared';
 import { ApiError } from '../http/api-error.js';
+import { noRevocations, type RevocationHub } from '../realtime/revocation-hub.js';
 import { requirePrincipal, notFound } from '../security/campaign-access.js';
 import { uuidParam } from '../http/params.js';
 import { validationDetails } from '../http/validation.js';
@@ -92,7 +93,11 @@ function refuse(r: MemberRefusal): never {
   }
 }
 
-export function registerMemberRoutes(app: FastifyInstance, store: MemberStore): void {
+export function registerMemberRoutes(
+  app: FastifyInstance,
+  store: MemberStore,
+  revocations: RevocationHub = noRevocations,
+): void {
   app.get(
     '/api/campaigns/:campaignId/members',
     { config: { access: { campaign: 'members.read' } } },
@@ -149,7 +154,8 @@ export function registerMemberRoutes(app: FastifyInstance, store: MemberStore): 
         req.id,
       );
       if (result.kind !== 'ok') refuse(result);
-      // TODO(T1.17): re-evaluate this member's socket rooms after a role/grant change.
+      // Post-commit: the member's sockets leave this campaign's rooms and resync.
+      revocations.membersChanged(campaignId, [target]);
       reply.header('etag', `"${result.member.version}"`);
       return { data: toMemberSummary(result.actor, result.member), meta: { requestId: req.id } };
     },
@@ -160,15 +166,11 @@ export function registerMemberRoutes(app: FastifyInstance, store: MemberStore): 
     { config: { access: { campaign: 'members.read' } } },
     async (req, reply) => {
       const { profileId } = requirePrincipal(req.principal);
-      const result = await store.deactivate(
-        uuidParam(req, 'campaignId'),
-        profileId,
-        uuidParam(req, 'profileId'),
-        ifMatch(req),
-        req.id,
-      );
+      const campaignId = uuidParam(req, 'campaignId');
+      const target = uuidParam(req, 'profileId');
+      const result = await store.deactivate(campaignId, profileId, target, ifMatch(req), req.id);
       if (result.kind !== 'ok') refuse(result);
-      // TODO(T1.17): evict the member's sockets from this campaign's rooms.
+      revocations.membersChanged(campaignId, [target]); // post-commit
       return reply.code(204).send();
     },
   );

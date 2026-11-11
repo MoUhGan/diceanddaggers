@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 import { z } from 'zod';
 import type { Env } from '../env.js';
 import type { GameAccessVerifier, Principal } from '../security/game-access.js';
+import type { ActiveSessionsQuery } from '../security/session-lookup.js';
 
 /**
  * Socket.IO server (T1.08). Every connection must present a valid game-access token in
@@ -15,7 +16,20 @@ import type { GameAccessVerifier, Principal } from '../security/game-access.js';
  *
  * Unknown events disconnect the socket (deny by default). A socket is disconnected when
  * its token expires; the client must reconnect with a fresh token.
+ *
+ * Revocation (T1.17): every socket joins `profile:<id>` and `session:<sid>`. Every
+ * ~15 s the server re-checks, in one query, that each connected socket's Better Auth
+ * session is still active (REALTIME_PROTOCOL.md §3); sockets whose session ended
+ * (sign-out, expiry, password reset) get `session.revoked` and are disconnected.
  */
+
+export const REVALIDATE_INTERVAL_MS = 15_000;
+
+export type SocketServerOptions = {
+  /** Batch session check; when omitted, idle revalidation is disabled (unit tests). */
+  activeSessions?: ActiveSessionsQuery;
+  revalidateEveryMs?: number;
+};
 export const PROTOCOL_VERSION = 1;
 
 const Hello = z.object({ protocolVersion: z.literal(PROTOCOL_VERSION) }).strict();
@@ -35,6 +49,7 @@ export function attachSocketServer(
   app: FastifyInstance,
   env: Env,
   verifier: GameAccessVerifier,
+  opts: SocketServerOptions = {},
 ): Server {
   const io = new Server(app.server, {
     path: '/socket.io',
@@ -72,6 +87,8 @@ export function attachSocketServer(
       return;
     }
     app.log.info({ socketId: socket.id, profileId: principal.profileId }, 'socket connected');
+    // Server-side addressing for revocation; never joined or named by the client.
+    void socket.join([`profile:${principal.profileId}`, `session:${principal.sessionId}`]);
 
     // Token lifetime bounds the connection: no indefinitely authorized sockets.
     const msLeft = principal.expiresAt - Date.now();
@@ -108,10 +125,48 @@ export function attachSocketServer(
     });
   });
 
+  let revalidator: NodeJS.Timeout | null = null;
+  const activeSessions = opts.activeSessions;
+  if (activeSessions) {
+    let running = false;
+    revalidator = setInterval(() => {
+      if (running) return; // never overlap slow checks
+      running = true;
+      void revalidate(io, activeSessions)
+        .catch((err: unknown) => app.log.error({ err }, 'socket revalidation failed'))
+        .finally(() => {
+          running = false;
+        });
+    }, opts.revalidateEveryMs ?? REVALIDATE_INTERVAL_MS);
+    revalidator.unref();
+  }
+
   // Graceful shutdown: drop clients BEFORE Fastify closes the HTTP server.
   app.addHook('preClose', async () => {
+    if (revalidator) clearInterval(revalidator);
     io.disconnectSockets(true);
     io.engine.close();
   });
   return io;
+}
+
+/** Disconnect every socket whose session is no longer active. Exported for tests. */
+export async function revalidate(io: Server, activeSessions: ActiveSessionsQuery): Promise<number> {
+  const sockets = await io.fetchSockets();
+  const pairs = new Map<string, { sessionId: string; authUserId: string }>();
+  for (const sock of sockets) {
+    const p = sock.data.principal;
+    if (p) pairs.set(p.sessionId, { sessionId: p.sessionId, authUserId: p.authUserId });
+  }
+  const active = await activeSessions([...pairs.values()]);
+  let revoked = 0;
+  for (const sock of sockets) {
+    const p = sock.data.principal;
+    if (!p || !active.has(p.sessionId)) {
+      sock.emit('session.revoked', { reason: 'SESSION_ENDED' });
+      sock.disconnect(true);
+      revoked++;
+    }
+  }
+  return revoked;
 }

@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.17 revocation and account audit
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/game-api/src/realtime/{revocation-hub,socket-server,revocation.test,revocation.int.test}.ts`, `apps/game-api/src/security/session-lookup.ts`, `apps/game-api/src/campaigns/{campaign-routes,member-routes,redeem-routes}.ts`, `apps/game-api/src/{app,server}.ts`, `apps/web/src/lib/{account-audit,account-audit.test,account-audit.int.test,auth,game-socket}.ts`, `apps/web/src/app/realtime-status.tsx`, `apps/web/src/lib/{auth,email}.int.test.ts` (cleanup order), `tests/e2e/revocation.spec.ts` (new), `AUTH_AND_PERMISSIONS.md` §7.2, `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 154; integration 114; E2E 39 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.16 shared authorization policy library
 
 **Status:** Implemented and verified (LOCAL)

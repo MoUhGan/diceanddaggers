@@ -79,7 +79,8 @@ export function registerRedeemRoute(
     const out = await store.redeem(principal.profileId, code, key.toLowerCase(), req.id);
     switch (out.kind) {
       case 'ok':
-        // TODO(T1.17): notify the campaign's DM views of the new member after commit.
+        // A join grants access but revokes nothing; live roster updates for the DM view
+        // arrive with campaign rooms (Phase 2).
         return {
           data: RedeemInviteResult.parse(out.result),
           meta: { requestId: reply.request.id },

@@ -20,3 +20,23 @@ export function createSessionLookup(pool: pg.Pool): SessionLookup {
     return row ? { profileId: row.profile_id } : null;
   };
 }
+
+/** Which of these (session, user) pairs are still active? One query for all sockets. */
+export type ActiveSessionsQuery = (
+  pairs: readonly { sessionId: string; authUserId: string }[],
+) => Promise<Set<string>>;
+
+export function createActiveSessionsQuery(pool: pg.Pool): ActiveSessionsQuery {
+  return async (pairs) => {
+    if (pairs.length === 0) return new Set();
+    const r = await pool.query<{ id: string }>(
+      `SELECT s.id
+         FROM session s
+         JOIN unnest($1::text[], $2::text[]) AS w(sid, uid) ON w.sid = s.id AND w.uid = s.user_id
+         JOIN profiles p ON p.auth_user_id = s.user_id
+        WHERE s.expires_at > now()`,
+      [pairs.map((p) => p.sessionId), pairs.map((p) => p.authUserId)],
+    );
+    return new Set(r.rows.map((x) => x.id));
+  };
+}

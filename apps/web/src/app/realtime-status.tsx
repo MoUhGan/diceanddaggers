@@ -39,8 +39,13 @@ export function RealtimeStatus() {
             if (!cancelled) setState('unavailable');
           }
         });
+        let revoked = false;
+        socket.on('session.revoked', () => {
+          revoked = true;
+          if (!cancelled) setState('signed-out');
+        });
         socket.on('disconnect', () => {
-          if (!cancelled) setState('checking');
+          if (!cancelled && !revoked) setState('checking');
         });
       })
       .catch((e: unknown) => {

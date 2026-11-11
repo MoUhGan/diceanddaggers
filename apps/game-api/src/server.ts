@@ -7,9 +7,10 @@ import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
 import { createRedeemStore } from './campaigns/redeem-store.js';
 import { createProfileStore } from './profile/profile-store.js';
+import { SocketRevocationHub } from './realtime/revocation-hub.js';
 import { attachSocketServer } from './realtime/socket-server.js';
 import { createGameAccessVerifier } from './security/game-access.js';
-import { createSessionLookup } from './security/session-lookup.js';
+import { createActiveSessionsQuery, createSessionLookup } from './security/session-lookup.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -30,11 +31,13 @@ async function main(): Promise<void> {
   let closing = false;
   const pool = createDbPool(env.databaseUrl);
   const s3 = createS3Client(env.storage);
+  const revocations = new SocketRevocationHub();
   const verifier = createGameAccessVerifier(env.gameAccess, createSessionLookup(pool));
   const app = await buildApp({
     env,
     verifier,
     accessDb: pool,
+    revocations,
     profileStore: createProfileStore(pool),
     campaignStore: createCampaignStore(pool),
     memberStore: createMemberStore(pool),
@@ -43,7 +46,11 @@ async function main(): Promise<void> {
     isShuttingDown: () => closing,
     readinessProbes: [databaseProbe(pool), schemaProbe(pool), storageProbe(s3, env.storage.bucket)],
   });
-  attachSocketServer(app, env, verifier); // authenticated handshake (T1.08)
+  // Authenticated handshake (T1.08) + 15 s session revalidation (T1.17).
+  const io = attachSocketServer(app, env, verifier, {
+    activeSessions: createActiveSessionsQuery(pool),
+  });
+  revocations.bind(io);
   app.addHook('onClose', async () => {
     await pool.end();
     s3.destroy();

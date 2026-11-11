@@ -335,6 +335,24 @@ The policy layer lives in `apps/game-api/src/security/`:
 - **Stores** still re-check with `loadCampaignAccess`/`accessFromRow` + `can()` inside their transactions, under row locks. That keeps them race-safe and handles target-specific rules such as owner protection, co-DM limits and invite roles. Deleted-campaign restore is `account`-level at the route, with the owner check (`campaign.restore`) in the store, because deleted campaigns are invisible to the shared resolver.
 - **Behavior change:** a 403 refusal on an owner/manager-only route is now always audited, including revoke attempts by players.
 
+### 7.2 Revocation and account audit as implemented (T1.17, 2026-11-11)
+
+- **REST:** every request re-checks the Better Auth session (T1.08) and the caller's current membership (T1.16). Sign-out, removal, demotion or a removed grant therefore take effect on the **next** request (tested).
+- **Idle sockets:**
+  - Each socket joins `profile:<id>` and `session:<sid>` at handshake.
+  - Every **15 s** one batched query re-checks all connected sockets' sessions (`createActiveSessionsQuery`). Sockets whose session ended get `session.revoked { reason: 'SESSION_ENDED' }` and are disconnected.
+  - The web client then drops its in-memory token and stays disconnected.
+  - E2E: signing out in one tab ends another tab's live connection in about 6 s, with no reload.
+- **Post-commit eviction (`realtime/revocation-hub.ts`):**
+  - After a member's role, grants or active state change, or after they leave, that person's sockets leave `campaign:<id>` and `campaign:<id>:dm` and receive `campaign.access_changed { campaignId, reason: 'membership_changed' }`.
+  - Archive and delete notify the campaign room, then empty both rooms.
+  - The notice carries no role or campaign data; clients re-read through authorized paths.
+  - Rooms are joined from Phase 2 (`campaign.join`); eviction is already wired and tested.
+- **Account audit** (web, Better Auth hooks): `account.create`, `account.sign_in` (`method`: password/sign_up/email_verification/…), `account.sign_out`, `account.session_end`, `account.email_verified`, `account.password_reset` (via `onPasswordReset`) and `account.password_change` (after-hook, success only).
+  - Rows hold the profile id and safe facts only: never email, IP, password, token or link (verified by test).
+  - An audit failure never blocks authentication.
+- **Gate C note:** the attempt limiter and the revalidation loop run in a single process, which matches the one game-api replica planned. Multiple replicas would need the Socket.IO adapter and a shared store.
+
 ## 8. Data visibility and audience-specific projections
 
 **Authorization of an action** and **authorization to view data** are different decisions. Even a member allowed to request a scene snapshot may see only a fraction of that scene.

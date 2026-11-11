@@ -44,6 +44,13 @@ export function connectGameSocket(apiUrl: string, client: GameAccessClient = gam
       .catch(() => socket.disconnect());
   });
 
+  // The Better Auth session behind this connection ended (signed out elsewhere, password
+  // reset, expiry): drop the in-memory token and stay disconnected (T1.17).
+  socket.on('session.revoked', () => {
+    client.clear();
+    socket.disconnect();
+  });
+
   socket.connect();
   return socket;
 }

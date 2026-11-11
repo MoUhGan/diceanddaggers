@@ -16,6 +16,7 @@ import {
 } from '@vtt/shared';
 import type { z } from 'zod';
 import { ApiError } from '../http/api-error.js';
+import { noRevocations, type RevocationHub } from '../realtime/revocation-hub.js';
 import { requirePrincipal, notFound } from '../security/campaign-access.js';
 import { UUID_RE, uuidParam } from '../http/params.js';
 import { can, type CampaignAccess } from '../security/capabilities.js';
@@ -261,7 +262,11 @@ const CREATE_ROUTE_KEY = 'POST /api/campaigns';
 // Routes
 // ---------------------------------------------------------------------------
 
-export function registerCampaignRoutes(app: FastifyInstance, store: CampaignStore): void {
+export function registerCampaignRoutes(
+  app: FastifyInstance,
+  store: CampaignStore,
+  revocations: RevocationHub = noRevocations,
+): void {
   app.get(
     '/api/campaigns',
     { config: { access: 'account' } },
@@ -371,7 +376,12 @@ export function registerCampaignRoutes(app: FastifyInstance, store: CampaignStor
         );
       }
       const result = await store.update(campaignId, profileId, expected, changes, req.id);
-      if (result.kind === 'ok') return sendDetail(reply, result.record);
+      if (result.kind === 'ok') {
+        // Post-commit: archiving makes the campaign read-only for everyone in it.
+        if (changes.status === 'archived')
+          revocations.campaignClosed(campaignId, 'campaign_archived');
+        return sendDetail(reply, result.record);
+      }
       if (result.kind === 'invalid_ruleset') throw invalidRuleset();
       return refuse(result);
     },
@@ -389,14 +399,10 @@ export function registerCampaignRoutes(app: FastifyInstance, store: CampaignStor
     },
     async (req, reply) => {
       const { profileId } = requirePrincipal(req.principal);
-      const result = await store.softDelete(
-        uuidParam(req, 'campaignId'),
-        profileId,
-        ifMatchVersion(req),
-        req.id,
-      );
+      const campaignId = uuidParam(req, 'campaignId');
+      const result = await store.softDelete(campaignId, profileId, ifMatchVersion(req), req.id);
       if (result.kind !== 'ok') refuse(result);
-      // TODO(T1.17): evict sockets in this campaign's rooms once campaign rooms exist.
+      revocations.campaignClosed(campaignId, 'campaign_deleted'); // post-commit
       return reply.code(204).send();
     },
   );

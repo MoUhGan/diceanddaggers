@@ -76,6 +76,12 @@ afterAll(async () => {
   await c.connect();
   try {
     for (const e of emails) {
+      // Audit rows reference profiles (RESTRICT): remove this run's rows first.
+      await c.query(
+        `DELETE FROM audit_log WHERE actor_profile_id IN
+           (SELECT p.id FROM profiles p JOIN "user" u ON u.id = p.auth_user_id WHERE u.email = $1)`,
+        [e],
+      );
       await c.query(
         `DELETE FROM profiles WHERE auth_user_id IN (SELECT id FROM "user" WHERE email = $1)`,
         [e],

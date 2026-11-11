@@ -1,7 +1,9 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { createDb, createPool } from '@vtt/db';
 import * as schema from '@vtt/db/schema';
+import { actionFor, recordAccountEvent, signInMethod } from './account-audit';
 import { createMailer, passwordResetEmail, verificationEmail } from './mailer';
 import { ensureProfile } from './profile';
 import { loadServerEnv } from './server-env';
@@ -21,7 +23,8 @@ const env = loadServerEnv();
 export const serverEnv = env;
 
 /** Server-side Drizzle handle shared by the auth hooks and web server routes. */
-export const authDb = createDb(createPool(env.databaseUrl, 5));
+const authPool = createPool(env.databaseUrl, 5);
+export const authDb = createDb(authPool);
 const mailer = createMailer(env.mail);
 
 /**
@@ -51,6 +54,10 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60,
     // A reset signs out every other session (AUTH §3.2).
     revokeSessionsOnPasswordReset: true,
+    // Called by Better Auth only after a successful reset (T1.17 audit).
+    onPasswordReset: async ({ user }) => {
+      await recordAccountEvent(authPool, user.id, 'account.password_reset');
+    },
     sendResetPassword: async ({ user, url }) => {
       sendInBackground(user.email, passwordResetEmail(user.name, url));
     },
@@ -68,14 +75,46 @@ export const auth = betterAuth({
     cookieCache: { enabled: false },
   },
   databaseHooks: {
+    // T1.17: account events go to audit_log (safe facts only; never emails, tokens or IPs).
     user: {
       create: {
         // ADR-033: every account gets exactly one VTT profile (idempotent upsert).
         after: async (user) => {
           await ensureProfile(authDb, user);
+          await recordAccountEvent(authPool, user.id, 'account.create');
+        },
+      },
+      update: {
+        after: async (user, ctx) => {
+          const action = actionFor('user.update', ctx?.path, { emailVerified: user.emailVerified });
+          if (action) await recordAccountEvent(authPool, user.id, action);
         },
       },
     },
+    session: {
+      create: {
+        after: async (session, ctx) => {
+          await recordAccountEvent(authPool, session.userId, 'account.sign_in', {
+            method: signInMethod(ctx?.path),
+          });
+        },
+      },
+      delete: {
+        after: async (session, ctx) => {
+          const action = actionFor('session.delete', ctx?.path);
+          if (action) await recordAccountEvent(authPool, session.userId, action);
+        },
+      },
+    },
+  },
+  hooks: {
+    // Password changes are written by a bulk update whose hook does not identify the
+    // user, so they are audited at the endpoint, after a successful call only.
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== '/change-password' || isAPIError(ctx.context.returned)) return;
+      const userId = ctx.context.session?.user.id;
+      if (userId) await recordAccountEvent(authPool, userId, 'account.password_change');
+    }),
   },
   rateLimit: {
     // Throttle sign-in, sign-up and reset attempts (AUTH §12). In-memory is adequate
