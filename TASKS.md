@@ -672,7 +672,17 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **E2E** `character-editor.spec.ts`: two tabs, where tab 2 is stale.
     - Tab 1's level and appearance and tab 2's temp HP all land.
     - Tab 2 shows "Their appearance was kept"; nothing was silently overwritten (checked in the DB).
-  - **Still to verify:** drafts survive sign-out, browser closure, and an API and PostgreSQL restart.
+  - **Sign-out and browser closure** (`tests/e2e/character-persistence.spec.ts`, passed 3× in a row):
+    - Text typed and immediately followed by **Sign out** (before the autosave delay) is there after signing in again.
+    - After "saved", the whole browser context is closed; a fresh sign-in shows every value unchanged.
+  - **Bug found by that test and fixed:** the last edit before Sign out was lost (the session ended first).
+    - Fix: `apps/web/src/lib/pending-saves.ts` (unit 3). Open editors register a flusher; Sign out awaits them (at most 4 s) before ending the session.
+    - `SheetSaver.flush()` now waits for a save in flight and then sends edits typed meanwhile (unit 2).
+  - **API restart:** the persistence drill now includes character drafts (`playCharacterScenario`: Bob creates and autosaves Wren in 5 patches; the DM keeps a pre-gen) and a per-person `characters` view.
+    - Seed and verify run as separate processes, each building a fresh API.
+    - Run `36d766f3`: 35/35 views identical — owner and DM full sheets (version 5), co-DM without grant and spectator summaries, removed member 404.
+  - **Still to verify:** a real PostgreSQL service restart between seed and verify (needs UAC approval; two prompts were cancelled on 2026-11-11). The seed is in place.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 266, integration 298 and E2E 52 all passed.
 - [ ] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
 
 **P2-11 — Readiness, character selection and DM review**

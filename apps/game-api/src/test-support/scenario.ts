@@ -166,6 +166,39 @@ export async function playLiveScenario(
   }
 }
 
+/**
+ * Character drafts (T2.06): Bob creates his PC and fills it in over several autosave-sized
+ * patches, exactly as the editor sends them; the DM keeps a pre-generated one.
+ */
+export async function playCharacterScenario(call: Call, campaignId: string): Promise<void> {
+  const base = `/api/campaigns/${campaignId}/actors`;
+  const create = async (who: IdentityName, body: unknown) => {
+    const r = await call(who, 'POST', base, { body, headers: { 'idempotency-key': randomUUID() } });
+    expectStatus(r, 201, `${who} creates a character`);
+    return data<{ sheet: { id: string; version: number } }>(r).sheet;
+  };
+  const wren = await create('bob', { name: 'Wren' });
+  let version = wren.version;
+  for (const changes of [
+    { classLabel: 'Ranger', speciesLabel: 'Elf', level: 3 },
+    { abilityScores: { str: 10, dex: 16, con: 12 } },
+    { abilityScores: { int: 11, wis: 14, cha: 8 }, hpMax: 24, hpCurrent: 20, tempHp: 2 },
+    { armorClass: 15, speed: { walk: 35 }, size: 'medium' },
+    {
+      appearance: 'Green cloak, one silver earring.',
+      backstory: 'Raised by wolves in the Old Wood.',
+    },
+  ]) {
+    const r = await call('bob', 'PATCH', `${base}/${wren.id}`, {
+      body: { changes },
+      headers: { 'if-match': `"${version}"` },
+    });
+    expectStatus(r, 200, 'bob autosaves');
+    version = data<{ sheet: { version: number } }>(r).sheet.version;
+  }
+  await create('alice', { name: 'Spare Hireling', classLabel: 'Fighter', level: 1 });
+}
+
 /** Strip per-request noise so two snapshots of the same state compare equal. */
 function stable(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(stable);
@@ -195,6 +228,7 @@ export async function snapshot(
       ['members', `/api/campaigns/${campaignId}/members`],
       ['invites', `/api/campaigns/${campaignId}/invites`],
       ['snapshot', `/api/campaigns/${campaignId}/snapshot`],
+      ['characters', `/api/campaigns/${campaignId}/actors?kind=pc`],
     ] as const) {
       const r = await call(who, 'GET', url);
       out[`${who}.${label}`] = { status: r.status, body: stable(r.json) };

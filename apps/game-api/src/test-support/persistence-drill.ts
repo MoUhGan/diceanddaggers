@@ -26,7 +26,14 @@ import { buildFullApp } from './full-app.js';
 import { randomUUID } from 'node:crypto';
 import { createCommandPipeline } from '../live/command-pipeline.js';
 import { LIVE_COMMANDS } from '../realtime/commands.js';
-import { playLiveScenario, playScenario, snapshot, type Call, type LiveExec } from './scenario.js';
+import {
+  playCharacterScenario,
+  playLiveScenario,
+  playScenario,
+  snapshot,
+  type Call,
+  type LiveExec,
+} from './scenario.js';
 import { createWorld, restoreWorld, type SavedWorld, type World } from './world.js';
 
 type DrillFile = {
@@ -75,6 +82,7 @@ async function main(): Promise<number> {
         return ack;
       };
       await playLiveScenario(callFor(w), exec, campaignId);
+      await playCharacterScenario(callFor(w), campaignId); // T2.06: drafts survive restarts
       const views = await snapshot(w, callFor(w), campaignId);
       const drill: DrillFile = {
         world: w.save(),

@@ -10,6 +10,7 @@ import {
 } from '@vtt/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { callGameApi, GameApiError } from '../../lib/game-api';
+import { registerPendingSave } from '../../lib/pending-saves';
 import { FIELD_TEXT, STATUS_TEXT, nextStep } from './character-labels';
 import { FIELD_KEYS, type FieldKey, type FormValues } from './sheet-form';
 import { SheetSaver, type SaveResult, type SaverState } from './sheet-saver';
@@ -123,7 +124,9 @@ export function SheetEditor({
       if (saver.dirty) e.preventDefault(); // the browser asks before leaving unsaved edits
     };
     window.addEventListener('beforeunload', warn);
+    const unregister = registerPendingSave(() => saver.flush()); // sign-out waits for it
     return () => {
+      unregister();
       window.removeEventListener('beforeunload', warn);
       void saver.flush().finally(() => saver.close());
     };

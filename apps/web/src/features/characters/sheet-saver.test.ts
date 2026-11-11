@@ -231,3 +231,28 @@ describe('SheetSaver (T2.04/T2.06)', () => {
     expect(srv.current.level).toBe(7);
   });
 });
+
+describe('SheetSaver.flush before sign-out (T2.06)', () => {
+  it('waits for a save already in flight, then sends edits typed meanwhile', async () => {
+    const { srv, clock, saver } = setup();
+    const release = srv.hold();
+    saver.set('level', '2');
+    void clock.run(); // the debounced save starts and is held by the server
+    await new Promise((r) => setTimeout(r, 0));
+    saver.set('backstory', 'Typed while saving');
+    const flushed = saver.flush();
+    release();
+    await flushed;
+    expect(srv.current).toMatchObject({ level: 2, backstory: 'Typed while saving' });
+    expect(saver.dirty).toBe(false);
+  });
+
+  it('with an invalid field, the valid ones are still sent and flush ends', async () => {
+    const { srv, saver } = setup();
+    saver.set('abilityScores.str', '99');
+    saver.set('classLabel', 'Ranger');
+    await saver.flush();
+    expect(srv.current.classLabel).toBe('Ranger');
+    expect(saver.state.status).toBe('error');
+  });
+});

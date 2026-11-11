@@ -85,6 +85,8 @@ export class SheetSaver {
   #inFlight = false;
   #timer: unknown = null;
   #closed = false;
+  /** The save currently running, if any. */
+  #current: Promise<void> | null = null;
 
   constructor(opts: {
     sheet: CharacterSheet;
@@ -137,9 +139,22 @@ export class SheetSaver {
   }
 
   /** Save now (e.g. before leaving the page). */
-  flush(): Promise<void> {
-    this.#cancelTimer();
-    return this.#save();
+  /**
+   * Save now and wait until nothing is left (e.g. before signing out): waits for a save
+   * already in flight, then sends what was typed meanwhile. Stops on an invalid field or
+   * a lock, and after a few rounds, so it always ends.
+   */
+  async flush(): Promise<void> {
+    for (let round = 0; round < 4; round++) {
+      this.#cancelTimer();
+      if (this.#current) await this.#current;
+      if (this.#pending.size === 0 || this.#closed) return;
+      if (this.#state.status === 'locked' || this.#state.status === 'error') {
+        // An invalid field stays local; still try once to send the valid ones.
+        if (round > 0) return;
+      }
+      await this.#save();
+    }
   }
 
   close(): void {
@@ -169,7 +184,16 @@ export class SheetSaver {
     }, ms);
   }
 
-  async #save(): Promise<void> {
+  #save(): Promise<void> {
+    if (this.#current) return this.#current;
+    const run = this.#saveOnce().finally(() => {
+      if (this.#current === run) this.#current = null;
+    });
+    this.#current = run;
+    return run;
+  }
+
+  async #saveOnce(): Promise<void> {
     if (this.#inFlight || this.#closed || this.#state.status === 'locked') return;
     if (this.#pending.size === 0) return;
     const keys = FIELD_KEYS.filter((k) => this.#pending.has(k));
