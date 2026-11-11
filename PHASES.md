@@ -157,7 +157,7 @@ pnpm build
 
 **Release gate:** Only authorized campaign members can reach the next phase's game rooms.
 
-*Verification 2026-11-11 (LOCAL): every work package and exit criterion above is verified by tests that ran — evidence map in [`docs/PHASE1_GATE.md`](docs/PHASE1_GATE.md). **Phase 1 is not complete until the owner runs the demo there and approves (T1.21).***
+*Verification 2026-11-11 (LOCAL): every work package and exit criterion above is verified by tests that ran — evidence map in [`docs/PHASE1_GATE.md`](docs/PHASE1_GATE.md). Owner ran the demo and approved on 2026-11-11 (T1.21).*
 
 ---
 
@@ -410,7 +410,7 @@ Claude must update this table **only after verified tests**, keeping the phases 
 | Phase | Short name | Status | Verification evidence / blocker |
 |---|---|---|---|
 | 0 | Local repository + infrastructure foundation | VERIFIED | 2026-11-10 LOCAL: P0-01…P0-08 and all exit criteria verified with recorded evidence (TASKS.md §3–§4); PostgreSQL service restart verified 23:13 UTC. No remote push, no Railway. |
-| 1 | Authentication, campaigns, roles, invitations | IN PROGRESS | 2026-11-11 LOCAL: P1-01…P1-07 and all five exit criteria verified by tests (docs/PHASE1_GATE.md); awaiting owner demo + approval (T1.21). No remote push, no Railway. |
+| 1 | Authentication, campaigns, roles, invitations | VERIFIED | 2026-11-11 LOCAL: P1-01…P1-07 and all exit criteria verified by tests (docs/PHASE1_GATE.md); owner ran the two-browser demo and approved 2026-11-11. No remote push, no Railway. |
 | 2 | Multiplayer maps + persistent sessions + pre-game character readiness | NOT STARTED | — |
 | 3 | Full digital character sheets + dice + combat | NOT STARTED | — |
 | 4 | Journals + chat + voice/video | NOT STARTED | — |
@@ -421,7 +421,7 @@ Claude must update this table **only after verified tests**, keeping the phases 
 
 ### Current checkpoint
 
-- **Current phase:** 1 — IN PROGRESS: all criteria verified; awaiting owner approval at T1.21 (Phase 0 VERIFIED 2026-11-10)
+- **Current phase:** 2 — IN PROGRESS (Phase 1 VERIFIED + owner-approved 2026-11-11; Phase 0 VERIFIED 2026-11-10)
 - **Current work package:** P1-01 — Accounts
 - **Current execution stage:** LOCAL (Gate A not yet reached)
 - **Last verified test run:** 2026-11-10 LOCAL — lint, format, typecheck, unit 48, integration 30, E2E 5, build: all pass; fresh-clone rehearsal pass

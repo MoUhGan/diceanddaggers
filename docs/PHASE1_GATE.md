@@ -1,6 +1,6 @@
 # Phase 1 gate — evidence and owner demo (T1.21)
 
-> **Stage:** LOCAL · **Prepared:** 2026-11-11 · **Status:** criteria verified by tests — **awaiting owner demo and approval**
+> **Stage:** LOCAL · **Prepared:** 2026-11-11 · **Status:** **VERIFIED — owner approved 2026-11-11**
 > No remote Git push, no Railway, no Supabase. Phase 2 starts only after the owner approves below.
 
 ## 1. Exit criteria → evidence
@@ -78,4 +78,4 @@ If anything in the demo doesn't match, tell me what you saw. Phase 1 stays open 
 
 ## 6. Owner approval
 
-- [ ] **Owner approves Phase 1 as complete and authorizes starting Phase 2 (local only).** Approved by: ________ Date: ________
+- [x] **Owner approves Phase 1 as complete and authorizes starting Phase 2 (local only).** Approved by: owner, in session (“looks good and works … move on”) after running the demo on the local dev servers. Date: 2026-11-11
