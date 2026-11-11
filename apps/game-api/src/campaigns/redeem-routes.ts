@@ -6,6 +6,7 @@ import {
   RedeemInviteResult,
 } from '@vtt/shared';
 import { ApiError } from '../http/api-error.js';
+import { UUID_RE } from '../http/params.js';
 import { AttemptLimiter } from '../security/attempt-limiter.js';
 import type { RedeemStore } from './redeem-store.js';
 
@@ -27,8 +28,6 @@ export const DEFAULT_REDEEM_LIMITS: RedeemLimits = {
   perIp: { max: 30, windowMs: 10 * 60_000 },
 };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const invalid = () => new ApiError(404, 'INVITE_INVALID', INVITE_INVALID_MESSAGE);
 
 export function registerRedeemRoute(
@@ -39,7 +38,7 @@ export function registerRedeemRoute(
   const byProfile = new AttemptLimiter(limits.perProfile.max, limits.perProfile.windowMs);
   const byIp = new AttemptLimiter(limits.perIp.max, limits.perIp.windowMs);
 
-  app.post('/api/invites/redeem', async (req, reply) => {
+  app.post('/api/invites/redeem', { config: { access: 'account' } }, async (req, reply) => {
     const principal = req.principal;
     if (!principal) throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, 'Sign in to continue.');
 

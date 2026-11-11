@@ -314,6 +314,27 @@ async function requireCampaignAccess(
 
 Do not include hidden NPC names, dice totals, secret journal titles, full database rows or stack traces in error bodies.
 
+### 7.1 As implemented (T1.16, 2026-11-11)
+
+The policy layer lives in `apps/game-api/src/security/`:
+
+- **`capabilities.ts`:** the single evaluator `can(standing, capability)` for the §5.2 matrix as built so far.
+  - Capabilities: `campaign.read`, `campaign.update`, `campaign.delete`, `campaign.restore`, `members.read`, `members.manage`, `members.manage_any_role`, `invites.manage`, `invites.manage_any_role`.
+  - There is no wildcard.
+  - Grants count only for the role they belong to (`hasGrant` re-filters stored JSON on every call). A table-driven unit test covers every capability against owner, co-DM (with and without grants), player, spectator, and a player whose stored JSON claims co-DM grants.
+- **`campaign-access.ts`:** the one resolver of a caller's standing in a campaign.
+  - `loadCampaignAccess` covers the owner or an **active** member of a live campaign, with optional `FOR SHARE` / `FOR UPDATE`. `accessFromRow` applies the same rules to rows a store has already joined.
+  - `requireCampaignAccess` gives **401 → 404 → 403**, default deny. Unknown, malformed and soft-deleted campaigns all look the same as campaigns you're not a member of.
+- **`resource-ancestry.ts`:** `resolveInCampaign(db, campaignId, kind, id, columns)`.
+  - Resources are fetched only together with their campaign id, using an allowlisted (table, id column) map. Kinds today: `invite`, `member`.
+  - Column names are validated, and table names never come from input.
+- **`route-access.ts`:** every `/api/*` route must declare `config.access` (`self` | `account` | `{ campaign: capability }`). An undeclared route makes the server **refuse to start**.
+  - Campaign declarations are enforced before the handler by `requireCampaignAccess`.
+  - A 403 can be written to `audit_log` as `denied` through `deniedAudit`.
+  - A unit test pins the reviewed table of all 15 current routes and their declarations.
+- **Stores** still re-check with `loadCampaignAccess`/`accessFromRow` + `can()` inside their transactions, under row locks. That keeps them race-safe and handles target-specific rules such as owner protection, co-DM limits and invite roles. Deleted-campaign restore is `account`-level at the route, with the owner check (`campaign.restore`) in the store, because deleted campaigns are invisible to the shared resolver.
+- **Behavior change:** a 403 refusal on an owner/manager-only route is now always audited, including revoke attempts by players.
+
 ## 8. Data visibility and audience-specific projections
 
 **Authorization of an action** and **authorization to view data** are different decisions. Even a member allowed to request a scene snapshot may see only a fraction of that scene.

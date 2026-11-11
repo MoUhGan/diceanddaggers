@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
-import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest, type RouteOptions } from 'fastify';
 import {
   ERROR_CODES,
   type ErrorResponse,
@@ -17,7 +17,9 @@ import { registerRedeemRoute, type RedeemLimits } from './campaigns/redeem-route
 import type { RedeemStore } from './campaigns/redeem-store.js';
 import type { MemberStore } from './campaigns/member-store.js';
 import { registerMeRoutes, type ProfileStore } from './profile/me-routes.js';
+import type { Queryable } from './security/campaign-access.js';
 import type { GameAccessVerifier, Principal } from './security/game-access.js';
+import { enforceRouteAccess } from './security/route-access.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -59,6 +61,13 @@ export type BuildAppOptions = {
   redeemStore?: RedeemStore;
   /** Override redeem attempt limits (tests). */
   redeemLimits?: RedeemLimits;
+  /**
+   * Database used by the route-level policy check for campaign-scoped routes (T1.16).
+   * Required whenever such routes are registered; the app refuses to start otherwise.
+   */
+  accessDb?: Queryable;
+  /** Test hook: observe every registered route (used to review the route policy table). */
+  onRouteForTests?: (route: RouteOptions) => void;
   /** Test hook: write JSON logs to this stream instead of stdout. */
   logStream?: { write(msg: string): void };
 };
@@ -197,6 +206,10 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   });
 
   app.decorateRequest('principal', null);
+  // Every /api route must declare its access policy (T1.16); campaign routes are checked
+  // by the shared policy layer before their handler runs.
+  if (opts.onRouteForTests) app.addHook('onRoute', opts.onRouteForTests);
+  enforceRouteAccess(app, opts.accessDb);
   const verifier = opts.verifier;
   app.addHook('onRequest', async (req) => {
     if (!req.url.startsWith('/api/')) return;

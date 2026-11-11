@@ -74,6 +74,15 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.16 shared authorization policy library
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/game-api/src/security/{capabilities,campaign-access,resource-ancestry,route-access,policy.test}.ts` (new), `apps/game-api/src/http/params.ts` (new), `apps/game-api/src/app.ts`, `apps/game-api/src/server.ts`, `apps/game-api/src/campaigns/{campaign-routes,campaign-store,member-policy,member-store,member-routes,invite-policy,invite-store,invite-routes,redeem-routes}.ts`, `apps/game-api/src/profile/me-routes.ts`, integration/unit test setup (`accessDb`, route declarations), `AUTH_AND_PERMISSIONS.md` §7.1, `TASKS.md`.
+**Behavior change:** refused (403) attempts on owner/manager routes are now always written to `audit_log` as `denied`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 147; integration 109; E2E 38 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.15 joining with an invitation
 
 **Status:** Implemented and verified (LOCAL)

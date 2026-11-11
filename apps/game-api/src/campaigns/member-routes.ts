@@ -8,6 +8,8 @@ import {
   type MemberListResponse,
 } from '@vtt/shared';
 import { ApiError } from '../http/api-error.js';
+import { requirePrincipal, notFound } from '../security/campaign-access.js';
+import { uuidParam } from '../http/params.js';
 import { validationDetails } from '../http/validation.js';
 import { canManage, isMemberManager, type Actor } from './member-policy.js';
 import type { MemberRefusal, MemberRow, MemberStore } from './member-store.js';
@@ -19,20 +21,6 @@ import type { MemberRefusal, MemberRow, MemberStore } from './member-store.js';
  * managers also get admin fields (active flag, grants, version) and inactive members.
  * DELETE deactivates; on yourself it means "leave". Live socket eviction: T1.17.
  */
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const notFound = () => new ApiError(404, ERROR_CODES.NOT_FOUND, 'Not found.');
-
-function param(req: FastifyRequest, name: 'campaignId' | 'profileId'): string {
-  const v = (req.params as Record<string, unknown>)[name];
-  if (typeof v !== 'string' || !UUID_RE.test(v)) throw notFound();
-  return v.toLowerCase();
-}
-
-function principalOf(req: FastifyRequest) {
-  if (!req.principal) throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, 'Sign in to continue.');
-  return req.principal;
-}
 
 function ifMatch(req: FastifyRequest): number | null {
   const h = req.headers['if-match'];
@@ -105,60 +93,83 @@ function refuse(r: MemberRefusal): never {
 }
 
 export function registerMemberRoutes(app: FastifyInstance, store: MemberStore): void {
-  app.get('/api/campaigns/:campaignId/members', async (req, reply): Promise<MemberListResponse> => {
-    const { profileId } = principalOf(req);
-    const list = await store.list(param(req, 'campaignId'), profileId);
-    if (!list) throw notFound();
-    const data = list.members
-      .map((m) => toMemberSummary(list.actor, m))
-      .sort(
-        (a, b) =>
-          ROLE_ORDER[a.role] - ROLE_ORDER[b.role] ||
-          a.displayName.localeCompare(b.displayName) ||
-          a.profileId.localeCompare(b.profileId),
-      );
-    return { data, meta: { requestId: reply.request.id } };
-  });
+  app.get(
+    '/api/campaigns/:campaignId/members',
+    { config: { access: { campaign: 'members.read' } } },
+    async (req, reply): Promise<MemberListResponse> => {
+      const { profileId } = requirePrincipal(req.principal);
+      const list = await store.list(uuidParam(req, 'campaignId'), profileId);
+      if (!list) throw notFound();
+      const data = list.members
+        .map((m) => toMemberSummary(list.actor, m))
+        .sort(
+          (a, b) =>
+            ROLE_ORDER[a.role] - ROLE_ORDER[b.role] ||
+            a.displayName.localeCompare(b.displayName) ||
+            a.profileId.localeCompare(b.profileId),
+        );
+      return { data, meta: { requestId: reply.request.id } };
+    },
+  );
 
-  app.patch('/api/campaigns/:campaignId/members/:profileId', async (req, reply) => {
-    const { profileId } = principalOf(req);
-    const campaignId = param(req, 'campaignId');
-    const target = param(req, 'profileId');
-    const parsed = UpdateMemberRequest.safeParse(req.body);
-    if (!parsed.success) {
-      throw new ApiError(
-        422,
-        ERROR_CODES.VALIDATION_FAILED,
-        'Some fields are not valid.',
-        {},
-        validationDetails(parsed.error.issues),
+  app.patch(
+    '/api/campaigns/:campaignId/members/:profileId',
+    {
+      config: {
+        access: {
+          campaign: 'members.manage',
+          deniedAudit: {
+            action: 'member.update',
+            targetType: 'campaign_member',
+            targetParam: 'profileId',
+          },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { profileId } = requirePrincipal(req.principal);
+      const campaignId = uuidParam(req, 'campaignId');
+      const target = uuidParam(req, 'profileId');
+      const parsed = UpdateMemberRequest.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ApiError(
+          422,
+          ERROR_CODES.VALIDATION_FAILED,
+          'Some fields are not valid.',
+          {},
+          validationDetails(parsed.error.issues),
+        );
+      }
+      const result = await store.update(
+        campaignId,
+        profileId,
+        target,
+        ifMatch(req),
+        parsed.data,
+        req.id,
       );
-    }
-    const result = await store.update(
-      campaignId,
-      profileId,
-      target,
-      ifMatch(req),
-      parsed.data,
-      req.id,
-    );
-    if (result.kind !== 'ok') refuse(result);
-    // TODO(T1.17): re-evaluate this member's socket rooms after a role/grant change.
-    reply.header('etag', `"${result.member.version}"`);
-    return { data: toMemberSummary(result.actor, result.member), meta: { requestId: req.id } };
-  });
+      if (result.kind !== 'ok') refuse(result);
+      // TODO(T1.17): re-evaluate this member's socket rooms after a role/grant change.
+      reply.header('etag', `"${result.member.version}"`);
+      return { data: toMemberSummary(result.actor, result.member), meta: { requestId: req.id } };
+    },
+  );
 
-  app.delete('/api/campaigns/:campaignId/members/:profileId', async (req, reply) => {
-    const { profileId } = principalOf(req);
-    const result = await store.deactivate(
-      param(req, 'campaignId'),
-      profileId,
-      param(req, 'profileId'),
-      ifMatch(req),
-      req.id,
-    );
-    if (result.kind !== 'ok') refuse(result);
-    // TODO(T1.17): evict the member's sockets from this campaign's rooms.
-    return reply.code(204).send();
-  });
+  app.delete(
+    '/api/campaigns/:campaignId/members/:profileId',
+    { config: { access: { campaign: 'members.read' } } },
+    async (req, reply) => {
+      const { profileId } = requirePrincipal(req.principal);
+      const result = await store.deactivate(
+        uuidParam(req, 'campaignId'),
+        profileId,
+        uuidParam(req, 'profileId'),
+        ifMatch(req),
+        req.id,
+      );
+      if (result.kind !== 'ok') refuse(result);
+      // TODO(T1.17): evict the member's sockets from this campaign's rooms.
+      return reply.code(204).send();
+    },
+  );
 }

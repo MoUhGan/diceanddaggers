@@ -34,6 +34,7 @@ async function main(): Promise<void> {
   const app = await buildApp({
     env,
     verifier,
+    accessDb: pool,
     profileStore: createProfileStore(pool),
     campaignStore: createCampaignStore(pool),
     memberStore: createMemberStore(pool),

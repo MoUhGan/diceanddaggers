@@ -1,0 +1,148 @@
+import { noGrants, type CampaignRole } from '@vtt/shared';
+import { describe, expect, it } from 'vitest';
+import { buildApp } from '../app.js';
+import type { CampaignStore } from '../campaigns/campaign-routes.js';
+import type { InviteStore } from '../campaigns/invite-store.js';
+import type { MemberStore } from '../campaigns/member-store.js';
+import type { RedeemStore } from '../campaigns/redeem-store.js';
+import { loadEnv } from '../env.js';
+import type { ProfileStore } from '../profile/me-routes.js';
+import { BASE_TEST_ENV } from '../test-env.js';
+import { accessFromRow } from './campaign-access.js';
+import { CAPABILITIES, can, type Capability, type Standing } from './capabilities.js';
+import type { RouteAccess } from './route-access.js';
+
+const env = loadEnv(BASE_TEST_ENV);
+const grants = (...on: string[]) => ({
+  schemaVersion: 1,
+  grants: { ...noGrants(), ...Object.fromEntries(on.map((g) => [g, true])) },
+});
+const who = (role: CampaignRole, isOwner = false, permissions: unknown = {}): Standing => ({
+  role,
+  isOwner,
+  permissions,
+});
+
+describe('capability matrix (AUTH §5.2) — T1.16', () => {
+  const owner = who('dm', true);
+  const coDm = who('co_dm');
+  const coDmMembers = who('co_dm', false, grants('members.manage_limited'));
+  const coDmInvites = who('co_dm', false, grants('invites.manage_limited'));
+  const player = who('player');
+  const spectator = who('spectator');
+  // A player whose stored JSON claims co-DM grants: grants only count for their role.
+  const forgedPlayer = who(
+    'player',
+    false,
+    grants('members.manage_limited', 'invites.manage_limited'),
+  );
+
+  const expected: Record<Capability, Standing[]> = {
+    'campaign.read': [owner, coDm, coDmMembers, coDmInvites, player, spectator, forgedPlayer],
+    'members.read': [owner, coDm, coDmMembers, coDmInvites, player, spectator, forgedPlayer],
+    'campaign.update': [owner],
+    'campaign.delete': [owner],
+    'campaign.restore': [owner],
+    'invites.manage_any_role': [owner],
+    'members.manage_any_role': [owner],
+    'members.manage': [owner, coDmMembers],
+    'invites.manage': [owner, coDmInvites],
+  };
+  const everyone = [owner, coDm, coDmMembers, coDmInvites, player, spectator, forgedPlayer];
+
+  it('every capability is covered by this table', () => {
+    expect(Object.keys(expected).sort()).toEqual([...CAPABILITIES].sort());
+  });
+
+  for (const cap of CAPABILITIES) {
+    it(`${cap}: allowed exactly for the expected standings`, () => {
+      for (const s of everyone) {
+        expect(can(s, cap), `${cap} ${JSON.stringify(s)}`).toBe(expected[cap].includes(s));
+      }
+    });
+  }
+
+  it('the owner is "dm" with no stored grants; inactive non-owners have no standing', () => {
+    const base = { status: 'active' as const, permissions: grants('scene.manage') };
+    expect(
+      accessFromRow('c', 'me', { ...base, ownerProfileId: 'me', role: null, isActive: null }),
+    ).toMatchObject({
+      role: 'dm',
+      isOwner: true,
+      permissions: {},
+    });
+    expect(
+      accessFromRow('c', 'me', { ...base, ownerProfileId: 'x', role: 'player', isActive: false }),
+    ).toBeNull();
+    expect(
+      accessFromRow('c', 'me', { ...base, ownerProfileId: 'x', role: null, isActive: null }),
+    ).toBeNull();
+  });
+});
+
+describe('every /api route declares its access policy — T1.16', () => {
+  const stub = {} as never;
+  it('the server refuses to start with an undeclared /api route', async () => {
+    const app = await buildApp({ env, logger: false });
+    expect(() => app.get('/api/sneaky', async () => ({}))).toThrow(/declares no access policy/);
+    await app.close();
+  });
+
+  it('a campaign-scoped declaration needs :campaignId and an access database', async () => {
+    const app = await buildApp({ env, logger: false });
+    expect(() =>
+      app.get(
+        '/api/x/:campaignId',
+        { config: { access: { campaign: 'campaign.read' } } },
+        async () => ({}),
+      ),
+    ).toThrow(/no accessDb/);
+    await app.close();
+    const withDb = await buildApp({ env, logger: false, accessDb: { query: stub } });
+    expect(() =>
+      withDb.get('/api/x', { config: { access: { campaign: 'campaign.read' } } }, async () => ({})),
+    ).toThrow(/no :campaignId/);
+    await withDb.close();
+  });
+
+  it('reviewed policy table: exactly these routes, with exactly these declarations', async () => {
+    // Build the app exactly as the server does (all stores), recording each /api route.
+    const seen: string[] = [];
+    const app = await buildApp({
+      env,
+      logger: false,
+      accessDb: { query: stub },
+      onRouteForTests: (r) => {
+        if (!r.url.startsWith('/api/') || r.method === 'HEAD') return;
+        const a = (r.config as { access?: RouteAccess } | undefined)?.access;
+        seen.push(`${String(r.method)} ${r.url} → ${typeof a === 'string' ? a : a?.campaign}`);
+      },
+      profileStore: stub as ProfileStore,
+      campaignStore: stub as CampaignStore,
+      memberStore: stub as MemberStore,
+      inviteStore: stub as InviteStore,
+      redeemStore: stub as RedeemStore,
+    });
+    await app.ready();
+    await app.close();
+    expect(seen.sort()).toEqual(
+      [
+        'GET /api/me → self',
+        'PATCH /api/me → self',
+        'GET /api/campaigns → account',
+        'POST /api/campaigns → account',
+        'GET /api/campaigns/:campaignId → campaign.read',
+        'PATCH /api/campaigns/:campaignId → campaign.update',
+        'DELETE /api/campaigns/:campaignId → campaign.delete',
+        'POST /api/campaigns/:campaignId/restore → account',
+        'GET /api/campaigns/:campaignId/members → members.read',
+        'PATCH /api/campaigns/:campaignId/members/:profileId → members.manage',
+        'DELETE /api/campaigns/:campaignId/members/:profileId → members.read',
+        'GET /api/campaigns/:campaignId/invites → invites.manage',
+        'POST /api/campaigns/:campaignId/invites → invites.manage',
+        'DELETE /api/campaigns/:campaignId/invites/:inviteId → invites.manage',
+        'POST /api/invites/redeem → account',
+      ].sort(),
+    );
+  });
+});

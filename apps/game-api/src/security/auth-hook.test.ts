@@ -22,7 +22,9 @@ afterEach(async () => {
 
 async function withProbeRoute(): Promise<FastifyInstance> {
   const a = await buildApp({ env, logger: false, verifier });
-  a.get('/api/probe', async (req) => ({ profileId: req.principal?.profileId ?? null }));
+  a.get('/api/probe', { config: { access: 'self' } }, async (req) => ({
+    profileId: req.principal?.profileId ?? null,
+  }));
   return a;
 }
 
@@ -69,7 +71,7 @@ describe('REST authentication hook (T1.08)', () => {
 
   it('fails closed when no verifier is configured', async () => {
     app = await buildApp({ env, logger: false });
-    app.get('/api/probe', async () => ({ leaked: true }));
+    app.get('/api/probe', { config: { access: 'self' } }, async () => ({ leaked: true }));
     expect((await app.inject({ method: 'GET', url: '/api/probe' })).statusCode).toBe(401);
   });
 });

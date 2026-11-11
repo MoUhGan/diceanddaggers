@@ -16,6 +16,9 @@ import {
 } from '@vtt/shared';
 import type { z } from 'zod';
 import { ApiError } from '../http/api-error.js';
+import { requirePrincipal, notFound } from '../security/campaign-access.js';
+import { UUID_RE, uuidParam } from '../http/params.js';
+import { can, type CampaignAccess } from '../security/capabilities.js';
 import { validationDetails } from '../http/validation.js';
 
 /**
@@ -58,7 +61,8 @@ export type CampaignRecord = {
   archivedAt: Date | null;
   myRole: CampaignRole;
   isOwner: boolean;
-  canInvite: boolean;
+  /** The caller's resolved standing; projections ask `can(access, …)`. */
+  access: CampaignAccess;
 };
 
 export type ListPosition = { updatedMicros: string; id: string };
@@ -119,8 +123,6 @@ export interface CampaignStore {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Opaque cursor = base64url(JSON [micros, id]). It is not signed: every page re-applies
  * the caller's membership filter, so a forged cursor can only move the position within
@@ -172,7 +174,7 @@ export function toSummary(r: CampaignRow): CampaignSummary {
     myRole: r.myRole,
     isOwner: r.isOwner,
     // Rename, archive, delete and settings are owner-only (AUTH §5.2 matrix); no grant changes that.
-    canEdit: r.isOwner,
+    canEdit: can({ isOwner: r.isOwner, role: r.myRole, permissions: {} }, 'campaign.update'),
     deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
   });
 }
@@ -187,8 +189,8 @@ export function toDetail(r: CampaignRecord): CampaignDetail {
     settings: r.settings,
     myRole: r.myRole,
     isOwner: r.isOwner,
-    canEdit: r.isOwner,
-    canInvite: r.canInvite,
+    canEdit: can(r.access, 'campaign.update'),
+    canInvite: can(r.access, 'invites.manage'),
     version: r.version,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
@@ -198,7 +200,6 @@ export function toDetail(r: CampaignRecord): CampaignDetail {
 
 const badRequest = (message = 'The request was not valid.') =>
   new ApiError(400, ERROR_CODES.BAD_REQUEST, message);
-const notFound = () => new ApiError(404, ERROR_CODES.NOT_FOUND, 'Not found.');
 const forbidden = () =>
   new ApiError(403, ERROR_CODES.FORBIDDEN, 'Only the campaign owner can do that.');
 const stale = () =>
@@ -207,18 +208,6 @@ const stale = () =>
     ERROR_CODES.PRECONDITION_FAILED,
     'This campaign changed elsewhere. Reload and try again.',
   );
-
-function principalOf(req: FastifyRequest) {
-  if (!req.principal) throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, 'Sign in to continue.');
-  return req.principal;
-}
-
-function campaignIdOf(req: FastifyRequest): string {
-  const id = (req.params as { campaignId?: unknown }).campaignId;
-  // A malformed id cannot name any campaign: same answer as "not yours".
-  if (typeof id !== 'string' || !UUID_RE.test(id)) throw notFound();
-  return id.toLowerCase();
-}
 
 function parseBody<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
   const r = schema.safeParse(body);
@@ -273,35 +262,39 @@ const CREATE_ROUTE_KEY = 'POST /api/campaigns';
 // ---------------------------------------------------------------------------
 
 export function registerCampaignRoutes(app: FastifyInstance, store: CampaignStore): void {
-  app.get('/api/campaigns', async (req, reply): Promise<CampaignListResponse> => {
-    const { profileId } = principalOf(req);
-    const q = CampaignListQuery.safeParse(req.query);
-    if (!q.success) throw badRequest();
-    const after = q.data.cursor ? decodeCursor(q.data.cursor) : null;
-    if (q.data.cursor && !after) throw badRequest();
+  app.get(
+    '/api/campaigns',
+    { config: { access: 'account' } },
+    async (req, reply): Promise<CampaignListResponse> => {
+      const { profileId } = requirePrincipal(req.principal);
+      const q = CampaignListQuery.safeParse(req.query);
+      if (!q.success) throw badRequest();
+      const after = q.data.cursor ? decodeCursor(q.data.cursor) : null;
+      if (q.data.cursor && !after) throw badRequest();
 
-    // Fetch one extra row to know whether another page exists.
-    const rows = await store.listForProfile(profileId, {
-      ...(q.data.status ? { status: q.data.status } : {}),
-      view: q.data.view,
-      limit: q.data.limit + 1,
-      after,
-    });
-    const page = rows.slice(0, q.data.limit);
-    const last = page.at(-1);
-    const nextCursor =
-      rows.length > q.data.limit && last
-        ? encodeCursor({ updatedMicros: last.updatedMicros, id: last.id })
-        : null;
-    return {
-      data: page.map(toSummary),
-      page: { limit: q.data.limit, nextCursor },
-      meta: { requestId: reply.request.id },
-    };
-  });
+      // Fetch one extra row to know whether another page exists.
+      const rows = await store.listForProfile(profileId, {
+        ...(q.data.status ? { status: q.data.status } : {}),
+        view: q.data.view,
+        limit: q.data.limit + 1,
+        after,
+      });
+      const page = rows.slice(0, q.data.limit);
+      const last = page.at(-1);
+      const nextCursor =
+        rows.length > q.data.limit && last
+          ? encodeCursor({ updatedMicros: last.updatedMicros, id: last.id })
+          : null;
+      return {
+        data: page.map(toSummary),
+        page: { limit: q.data.limit, nextCursor },
+        meta: { requestId: reply.request.id },
+      };
+    },
+  );
 
-  app.post('/api/campaigns', async (req, reply) => {
-    const { profileId } = principalOf(req);
+  app.post('/api/campaigns', { config: { access: 'account' } }, async (req, reply) => {
+    const { profileId } = requirePrincipal(req.principal);
     const key = req.headers['idempotency-key'];
     if (typeof key !== 'string' || !UUID_RE.test(key)) {
       throw badRequest('An Idempotency-Key header (UUID) is required.');
@@ -340,52 +333,82 @@ export function registerCampaignRoutes(app: FastifyInstance, store: CampaignStor
     }
   });
 
-  app.get('/api/campaigns/:campaignId', async (req, reply) => {
-    const { profileId } = principalOf(req);
-    const record = await store.getForMember(campaignIdOf(req), profileId);
-    if (!record) throw notFound();
-    return sendDetail(reply, record);
-  });
+  app.get(
+    '/api/campaigns/:campaignId',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const { profileId } = requirePrincipal(req.principal);
+      const record = await store.getForMember(uuidParam(req, 'campaignId'), profileId);
+      if (!record) throw notFound();
+      return sendDetail(reply, record);
+    },
+  );
 
-  app.patch('/api/campaigns/:campaignId', async (req, reply) => {
-    const { profileId } = principalOf(req);
-    const campaignId = campaignIdOf(req);
-    const changes = parseBody(UpdateCampaignRequest, req.body);
-    const expected = ifMatchVersion(req);
-    if (expected === null) {
-      // Visibility first: never tell a non-member that If-Match is what's missing.
-      const visible = await store.getForMember(campaignId, profileId);
-      if (!visible) throw notFound();
-      if (!visible.isOwner) throw forbidden();
-      throw new ApiError(
-        428,
-        'PRECONDITION_REQUIRED',
-        'Send If-Match with the version you are editing.',
+  app.patch(
+    '/api/campaigns/:campaignId',
+    {
+      config: {
+        access: {
+          campaign: 'campaign.update',
+          deniedAudit: { action: 'campaign.update', targetType: 'campaign' },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { profileId } = requirePrincipal(req.principal);
+      const campaignId = uuidParam(req, 'campaignId');
+      const changes = parseBody(UpdateCampaignRequest, req.body);
+      const expected = ifMatchVersion(req);
+      if (expected === null) {
+        // Visibility first: never tell a non-member that If-Match is what's missing.
+        const visible = await store.getForMember(campaignId, profileId);
+        if (!visible) throw notFound();
+        if (!can(visible.access, 'campaign.update')) throw forbidden();
+        throw new ApiError(
+          428,
+          'PRECONDITION_REQUIRED',
+          'Send If-Match with the version you are editing.',
+        );
+      }
+      const result = await store.update(campaignId, profileId, expected, changes, req.id);
+      if (result.kind === 'ok') return sendDetail(reply, result.record);
+      if (result.kind === 'invalid_ruleset') throw invalidRuleset();
+      return refuse(result);
+    },
+  );
+
+  app.delete(
+    '/api/campaigns/:campaignId',
+    {
+      config: {
+        access: {
+          campaign: 'campaign.delete',
+          deniedAudit: { action: 'campaign.delete', targetType: 'campaign' },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { profileId } = requirePrincipal(req.principal);
+      const result = await store.softDelete(
+        uuidParam(req, 'campaignId'),
+        profileId,
+        ifMatchVersion(req),
+        req.id,
       );
-    }
-    const result = await store.update(campaignId, profileId, expected, changes, req.id);
-    if (result.kind === 'ok') return sendDetail(reply, result.record);
-    if (result.kind === 'invalid_ruleset') throw invalidRuleset();
-    return refuse(result);
-  });
+      if (result.kind !== 'ok') refuse(result);
+      // TODO(T1.17): evict sockets in this campaign's rooms once campaign rooms exist.
+      return reply.code(204).send();
+    },
+  );
 
-  app.delete('/api/campaigns/:campaignId', async (req, reply) => {
-    const { profileId } = principalOf(req);
-    const result = await store.softDelete(
-      campaignIdOf(req),
-      profileId,
-      ifMatchVersion(req),
-      req.id,
-    );
-    if (result.kind !== 'ok') refuse(result);
-    // TODO(T1.17): evict sockets in this campaign's rooms once campaign rooms exist.
-    return reply.code(204).send();
-  });
-
-  app.post('/api/campaigns/:campaignId/restore', async (req, reply) => {
-    const { profileId } = principalOf(req);
-    const result = await store.restore(campaignIdOf(req), profileId, req.id);
-    if (result.kind !== 'ok') refuse(result);
-    return sendDetail(reply, result.record);
-  });
+  app.post(
+    '/api/campaigns/:campaignId/restore',
+    { config: { access: 'account' } },
+    async (req, reply) => {
+      const { profileId } = requirePrincipal(req.principal);
+      const result = await store.restore(uuidParam(req, 'campaignId'), profileId, req.id);
+      if (result.kind !== 'ok') refuse(result);
+      return sendDetail(reply, result.record);
+    },
+  );
 }

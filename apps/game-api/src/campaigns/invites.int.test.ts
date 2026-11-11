@@ -141,6 +141,7 @@ beforeAll(async () => {
     env,
     logStream: { write: (m) => void logs.push(m) },
     verifier: createGameAccessVerifier(gameAccessConfig(key), createSessionLookup(pool)),
+    accessDb: pool,
     campaignStore: createCampaignStore(pool),
     inviteStore: createInviteStore(pool),
   });
@@ -380,11 +381,14 @@ describe('GET /invites and DELETE revoke (T1.14)', () => {
       (await call(owner, 'GET', `/api/campaigns/${A}/invites`)).json(),
     );
     expect(list.data.every((i) => i.status === 'revoked' && i.revokedAt)).toBe(true);
-    const audits = await pool.query(
-      `SELECT count(*) AS n FROM audit_log WHERE campaign_id = $1 AND action = 'invite.revoke'`,
+    const audits = await pool.query<{ outcome: string; n: string }>(
+      `SELECT outcome, count(*) AS n FROM audit_log
+        WHERE campaign_id = $1 AND action = 'invite.revoke' GROUP BY outcome`,
       [A],
     );
-    expect(Number(audits.rows[0]?.n)).toBe(2); // the repeat revoke wrote nothing
+    const byOutcome = Object.fromEntries(audits.rows.map((r) => [r.outcome, Number(r.n)]));
+    // Two real revocations (the repeat wrote nothing) + the player's refused attempt.
+    expect(byOutcome).toEqual({ success: 2, denied: 1 });
 
     // Another campaign's invite id is not reachable through campaign A.
     const C = await createCampaign(outsider);

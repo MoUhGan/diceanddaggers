@@ -2,14 +2,19 @@ import { createHash, randomBytes } from 'node:crypto';
 import {
   INVITE_CREATE_PER_HOUR,
   INVITE_OPEN_LIMIT,
-  type CampaignRole,
   type CampaignStatus,
   type CreateInviteBody,
   type InvitableRole,
 } from '@vtt/shared';
 import type pg from 'pg';
+import type { CampaignAccess } from '../security/capabilities.js';
+import {
+  loadCampaignAccess,
+  type CampaignLock,
+  type Queryable,
+} from '../security/campaign-access.js';
+import { resolveInCampaign } from '../security/resource-ancestry.js';
 import { invitableRoles, isInviteManager, mayHandleInviteFor } from './invite-policy.js';
-import type { Actor } from './member-policy.js';
 
 /**
  * Invitation persistence (T1.14). The one-time code is generated here, returned to the
@@ -114,41 +119,17 @@ async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise
   }
 }
 
-type Ctx = { status: CampaignStatus; actor: Actor };
+type Ctx = { status: CampaignStatus; actor: CampaignAccess };
 
-/** Live campaign + the caller's ACTIVE membership, or null (→ 404). */
+/** Live campaign + the caller's ACTIVE membership via the shared resolver, or null (→ 404). */
 async function context(
-  c: pg.PoolClient | pg.Pool,
+  c: Queryable,
   campaignId: string,
   actorId: string,
-  lock: '' | 'FOR UPDATE OF c' | 'FOR SHARE OF c',
+  lock: CampaignLock,
 ): Promise<Ctx | null> {
-  const r = await c.query<{
-    status: CampaignStatus;
-    owner_profile_id: string;
-    role: CampaignRole | null;
-    is_active: boolean | null;
-    permissions: unknown;
-  }>(
-    `SELECT c.status, c.owner_profile_id, m.role, m.is_active, m.permissions
-       FROM campaigns c
-       LEFT JOIN campaign_members m ON m.campaign_id = c.id AND m.profile_id = $2
-      WHERE c.id = $1 AND c.deleted_at IS NULL ${lock}`,
-    [campaignId, actorId],
-  );
-  const row = r.rows[0];
-  if (!row) return null;
-  const isOwner = row.owner_profile_id === actorId;
-  if (!isOwner && !(row.role && row.is_active)) return null;
-  return {
-    status: row.status,
-    actor: {
-      profileId: actorId,
-      role: isOwner ? 'dm' : (row.role as CampaignRole),
-      isOwner,
-      permissions: row.permissions,
-    },
-  };
+  const access = await loadCampaignAccess(c, campaignId, actorId, lock);
+  return access ? { status: access.status, actor: access } : null;
 }
 
 async function audit(
@@ -190,7 +171,7 @@ export function createInviteStore(pool: pg.Pool): InviteStore {
         await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('invite-create:' || $1, 0))`, [
           actorProfileId,
         ]);
-        const ctx = await context(c, campaignId, actorProfileId, 'FOR UPDATE OF c');
+        const ctx = await context(c, campaignId, actorProfileId, 'update');
         if (!ctx) return { kind: 'not_found' };
         if (!mayHandleInviteFor(ctx.actor, body.invitedRole)) {
           await audit(c, {
@@ -320,7 +301,7 @@ export function createInviteStore(pool: pg.Pool): InviteStore {
     },
 
     async list(campaignId, actorProfileId) {
-      const ctx = await context(pool, campaignId, actorProfileId, '');
+      const ctx = await context(pool, campaignId, actorProfileId, 'none');
       if (!ctx) return { kind: 'not_found' };
       const roles = invitableRoles(ctx.actor);
       if (roles.length === 0) return { kind: 'forbidden', message: NOT_ALLOWED };
@@ -337,16 +318,14 @@ export function createInviteStore(pool: pg.Pool): InviteStore {
 
     async revoke(campaignId, actorProfileId, inviteId, requestId) {
       return inTransaction(pool, async (c): Promise<RevokeInviteResult> => {
-        const ctx = await context(c, campaignId, actorProfileId, 'FOR SHARE OF c');
+        const ctx = await context(c, campaignId, actorProfileId, 'share');
         if (!ctx) return { kind: 'not_found' };
         if (!isInviteManager(ctx.actor)) return { kind: 'forbidden', message: NOT_ALLOWED };
         // Scoped by campaign: an invite id from another campaign is simply not found.
-        const r = await c.query<{ invited_role: InvitableRole; revoked_at: Date | null }>(
-          `SELECT invited_role, revoked_at FROM campaign_invites
-            WHERE id = $1 AND campaign_id = $2 FOR UPDATE`,
-          [inviteId, campaignId],
-        );
-        const inv = r.rows[0];
+        const inv = await resolveInCampaign<{
+          invited_role: InvitableRole;
+          revoked_at: Date | null;
+        }>(c, campaignId, 'invite', inviteId, ['invited_role', 'revoked_at'], { forUpdate: true });
         if (!inv) return { kind: 'not_found' };
         if (!mayHandleInviteFor(ctx.actor, inv.invited_role)) {
           // A limited co-DM cannot see co-DM invites, so do not confirm they exist.

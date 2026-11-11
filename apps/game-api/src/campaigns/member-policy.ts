@@ -1,13 +1,13 @@
 import {
   effectivePermissions,
   GRANTS_FOR_ROLE,
-  hasGrant,
   noGrants,
   type CampaignRole,
   type GrantName,
   type MemberPermissions,
   type UpdateMemberBody,
 } from '@vtt/shared';
+import { can } from '../security/capabilities.js';
 
 /**
  * Membership management policy (AUTH_AND_PERMISSIONS.md §5.2–§5.3, API_CONTRACTS.md
@@ -37,16 +37,14 @@ export type Target = {
 };
 
 export function isMemberManager(a: Actor): boolean {
-  return (
-    a.isOwner || (a.role === 'co_dm' && hasGrant(a.permissions, a.role, 'members.manage_limited'))
-  );
+  return can(a, 'members.manage');
 }
 
 const LOWER_ROLES: readonly CampaignRole[] = ['player', 'spectator'];
 
 export function canManage(a: Actor, t: Target): boolean {
   if (t.isOwner || a.profileId === t.profileId) return false;
-  if (a.isOwner) return true;
+  if (can(a, 'members.manage_any_role')) return true;
   return isMemberManager(a) && LOWER_ROLES.includes(t.role);
 }
 
@@ -81,7 +79,7 @@ export function decideUpdate(
     return { deny: { kind: 'forbidden', message: 'You cannot manage this member.' } };
   }
   const newRole = body.role ?? t.role;
-  if (!a.isOwner && !LOWER_ROLES.includes(newRole)) {
+  if (!can(a, 'members.manage_any_role') && !LOWER_ROLES.includes(newRole)) {
     return {
       deny: { kind: 'forbidden', message: 'Co-DMs can only manage players and spectators.' },
     };
@@ -109,7 +107,7 @@ export function decideUpdate(
       }
       continue;
     }
-    if (!a.isOwner && !name.startsWith('spectator.')) {
+    if (!can(a, 'members.manage_any_role') && !name.startsWith('spectator.')) {
       return {
         deny: { kind: 'forbidden', message: 'Only the owner can change co-DM permissions.' },
       };

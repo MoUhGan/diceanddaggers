@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import {
   ERROR_CODES,
   Me,
@@ -7,6 +7,7 @@ import {
   type UpdateMeBody,
 } from '@vtt/shared';
 import { ApiError } from '../http/api-error.js';
+import { requirePrincipal, notFound } from '../security/campaign-access.js';
 import { validationDetails } from '../http/validation.js';
 
 /**
@@ -77,23 +78,15 @@ function send(reply: FastifyReply, record: MeRecord) {
   return { data: toMe(record), meta: { requestId: reply.request.id } };
 }
 
-function principalOf(req: FastifyRequest) {
-  // The onRequest hook guarantees this for /api/*; fail closed if it ever does not.
-  if (!req.principal) throw new ApiError(401, ERROR_CODES.UNAUTHENTICATED, 'Sign in to continue.');
-  return req.principal;
-}
-
-const notFound = () => new ApiError(404, ERROR_CODES.NOT_FOUND, 'Not found.');
-
 export function registerMeRoutes(app: FastifyInstance, store: ProfileStore): void {
-  app.get('/api/me', async (req, reply) => {
-    const record = await store.get(principalOf(req).profileId);
+  app.get('/api/me', { config: { access: 'self' } }, async (req, reply) => {
+    const record = await store.get(requirePrincipal(req.principal).profileId);
     if (!record) throw notFound();
     return send(reply, record);
   });
 
-  app.patch('/api/me', async (req, reply) => {
-    const { profileId } = principalOf(req);
+  app.patch('/api/me', { config: { access: 'self' } }, async (req, reply) => {
+    const { profileId } = requirePrincipal(req.principal);
     const parsed = UpdateMeRequest.safeParse(req.body);
     if (!parsed.success) {
       throw new ApiError(

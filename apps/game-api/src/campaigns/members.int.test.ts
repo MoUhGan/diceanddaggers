@@ -152,6 +152,7 @@ beforeAll(async () => {
     env,
     logger: false,
     verifier: createGameAccessVerifier(gameAccessConfig(key), createSessionLookup(pool)),
+    accessDb: pool,
     campaignStore: createCampaignStore(pool),
     memberStore: createMemberStore(pool),
   });

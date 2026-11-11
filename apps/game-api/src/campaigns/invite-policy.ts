@@ -1,24 +1,22 @@
-import { hasGrant, type InvitableRole } from '@vtt/shared';
-import type { Actor } from './member-policy.js';
+import type { InvitableRole } from '@vtt/shared';
+import { can, type Standing } from '../security/capabilities.js';
 
 /**
- * Invitation policy (AUTH_AND_PERMISSIONS.md §5.2, §6.1) — pure, unit-tested.
- * Owner: invites co-DMs, players and spectators. Co-DM with `invites.manage_limited`:
- * players and spectators only, and may only see/revoke those invitations.
+ * Invitation policy (AUTH_AND_PERMISSIONS.md §5.2, §6.1), expressed through the shared
+ * capability evaluator. Owner: invites co-DMs, players and spectators. Co-DM with
+ * `invites.manage_limited`: players and spectators only, and may only see/revoke those.
  */
 
-export function isInviteManager(a: Actor): boolean {
-  return (
-    a.isOwner || (a.role === 'co_dm' && hasGrant(a.permissions, a.role, 'invites.manage_limited'))
-  );
+export function isInviteManager(a: Standing): boolean {
+  return can(a, 'invites.manage');
 }
 
-export function invitableRoles(a: Actor): readonly InvitableRole[] {
-  if (a.isOwner) return ['co_dm', 'player', 'spectator'];
-  if (isInviteManager(a)) return ['player', 'spectator'];
+export function invitableRoles(a: Standing): readonly InvitableRole[] {
+  if (can(a, 'invites.manage_any_role')) return ['co_dm', 'player', 'spectator'];
+  if (can(a, 'invites.manage')) return ['player', 'spectator'];
   return [];
 }
 
-export function mayHandleInviteFor(a: Actor, role: InvitableRole): boolean {
+export function mayHandleInviteFor(a: Standing, role: InvitableRole): boolean {
   return invitableRoles(a).includes(role);
 }

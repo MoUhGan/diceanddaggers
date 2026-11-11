@@ -1,6 +1,5 @@
 import {
   canTransition,
-  hasGrant,
   mergeCampaignSettings,
   RESTORE_WINDOW_DAYS,
   sanitizeCampaignSettings,
@@ -10,6 +9,8 @@ import {
   type UpdateCampaignBody,
 } from '@vtt/shared';
 import type pg from 'pg';
+import { can } from '../security/capabilities.js';
+import { accessFromRow } from '../security/campaign-access.js';
 import type {
   CampaignRecord,
   CampaignRow,
@@ -74,9 +75,15 @@ const DETAIL_SELECT = `
       ON m.campaign_id = c.id AND m.profile_id = $2 AND m.is_active`;
 
 function toRecord(r: DetailRow, profileId: string): CampaignRecord | null {
-  const isOwner = r.owner_profile_id === profileId;
-  const role: CampaignRole | null = isOwner ? 'dm' : r.member_role;
-  if (!role) return null;
+  // DETAIL_SELECT joins only ACTIVE memberships, so a present role means active.
+  const access = accessFromRow(r.id, profileId, {
+    status: r.status,
+    ownerProfileId: r.owner_profile_id,
+    role: r.member_role,
+    isActive: r.member_role !== null,
+    permissions: r.member_permissions,
+  });
+  if (!access) return null;
   return {
     id: r.id,
     name: r.name,
@@ -88,11 +95,9 @@ function toRecord(r: DetailRow, profileId: string): CampaignRecord | null {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     archivedAt: r.archived_at,
-    myRole: role,
-    isOwner,
-    canInvite:
-      isOwner ||
-      (role === 'co_dm' && hasGrant(r.member_permissions, 'co_dm', 'invites.manage_limited')),
+    myRole: access.role,
+    isOwner: access.isOwner,
+    access,
   };
 }
 
@@ -282,7 +287,7 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
         if (!row || row.deleted_at) return { kind: 'not_found' };
         const view = toRecord(row, profileId);
         if (!view) return { kind: 'not_found' };
-        if (!view.isOwner) {
+        if (!can(view.access, 'campaign.update')) {
           await audit(c, {
             actor: profileId,
             campaignId,
@@ -365,7 +370,7 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
         if (!row || row.deleted_at) return { kind: 'not_found' };
         const view = toRecord(row, profileId);
         if (!view) return { kind: 'not_found' };
-        if (!view.isOwner) {
+        if (!can(view.access, 'campaign.delete')) {
           await audit(c, {
             actor: profileId,
             campaignId,
@@ -402,8 +407,17 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
           [campaignId, profileId],
         );
         const row = r.rows[0];
-        // Deleted campaigns are visible to their owner only.
-        if (!row || row.owner_profile_id !== profileId) return { kind: 'not_found' };
+        // Deleted campaigns are visible to their owner only: anyone else gets 404, not 403.
+        const access = row
+          ? accessFromRow(campaignId, profileId, {
+              status: row.status,
+              ownerProfileId: row.owner_profile_id,
+              role: row.member_role,
+              isActive: row.member_role !== null,
+              permissions: row.member_permissions,
+            })
+          : null;
+        if (!row || !access || !can(access, 'campaign.restore')) return { kind: 'not_found' };
         if (!row.deleted_at)
           return { kind: 'invalid_state', message: 'This campaign is not deleted.' };
         if (!row.in_window) {

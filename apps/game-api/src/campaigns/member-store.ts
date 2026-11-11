@@ -1,9 +1,10 @@
 import type { CampaignRole, CampaignStatus, UpdateMemberBody } from '@vtt/shared';
 import type pg from 'pg';
+import { can, type CampaignAccess } from '../security/capabilities.js';
+import { accessFromRow, loadCampaignAccess } from '../security/campaign-access.js';
 import {
   decideDeactivate,
   decideUpdate,
-  isMemberManager,
   type Actor,
   type Denial,
   type Target,
@@ -85,14 +86,20 @@ const toRow = (r: Row): MemberRow => ({
   version: Number(r.version),
 });
 
-const asActor = (r: MemberRow): Actor => ({
+const toActor = (a: CampaignAccess): Actor => ({
+  profileId: a.profileId,
+  role: a.role,
+  isOwner: a.isOwner,
+  permissions: a.permissions,
+});
+
+const asTarget = (r: MemberRow): Target => ({
   profileId: r.profileId,
   role: r.isOwner ? 'dm' : r.role,
   isOwner: r.isOwner,
+  isActive: r.isActive,
   permissions: r.permissions,
 });
-
-const asTarget = (r: MemberRow): Target => ({ ...asActor(r), isActive: r.isActive });
 
 async function inTransaction<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   const c = await pool.connect();
@@ -137,7 +144,7 @@ async function audit(
   );
 }
 
-type Locked = { status: CampaignStatus; actor: MemberRow; target: MemberRow };
+type Locked = { status: CampaignStatus; actor: Actor; target: MemberRow };
 
 /** Lock campaign + both memberships; null → 404 (caller cannot see it, or no target). */
 async function lockPair(
@@ -146,12 +153,12 @@ async function lockPair(
   actorId: string,
   targetId: string,
 ): Promise<Locked | null> {
-  const camp = await c.query<{ status: CampaignStatus }>(
-    `SELECT status FROM campaigns WHERE id = $1 AND deleted_at IS NULL FOR SHARE`,
+  const camp = await c.query<{ status: CampaignStatus; owner_profile_id: string }>(
+    `SELECT status, owner_profile_id FROM campaigns WHERE id = $1 AND deleted_at IS NULL FOR SHARE`,
     [campaignId],
   );
-  const status = camp.rows[0]?.status;
-  if (!status) return null;
+  const campaign = camp.rows[0];
+  if (!campaign) return null;
   const r = await c.query<Row>(
     `SELECT ${MEMBER_COLUMNS}
        FROM campaign_members m
@@ -163,29 +170,30 @@ async function lockPair(
     [campaignId, actorId, targetId],
   );
   const rows = r.rows.map(toRow);
-  const actor = rows.find((x) => x.profileId === actorId);
+  const me = rows.find((x) => x.profileId === actorId);
   const target = rows.find((x) => x.profileId === targetId);
-  if (!actor || !(actor.isActive || actor.isOwner) || !target) return null;
-  // Inactive members are visible to member managers only.
-  if (!target.isActive && !isMemberManager(asActor(actor)) && target.profileId !== actorId)
+  // The caller's standing comes from the shared resolver rules (owner or ACTIVE member).
+  const access = accessFromRow(campaignId, actorId, {
+    status: campaign.status,
+    ownerProfileId: campaign.owner_profile_id,
+    role: me?.role ?? null,
+    isActive: me?.isActive ?? null,
+    permissions: me?.permissions,
+  });
+  if (!access || !target) return null;
+  // Inactive members are visible to member managers only (and to themselves).
+  if (!target.isActive && !can(access, 'members.manage') && target.profileId !== actorId) {
     return null;
-  return { status, actor, target };
+  }
+  return { status: campaign.status, actor: toActor(access), target };
 }
 
 export function createMemberStore(pool: pg.Pool): MemberStore {
   return {
     async list(campaignId, actorProfileId) {
-      const self = await pool.query<Row>(
-        `SELECT ${MEMBER_COLUMNS}
-           FROM campaign_members m
-           JOIN profiles p ON p.id = m.profile_id
-           JOIN campaigns c ON c.id = m.campaign_id
-          WHERE m.campaign_id = $1 AND m.profile_id = $2 AND c.deleted_at IS NULL`,
-        [campaignId, actorProfileId],
-      );
-      const me = self.rows[0] ? toRow(self.rows[0]) : null;
-      if (!me || !(me.isActive || me.isOwner)) return null;
-      const actor = asActor(me);
+      const access = await loadCampaignAccess(pool, campaignId, actorProfileId);
+      if (!access) return null;
+      const actor = toActor(access);
       const r = await pool.query<Row>(
         `SELECT ${MEMBER_COLUMNS}
            FROM campaign_members m
@@ -193,7 +201,7 @@ export function createMemberStore(pool: pg.Pool): MemberStore {
            JOIN campaigns c ON c.id = m.campaign_id
           WHERE m.campaign_id = $1 AND ($2::boolean OR m.is_active)
           LIMIT 500`,
-        [campaignId, isMemberManager(actor)],
+        [campaignId, can(access, 'members.manage')],
       );
       return { actor, members: r.rows.map(toRow) };
     },
@@ -202,7 +210,7 @@ export function createMemberStore(pool: pg.Pool): MemberStore {
       return inTransaction(pool, async (c): Promise<MemberUpdateResult> => {
         const locked = await lockPair(c, campaignId, actorProfileId, targetProfileId);
         if (!locked) return { kind: 'not_found' };
-        const actor = asActor(locked.actor);
+        const actor = locked.actor;
         const decision = decideUpdate(actor, asTarget(locked.target), body);
         if ('deny' in decision) {
           if (decision.deny.kind === 'forbidden') {
@@ -268,7 +276,7 @@ export function createMemberStore(pool: pg.Pool): MemberStore {
       return inTransaction(pool, async (c): Promise<MemberDeactivateResult> => {
         const locked = await lockPair(c, campaignId, actorProfileId, targetProfileId);
         if (!locked) return { kind: 'not_found' };
-        const decision = decideDeactivate(asActor(locked.actor), asTarget(locked.target));
+        const decision = decideDeactivate(locked.actor, asTarget(locked.target));
         if ('deny' in decision) {
           await audit(c, {
             actor: actorProfileId,
