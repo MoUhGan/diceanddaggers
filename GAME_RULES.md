@@ -4,7 +4,7 @@
 > **Prepared:** 2026-11-09  
 > **For:** Claude Code — custom multiplayer virtual tabletop (VTT)  
 > **Primary decision:** The Dungeon Master (DM) can **turn individual gameplay rules ON or OFF**, choose an automation mode, and save different configurations for different campaigns.  
-> **Edition decision:** **NOT SELECTED.** No 2014 or 2024 mechanics may be silently assumed.  
+> **Edition decision:** **SRD 5.2.1 is the default rules pack** (ADR-052, 2026-11-11; CC-BY-4.0). Freeform/`manual-core` remains selectable. Sections below still describe the edition-neutral framework; the `srd-5.2.1` specifics are written into this file when P3-10 starts.  
 > **Development order:** Fully build/test on local machine with local PostgreSQL and local private S3-compatible storage → owner-approved Git push → owner-approved Railway staging → owner-approved Railway production.  
 > **Provider constraint:** Railway is the eventual hosting, PostgreSQL and private object-storage provider; **no Supabase**.  
 > **Status:** Design only; do not mark milestones, integrations, or tests complete by creating this file.

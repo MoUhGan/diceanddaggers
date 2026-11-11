@@ -27,7 +27,7 @@ This document is the **execution tracker** for building the VTT in controlled, t
 7. All persistent authoritative game state resides in **PostgreSQL**: **local PostgreSQL while developing**, then **Railway PostgreSQL when deployed**. Store assets in a local S3-compatible test store while developing, then in **Railway private S3-compatible buckets** after promotion. The DB stores asset keys/metadata, not raw binaries or persistent signed URLs.
 8. **No Supabase SDK, Auth, Realtime, Storage, or database services**. Authentication is Better Auth with PostgreSQL; real-time gameplay uses the application's Socket.IO server.
 9. Protect DM-only state on the server at every boundary (API, sockets, asset access, snapshots, event replay). Never fetch hidden content into an unauthorized browser and merely conceal it visually.
-10. The game rules edition is **undecided**. Keep ruleset/version abstractions; implement basic edition-neutral mechanics first. Do not bundle copyrighted rulebooks, monsters, artwork, or official assets without permission/licensing. Use the owner-provided two-page 2024 blank character-sheet PDF as a **functional field reference only**, not as a template to copy its art, layout, or branding.
+10. The default rules pack is **SRD 5.2.1** (CC-BY-4.0, ADR-052); Freeform stays available. Keep the ruleset/version abstraction and the engine/content split; implement generic primitives plus the `srd-5.2.1` module, with DM override. Use only the SRD 5.2.1 document itself — no other rulebooks, monsters, artwork, or official assets. Use the owner-provided two-page 2024 blank character-sheet PDF as a **functional field reference only**, not as a template to copy its art, layout, or branding.
 11. Revisit this document when a phase is split, scope changes, or a decision is made. Record significant tradeoffs in `DECISIONS.md` when that file exists.
 12. This is a living plan, not evidence that anything has been deployed or tested. Use `[x]` only after demonstrated completion.
 13. **No Railway provisioning, hosted database connection, remote Git push, or staging/production deployment during Phases 0–7.** Wait until Phase 8's local release candidate is verified and the owner authorizes each promotion gate. Local commits are fine.
@@ -210,7 +210,7 @@ pnpm build
 
 ### Work packages
 
-- [ ] **P3-01 — Full editable character sheets:** Expand the Phase 2 draft into a complete **original-design, accessible** digital sheet covering both pages of the owner-provided PDF (functional fields only): identity, six abilities/skills/saves/proficiencies, AC/HP/temporary HP/death saves/hit dice, speed/initiative, attacks, feats/traits/features, spellcasting and slot levels 1–9, inventory/attunement, currency, languages, appearance and backstory. Include in-game compact view and permissions; conditional spell fields are not required for noncasters. Follow `CHARACTER_SHEETS.md` and `GAME_RULES.md` (OFF/WARN/ENFORCE, manual overrides) without treating 2024 formulas as universal.
+- [ ] **P3-01 — Full editable character sheets:** Expand the Phase 2 draft into a complete **original-design, accessible** digital sheet covering both pages of the owner-provided PDF (functional fields only): identity, six abilities/skills/saves/proficiencies, AC/HP/temporary HP/death saves/hit dice, speed/initiative, attacks, feats/traits/features, spellcasting and slot levels 1–9, inventory/attunement, currency, languages, appearance and backstory. Include in-game compact view and permissions; conditional spell fields are not required for noncasters. Follow `CHARACTER_SHEETS.md` and `GAME_RULES.md` (OFF/WARN/ENFORCE, manual overrides) without treating 2024 formulas as universal. **ADR-052:** includes choosing an SRD 5.2.1 species, class and background, with derived stats (from the P3-10 pack).
 - [ ] **P3-02 — Nonplayer actors:** NPC and monster stat blocks; assign reusable actors to map tokens; basic conditions/status icon management.
 - [ ] **P3-03 — Dice service:** Server-generated d4/d6/d8/d10/d12/d20/d100 rolls; modifiers, advantage/disadvantage, and authorized public/private/DM-only visibility.
 - [ ] **P3-04 — Combat:** Initiative, round counter, active turn, movement usage, damage/heal, attack and saving throw buttons, DM overrides.
@@ -219,6 +219,7 @@ pnpm build
 - [ ] **P3-07 — Tabletop tools:** Grid distance ruler, scene ping, simple drawing/annotation tools.
 - [ ] **P3-08 — Full combat tests:** Multi-browser turn sync, concurrent HP updates, private roll protection, reload mid-combat, actor ownership checks.
 - [ ] **P3-09 — Complete character-sheet regression:** Verify each section from both supplied PDF pages is editable or safely derived, persists after restarts, respects character ownership, handles manual/house rules, and updates the **same authoritative actor record** that combat, token views, HP, spell slots and inventory use. Validate autosave conflicts and private-sheet projections for DM/player/co-DM/spectator.
+- [ ] **P3-10 — SRD 5.2.1 content pack (ADR-052):** Repeatable, reviewed import pipeline from the official SRD 5.2.1 document into schema-validated `compendium_sources` / `compendium_entries` (rules glossary, conditions, abilities/skills, species, classes + SRD subclasses and level tables, backgrounds, feats, spells, weapons/armor/gear, magic items, monsters/stat blocks), each entry with kind, source section/page and pack version; verbatim CC-BY-4.0 attribution in a "Credits & licenses" screen, source views and `README.md`; authorized read API. Scheduled **first** in Phase 3, because P3-01…P3-05 consume it. Accuracy checks against the source (counts per kind, sampled spot checks, schema validation) are part of done.
 
 ### Exit criteria
 
@@ -227,7 +228,7 @@ pnpm build
 - [ ] Server controls roll outcomes and rejects client-authored results masquerading as real rolls.
 - [ ] Private DM rolls and fogged entities are absent from unauthorized APIs, snapshots, and socket events.
 - [ ] Closing every browser and restarting the game API preserves the encounter and all character changes.
-- [ ] Rules remain edition-configurable, with manual DM overrides, pending a chosen ruleset.
+- [ ] The SRD 5.2.1 pack drives character stats, checks/saves/attacks, spellcasting resources, combat and conditions, with manual DM overrides; Freeform campaigns still work without it.
 - [ ] Every functional field category in the owner's two-page 2024 reference sheet is available in the app's **own UI**; unlicensed official art, layout and text are not copied.
 - [ ] Changes to HP, resources, inventory and spells from sheet or combat resolve to one authoritative server-owned actor state and survive refresh, reconnect and local PostgreSQL restart.
 - [ ] Every real player participant has a selected eligible PC (or audited DM waiver), and the pre-game lobby/approval gate still works when combat is enabled.
@@ -252,6 +253,7 @@ pnpm build
 - [ ] **P4-05 — Handouts:** Images, letters, secret documents, and authorized download/view access with expiring object URLs.
 - [ ] **P4-06 — Voice/video:** Integrate LiveKit with backend-issued short-lived scoped access tokens, mute/video toggles, participant status, and role-based joining permissions. Test locally with an approved LiveKit test instance or local server; app must remain usable if media credentials are unavailable. Revalidate with Railway-issued tokens at Gate C.
 - [ ] **P4-07 — Communication security:** Test whisper/handout leaks, revocation, expired tokens, and cross-campaign isolation.
+- [ ] **P4-08 — Story structure and world state (ADR-052):** Chapters/arcs; quests with objectives and rewards; branching decisions with recorded player choices and consequences; connected locations/regions; NPCs with relationships and dialogue notes; secrets and traps (DM-only until revealed); versioned campaign world-state flags; campaign info fields (setting, recommended levels, player limit, starting location). All campaign-scoped, filtered per viewer, persisted and restorable.
 
 ### Exit criteria
 
@@ -308,12 +310,13 @@ pnpm build
 - [ ] **P6-01 — Dungeon editor:** Built-in floors/walls/doors/props map authoring, save/load, editing permissions, and reusable scene assets.
 - [ ] **P6-02 — Optional advanced character wizard:** Build a ruleset-aware guided creator over the **same actors/sheet storage** already usable from Phase 2. Support compatible licensed class/species/feat/spell choices, ability-generation policies, step review and validated submission; honor per-campaign rule toggles, keep freeform/manual sheet creation available, and preserve earlier drafts, status, approval history and data when ruleset packs change.
 - [ ] **P6-03 — Advancement:** XP, milestone leveling, feature/HP/resource updates, history and DM corrections.
-- [ ] **P6-04 — Compendium:** Search/index licensed or original rules/creatures, record source and license, provide homebrew entries separately.
+- [ ] **P6-04 — Compendium:** Search/index licensed or original rules/creatures, record source and license, provide homebrew entries separately. **ADR-052:** SRD data already arrives in P3-10; this package adds full search/browse UI and homebrew authoring.
 - [ ] **P6-05 — Companions:** Pets/familiars/companions with owner links, stats, and controllable tokens.
 - [ ] **P6-06 — Difficulty estimator:** Transparent assumptions, ruleset-specific formulas where permitted, editable DM judgement.
 - [ ] **P6-07 — Shared loot and shops:** Party inventory, currency, shops, purchase/transfer actions, transactional accounting, idempotency.
 - [ ] **P6-08 — Content tests:** Wizard builds valid actors, level changes persist, shop retries do not duplicate items/currency.
 - [ ] **P6-09 — Campaign templates and guided builder (ADR-051):** Guided in-app campaign builder; versioned campaign package (manifest + images) for Import campaign, Export / Save as template and New from template; imports always create a new owner-only campaign with hidden/DM-only content, verified images and no cross-campaign or permission data; `CAMPAIGN_TEMPLATES.md` spec approved first.
+- [ ] **P6-10 — Original starter campaign (ADR-052):** One small, completely original campaign on the SRD 5.2.1 pack, shipped as a campaign package: introductory storyline, starting village, several NPCs, a small dungeon on a grid map, multiple SRD-stat-block encounters, treasure and rewards, a main quest with optional choices, and a final encounter. Doubles as an end-to-end test: a DM picks it, invites players, and they play it through.
 
 ### Exit criteria
 
@@ -429,7 +432,7 @@ Claude must update this table **only after verified tests**, keeping the phases 
 - **Git remote pushed:** No / not authorized during local development
 - **Railway staging/production provisioned:** No / not authorized during local development
 - **Next action:** Expand Phase 1 into `T1.*` tasks in `TASKS.md`; implement per Contract Amendment Set 1 (ADR-028…039), starting with the Phase 1 migrations and the game-access JWT bridge.
-- **Open decision:** Rules edition (2014, 2024, or broader rule-compatible mode) remains unspecified; don't block infrastructure phases on it.
+- **Rules edition:** decided — SRD 5.2.1 default pack (ADR-052); Freeform remains selectable.
 - **Cross-document note:** Older `MASTER_PLAN.md`, `CLAUDE.md`, and `TASKS.md` may still contain Phase 0 hosted-service work. `RAILWAY_DEPLOYMENT.md` and this revised file override that **timing only** until those documents are separately updated.
 
 ## 5. Standard Claude handoff after every work session

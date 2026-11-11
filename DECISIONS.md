@@ -181,7 +181,7 @@ Rules for Claude:
 
 ### ADR-015 — Rules edition remains unselected
 - **Date:** 2026-11-09
-- **Status:** **Accepted — baseline** (explicit non-assumption; owner choice pending)
+- **Status:** **Superseded by ADR-052** (2026-11-11: owner chose SRD 5.2.1). The flexible ruleset-pack design and Freeform mode remain.
 - **Decision:** Do **not** assume 2014 or 2024 D&D rules solely from the supplied PDF. Keep ruleset packs/versioning flexible and begin with lawful edition-neutral primitives and manual/advisory modes.
 - **Why:** Avoid incorrectly automating spells, classes, proficiency, leveling, or encounter math for an unchosen edition.
 - **Consequences:** Owner must select an edition/rules source before edition-specific enforced calculations are implemented. See pending item `OPEN-001`.
@@ -344,13 +344,56 @@ Rules for Claude:
   - Phases 2–6 keep all content campaign-scoped (already the rule), so export/import slots in without schema rework.
   - A short `CAMPAIGN_TEMPLATES.md` spec (package format, versioning, builder flow) is written at the start of P6-09 for owner approval.
 
+### ADR-052 — SRD 5.2.1 is the default rules pack (resolves OPEN-001)
+- **Date:** 2026-11-11
+- **Status:** **Accepted — owner.** The owner's SRD integration brief (in conversation, 2026-11-11) states: "I want to use the official D&D System Reference Document (SRD 5.2.1) as the foundation for our game." The owner then chose to schedule the brief into the existing phases rather than change direction ("lets continue").
+- **Context:**
+  - ADR-015 / OPEN-001 left the rules edition unselected. The architecture already reserves an `srd-5.2.1` pack (`GAME_RULES.md` §6, §12) and licensed-content tables (`DATABASE_SCHEMA.md` §5.2 `compendium_sources` / `compendium_entries`).
+  - SRD 5.2.1 (the 2024 core rules) is published by Wizards of the Coast under **Creative Commons Attribution 4.0**.
+- **Decision:**
+  - **Default pack:** new campaigns default to the `srd-5.2.1` rules pack. Freeform (`manual-core`, `ruleset_id` NULL) stays selectable. Existing campaigns stay as they are until their DM chooses.
+  - **Source:** only the SRD 5.2.1 document itself, from the official SRD page.
+    - Nothing from the D&D Beyond Basic Rules, other books, app/web content, art, logos or trade dress.
+    - Where the SRD is a subset (for example one subclass per class, or a limited set of species and backgrounds), the app offers exactly that subset and does not invent the rest.
+  - **Attribution:** the CC-BY-4.0 attribution statement, copied verbatim from the SRD document at import time, appears:
+    - on an in-app "Credits & licenses" screen;
+    - on every compendium source view;
+    - in campaign exports;
+    - in `README.md`.
+  - **Content as data:**
+    - SRD content is imported by a repeatable, reviewed pipeline into structured, schema-validated entries.
+    - Each entry records its kind, its source section/page reference and the pack version.
+    - The data is stored in `compendium_sources` / `compendium_entries`, separate from campaign content.
+    - Pack versions are immutable; campaign copies of an entry ("snapshots") survive pack updates.
+  - **Engine vs. content:**
+    - The mechanics live in `@vtt/game-engine` as generic primitives (dice, modifiers, resources, turns, conditions) plus an `srd-5.2.1` module, so other rulesets can be added later.
+    - Unsupported rules return "unsupported"; they are never improvised. The DM can always override, and overrides are audited.
+  - **Automated vs. DM-decided:**
+    - **Calculated by the server:** ability modifiers, proficiency bonus, checks/saves/attack rolls, spell save DC and attack bonus, spell slots by class level, HP on level-up, initiative order, death saves, rests, condition tracking.
+    - **Advisory, with the DM deciding:** condition effects, cover, situational advantage and similar rulings.
+    - Anything requiring judgement stays a DM decision with tooling to support it.
+  - **Character creation:** choosing an SRD species, class and background, with derived stats, is part of the Phase 3 sheet. The full step-by-step wizard stays optional in P6-02.
+  - **Starter campaign:** one **original** starter campaign built on SRD content (no published adventures), shipped as a campaign package (P6-10). A small seeded version may be used earlier as a test fixture.
+  - **Order of work:** the brief's items are scheduled into the phases (P3-10, P4-08, P6-10 plus scope notes) and **not** built ahead of the current phase. CLAUDE.md phase gating still applies.
+- **Consequences:**
+  - **OPEN-001 is resolved.**
+  - **OPEN-010 is narrowed** to "SRD 5.2.1 content only".
+  - **OPEN-004 stays open:** the SRD offers several ability-score methods, and a per-campaign default is still needed before P6-02.
+  - **New work packages:**
+    - **P3-10:** SRD 5.2.1 content pack (pipeline, validation, provenance, attribution, read API).
+    - **P4-08:** story structure and world state (chapters/arcs, branching choices and consequences, connected locations, NPC relationships, secrets and traps, campaign world-state flags).
+    - **P6-10:** original starter campaign.
+  - Phase 3 exit criteria now name the SRD pack instead of "pending a chosen ruleset".
+  - `GAME_RULES.md`, `DATABASE_SCHEMA.md` (story/world-state tables) and `CHARACTER_SHEETS.md` are updated when their work packages start, one file at a time.
+  - **Verify at import:** the exact attribution wording and the SRD version/date.
+
 ---
 
 ## 4. Pending owner decisions — do not invent answers
 
 | ID | Question | Current safe default / treatment | Needed before |
 |---|---|---|---|
-| **OPEN-001** | Which ruleset/edition should be the default: 2014, 2024, SRD-compatible custom, or edition-neutral? | Versioned rule packs; edition-neutral manual entry; no edition-specific automation assumed. | Implementing edition-bound character calculations, spells, advancement or challenge ratings. |
+| ~~OPEN-001~~ **Resolved — ADR-052 (SRD 5.2.1)** | Which ruleset/edition should be the default: 2014, 2024, SRD-compatible custom, or edition-neutral? | Versioned rule packs; edition-neutral manual entry; no edition-specific automation assumed. | Implementing edition-bound character calculations, spells, advancement or challenge ratings. |
 | ~~OPEN-002~~ **Resolved — ADR-046** | Is DM approval mandatory for every new PC, or configurable per campaign? | Configurable, default **not requiring review** unless enabled by DM; completed and selected PC still required. | Shipping Phase 2 onboarding UI/settings. |
 | **OPEN-003** | May co-DMs edit rules and approve PCs by default? | **No** broad default grants; owner DM explicitly delegates. | Phase 1/2 permissions and rule admin UI. |
 | **OPEN-004** | Which playable character creation methods should be the guided wizard's default (standard array, point buy, roll, manual)? | Allow basic **manual entry** first; defer mechanical point-buy/generation until selected ruleset. | Phase 6 guided builder and edition-specific checks. |
@@ -359,7 +402,7 @@ Rules for Claude:
 | **OPEN-007** | Which Git host/repository URL and visibility should be used? | Local-only Git, no remote push or credentials yet. | Phase 8 Gate B after approval. |
 | **OPEN-008** | Specific Railway project, team, custom domains, environment budgets and secret values? | No Railway resources, paid services or production credentials during local work. | Phase 8 Gates C/D with separate approvals. |
 | **OPEN-009** | Optional AI provider, model, price ceiling and data-sharing policy? | Disabled/local deterministic mock only. | Optional real provider during Phase 7, if owner opts in. |
-| **OPEN-010** | How much of the advanced 2024 character-sheet content may be mirrored through available rule licenses? | Implement **functional data fields** with an original interface; require lawful source content. | Official rules/compendium packaging and publishing. |
+| **OPEN-010** (narrowed by ADR-052: SRD 5.2.1 content only) | How much of the advanced 2024 character-sheet content may be mirrored through available rule licenses? | Implement **functional data fields** with an original interface; require lawful source content. | Official rules/compendium packaging and publishing. |
 
 **Do not interrupt Phase 0** for these pending choices unless a current task genuinely depends on one. For that task, surface the specific question and document any approved response as a new decision.
 

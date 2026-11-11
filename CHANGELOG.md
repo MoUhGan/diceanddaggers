@@ -74,6 +74,19 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — Decision: SRD 5.2.1 as the default rules pack (ADR-052)
+
+**Status:** Recorded; owner decision. Docs only — no code.
+**Files changed:**
+- `DECISIONS.md`: ADR-052 added; ADR-015 marked superseded; OPEN-001 resolved; OPEN-010 narrowed.
+- `PHASES.md`:
+  - New P3-10 (SRD content pack, first in Phase 3), P4-08 (story structure and world state) and P6-10 (original starter campaign).
+  - Scope notes on P3-01 and P6-04; Phase 3 exit criterion and instruction 10 updated.
+- `TASKS.md`: future-phase rows, T2.04 note and the content-rights item.
+- `GAME_RULES.md`: header edition line.
+
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.30 PixiJS map renderer (`@vtt/map-renderer`)
 
 **Status:** Implemented and verified (LOCAL)
