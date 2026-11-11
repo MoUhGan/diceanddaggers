@@ -1,10 +1,15 @@
 /**
- * T1.20 — PostgreSQL-restart persistence drill (local test environment only).
+ * T1.20 — PostgreSQL-restart persistence drill (local test environment only). Since T2.36 it
+ * also plays live game state (scene in play, tokens, objects, a layer lock) through the real
+ * command pipeline, and compares every person's projected snapshot.
  *
  *   pnpm drill:persistence seed     act out the scenario, save every view
  *   (restart PostgreSQL — and/or the API — however you like)
  *   pnpm drill:persistence verify   rebuild everything from scratch and compare
  *   pnpm drill:persistence cleanup  remove the drill's rows and file
+ *
+ * Do NOT run the integration suite between seed and verify: it resets `vtt_test`
+ * (packages/db migrations.int.test.ts drops every schema), which erases the drill's rows.
  *
  * Records `pg_postmaster_start_time()` at seed and verify, so the result states whether
  * PostgreSQL really restarted in between. Uses ONLY the `*_test` database; the drill
@@ -18,7 +23,10 @@ import { loadEnv } from '../env.js';
 import { createDbPool } from '../infra/database.js';
 import { newTestKey } from '../security/test-tokens.js';
 import { buildFullApp } from './full-app.js';
-import { playScenario, snapshot, type Call } from './scenario.js';
+import { randomUUID } from 'node:crypto';
+import { createCommandPipeline } from '../live/command-pipeline.js';
+import { LIVE_COMMANDS } from '../realtime/commands.js';
+import { playLiveScenario, playScenario, snapshot, type Call, type LiveExec } from './scenario.js';
 import { createWorld, restoreWorld, type SavedWorld, type World } from './world.js';
 
 type DrillFile = {
@@ -53,6 +61,20 @@ async function main(): Promise<number> {
     if (command === 'seed') {
       const w = await createWorld(pool, key);
       const campaignId = await playScenario(w, callFor(w));
+      const pipeline = createCommandPipeline(pool);
+      const exec: LiveExec = async (who, type, payload, expectedVersion) => {
+        const c = LIVE_COMMANDS.find((x) => x.event === type);
+        if (!c) throw new Error(`unknown command ${type}`);
+        const { ack } = await c.run(pipeline, w.people[who].profileId, {
+          protocolVersion: 1,
+          commandId: randomUUID(),
+          campaignId,
+          ...(expectedVersion !== undefined ? { expectedVersion } : {}),
+          payload,
+        });
+        return ack;
+      };
+      await playLiveScenario(callFor(w), exec, campaignId);
       const views = await snapshot(w, callFor(w), campaignId);
       const drill: DrillFile = {
         world: w.save(),

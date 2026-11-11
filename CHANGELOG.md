@@ -74,6 +74,20 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T2.36: reconnect and restart
+
+**Status:** Implemented and verified (LOCAL). T2.36 is complete.
+**Files changed:**
+- New: `apps/web/src/features/live/reliable-command{,.test}.ts`, `apps/game-api/src/realtime/reconnect.int.test.ts`, `apps/game-api/src/test-support/live-restart.int.test.ts`, `tests/e2e/reconnect.spec.ts`.
+- Edited:
+  - `apps/web/src/features/live/use-campaign-live.ts`, `apps/web/src/app/campaigns/[id]/play/live-table.tsx`.
+  - `apps/game-api/src/test-support/{scenario,persistence-drill}.ts`.
+- Docs: `REALTIME_PROTOCOL.md` §10.2, `TASKS.md`.
+
+**Migrations:** none.
+**Verification:** format, lint and typecheck exit 0. Unit 220, integration 269, E2E 48 — all passed. The PostgreSQL restart drill (run `85958f1c`) passed with 30/30 views identical after a real service restart.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T2.35 part 2: map objects and layer locks on the live table (UI)
 
 **Status:** Implemented and verified (LOCAL). T2.35 is complete.

@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { IdentityName, World } from './world.js';
 
 /**
- * A realistic Phase 1 session acted out through the API, and a snapshot of what every
- * fixture identity can see afterwards (T1.20 persistence). TEST-ONLY.
+ * A realistic Phase 1 session acted out through the API, an optional live-play session
+ * (T2.36), and a snapshot of what every fixture identity can see afterwards (T1.20
+ * persistence). TEST-ONLY.
  *
  * `Call` abstracts the transport so the same scenario runs in-process (`inject`) or
  * against a real server process over HTTP.
@@ -113,20 +114,73 @@ export async function playScenario(w: World, call: Call): Promise<string> {
   return c.id;
 }
 
+/** Runs one durable live command as `who` (socket, or the pipeline directly). */
+export type LiveExec = (
+  who: IdentityName,
+  type: string,
+  payload: unknown,
+  expectedVersion?: string,
+) => Promise<{ ok: boolean }>;
+
+/**
+ * Live play on top of `playScenario` (T2.36): the DM puts a scene in play, places a party
+ * token and a hidden one, a public marker and a DM-only area, and locks the objects layer.
+ */
+export async function playLiveScenario(
+  call: Call,
+  exec: LiveExec,
+  campaignId: string,
+): Promise<void> {
+  const scene = await call('alice', 'POST', `/api/campaigns/${campaignId}/scenes`, {
+    body: { name: 'The Old Mill', dimensions: { widthPixels: 600, heightPixels: 400 } },
+    headers: { 'idempotency-key': randomUUID() },
+  });
+  expectStatus(scene, 201, 'create scene');
+  const sceneId = data<{ id: string }>(scene).id;
+  const steps: [string, unknown][] = [
+    ['scene.activate', { sceneId }],
+    ['token.create', { sceneId, label: 'Guard', position: { x: 2.5, y: 2.5 } }],
+    ['token.create', { sceneId, label: 'Spy', position: { x: 9.5, y: 6.5 }, visibility: 'dm' }],
+    [
+      'object.create',
+      {
+        sceneId,
+        transform: { x: 4.5, y: 1.5, width: 1, height: 1 },
+        object: { kind: 'pin', properties: { label: 'Millstone' } },
+      },
+    ],
+    [
+      'object.create',
+      {
+        sceneId,
+        layer: 'gm',
+        transform: { x: 7, y: 4, width: 2, height: 2 },
+        object: { kind: 'shape', properties: { label: 'Trap' } },
+      },
+    ],
+    ['layer.update', { sceneId, layer: 'objects', isLocked: true }],
+  ];
+  for (const [type, payload] of steps) {
+    const r = await exec('alice', type, payload);
+    if (!r.ok) throw new Error(`live step ${type} failed: ${JSON.stringify(r)}`);
+  }
+}
+
 /** Strip per-request noise so two snapshots of the same state compare equal. */
 function stable(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(stable);
   if (v && typeof v === 'object') {
     return Object.fromEntries(
       Object.entries(v as Record<string, unknown>)
-        .filter(([k]) => k !== 'meta')
+        // `meta` is per request; `viewCursor` is sealed with a per-process key.
+        .filter(([k]) => k !== 'meta' && k !== 'viewCursor')
         .map(([k, x]) => [k, stable(x)]),
     );
   }
   return v;
 }
 
-/** What each identity sees: own profile, campaign list, the campaign, its roster, invites. */
+/** What each identity sees: profile, campaign list, the campaign, roster, invites, live snapshot. */
 export async function snapshot(
   w: World,
   call: Call,
@@ -140,6 +194,7 @@ export async function snapshot(
       ['campaign', `/api/campaigns/${campaignId}`],
       ['members', `/api/campaigns/${campaignId}/members`],
       ['invites', `/api/campaigns/${campaignId}/invites`],
+      ['snapshot', `/api/campaigns/${campaignId}/snapshot`],
     ] as const) {
       const r = await call(who, 'GET', url);
       out[`${who}.${label}`] = { status: r.status, body: stable(r.json) };

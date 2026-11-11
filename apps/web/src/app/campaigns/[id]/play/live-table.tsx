@@ -33,6 +33,7 @@ import { AddToMap, LayerLocks, ObjectList, ObjectPanel, toRenderObject } from '.
 
 const STATUS_TEXT: Record<LiveStatus, string> = {
   connecting: 'Connecting…',
+  syncing: 'Catching up…',
   live: 'Live',
   reconnecting: 'Reconnecting…',
   gone: 'Not available',

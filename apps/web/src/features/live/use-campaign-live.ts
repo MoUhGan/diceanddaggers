@@ -27,6 +27,7 @@ import { authClient } from '../../lib/auth-client';
 import { gameAccess, NotSignedInError } from '../../lib/game-access-client';
 import { connectGameSocket } from '../../lib/game-socket';
 import { publicConfig } from '../../lib/public-config';
+import { sendReliably, type Ack, type Transport } from './reliable-command';
 
 /**
  * Live campaign view (T2.32, tokens T2.34; REALTIME_PROTOCOL.md §4.2, §10.2).
@@ -38,11 +39,19 @@ import { publicConfig } from '../../lib/public-config';
  * - Drag previews are ephemeral: sent throttled, received as "ghosts".
  */
 
-export type LiveStatus = 'connecting' | 'live' | 'reconnecting' | 'gone' | 'signed-out' | 'error';
+/**
+ * Connection state machine (T2.36):
+ *   connecting → syncing → live
+ *   live → reconnecting (socket dropped; it re-authenticates with a fresh token) → syncing → live
+ *   any → gone (no longer a member) | signed-out (session ended) | error (retrying)
+ * "syncing" = joined, waiting for the full projected snapshot that REPLACES the view.
+ */
+export type LiveStatus =
+  'connecting' | 'syncing' | 'live' | 'reconnecting' | 'gone' | 'signed-out' | 'error';
 export type AnyToken = ManagerToken | MemberToken;
 export type AnyObject = ManagerSceneObject | MemberSceneObject;
 export type CommandResult =
-  | { ok: true; resourceVersion: number | null }
+  | { ok: true; resourceVersion: number | null; wasDuplicate: boolean }
   | { ok: false; code: LiveErrorCode | 'TIMEOUT'; message: string };
 
 const PREVIEW_EVERY_MS = 70;
@@ -66,6 +75,8 @@ export function useCampaignLive(campaignId: string) {
   const socketRef = useRef<Socket | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
   const lastPreview = useRef(0);
+  /** Resolvers waiting for the next successful (re)sync. */
+  const liveWaiters = useRef<(() => void)[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +84,7 @@ export function useCampaignLive(campaignId: string) {
 
     const join = async () => {
       if (!socket || cancelled) return;
+      setStatus((s) => (s === 'gone' || s === 'signed-out' ? s : 'syncing'));
       try {
         const raw: unknown = await socket
           .timeout(10_000)
@@ -81,8 +93,11 @@ export function useCampaignLive(campaignId: string) {
         const ack = SnapshotAck.parse(raw);
         setGhosts(new Map());
         if (ack.ok) {
-          setSnapshot(ack.snapshot);
+          setSnapshot(ack.snapshot); // replaces the whole view
           setStatus('live');
+          const waiting = liveWaiters.current;
+          liveWaiters.current = [];
+          for (const resolve of waiting) resolve();
         } else {
           setSnapshot(null);
           setStatus(ack.error.code === 'NOT_FOUND' ? 'gone' : 'error');
@@ -228,38 +243,42 @@ export function useCampaignLive(campaignId: string) {
     };
   }, [campaignId]);
 
-  /** Send a durable command. A STALE_VERSION answer re-fetches the view automatically. */
+  /**
+   * Send a durable command reliably (T2.36): one commandId per call; a lost answer is
+   * retried with the SAME id after the view re-syncs, so it applies at most once.
+   * STALE_VERSION or an unknown outcome re-fetch the view.
+   */
   const command = useCallback(
     async (type: string, payload: unknown, expectedVersion?: number): Promise<CommandResult> => {
-      const socket = socketRef.current;
-      if (!socket?.connected) {
-        return { ok: false, code: 'TIMEOUT', message: 'Not connected. Try again in a moment.' };
-      }
-      try {
-        const raw: unknown = await socket.timeout(10_000).emitWithAck(type, {
-          protocolVersion: 1,
-          commandId: crypto.randomUUID(),
-          campaignId,
-          ...(expectedVersion !== undefined ? { expectedVersion: String(expectedVersion) } : {}),
-          payload,
-        });
-        const ack = GameAck.parse(raw);
-        if (ack.ok) {
-          return {
-            ok: true,
-            resourceVersion: ack.resourceVersion !== undefined ? Number(ack.resourceVersion) : null,
-          };
-        }
-        if (ack.error.code === 'STALE_VERSION') void joinRef.current();
-        return { ok: false, code: ack.error.code, message: ack.error.message };
-      } catch {
-        void joinRef.current(); // outcome unknown: re-read the truth
-        return {
-          ok: false,
-          code: 'TIMEOUT',
-          message: 'The server did not answer. Your view has been refreshed.',
-        };
-      }
+      const transport: Transport = {
+        async send(t, envelope) {
+          const socket = socketRef.current;
+          if (!socket?.connected) throw new Error('offline'); // never buffer: wait, then resend
+          return GameAck.parse(await socket.timeout(8_000).emitWithAck(t, envelope)) as Ack;
+        },
+        waitUntilLive: (ms) =>
+          new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(() => {
+              liveWaiters.current = liveWaiters.current.filter((f) => f !== done);
+              reject(new Error('still offline'));
+            }, ms);
+            const done = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+            liveWaiters.current.push(done);
+          }),
+        newId: () => crypto.randomUUID(),
+      };
+      const r = await sendReliably(transport, type, {
+        campaignId,
+        payload,
+        ...(expectedVersion !== undefined ? { expectedVersion } : {}),
+      });
+      if (r.ok)
+        return { ok: true, resourceVersion: r.resourceVersion, wasDuplicate: r.wasDuplicate };
+      if (r.code === 'STALE_VERSION' || r.unknown) void joinRef.current();
+      return { ok: false, code: r.code as LiveErrorCode | 'TIMEOUT', message: r.message };
     },
     [campaignId],
   );

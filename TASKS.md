@@ -467,7 +467,18 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
   - **Repo checks:** format, lint and typecheck exit 0. Unit 214, integration 264 and E2E 47 all passed.
   - **Docs:** `MAP_ENGINE.md` §12 "Implemented".
   - **Not in Phase 2:** layer reorder, whole-layer visibility changes, image props (art permissions), drawings (Phase 3), and dragging objects on the canvas (move buttons instead).
-- [ ] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.
+- [x] **T2.36 — Reconnect and restart.** Client state machine (re-auth → projected snapshot); lost-ACK retry with the same command id applies once; commit-then-crash converges; state identical after API and PostgreSQL restart.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Client state machine** `apps/web/src/features/live/use-campaign-live.ts`: `connecting → syncing → live`, `reconnecting` on a dropped transport, then `syncing` again (fresh token → join → projected snapshot replaces local state). The table shows "Catching up…" while syncing.
+  - **Reliable commands** `apps/web/src/features/live/reliable-command.ts`: one `commandId` per intent; a lost answer is retried after re-sync with the SAME id and body (max 3 attempts, then an UNKNOWN outcome); explicit refusals are final. Unit 6 (`reliable-command.test.ts`).
+  - **Integration** `realtime/reconnect.int.test.ts` (3): committed-then-dropped ACK, retry with the same id applies once; a retry after the token moved on gets the ORIGINAL result, not STALE; changes made while a player was offline arrive in the rejoin snapshot with no hidden leaks.
+  - **Integration** `test-support/live-restart.int.test.ts` (2), real API child processes: a graceful restart leaves every projected view identical; SIGKILL right after a commit, then clients converge and the duplicate retry applies once.
+  - **E2E** `tests/e2e/reconnect.spec.ts`: the game connection is dropped with `page.routeWebSocket`; "reconnecting" is shown; a move made offline is applied exactly once after reconnect; views converge.
+  - **PostgreSQL restart drill** (`pnpm drill:persistence`, now including live scene/tokens/objects/layer-lock state via `playLiveScenario`): run `85958f1c` seeded 19:42:12Z; control verify 30/30 identical, INCONCLUSIVE (no restart); service `postgresql-x64-17` restarted (postmaster start 19:41:19Z → 19:42:24Z); verify **PASS**, 30/30 identical.
+    - An earlier seed (run `3e0083ca`) was invalidated because the integration suite reset `vtt_test` (`migrations.int.test.ts` drops all schemas) before the restart. That was not data loss from the restart, and it is now warned about in the drill header.
+  - **Mutation check:** `MAX_ATTEMPTS = 1` made the reconnect E2E fail; restored.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 220, integration 269 and E2E 48 all passed.
+  - **Docs:** `REALTIME_PROTOCOL.md` §10.2 "As implemented".
 - [ ] **T2.37 — Presence.** Heartbeat ~15 s, away ~45 s, multi-tab aggregation, low-rate `last_seen_at`.
 - [ ] **T2.38 — Live-command rate limits.** Per REALTIME_PROTOCOL §11.2 (moves, previews, joins).
 

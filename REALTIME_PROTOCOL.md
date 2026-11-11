@@ -549,6 +549,8 @@ Do not replay optimistic drag previews or stale movement commands blindly. If th
 6. For pending durable commands, use stable command IDs and authoritative receipts; recheck current permissions and versions before retrying.
 7. Display a clear disconnected/reconnecting state; do not pretend a local token drag is saved before ACK.
 
+**As implemented (T2.36, Phase 2).** Client: `apps/web/src/features/live/use-campaign-live.ts` (states `connecting → syncing → live`, `reconnecting` on transport loss; every (re)connect fetches a fresh token, rejoins and replaces local state with the projected snapshot). Durable commands go through `sendReliably` (`apps/web/src/features/live/reliable-command.ts`): one `commandId` per intent, a lost ACK is retried after re-sync with the same id and body (max 3 attempts, then the outcome is reported as unknown), and an explicit refusal is never retried. The server answers a retried id from its receipt, so a retry after later changes still gets the original result. Tests: `realtime/reconnect.int.test.ts`, `test-support/live-restart.int.test.ts` (graceful restart and SIGKILL-after-commit of a real API process) and `tests/e2e/reconnect.spec.ts`.
+
 ### 10.3 Optional delta replay (after privacy audit)
 
 Support only if:
