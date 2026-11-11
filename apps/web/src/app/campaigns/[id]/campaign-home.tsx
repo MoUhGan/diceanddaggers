@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { roleLabel } from '../../../lib/campaign-labels';
 import { callGameApi, describeFailure, GameApiError } from '../../../lib/game-api';
+import { MemberPanel } from './member-panel';
 
 /**
  * Campaign home (UI_UX_SPEC.md §5.3, minimal Phase 1 version). Everyone sees the
@@ -112,6 +113,8 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
           <li>Distances in {c.settings.gridDistanceUnit === 'ft' ? 'feet' : 'meters'}</li>
         </ul>
       </section>
+
+      <MemberPanel campaignId={c.id} archived={c.status === 'archived'} />
 
       {c.canEdit && <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />}
     </>

@@ -87,7 +87,7 @@ Restores never target dev data. Targets, retention and the manual owner-approved
 |---|---|---|---|
 | PostgreSQL 17 | Windows service `postgresql-x64-17` (auto-start) | `127.0.0.1:5432` | Status only from our scripts; start/stop needs an admin shell |
 | SeaweedFS 4.52 | Background process via `pnpm services:start` / `services:stop` | S3 at `127.0.0.1:8333` | Data in `C:\vtt-data\seaweedfs`, logs in `C:\vtt-data\logs` |
-| Mailpit 1.33 | Background process via `pnpm services:start` / `services:stop` | SMTP `127.0.0.1:1025`, inbox `http://127.0.0.1:8025` | Loopback only, Host-header allowlist, 7-day retention; data in `C:tt-datamailpit` |
+| Mailpit 1.33 | Background process via `pnpm services:start` / `services:stop` | SMTP `127.0.0.1:1025`, inbox `http://127.0.0.1:8025` | Loopback only, Host-header allowlist, 7-day retention; data in `C:\vtt-data\mailpit` |
 
 | Environment | Database / role | Bucket | May be reset? |
 |---|---|---|---|

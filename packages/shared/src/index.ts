@@ -8,4 +8,5 @@ export const PROTOCOL_VERSION = 1 as const;
 
 export * from './campaigns';
 export * from './http';
+export * from './members';
 export * from './me';

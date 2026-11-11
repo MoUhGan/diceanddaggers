@@ -170,7 +170,7 @@ export function toSummary(r: CampaignRow): CampaignSummary {
     updatedAt: r.updatedAt.toISOString(),
     myRole: r.myRole,
     isOwner: r.isOwner,
-    // Co-DM edit rights depend on explicit grants (T1.13/T1.16); default deny until then.
+    // Rename, archive, delete and settings are owner-only (AUTH §5.2 matrix); no grant changes that.
     canEdit: r.isOwner,
     deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
   });

@@ -279,7 +279,7 @@ Return only campaigns where caller currently has active membership or is the own
 **As implemented (T1.11, 2026-11-11, read-only; contracts in `packages/shared/src/campaigns.ts`):**
 
 - **Which campaigns appear:** those you own or have an **active** membership in. Soft-deleted campaigns never appear.
-- **Fields:** `isOwner` is added so the UI can show "Owner DM". `canEdit` is true only for the owner until co-DM grants exist (T1.13/T1.16). `activeSceneId` is omitted until Phase 2.
+- **Fields:** `isOwner` is added so the UI can show "Owner DM". `canEdit` is true only for the owner: rename, archive, delete and settings are owner-only in the AUTH §5.2 matrix, and no grant changes that. `activeSceneId` is omitted until Phase 2.
 - **Sort and query:**
   - Sorted by `(updated_at DESC, id DESC)`. `limit` defaults to 25, max 100.
   - The query string is strict: unknown keys such as `role` or `profileId`, or bad values, return a generic `400`.
@@ -325,7 +325,7 @@ Return a role-projected `CampaignDetail` and safe campaign settings. DM gets own
 - **Visibility and error codes:**
   - Visibility: owner or **active** member; soft-deleted campaigns are invisible.
   - `404` for non-members, lapsed members, unknown ids and malformed ids. The bodies are identical, so they don't reveal whether a campaign exists.
-  - `403` for a member attempting an owner-only action: PATCH, DELETE or restore. Co-DMs are included until explicit grants exist (T1.13/T1.16).
+  - `403` for a member attempting an owner-only action: PATCH, DELETE or restore. Co-DMs are included: the AUTH §5.2 matrix keeps these owner-only.
 - **Create:**
   - `POST` requires `Idempotency-Key` (UUID), otherwise `400`.
   - New campaigns start as `draft`.
@@ -369,6 +369,34 @@ Do not permit normal route to transfer ownership, remove/downgrade owner, self-p
 ### 5.8 `DELETE /api/campaigns/:campaignId/members/:profileId`
 
 Owner or specifically granted co-DM for removable lower-role accounts; a player's self-leave can use a separate explicit endpoint/policy but must never remove owner DM. **Deactivate membership** (`is_active=false`) rather than deleting historical actor/audit references. Return `204`, revoke current campaign subscriptions and issue no more resource URLs.
+
+**As implemented (T1.13, 2026-11-11; contracts in `packages/shared/src/members.ts`, policy in `apps/game-api/src/campaigns/member-policy.ts`):**
+
+- **`GET …/members`:**
+  - Active members see active members only: `profileId`, `displayName`, `role`, `isOwner`, `isSelf`, `canManage`, with `admin: null`. No emails, preferences or sessions are ever included.
+  - Member managers (the owner, or a co-DM with `members.manage_limited`) also see inactive members and `admin` (`isActive`, effective `permissions`, `joinedAt`, `version`).
+  - Non-members and inactive members get `404`.
+  - Sorted by role, then name. Capped at 500 members, with no pagination (campaigns are small).
+- **Grants:**
+  - The twelve allowlisted names from AUTH §5.3, stored as a full v1 document.
+  - Only grants that apply to the member's role count: co-DM grants for `co_dm`, `spectator.*` for `spectator`, none for players or the owner.
+  - Stored values are re-filtered on every read, so a hand-edited or unknown grant grants nothing.
+  - A role change resets grants.
+- **`PATCH …/members/:profileId`:**
+  - Allowlist: `role` (`co_dm` | `player` | `spectator`, never `dm`), a partial `permissions.grants` change, and `isActive`.
+  - `If-Match` against `campaign_members.version` is required: missing returns `428`, stale returns `412`.
+  - A grant that doesn't fit the role returns `422`.
+  - Owner: any non-owner member. Limited co-DM: players and spectators only, between those two roles, `spectator.*` grants only.
+  - Changing your own membership is `403`. The owner's membership can never be changed (`403`).
+  - Archived campaign: `409`.
+- **`DELETE …/members/:profileId`:**
+  - **Deactivates** (`is_active=false`, the row is kept) and returns `204`. Repeating it is a no-op that also returns `204`.
+  - Targeting yourself means **leave**: allowed for every non-owner, even in archived campaigns. The owner gets `403` ("cannot leave").
+  - Removing someone else follows the PATCH rules.
+- **Cross-campaign and audit:**
+  - The actor and target rows are always looked up by `(campaign_id, profile_id)`, so ids from another campaign return `404`.
+  - Audit actions: `member.role_change`, `member.permissions_change`, `member.deactivate`, `member.reactivate`, `member.leave`. Metadata holds roles and grant names only. Denied attempts are recorded as `denied`.
+- **Revocation:** takes effect on the next request (tested). Evicting sockets from rooms is part of T1.17.
 
 ### 5.9 `GET/POST /api/campaigns/:campaignId/invites`
 

@@ -10,6 +10,8 @@ import {
 import type { Env } from './env.js';
 import { ApiError } from './http/api-error.js';
 import { registerCampaignRoutes, type CampaignStore } from './campaigns/campaign-routes.js';
+import { registerMemberRoutes } from './campaigns/member-routes.js';
+import type { MemberStore } from './campaigns/member-store.js';
 import { registerMeRoutes, type ProfileStore } from './profile/me-routes.js';
 import type { GameAccessVerifier, Principal } from './security/game-access.js';
 
@@ -45,6 +47,8 @@ export type BuildAppOptions = {
   profileStore?: ProfileStore;
   /** Campaign reads for the dashboard (T1.11). Routes are registered when set. */
   campaignStore?: CampaignStore;
+  /** Campaign membership management (T1.13). Routes are registered when set. */
+  memberStore?: MemberStore;
   /** Test hook: write JSON logs to this stream instead of stdout. */
   logStream?: { write(msg: string): void };
 };
@@ -190,6 +194,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
 
   if (opts.profileStore) registerMeRoutes(app, opts.profileStore);
   if (opts.campaignStore) registerCampaignRoutes(app, opts.campaignStore);
+  if (opts.memberStore) registerMemberRoutes(app, opts.memberStore);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

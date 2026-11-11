@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.13 campaign members: roster, roles, grants, deactivate/leave
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `packages/shared/src/{members,index,campaigns}.ts`, `apps/game-api/src/campaigns/{member-policy,member-store,member-routes}.ts` (+ `member-policy.test.ts`, `members.int.test.ts`, new), `apps/game-api/src/campaigns/campaign-routes.ts` (comment), `apps/game-api/src/{app,server}.ts`, `apps/web/src/app/campaigns/[id]/{member-panel,campaign-home}.tsx`, `apps/web/src/app/globals.css`, `tests/e2e/members.spec.ts` (new), `API_CONTRACTS.md` §5.1/§5.5/§5.6–§5.8 notes, `TASKS.md`.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 124; integration 86; E2E 33 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.12 campaign lifecycle REST and pages
 
 **Status:** Implemented and verified (LOCAL)
@@ -126,7 +134,7 @@ Rules:
 **Status:** Implemented and verified (LOCAL)
 **Files changed:** `scripts/local/gen-game-access-key.mjs` (new), `scripts/local/bootstrap.ps1`, `scripts/ci/setup-services.sh`, `apps/game-api/src/{env,test-env,env.test,env-example.test}.ts`, `apps/web/src/lib/{server-env,server-env.test}.ts`, `apps/web/vitest.integration.config.ts`, `playwright.config.ts`, `.env.example`, `TASKS.md`.
 **Verification:** lint/format/typecheck exit 0; unit 60; integration 42; E2E 15; key round-trip (sign on web / verify on game-api) and real dev start checked.
-**Secrets:** private key only in `C:tt-datasecrets` and the git-ignored `apps/web/.env.local`; tracked-file scan 0 hits.
+**Secrets:** private key only in `C:\vtt-data\secrets` and the git-ignored `apps/web/.env.local`; tracked-file scan 0 hits.
 **Git commit:** local only; not pushed.
 
 ### 2026-11-11 — T1.04/T1.05 account pages and protected routes

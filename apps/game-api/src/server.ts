@@ -3,6 +3,7 @@ import { EnvValidationError, loadEnv } from './env.js';
 import { createDbPool, databaseProbe, schemaProbe } from './infra/database.js';
 import { createS3Client, storageProbe } from './infra/storage.js';
 import { createCampaignStore } from './campaigns/campaign-store.js';
+import { createMemberStore } from './campaigns/member-store.js';
 import { createProfileStore } from './profile/profile-store.js';
 import { attachSocketServer } from './realtime/socket-server.js';
 import { createGameAccessVerifier } from './security/game-access.js';
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
     verifier,
     profileStore: createProfileStore(pool),
     campaignStore: createCampaignStore(pool),
+    memberStore: createMemberStore(pool),
     isShuttingDown: () => closing,
     readinessProbes: [databaseProbe(pool), schemaProbe(pool), storageProbe(s3, env.storage.bucket)],
   });

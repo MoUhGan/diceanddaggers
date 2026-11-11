@@ -32,7 +32,7 @@ export const CampaignSummary = z
     myRole: z.enum(CAMPAIGN_ROLES),
     /** True only for the protected owner DM. */
     isOwner: z.boolean(),
-    /** Whether the caller may edit campaign settings (owner only until co-DM grants, T1.13). */
+    /** Whether the caller may rename/archive/delete/configure it: owner only (AUTH §5.2). */
     canEdit: z.boolean(),
     /** Set only in the owner's `view=deleted` list (restorable campaigns). */
     deletedAt: z.string().nullable(),
