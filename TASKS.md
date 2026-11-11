@@ -740,7 +740,29 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - Approval ON → Awaiting Approval, read-only.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 269, integration 305 and E2E 53 all passed.
   - **Not here:** the submit time is the audit entry, as there is no separate `submitted_at` column. The readiness profile setting is T2.08.
-- [ ] **T2.11 — DM review and correction loop.** Campaign-level approval ON/OFF, DM/co-DM approved-role queue, Approve, Request Changes, Re-submit, and status feedback. Store decision actor/time/revision; prevent a player from setting `approved`, reviewer IDs, or review outcomes via body/Socket.IO payload.
+- [x] **T2.11 — DM review and correction loop.** Campaign-level approval ON/OFF, DM/co-DM approved-role queue, Approve, Request Changes, Re-submit, and status feedback. Store decision actor/time/revision; prevent a player from setting `approved`, reviewer IDs, or review outcomes via body/Socket.IO payload.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Grant and capability:** co-DM grant `characters.review` (default off; shown in the member panel as "Review player characters"), capability `characters.review` (owner, or co-DM with the grant), `CampaignDetail.canReviewCharacters`. Approval ON/OFF is the existing `approvalRequired` setting.
+  - **Server** `POST …/actors/:actorId/review` `{decision: approve|request_changes|reject, note?, revision}`:
+    - Only in `pending_review` and only for `revision === submittedRevision`; otherwise `409`.
+    - Appends `character_reviews` (reviewer, revision, decision, note); sets `approved` / `changes_requested` / `rejected`; version +1; audited.
+    - A co-DM cannot review their own character. The actor row is locked, so concurrent reviews land exactly one decision.
+    - Players cannot set approval: status, reviewer and outcome exist only on this route, refused in every other body.
+    - Reviewers see the full sheet; the note goes only to the owner and reviewers.
+  - **Integration** (7 new):
+    - Approve against the exact revision, the player sees decision and note, other members see neither.
+    - Request changes → fix → resubmit → a review of the old revision is refused → approve; history keeps both.
+    - Reject → no edit, no select.
+    - Not pending / wrong revision → 409; bad bodies → 422.
+    - Player, plain co-DM and spectator 403 (audited ×3); outsider and wrong campaign 404; the grant turns the summary into the full sheet and allows review.
+    - A co-DM's own character is refused; a non-reviewer co-DM sees the sheet but not the note.
+    - Two reviewers at once → one 200, one 409.
+  - **Mutation checks:** dropping the revision check failed 2 tests; allowing co-DM self-review failed 1; both restored.
+  - **UI:** "Waiting for your review" on the Characters page; a review panel on the character page (optional note; Approve / Request changes / Reject… with confirmation); the player sees "DM note: …" and the Submit button for changes requested.
+  - **E2E** `tests/e2e/character-review.spec.ts` (two browsers): request changes with a note → the player sees it, fixes Strength, resubmits → the DM sees the fix and approves → the queue empties; a second character is rejected with confirmation → read-only for the player. No page errors.
+  - **Also:** `members.int.test.ts` now counts `GRANT_NAMES` instead of a hard-coded 12.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 272, integration 320 and E2E 56 all passed.
+  - **Docs:** `API_CONTRACTS.md` §8.0 "As implemented (T2.11)"; `AUTH_AND_PERMISSIONS.md` §5.3 grant list.
 - [ ] **T2.12 — Scoped DM waiver.** If the DM chooses to allow an unfinished PC into a session, issue a narrowly scoped auditable authorization with purpose, actor, campaign and revocation path. Expired/revoked waivers stop future participation. No blanket user-controlled "skip character" flag.
 - [ ] **T2.13 — Player and DM readiness views.** Player sees Not Started/Draft/Ready/Awaiting Approval/Approved/Changes Requested and next action. DM sees member roster, selected character, readiness, reviewer actions and waivers. Only publish safe status aggregates; keep other players' sheet details and private review comments inaccessible.
 

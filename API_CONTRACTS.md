@@ -763,7 +763,14 @@ The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Ret
 
 **G. Contract changes this needs (no migration):**
 1. Campaign setting `characters.completenessProfile`: `"tabletop-basic-v1" | "freeform-minimal-v1"`, default `tabletop-basic-v1`. **Implemented (T2.08):** set by the owner through `PATCH /api/campaigns/:id` `settings.characters`; copied onto a character at create and at submit. It goes in the existing `campaigns.settings` JSON, and the sanitize/merge logic is extended for this one enum.
-2. Co-DM grant `characters.review`, default off, added to the AUTH §5.3 allowlist.
+2. Co-DM grant `characters.review`, default off, added to the AUTH §5.3 allowlist. **Implemented (T2.11).**
+
+**As implemented (T2.11), refinements to B and C:**
+- A reviewer (owner DM, or co-DM with `characters.review`) also gets the **full** sheet: they cannot review what they cannot see.
+- A co-DM may not review their **own** character (`403`, audited); the campaign owner may.
+- `latestReview.note` goes to the owner and to reviewers only; an empty note is `null`.
+- `CampaignDetail.canReviewCharacters` tells the client whether to show the review queue and panel.
+- Concurrent reviews: the actor row is locked, so exactly one decision lands; the other gets `409`.
 
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`
 

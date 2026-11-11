@@ -11,6 +11,7 @@ import {
   type CharacterSheet,
   type CreateCharacterRequest,
   type CreationStatus,
+  type ReviewCharacterRequest,
 } from '@vtt/shared';
 import type pg from 'pg';
 import { canonicalJson } from '../campaigns/campaign-routes.js';
@@ -74,6 +75,14 @@ export interface CharacterStore {
     actorId: string,
     requestId: string,
   ): Promise<CharacterResult>;
+  /** A reviewer decides on a submitted character (§8.0 C/D, T2.11). */
+  review(
+    campaignId: string,
+    profileId: string,
+    actorId: string,
+    body: ReviewCharacterRequest,
+    requestId: string,
+  ): Promise<CharacterResult>;
   /** Owner marks the stored sheet ready, or submits it for review (§8.0 C/D, T2.10). */
   submit(
     campaignId: string,
@@ -135,8 +144,8 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
   const profile = obj(sd.profile);
   const combat = obj(sd.combat);
   const size = strOrNull(combat.size);
-  // Review notes: the owner and reviewers only (in Phase 2 the campaign owner reviews).
-  const seesNote = r.owner_profile_id === viewer.profileId || viewer.isOwner;
+  // Review notes: the owner and reviewers only.
+  const seesNote = r.owner_profile_id === viewer.profileId || can(viewer, 'characters.review');
   return {
     id: r.id,
     campaignId: r.campaign_id,
@@ -173,7 +182,7 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
       r.review_decision && r.review_at
         ? {
             decision: r.review_decision,
-            note: seesNote ? r.review_note : null,
+            note: seesNote && r.review_note ? r.review_note : null,
             createdAt: r.review_at.toISOString(),
           }
         : null,
@@ -183,7 +192,10 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
 
 /** What this viewer may see of this character: full, summary, or nothing. */
 function project(r: Row, viewer: CampaignAccess): CharacterListEntry | null {
-  const full = r.owner_profile_id === viewer.profileId || can(viewer, 'characters.manage_all');
+  const full =
+    r.owner_profile_id === viewer.profileId ||
+    can(viewer, 'characters.manage_all') ||
+    can(viewer, 'characters.review'); // a reviewer must see what they review (T2.11)
   if (full) return { view: 'full', sheet: toSheet(r, viewer) };
   if (r.creation_status === 'retired') return null;
   return {
@@ -721,6 +733,83 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
         }
         const row = await readRow(c, campaignId, actorId);
         if (!row) throw new Error('selected character not readable');
+        return {
+          kind: 'ok',
+          entry: { view: 'full', sheet: toSheet(row, a) },
+          version: Number(row.version),
+        };
+      });
+    },
+
+    async review(campaignId, profileId, actorId, body, requestId) {
+      return inTransaction(pool, async (c): Promise<CharacterResult> => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' };
+        const cur = await readRow(c, campaignId, actorId, true);
+        if (!cur) return { kind: 'not_found' };
+        const deny = async (message: string): Promise<CharacterFail> => {
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.review',
+            target: actorId,
+            requestId,
+          });
+          return { kind: 'forbidden', message };
+        };
+        if (!can(a, 'characters.review')) {
+          if (cur.creation_status === 'retired' && !can(a, 'characters.manage_all')) {
+            return { kind: 'not_found' };
+          }
+          return deny('You cannot review characters in this campaign.');
+        }
+        // A co-DM never approves their own character; the campaign owner may (they are the DM).
+        if (cur.owner_profile_id === profileId && !a.isOwner) {
+          return deny('Someone else must review your own character.');
+        }
+        if (a.status === 'archived') {
+          return {
+            kind: 'invalid_state',
+            message: 'Unarchive the campaign before reviewing characters.',
+          };
+        }
+        if (cur.creation_status !== 'pending_review') {
+          return { kind: 'invalid_state', message: 'This character is not waiting for a review.' };
+        }
+        if (cur.submitted_revision === null || Number(cur.submitted_revision) !== body.revision) {
+          return {
+            kind: 'invalid_state',
+            message: 'This character changed since it was submitted. Reload and review it again.',
+          };
+        }
+        const next: CreationStatus =
+          body.decision === 'approve'
+            ? 'approved'
+            : body.decision === 'request_changes'
+              ? 'changes_requested'
+              : 'rejected';
+        // Append-only history: one row per decision, tied to the exact revision reviewed.
+        await c.query(
+          `INSERT INTO character_reviews (campaign_id, actor_id, actor_revision, decision, reviewer_profile_id, note)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [campaignId, actorId, body.revision, body.decision, profileId, body.note ?? ''],
+        );
+        await c.query(
+          `UPDATE actors SET creation_status = $3, version = version + 1, updated_at = now()
+            WHERE id = $1 AND campaign_id = $2`,
+          [actorId, campaignId, next],
+        );
+        await audit(c, {
+          actor: profileId,
+          campaignId,
+          action: 'character.review',
+          target: actorId,
+          requestId,
+          outcome: 'success',
+          metadata: { decision: body.decision, revision: body.revision, to: next },
+        });
+        const row = await readRow(c, campaignId, actorId);
+        if (!row) throw new Error('reviewed character not readable');
         return {
           kind: 'ok',
           entry: { view: 'full', sheet: toSheet(row, a) },

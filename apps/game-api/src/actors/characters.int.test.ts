@@ -642,3 +642,174 @@ describe('select a character for play (T2.09)', () => {
     expect((await select('bob', s.id)).statusCode).toBe(404);
   });
 });
+
+describe('DM review (T2.11)', () => {
+  const submitAs = async (who: IdentityName, body: unknown = FULL) => {
+    const s = sheetOf(await create(who, body));
+    const r = await call(who, 'POST', `/api/campaigns/${A()}/actors/${s.id}/submit`, {
+      headers: { 'if-match': `"${s.version}"` },
+    });
+    expect(r.statusCode).toBe(200);
+    return sheetOf(r);
+  };
+  const review = (who: IdentityName, id: string, body: unknown, campaignId = A()) =>
+    call(who, 'POST', `/api/campaigns/${campaignId}/actors/${id}/review`, { body });
+  const get = async (who: IdentityName, id: string) =>
+    CharacterResponse.parse((await call(who, 'GET', `/api/campaigns/${A()}/actors/${id}`)).json())
+      .data;
+  const reviews = async (id: string) =>
+    (
+      await pool.query<{
+        decision: string;
+        actor_revision: string;
+        reviewer: string;
+        note: string;
+      }>(
+        `SELECT decision, actor_revision::text, reviewer_profile_id AS reviewer, note
+           FROM character_reviews WHERE actor_id = $1 ORDER BY created_at, id`,
+        [id],
+      )
+    ).rows;
+
+  beforeEach(async () => {
+    await setCharacters({ approvalRequired: true });
+  });
+
+  it('approve: recorded against the exact revision; the player sees the decision and note; others do not', async () => {
+    const s = await submitAs('bob');
+    expect(s).toMatchObject({ status: 'pending_review', submittedRevision: 1 });
+    const r = await review('alice', s.id, {
+      decision: 'approve',
+      note: 'Welcome, Wren!',
+      revision: 1,
+    });
+    expect(r.statusCode).toBe(200);
+    expect(sheetOf(r)).toMatchObject({ status: 'approved', version: 2 });
+    expect(await reviews(s.id)).toEqual([
+      { decision: 'approve', actor_revision: '1', reviewer: pid('alice'), note: 'Welcome, Wren!' },
+    ]);
+    const mine = await get('bob', s.id);
+    expect(mine.view === 'full' && mine.sheet.latestReview).toMatchObject({
+      decision: 'approve',
+      note: 'Welcome, Wren!',
+    });
+    // Other members get the summary: no status, no review, no note.
+    const theirs = await call('drew', 'GET', `/api/campaigns/${A()}/actors/${s.id}`);
+    expect(theirs.body).not.toContain('Welcome');
+    expect(theirs.body).not.toContain('approve');
+  });
+
+  it('request changes, then the player fixes and resubmits, then it is reviewed again; history keeps both', async () => {
+    const s = await submitAs('bob');
+    const r1 = sheetOf(
+      await review('alice', s.id, { decision: 'request_changes', note: 'Lower STR', revision: 1 }),
+    );
+    expect(r1.status).toBe('changes_requested');
+    const fixed = sheetOf(await patch('bob', s.id, r1.version, { abilityScores: { str: 8 } }));
+    const resubmitted = sheetOf(
+      await call('bob', 'POST', `/api/campaigns/${A()}/actors/${s.id}/submit`, {
+        headers: { 'if-match': `"${fixed.version}"` },
+      }),
+    );
+    expect(resubmitted).toMatchObject({ status: 'pending_review', submittedRevision: 4 });
+    // A review of the OLD submission is refused.
+    expect((await review('alice', s.id, { decision: 'approve', revision: 1 })).statusCode).toBe(
+      409,
+    );
+    expect(sheetOf(await review('alice', s.id, { decision: 'approve', revision: 4 })).status).toBe(
+      'approved',
+    );
+    expect((await reviews(s.id)).map((x) => [x.decision, x.actor_revision])).toEqual([
+      ['request_changes', '1'],
+      ['approve', '4'],
+    ]);
+  });
+
+  it('reject: the player can no longer edit or choose it', async () => {
+    const s = await submitAs('bob');
+    expect(
+      sheetOf(
+        await review('alice', s.id, { decision: 'reject', note: 'Not this one', revision: 1 }),
+      ).status,
+    ).toBe('rejected');
+    expect((await patch('bob', s.id, 2, { level: 4 })).statusCode).toBe(409);
+    expect(
+      (await call('bob', 'POST', `/api/campaigns/${A()}/actors/${s.id}/select`)).statusCode,
+    ).toBe(409);
+  });
+
+  it('only when awaiting review, only the submitted revision, only valid bodies', async () => {
+    const draft = sheetOf(await create('bob', FULL));
+    expect((await review('alice', draft.id, { decision: 'approve', revision: 0 })).statusCode).toBe(
+      409,
+    );
+    const s = await submitAs('bob');
+    for (const bad of [
+      { decision: 'maybe', revision: 1 },
+      { decision: 'approve' },
+      { decision: 'approve', revision: 1, note: 'x'.repeat(1001) },
+      { decision: 'approve', revision: 1, status: 'approved' },
+    ]) {
+      expect((await review('alice', s.id, bad)).statusCode, JSON.stringify(bad)).toBe(422);
+    }
+    expect((await review('alice', s.id, { decision: 'approve', revision: 2 })).statusCode).toBe(
+      409,
+    );
+    expect(await reviews(s.id)).toEqual([]);
+  });
+
+  it('who may review: the owner DM and a co-DM with the grant, never the player, a plain co-DM or a spectator', async () => {
+    const s = await submitAs('bob');
+    for (const who of ['bob', 'carmen', 'drew'] as const) {
+      expect((await review(who, s.id, { decision: 'approve', revision: 1 })).statusCode, who).toBe(
+        403,
+      );
+    }
+    expect((await review('erin', s.id, { decision: 'approve', revision: 1 })).statusCode).toBe(404);
+    expect((await review('bob', s.id, { decision: 'approve', revision: 1 }, B())).statusCode).toBe(
+      404,
+    );
+    expect(await denials('character.review')).toBe(3);
+    // A plain co-DM sees only the summary; with the review grant, the full sheet, and may review.
+    expect((await get('carmen', s.id)).view).toBe('summary');
+    await grantCoDm('characters.review');
+    expect((await get('carmen', s.id)).view).toBe('full');
+    expect(
+      sheetOf(await review('carmen', s.id, { decision: 'approve', note: 'ok', revision: 1 }))
+        .status,
+    ).toBe('approved');
+  });
+
+  it('a co-DM never reviews their own character; the note stays private from non-reviewers', async () => {
+    await grantCoDm('characters.review');
+    const own = await submitAs('carmen', { ...FULL, name: 'Carmen PC' });
+    expect((await review('carmen', own.id, { decision: 'approve', revision: 1 })).statusCode).toBe(
+      403,
+    );
+    const bobs = await submitAs('bob');
+    await review('alice', bobs.id, {
+      decision: 'request_changes',
+      note: 'Private to Bob',
+      revision: 1,
+    });
+    // A co-DM who only manages characters (no review grant) sees the sheet but not the note.
+    await grantCoDm('actor.manage_all'); // replaces carmen's grants
+    const managerView = await get('carmen', bobs.id);
+    expect(managerView.view).toBe('full');
+    expect(managerView.view === 'full' && managerView.sheet.latestReview).toMatchObject({
+      decision: 'request_changes',
+      note: null,
+    });
+  });
+
+  it('two reviewers at once: exactly one decision lands', async () => {
+    await grantCoDm('characters.review');
+    const s = await submitAs('bob');
+    const rs = await Promise.all([
+      review('alice', s.id, { decision: 'approve', revision: 1 }),
+      review('carmen', s.id, { decision: 'reject', revision: 1 }),
+    ]);
+    expect(rs.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(await reviews(s.id)).toHaveLength(1);
+  });
+});

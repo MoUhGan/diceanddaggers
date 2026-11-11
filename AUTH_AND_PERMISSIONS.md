@@ -204,9 +204,8 @@ Legend: **A** = allowed by role, subject to normal object/scene restrictions; **
     "handouts.publish": false,
     "media.moderate": false,
     "spectator.chat_public": false,
-    "spectator.media_join": false
-
-    // Amendment Set 2 (ADR-040): "characters.review": false — lets a co-DM approve/request changes/reject PCs
+    "spectator.media_join": false,
+    "characters.review": false // Amendment Set 2 (ADR-040), implemented T2.11: a co-DM may approve / request changes / reject PCs (never their own)
   }
 }
 ```

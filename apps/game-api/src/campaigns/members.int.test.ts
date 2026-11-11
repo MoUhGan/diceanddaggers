@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { runMigrations } from '@vtt/db/migrate';
 import {
+  GRANT_NAMES,
   CampaignDetail,
   CampaignListResponse,
   ErrorResponse,
@@ -251,7 +252,7 @@ describe('PATCH /members/:profileId (T1.13)', () => {
     expect(res.headers.etag).toBe(`"${before + 1}"`);
     const row = await dbMember(A, p2);
     expect(row?.role).toBe('co_dm');
-    expect(Object.keys(row?.permissions.grants ?? {})).toHaveLength(12); // full, allowlisted document
+    expect(Object.keys(row?.permissions.grants ?? {})).toHaveLength(GRANT_NAMES.length); // full, allowlisted document
     const audit = await pool.query<{ action: string; metadata: unknown }>(
       `SELECT action, metadata FROM audit_log WHERE campaign_id = $1 AND action LIKE 'member.%'`,
       [A],

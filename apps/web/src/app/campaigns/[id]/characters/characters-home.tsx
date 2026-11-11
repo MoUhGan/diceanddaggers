@@ -86,6 +86,7 @@ export function CharactersHome({ campaignId }: { campaignId: string }) {
         </section>
       )}
 
+      <ReviewQueue data={d} />
       <Party data={d} />
     </>
   );
@@ -200,6 +201,37 @@ function CreateCharacter({ campaignId, first }: { campaignId: string; first: boo
         {busy ? 'Creating…' : 'Create character'}
       </button>
     </form>
+  );
+}
+
+/** Characters waiting for this reviewer (T2.11): owner DM, or co-DM with the review grant. */
+function ReviewQueue({ data }: { data: CampaignCharacters }) {
+  const c = data.campaign;
+  if (!c.canReviewCharacters) return null;
+  const waiting = [
+    ...data.others.flatMap((e) => (e.view === 'full' ? [e.sheet] : [])),
+    ...(c.isOwner ? data.mine : []), // the owner DM may review their own; a co-DM may not
+  ].filter((x) => x.status === 'pending_review');
+  return (
+    <section className="card" aria-labelledby="review-queue-heading">
+      <h2 id="review-queue-heading">Waiting for your review</h2>
+      {waiting.length === 0 ? (
+        <p className="muted" data-testid="review-queue-empty">
+          Nothing to review right now.
+        </p>
+      ) : (
+        <ul className="plain stack" data-testid="review-queue">
+          {waiting.map((x) => (
+            <li key={x.id} data-character-id={x.id}>
+              <Link href={`/campaigns/${c.id}/characters/${x.id}`}>
+                <strong>{x.name}</strong>
+              </Link>{' '}
+              <span className="muted">({x.ownerDisplayName})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

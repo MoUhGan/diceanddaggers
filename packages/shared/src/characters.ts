@@ -89,6 +89,23 @@ export const CreateCharacterRequest = CharacterFields.extend({
 }).strict();
 export type CreateCharacterRequest = z.infer<typeof CreateCharacterRequest>;
 
+export const REVIEW_DECISIONS = ['approve', 'request_changes', 'reject'] as const;
+export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
+export const REVIEW_NOTE_MAX = 1_000;
+
+/**
+ * `POST …/actors/:actorId/review` (T2.11). `revision` is the `submittedRevision` the reviewer
+ * looked at: a review of anything else is refused, so nobody approves a sheet they did not see.
+ */
+export const ReviewCharacterRequest = z
+  .object({
+    decision: z.enum(REVIEW_DECISIONS),
+    note: z.string().trim().max(REVIEW_NOTE_MAX).optional(),
+    revision: z.number().int().min(0),
+  })
+  .strict();
+export type ReviewCharacterRequest = z.infer<typeof ReviewCharacterRequest>;
+
 /** `PATCH …/actors/:actorId` with `If-Match`. */
 export const UpdateCharacterRequest = z.object({ changes: CharacterFields }).strict();
 export type UpdateCharacterRequest = z.infer<typeof UpdateCharacterRequest>;

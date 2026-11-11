@@ -112,6 +112,10 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         sheet={e.sheet}
         lockFor={(s) => lockReason(s, state.me, state.campaign)}
         profile={state.campaign.settings.characters.completenessProfile}
+        canReview={
+          state.campaign.canReviewCharacters &&
+          (e.sheet.ownerProfileId !== state.me || state.campaign.isOwner)
+        }
         submitAs={
           e.sheet.ownerProfileId !== state.me
             ? null

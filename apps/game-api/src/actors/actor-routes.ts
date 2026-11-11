@@ -3,6 +3,7 @@ import {
   CharacterSheet,
   CreateCharacterRequest,
   ERROR_CODES,
+  ReviewCharacterRequest,
   UpdateCharacterRequest,
   type ActorListResponse,
   type CharacterListResponse,
@@ -239,6 +240,27 @@ export function registerActorRoutes(
         requirePrincipal(req.principal).profileId,
         uuidParam(req, 'actorId'),
         ifMatch(req),
+        req.id,
+      );
+      if (r.kind !== 'ok') refuse(r);
+      reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
+      return { data: r.entry, meta: { requestId: req.id } };
+    },
+  );
+
+  // Review a submitted character (T2.11): owner DM, or co-DM with characters.review.
+  app.post(
+    '/api/campaigns/:campaignId/actors/:actorId/review',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply): Promise<CharacterResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const parsed = ReviewCharacterRequest.safeParse(req.body);
+      if (!parsed.success) throw invalidBody(parsed.error.issues);
+      const r = await characters.review(
+        campaignId,
+        requirePrincipal(req.principal).profileId,
+        uuidParam(req, 'actorId'),
+        parsed.data,
         req.id,
       );
       if (r.kind !== 'ok') refuse(r);

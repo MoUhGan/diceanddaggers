@@ -14,6 +14,8 @@ export const GRANT_NAMES = [
   'fog.manage',
   'combat.manage',
   'actor.manage_all',
+  /** Review player characters (approve / request changes / reject) — T2.11, default off. */
+  'characters.review',
   'invites.manage_limited',
   'members.manage_limited',
   'handouts.publish',

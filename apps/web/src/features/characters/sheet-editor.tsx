@@ -108,6 +108,7 @@ export function SheetEditor({
   lockFor,
   submitAs,
   profile,
+  canReview = false,
 }: {
   /** The character's API path. */
   url: string;
@@ -118,6 +119,8 @@ export function SheetEditor({
   submitAs: 'ready' | 'review' | null;
   /** The campaign's CURRENT readiness rule: the one the server checks at submit (T2.08). */
   profile: string;
+  /** This viewer may review this character (T2.11). */
+  canReview?: boolean;
 }) {
   const [state, setState] = useState<SaverState | null>(null);
   const saverRef = useRef<SheetSaver | null>(null);
@@ -215,6 +218,10 @@ export function SheetEditor({
         <p className="notice" data-testid="review-note">
           DM note: {s.latestReview.note}
         </p>
+      )}
+
+      {canReview && s.status === 'pending_review' && saverRef.current && (
+        <ReviewPanel url={url} saver={saverRef.current} lockFor={lockFor} />
       )}
 
       <section className="card" aria-labelledby="missing-heading">
@@ -404,6 +411,114 @@ function Submit({
         {busy ? 'Submitting…' : label}
       </button>
     </div>
+  );
+}
+
+/**
+ * DM review (T2.11): approve, ask for changes, or reject, with an optional note for the
+ * player. The decision is tied to the submitted revision; the server refuses anything else.
+ */
+function ReviewPanel({
+  url,
+  saver,
+  lockFor,
+}: {
+  url: string;
+  saver: SheetSaver;
+  lockFor: (s: CharacterSheet) => string | null;
+}) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirmReject, setConfirmReject] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const DONE = {
+    approve: 'Approved. The player can now play this character.',
+    request_changes: 'Changes requested. The player will see your note.',
+    reject: 'Rejected. The player can no longer use this character.',
+  } as const;
+
+  const decide = async (decision: 'approve' | 'request_changes' | 'reject') => {
+    setBusy(true);
+    setError(null);
+    try {
+      await saver.flush();
+      const revision = saver.state.sheet.submittedRevision;
+      if (revision === null) throw new Error('not submitted');
+      const { json } = await callGameApi(`${url}/review`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decision, revision, ...(note.trim() ? { note: note.trim() } : {}) }),
+      });
+      const d = CharacterResponse.parse(json).data;
+      if (d.view !== 'full') throw new Error('unexpected view');
+      saver.adopt(d.sheet, lockFor(d.sheet), DONE[decision]);
+    } catch (err) {
+      setError(
+        err instanceof GameApiError
+          ? err.failure.message
+          : 'Could not reach the game server. Try again.',
+      );
+      setBusy(false);
+      setConfirmReject(false);
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby="review-heading" data-testid="review-panel">
+      <h2 id="review-heading">Review this character</h2>
+      <p>Check the sheet below, then decide. The player sees your decision and note.</p>
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
+      <div className="field">
+        <label htmlFor="review-note">Note to the player (optional)</label>
+        <textarea
+          id="review-note"
+          rows={3}
+          maxLength={1000}
+          value={note}
+          disabled={busy}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+      <div className="row">
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => void decide('approve')}
+        >
+          Approve
+        </button>
+        <button type="button" disabled={busy} onClick={() => void decide('request_changes')}>
+          Request changes
+        </button>
+        {confirmReject ? (
+          <>
+            <button
+              type="button"
+              className="danger"
+              disabled={busy}
+              onClick={() => void decide('reject')}
+            >
+              Confirm reject
+            </button>
+            <button type="button" disabled={busy} onClick={() => setConfirmReject(false)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => setConfirmReject(true)}>
+            Reject…
+          </button>
+        )}
+      </div>
+      {confirmReject && (
+        <p className="hint">Rejecting is final: the player cannot edit or play this character.</p>
+      )}
+    </section>
   );
 }
 

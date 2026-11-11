@@ -272,6 +272,8 @@ export const CampaignDetail = z
     canInvite: z.boolean(),
     /** Whether the caller may create/edit scenes and upload map images (T2.27). */
     canManageScenes: z.boolean(),
+    /** Whether the caller may review submitted characters (owner, or co-DM grant) — T2.11. */
+    canReviewCharacters: z.boolean(),
     version: z.number().int().nonnegative(),
     createdAt: z.string(),
     updatedAt: z.string(),

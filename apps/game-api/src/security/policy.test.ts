@@ -34,6 +34,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
   const coDmInvites = who('co_dm', false, grants('invites.manage_limited'));
   const coDmScenes = who('co_dm', false, grants('scene.manage'));
   const coDmActors = who('co_dm', false, grants('actor.manage_all'));
+  const coDmReview = who('co_dm', false, grants('characters.review'));
   const player = who('player');
   const spectator = who('spectator');
   // A player whose stored JSON claims co-DM grants: grants only count for their role.
@@ -51,6 +52,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
       coDmInvites,
       coDmScenes,
       coDmActors,
+      coDmReview,
       player,
       spectator,
       forgedPlayer,
@@ -62,6 +64,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
       coDmInvites,
       coDmScenes,
       coDmActors,
+      coDmReview,
       player,
       spectator,
       forgedPlayer,
@@ -76,6 +79,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     'assets.manage': [owner, coDmScenes],
     'scenes.manage': [owner, coDmScenes],
     'characters.manage_all': [owner, coDmActors],
+    'characters.review': [owner, coDmReview],
   };
   const everyone = [
     owner,
@@ -84,6 +88,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     coDmInvites,
     coDmScenes,
     coDmActors,
+    coDmReview,
     player,
     spectator,
     forgedPlayer,
@@ -203,6 +208,7 @@ describe('every /api route declares its access policy — T1.16', () => {
         'PATCH /api/campaigns/:campaignId/actors/:actorId → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/submit → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/select → campaign.read',
+        'POST /api/campaigns/:campaignId/actors/:actorId/review → campaign.read',
       ].sort(),
     );
   });

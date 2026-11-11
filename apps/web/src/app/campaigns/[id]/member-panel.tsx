@@ -31,6 +31,7 @@ const GRANT_TEXT: Record<GrantName, string> = {
   'fog.manage': 'Manage fog of war',
   'combat.manage': 'Run combat',
   'actor.manage_all': 'Manage all characters and monsters',
+  'characters.review': 'Review player characters',
   'invites.manage_limited': 'Invite players and spectators',
   'members.manage_limited': 'Manage players and spectators',
   'handouts.publish': 'Publish handouts',
