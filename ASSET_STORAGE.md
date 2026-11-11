@@ -249,6 +249,8 @@ These are **application defaults, not Railway platform limits**. Additional sugg
 
 > **Resolved by Amendment Set 2 (ADR-043, 2026-11-11):** the `asset_upload_intents` table above is approved and is created in the Phase 2 (M2) migration; the receipt alternative is not used.
 
+> **Local CORS finding (T2.25, 2026-11-11):** SeaweedFS 4.52 answers browser preflights for presigned PUT and GET with `Access-Control-Allow-Origin` echoing the requesting origin, so direct browser upload works locally without a proxy. The presigned signature, not CORS, is what authorizes the request. **Gate C:** configure and re-verify an explicit allowed-origin CORS policy on the Railway Bucket.
+
 ## 8. Reads — permission-aware and short-lived
 
 The stable game view contains an `assetId`; use:

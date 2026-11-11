@@ -6,6 +6,7 @@
 /** Realtime/REST protocol version (REALTIME_PROTOCOL.md §6). */
 export const PROTOCOL_VERSION = 1 as const;
 
+export * from './assets';
 export * from './campaigns';
 export * from './http';
 export * from './invites';

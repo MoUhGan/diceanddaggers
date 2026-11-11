@@ -71,6 +71,15 @@ pnpm keys:retire         # stop trusting the previous key; restart game-api
 
 The browser keeps game tokens in memory only (never storage, cookies or URLs) and refreshes them a minute before they expire.
 
+### Uploaded images (T2.25)
+
+Map and token images are uploaded straight to the private local store and verified by the server before they are usable. Abandoned uploads (started, never finished) can be reviewed and removed:
+
+```powershell
+pnpm uploads:cleanup               # report only
+pnpm uploads:cleanup -- --apply    # delete their files and mark them expired
+```
+
 ### Persistence drill (T1.20)
 
 Proves saved campaigns survive a PostgreSQL restart. It uses only the disposable test database.

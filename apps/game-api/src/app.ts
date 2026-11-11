@@ -10,6 +10,8 @@ import {
 import type { Env } from './env.js';
 import { ApiError } from './http/api-error.js';
 import { registerCampaignRoutes, type CampaignStore } from './campaigns/campaign-routes.js';
+import { registerAssetRoutes } from './assets/asset-routes.js';
+import type { AssetService } from './assets/asset-service.js';
 import { registerInviteRoutes } from './campaigns/invite-routes.js';
 import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
@@ -60,6 +62,8 @@ export type BuildAppOptions = {
   inviteStore?: InviteStore;
   /** Invitation redemption (T1.15). Route registered when set. */
   redeemStore?: RedeemStore;
+  /** Private uploads and reads (T2.25). Routes are registered when set (needs accessDb). */
+  assetService?: AssetService;
   /** Override redeem attempt limits (tests). */
   redeemLimits?: RedeemLimits;
   /**
@@ -225,6 +229,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.memberStore) registerMemberRoutes(app, opts.memberStore, opts.revocations);
   if (opts.inviteStore) registerInviteRoutes(app, opts.inviteStore, env.webOrigin);
   if (opts.redeemStore) registerRedeemRoute(app, opts.redeemStore, opts.redeemLimits);
+  if (opts.assetService && opts.accessDb)
+    registerAssetRoutes(app, opts.assetService, opts.accessDb);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

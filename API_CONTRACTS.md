@@ -614,6 +614,28 @@ Response, `200` or `201` based on whether a persisted upload intent is used (cho
 
 Authorized owner/editor only; mark `assets.deleted_at`, ensure no active references (or replace/relink them in a reviewed transaction). Physical deletion is async controlled garbage collection after backup/retention window, not an immediate destructive URL operation. Return `204` on accepted logical deletion.
 
+**As implemented (T2.25, 2026-11-11; `packages/shared/src/assets.ts`, `apps/game-api/src/assets/`):**
+
+- **Uploads allowed:** kinds `map` (≤ 25 MiB, intended use `sceneBackground`) and `token` (≤ 5 MiB, `tokenImage`). PNG, JPEG and WebP only. Portraits arrive with T2.07 and handouts in Phase 4.
+- **`upload-intent`:**
+  - Capability `assets.manage` (the owner, or a co-DM with `scene.manage`). `Idempotency-Key` required.
+  - Returns `201` with `Cache-Control: no-store` and `{ uploadId, method: PUT, uploadUrl (5 min), headers, expiresAt }`. The intent expires after 15 min.
+  - Retrying with the same key and the same file returns the same intent with a **fresh** URL. A different file returns `422 IDEMPOTENCY_KEY_REUSED`; a completed intent returns `409`.
+  - Quotas: 10 pending uploads per person per campaign, and 1 GiB per campaign. Over the limit is `409 QUOTA_EXCEEDED`.
+  - Archived campaign: `409`.
+- **`confirm`:**
+  - Only the intent's creator can confirm; anyone else gets `404`.
+  - The server reads the stored bytes and verifies the exact size, the SHA-256, the magic-byte type matching the declared type, and a full `sharp` decode within ≤ 8192 px per side and ≤ 40 MP.
+  - A failure returns `422 UPLOAD_REJECTED`, deletes the object and marks the intent `failed`.
+  - Success creates exactly one `assets` row and returns `201 AssetSummary`. A retry returns `200` with the same asset.
+  - Not yet uploaded, or expired: `409`.
+- **`GET …/assets/:id/access`:**
+  - Linked-resource rule: managers can read any live image of the campaign. Everyone else can read **only the background of the active, unarchived scene**; token images join in T2.34.
+  - Returns a 60-second signed GET URL with `Cache-Control: private, no-store`. An invisible asset gives the same `404` as a nonexistent one.
+- **`GET …/assets`:** the same visibility rule. Bucket, object key and checksum are never returned.
+- **`DELETE …/assets/:id`:** `assets.manage`. An image used by a scene or object returns `409 ASSET_IN_USE`. Otherwise it's a logical delete (`deleted_at`) returning `204`.
+- **Abandoned uploads:** `pnpm uploads:cleanup` reports them; adding `-- --apply` deletes their objects and marks them expired.
+
 ## 8. Characters, equipment, spells and progression (Phases 3 and 6)
 
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`

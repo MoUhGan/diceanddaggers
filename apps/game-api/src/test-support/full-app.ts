@@ -1,12 +1,15 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { buildApp, type BuildAppOptions } from '../app.js';
+import { createAssetService } from '../assets/asset-service.js';
+import { PrivateAssetStore } from '../assets/private-asset-store.js';
 import { createCampaignStore } from '../campaigns/campaign-store.js';
 import { createInviteStore } from '../campaigns/invite-store.js';
 import { createMemberStore } from '../campaigns/member-store.js';
 import type { RedeemLimits } from '../campaigns/redeem-routes.js';
 import { createRedeemStore } from '../campaigns/redeem-store.js';
 import type { Env } from '../env.js';
+import { createS3Client } from '../infra/storage.js';
 import { createProfileStore } from '../profile/profile-store.js';
 import { createGameAccessVerifier } from '../security/game-access.js';
 import { createSessionLookup } from '../security/session-lookup.js';
@@ -32,6 +35,11 @@ export function buildFullApp(
     memberStore: createMemberStore(pool),
     inviteStore: createInviteStore(pool),
     redeemStore: createRedeemStore(pool),
+    assetService: createAssetService(
+      pool,
+      new PrivateAssetStore(createS3Client(env.storage), env.storage.bucket),
+      env.storage.bucket,
+    ),
     // Fixture-based suites make many attempts from one address; real limits are tested
     // separately (redeem.int.test.ts).
     redeemLimits: extra.redeemLimits ?? {

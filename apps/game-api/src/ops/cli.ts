@@ -7,6 +7,9 @@
  *   pnpm restore:latest    restore the newest backup into RESTORE (vtt_restore + vtt-local-restore)
  *   pnpm restore <dir>     restore a specific backup folder into RESTORE
  *
+ *   pnpm uploads:cleanup   REPORT abandoned (expired, never confirmed) uploads in DEV; add
+ *                          `-- --apply` to delete their objects and mark them expired (T2.25)
+ *
  * There is intentionally NO command that restores over dev data. Replacing the working
  * database is a manual, owner-approved procedure (docs/LOCAL_RECOVERY.md).
  * Output shows names, counts and checksums only - never connection strings or keys.
@@ -17,6 +20,8 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { loadEnv, type Env } from '../env.js';
+import { cleanupExpiredUploads } from '../assets/asset-service.js';
+import { PrivateAssetStore } from '../assets/private-asset-store.js';
 import { createS3Client } from '../infra/storage.js';
 import { createBackup } from './backup.js';
 import { BACKUP_ROOT } from './common.js';
@@ -122,7 +127,29 @@ async function main(): Promise<void> {
     if (!r.tableCounts.match || !r.objects.checksumsMatch) process.exitCode = 1;
     return;
   }
-  throw new Error('usage: ops backup <dev|test> | ops list | ops restore [latest|<dir>]');
+  if (cmd === 'uploads-cleanup') {
+    const name = (arg && !arg.startsWith('--') ? arg : 'dev') as EnvName;
+    if (name !== 'dev' && name !== 'test') throw new Error('cleanup target must be dev or test');
+    const apply = process.argv.includes('--apply');
+    const env = envFor(name);
+    const pool = new pg.Pool({ connectionString: env.databaseUrl });
+    const s3 = createS3Client(env.storage);
+    try {
+      const r = await cleanupExpiredUploads(pool, new PrivateAssetStore(s3, env.storage.bucket), {
+        apply,
+      });
+      log(
+        `[uploads] ${name}: ${r.found} abandoned upload(s) found${apply ? `, ${r.removed} removed` : ' (report only; add --apply to remove)'}`,
+      );
+    } finally {
+      s3.destroy();
+      await pool.end();
+    }
+    return;
+  }
+  throw new Error(
+    'usage: ops backup <dev|test> | ops list | ops restore [latest|<dir>] | ops uploads-cleanup [dev|test] [--apply]',
+  );
 }
 
 main().catch((err: unknown) => {

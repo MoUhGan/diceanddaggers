@@ -2,6 +2,8 @@ import { buildApp } from './app.js';
 import { EnvValidationError, loadEnv } from './env.js';
 import { createDbPool, databaseProbe, schemaProbe } from './infra/database.js';
 import { createS3Client, storageProbe } from './infra/storage.js';
+import { createAssetService } from './assets/asset-service.js';
+import { PrivateAssetStore } from './assets/private-asset-store.js';
 import { createCampaignStore } from './campaigns/campaign-store.js';
 import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
@@ -43,6 +45,11 @@ async function main(): Promise<void> {
     memberStore: createMemberStore(pool),
     inviteStore: createInviteStore(pool),
     redeemStore: createRedeemStore(pool),
+    assetService: createAssetService(
+      pool,
+      new PrivateAssetStore(s3, env.storage.bucket),
+      env.storage.bucket,
+    ),
     isShuttingDown: () => closing,
     readinessProbes: [databaseProbe(pool), schemaProbe(pool), storageProbe(s3, env.storage.bucket)],
   });

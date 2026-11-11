@@ -5,6 +5,7 @@ import type { CampaignStore } from '../campaigns/campaign-routes.js';
 import type { InviteStore } from '../campaigns/invite-store.js';
 import type { MemberStore } from '../campaigns/member-store.js';
 import type { RedeemStore } from '../campaigns/redeem-store.js';
+import type { AssetService } from '../assets/asset-service.js';
 import { loadEnv } from '../env.js';
 import type { ProfileStore } from '../profile/me-routes.js';
 import { BASE_TEST_ENV } from '../test-env.js';
@@ -28,6 +29,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
   const coDm = who('co_dm');
   const coDmMembers = who('co_dm', false, grants('members.manage_limited'));
   const coDmInvites = who('co_dm', false, grants('invites.manage_limited'));
+  const coDmScenes = who('co_dm', false, grants('scene.manage'));
   const player = who('player');
   const spectator = who('spectator');
   // A player whose stored JSON claims co-DM grants: grants only count for their role.
@@ -38,8 +40,26 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
   );
 
   const expected: Record<Capability, Standing[]> = {
-    'campaign.read': [owner, coDm, coDmMembers, coDmInvites, player, spectator, forgedPlayer],
-    'members.read': [owner, coDm, coDmMembers, coDmInvites, player, spectator, forgedPlayer],
+    'campaign.read': [
+      owner,
+      coDm,
+      coDmMembers,
+      coDmInvites,
+      coDmScenes,
+      player,
+      spectator,
+      forgedPlayer,
+    ],
+    'members.read': [
+      owner,
+      coDm,
+      coDmMembers,
+      coDmInvites,
+      coDmScenes,
+      player,
+      spectator,
+      forgedPlayer,
+    ],
     'campaign.update': [owner],
     'campaign.delete': [owner],
     'campaign.restore': [owner],
@@ -47,8 +67,18 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     'members.manage_any_role': [owner],
     'members.manage': [owner, coDmMembers],
     'invites.manage': [owner, coDmInvites],
+    'assets.manage': [owner, coDmScenes],
   };
-  const everyone = [owner, coDm, coDmMembers, coDmInvites, player, spectator, forgedPlayer];
+  const everyone = [
+    owner,
+    coDm,
+    coDmMembers,
+    coDmInvites,
+    coDmScenes,
+    player,
+    spectator,
+    forgedPlayer,
+  ];
 
   it('every capability is covered by this table', () => {
     expect(Object.keys(expected).sort()).toEqual([...CAPABILITIES].sort());
@@ -122,6 +152,7 @@ describe('every /api route declares its access policy — T1.16', () => {
       memberStore: stub as MemberStore,
       inviteStore: stub as InviteStore,
       redeemStore: stub as RedeemStore,
+      assetService: stub as AssetService,
     });
     await app.ready();
     await app.close();
@@ -142,6 +173,11 @@ describe('every /api route declares its access policy — T1.16', () => {
         'POST /api/campaigns/:campaignId/invites → invites.manage',
         'DELETE /api/campaigns/:campaignId/invites/:inviteId → invites.manage',
         'POST /api/invites/redeem → account',
+        'GET /api/campaigns/:campaignId/assets → campaign.read',
+        'POST /api/campaigns/:campaignId/assets/upload-intent → assets.manage',
+        'POST /api/campaigns/:campaignId/assets/confirm → assets.manage',
+        'GET /api/campaigns/:campaignId/assets/:assetId/access → campaign.read',
+        'DELETE /api/campaigns/:campaignId/assets/:assetId → assets.manage',
       ].sort(),
     );
   });
