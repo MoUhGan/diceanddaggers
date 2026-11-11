@@ -31,7 +31,9 @@
     "backup:test": "pnpm --filter @vtt/game-api ops backup test",
     "backups:list": "pnpm --filter @vtt/game-api ops list",
     "restore:latest": "pnpm --filter @vtt/game-api ops restore latest",
-    "restore": "pnpm --filter @vtt/game-api ops restore"
+    "restore": "pnpm --filter @vtt/game-api ops restore",
+    "keys:rotate": "node scripts/local/rotate-game-access-key.mjs",
+    "keys:retire": "node scripts/local/rotate-game-access-key.mjs --retire"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

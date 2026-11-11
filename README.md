@@ -59,6 +59,18 @@ One-time browser install for E2E: `pnpm exec playwright install chromium`. E2E u
 
 CI (`.github/workflows/ci.yml`) runs the same commands on Linux with throwaway credentials and no repository secrets. It cannot run until the owner-approved Git promotion (Gate B).
 
+### Game login keys (Phase 1)
+
+`pnpm services:bootstrap` creates an Ed25519 key for game-access tokens (private key on web only; game-api gets the public key). To rotate it:
+
+```powershell
+pnpm keys:rotate         # new key signs; the previous key stays trusted (verify-only) on game-api
+# restart web and game-api, wait at least 5 minutes (old tokens expire), then:
+pnpm keys:retire         # stop trusting the previous key; restart game-api
+```
+
+The browser keeps game tokens in memory only (never storage, cookies or URLs) and refreshes them a minute before they expire.
+
 ### Backup and restore (P0-07)
 
 ```powershell

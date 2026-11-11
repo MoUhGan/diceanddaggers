@@ -74,6 +74,14 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.09 browser token client and key rotation
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/web/src/lib/{game-access-client,game-socket}.ts` (+ test, new), `src/app/realtime-status.tsx` (new), `src/app/{page.tsx,profile/account-actions.tsx}`, `apps/web/package.json` (+`socket.io-client`), `scripts/local/rotate-game-access-key.{mjs,d.mts}` (new), `apps/game-api/src/security/key-rotation.test.ts` (new), `tests/e2e/realtime.spec.ts` (new), `tests/tsconfig.json` (DOM lib), `eslint.config.mjs` (Node globals for scripts), root `package.json` (`keys:rotate`, `keys:retire`), `README.md`, `TASKS.md`.
+**Key change (local):** signing key rotated to `local-2026-11-11-33241e29`; previous key retired after the drill.
+**Verification:** lint/format/typecheck exit 0; unit 86; integration 45; E2E 21.
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.08 game-api token verification (REST + Socket.IO)
 
 **Status:** Implemented and verified (LOCAL)

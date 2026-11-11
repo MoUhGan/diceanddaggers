@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { authClient } from '../../lib/auth-client';
+import { gameAccess } from '../../lib/game-access-client';
 
 export function SignOutButton() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export function SignOutButton() {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
+        gameAccess.clear(); // drop the in-memory game token immediately
         await authClient.signOut();
         router.push('/login');
         router.refresh();

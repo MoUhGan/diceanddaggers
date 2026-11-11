@@ -45,6 +45,13 @@ export default tseslint.config(
     },
   },
   {
+    // Plain Node scripts (bootstrap helpers, key rotation).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: { console: 'readonly', process: 'readonly', URL: 'readonly', Buffer: 'readonly' },
+    },
+  },
+  {
     // Server-only places that legitimately use the database layer.
     files: [
       'apps/game-api/**',
