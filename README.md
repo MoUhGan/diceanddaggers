@@ -71,6 +71,17 @@ pnpm keys:retire         # stop trusting the previous key; restart game-api
 
 The browser keeps game tokens in memory only (never storage, cookies or URLs) and refreshes them a minute before they expire.
 
+### Persistence drill (T1.20)
+
+Proves saved campaigns survive a PostgreSQL restart. It uses only the disposable test database.
+
+```powershell
+pnpm drill:persistence seed      # act out a short session; save what every test user sees
+# restart PostgreSQL (admin shell): Restart-Service postgresql-x64-17
+pnpm drill:persistence verify    # PASS only if PostgreSQL really restarted AND every view is identical
+pnpm drill:persistence cleanup   # remove the drill's rows and file
+```
+
 ### Backup and restore (P0-07)
 
 ```powershell

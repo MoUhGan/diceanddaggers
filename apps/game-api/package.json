@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "ops": "tsx src/ops/cli.ts"
+    "ops": "tsx src/ops/cli.ts",
+    "drill:persistence": "tsx --env-file=.env.test.local src/test-support/persistence-drill.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1161.0",

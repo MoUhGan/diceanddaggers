@@ -74,6 +74,15 @@ Rules:
 
 **Deployment state:** No Git remote push, Railway staging, or Railway production deployment is claimed here. No application, hosted database, bucket, backup restoration, playable session, test suite result, or paid integration is claimed to exist.
 
+### 2026-11-11 — T1.20 concurrency and persistence
+
+**Status:** Implemented and verified (LOCAL)
+**Files changed:** `apps/game-api/src/test-support/{scenario,server-process,persistence.int.test,persistence-drill}.ts` (new), `apps/game-api/src/test-support/world.ts` (`save`/`restoreWorld`/`newSession`), `apps/game-api/package.json` + root `package.json` (`drill:persistence`), `README.md`, `TASKS.md`.
+**Drill result:** PostgreSQL restarted (start time moved), 25/25 views identical — PASS.
+**Migrations:** none.
+**Verification:** lint/format/typecheck exit 0; unit 156; integration 146; E2E 39 (includes production build).
+**Git commit:** local only; not pushed.
+
 ### 2026-11-11 — T1.19 Phase 1 authorization matrix
 
 **Status:** Implemented and verified (LOCAL)

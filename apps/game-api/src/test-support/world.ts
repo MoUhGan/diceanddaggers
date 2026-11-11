@@ -58,6 +58,10 @@ export type World = {
   ): Promise<LightMyRequestResponse>;
   /** Give someone grants in a campaign (e.g. turn Carmen into a member manager). */
   grant(campaign: 'A' | 'B', who: IdentityName, grants: GrantName[]): Promise<void>;
+  /** Ids only, to re-attach later with `restoreWorld`. */
+  save(): SavedWorld;
+  /** Simulate signing in again: a brand-new session; `token()` now uses it. */
+  newSession(who: IdentityName): Promise<void>;
   /** Remove every row this world created (and anything those people did). */
   cleanup(): Promise<void>;
 };
@@ -118,15 +122,7 @@ export async function createWorld(pool: pg.Pool, key: TestKey): Promise<World> {
        VALUES ($1, $2, $3, now() + interval '2 hours', now())`,
       [sessionId, authUserId, `fx-tok-${sessionId}`],
     );
-    people[name] = {
-      name,
-      displayName,
-      authUserId,
-      sessionId,
-      profileId,
-      email,
-      token: () => signTestToken({ key, sub: authUserId, sid: sessionId }),
-    };
+    people[name] = identity(key, { name, displayName, authUserId, sessionId, profileId, email });
   }
 
   const campaigns = {} as World['campaigns'];
@@ -165,6 +161,40 @@ export async function createWorld(pool: pg.Pool, key: TestKey): Promise<World> {
     campaigns[label] = { id, name: FIXTURE_CAMPAIGN_NAME, inviteCode, inviteId };
   }
 
+  return handle(pool, runId, people, campaigns);
+}
+
+/** Saved form of a world (ids only; tokens are re-signed with whatever key is current). */
+export type SavedWorld = {
+  runId: string;
+  people: Record<IdentityName, Omit<Identity, 'token'>>;
+  campaigns: World['campaigns'];
+};
+
+function identity(key: TestKey, data: Omit<Identity, 'token'>): Identity {
+  return {
+    ...data,
+    token() {
+      return signTestToken({ key, sub: this.authUserId, sid: this.sessionId });
+    },
+  };
+}
+
+/** Re-attach to a world created earlier (e.g. by another process). */
+export async function restoreWorld(pool: pg.Pool, key: TestKey, saved: SavedWorld): Promise<World> {
+  await assertTestDatabase(pool);
+  const people = Object.fromEntries(
+    IDENTITY_NAMES.map((n) => [n, identity(key, saved.people[n])]),
+  ) as Record<IdentityName, Identity>;
+  return handle(pool, saved.runId, people, saved.campaigns);
+}
+
+function handle(
+  pool: pg.Pool,
+  runId: string,
+  people: Record<IdentityName, Identity>,
+  campaigns: World['campaigns'],
+): World {
   const profileIds = IDENTITY_NAMES.map((n) => people[n].profileId);
   const authIds = IDENTITY_NAMES.map((n) => people[n].authUserId);
 
@@ -172,6 +202,24 @@ export async function createWorld(pool: pg.Pool, key: TestKey): Promise<World> {
     runId,
     people,
     campaigns,
+
+    save(): SavedWorld {
+      const strip = (p: Identity): Omit<Identity, 'token'> => ({
+        name: p.name,
+        displayName: p.displayName,
+        authUserId: p.authUserId,
+        sessionId: p.sessionId,
+        profileId: p.profileId,
+        email: p.email,
+      });
+      return {
+        runId,
+        people: Object.fromEntries(
+          IDENTITY_NAMES.map((n) => [n, strip(people[n])]),
+        ) as SavedWorld['people'],
+        campaigns,
+      };
+    },
 
     async as(app, who, method, url, opts = {}) {
       return app.inject({
@@ -184,6 +232,17 @@ export async function createWorld(pool: pg.Pool, key: TestKey): Promise<World> {
         },
         ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
       });
+    },
+
+    async newSession(who) {
+      const p = people[who];
+      const sid = `fx-s-${who}-${runId}-${randomUUID().slice(0, 6)}`;
+      await pool.query(
+        `INSERT INTO session (id, user_id, token, expires_at, updated_at)
+         VALUES ($1, $2, $3, now() + interval '2 hours', now())`,
+        [sid, p.authUserId, `fx-tok-${sid}`],
+      );
+      p.sessionId = sid;
     },
 
     async grant(campaign, who, grants) {
