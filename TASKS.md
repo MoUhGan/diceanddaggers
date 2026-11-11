@@ -663,8 +663,8 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **Not here:** the readiness-profile setting (T2.08) and the `characters.review` grant (T2.11). New PCs use `tabletop-basic-v1` until T2.08.
   - `hpMax` defaults to 1, so it always counts as filled.
   - **Docs:** `API_CONTRACTS.md` §8.0 aligned (422 bodies, response envelope, picker row).
-- [ ] **T2.06 — Autosave and conflict-safe versions.** Debounce changes, commit to PostgreSQL, display Saved/Saving/Error accurately, and handle stale versions/conflicting tabs without overwriting another device's edits. Keep drafts safe through sign-out, browser closure, API restart and PostgreSQL restart.
-  *Partial 2026-11-11 (LOCAL) — not ticked:*
+- [x] **T2.06 — Autosave and conflict-safe versions.** Debounce changes, commit to PostgreSQL, display Saved/Saving/Error accurately, and handle stale versions/conflicting tabs without overwriting another device's edits. Keep drafts safe through sign-out, browser closure, API restart and PostgreSQL restart.
+  *Evidence 2026-11-11 (LOCAL):*
   - **Built** `apps/web/src/features/characters/sheet-saver.ts` (unit 8, fake server and timers):
     - Debounced patches of changed fields with `If-Match`; one request at a time, and edits made meanwhile are sent next.
     - "All changes saved" only after the server accepts; a failed request retries; a browser warning before leaving unsaved edits.
@@ -681,7 +681,7 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **API restart:** the persistence drill now includes character drafts (`playCharacterScenario`: Bob creates and autosaves Wren in 5 patches; the DM keeps a pre-gen) and a per-person `characters` view.
     - Seed and verify run as separate processes, each building a fresh API.
     - Run `36d766f3`: 35/35 views identical — owner and DM full sheets (version 5), co-DM without grant and spectator summaries, removed member 404.
-  - **Still to verify:** a real PostgreSQL service restart between seed and verify (needs UAC approval; two prompts were cancelled on 2026-11-11). The seed is in place.
+  - **PostgreSQL restart:** service `postgresql-x64-17` restarted (postmaster start 19:42:24Z → after the 22:41:25Z seed). Drill run `36d766f3` verify **PASS**, 35/35 views identical, including the character drafts.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 266, integration 298 and E2E 52 all passed.
 - [ ] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
 
