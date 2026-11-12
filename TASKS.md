@@ -917,7 +917,25 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - The game-token endpoint allows 10 tokens a minute per account (API_CONTRACTS §4.2), and every full page load takes one. The test now navigates by clicking app links like a person, instead of reloading a dozen times a minute.
     - Its navigation helper first waits for the page to settle, because a non-waiting `count()` raced a loading page.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 352 and E2E 62 passed (2 drill-only steps skipped).
-- [ ] **T2.20 — Bypass/role security tests.** Attempt entry by direct URL, REST, Socket.IO, replay/reconnect, stale session and manipulated character JSON; verify all unauthorized paths reject without leaking hidden DM data, another player's sheet or cross-campaign state.
+- [x] **T2.20 — Bypass/role security tests.** Attempt entry by direct URL, REST, Socket.IO, replay/reconnect, stale session and manipulated character JSON; verify all unauthorized paths reject without leaking hidden DM data, another player's sheet or cross-campaign state.
+  *Evidence 2026-11-12 (LOCAL):*
+  - **Coverage map** (already in place):
+    - Direct URL → `tests/e2e/play-gate.spec.ts`.
+    - REST game content → `security/play-gate.int.test.ts`.
+    - Socket join, scene view, commands and reconnect-after-eviction → `realtime/play-gate.int.test.ts`.
+    - Forged server-only fields, cross-campaign 404s and summary canaries → `actors/characters.int.test.ts`.
+    - Waiver-player canaries → `security/role-exceptions.int.test.ts`; other players' views → `realtime/place-own.int.test.ts`.
+  - **New integration** `security/bypass.int.test.ts` (5, real HTTP + sockets, gate ON):
+    - **Replay:** a command accepted while eligible is a duplicate while still eligible, but replaying the same commandId after losing eligibility → `CHARACTER_REQUIRED`, not the stored answer.
+    - **Stale session at the table:** session deleted → next socket request `UNAUTHENTICATED`, `session.revoked`, disconnected; REST 401.
+    - **Tampered JSON:** `__proto__`/`constructor`/nested `__proto__` keys, string level, array body, `$ne` object, status smuggled beside a real field, broken JSON → 400/422; 2 MB body → 413/422. Row unchanged (version, status, level), no prototype pollution.
+    - **Leak-free errors:** another player's 403 refusal carries none of the sheet (canary) or its id; the other player gets only the summary; via campaign B, a campaign-A character id gives a 404 byte-identical to a random id (besides requestId); a live command naming it via campaign B is refused without its name.
+    - **Markup in a sheet** is stored and returned as the exact text, as JSON.
+  - **Mutation check:** removing the command gate made the replay test fail (the stored "ok" came back); restored.
+  - **New E2E** `tests/e2e/bypass.spec.ts`:
+    - A player's appearance `<img onerror…><script>` is shown to the DM as the exact text: no global set, no `<img>` element, no dialog.
+    - Guessed URLs to another campaign's character (directly, or under the player's own campaign) → "not found", and its name never in the page.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 357 and E2E 63 passed (2 drill-only steps skipped).
 - [ ] **T2.21 — Concurrency and multiple-character tests.** Conflicting tabs/devices, multiple owned drafts, two selected-PC attempts, changed ruleset/completion profile, retired character and revoked membership; prove no lost writes, duplicate actor/token selection or unreviewed approval.
 - [ ] **T2.22 — Multi-client multiplayer and persistence test.** A DM + 4–5 clients with eligible selected PCs (plus optional facilitator/spectator) move tokens and reconnect after server restart; game and sheets are identical and campaign isolation holds.
 - [ ] **T2.23 — Verify Phase 2 gate and record evidence.** Map actual test commands, DB migration IDs, role/privacy checks and results to `P2-01`–`P2-13` and Phase 2 exit criteria. Update checkbox status only with observed evidence; **do not start Phase 3 before the owner-facing phase gate is satisfied**.
