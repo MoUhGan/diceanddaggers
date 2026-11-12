@@ -848,7 +848,16 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - Revoking it closes the player's open table live. No page errors.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 343 and E2E 59 all passed.
   - **Docs:** `API_CONTRACTS.md` §8.0, `REALTIME_PROTOCOL.md` §11.2.
-- [ ] **T2.16 — Keep facilitator/spectator exceptions safe.** DM and co-DM facilitating the game and spectators are not forced to create PCs, but their own role-specific controls are still enforced. A player with a waiver is not magically elevated to DM, granted hidden data, or allowed to control someone else's token.
+- [x] **T2.16 — Keep facilitator/spectator exceptions safe.** DM and co-DM facilitating the game and spectators are not forced to create PCs, but their own role-specific controls are still enforced. A player with a waiver is not magically elevated to DM, granted hidden data, or allowed to control someone else's token.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Integration** `security/role-exceptions.int.test.ts` (4, real sockets, gate ON):
+    - DM, plain co-DM and spectator own no character, yet get the REST snapshot and the socket join.
+    - Their role limits still hold: the co-DM gets FORBIDDEN on `token.create` and `scene.activate`; the spectator gets FORBIDDEN on `token.move` and 403 on creating a character.
+    - A player let in by a waiver can move only their own token. Another player's token, an NPC, token creation, scene switching and layer locks are all refused; waiver list/create → 403; readiness is the member view.
+    - That player's join snapshot is the member view and is canary-clean (hidden token, its id). The REST snapshot is clean. Live events while the DM adds a hidden token and a `gm` object are clean. The DM's snapshot contains all three canaries (planted).
+  - **Mutation check:** gating co-DMs and spectators too failed the first test; restored.
+  - **UI fix:** the waiver panel now appears only for players' characters (the owner's roster lists players); a co-DM's own draft offers none. E2E `character-waiver.spec.ts` extended to check this.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 347 and E2E 59 all passed.
 - [ ] **T2.17 — Connect PC to actor/token permissions.** Once eligible, link the selected actor to its playable token without creating duplicates on reconnect; only approved controller movement/edits succeed. Private actor data must not appear in other players' snapshots, deltas, error details, signed assets or logs.
 
 **P2-13 — Acceptance and regression tests (required local evidence)**

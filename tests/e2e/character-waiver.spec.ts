@@ -97,6 +97,24 @@ test('the DM issues and revokes a waiver for an unfinished character', async ({
   await expect(dm.getByTestId('active-waivers')).toHaveCount(0);
   expect(await waiverRow(actorId)).toMatchObject({ active: false, revoked: true });
 
+  // A co-DM's own draft never offers a waiver: waivers are only for players (T2.16).
+  const coCtx = await browser.newContext();
+  const coDm = await coCtx.newPage();
+  const coEmail = await register(coDm, `Waiver CoDM ${suffix}`);
+  const coActor = await withTestDb(async (c) => {
+    const id = await profileIdForEmail(c, coEmail);
+    await seedMember(c, campaignId, id, 'co_dm');
+    const r = await c.query<{ id: string }>(
+      `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, creation_status) VALUES ($1, $2, 'pc', 'Helper', 'draft') RETURNING id`,
+      [campaignId, id],
+    );
+    return r.rows[0]?.id ?? '';
+  });
+  await dm.goto(`/campaigns/${campaignId}/characters/${coActor}`);
+  await expect(dm.getByTestId('character-sheet')).toBeVisible();
+  await expect(dm.getByTestId('waiver-panel')).toHaveCount(0);
+  await coCtx.close();
+
   expect(errors).toEqual([]);
   await ctx.close();
 });

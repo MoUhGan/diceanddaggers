@@ -2,6 +2,7 @@
 
 import {
   CampaignDetail,
+  CharacterReadinessResponse,
   CharacterResponse,
   Me,
   type CharacterListEntry,
@@ -22,7 +23,14 @@ type State =
   | { kind: 'loading' }
   | { kind: 'missing' }
   | { kind: 'error' }
-  | { kind: 'ready'; entry: CharacterListEntry; me: string; campaign: CampaignDetail };
+  | {
+      kind: 'ready';
+      entry: CharacterListEntry;
+      me: string;
+      campaign: CampaignDetail;
+      /** Profiles that are PLAYERS (owner view only): waivers are only ever for players. */
+      players: ReadonlySet<string>;
+    };
 
 const HEALTH_TEXT = { healthy: 'Healthy', wounded: 'Wounded', down: 'Down' } as const;
 const OWNER_LOCK: Partial<Record<CharacterSheet['status'], string>> = {
@@ -49,11 +57,21 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         callGameApi('/api/me'),
         callGameApi(base),
       ]);
+      const campaign = CampaignDetail.parse((c.json as { data: unknown }).data);
+      // Only the owner issues waivers; their roster says who is a player (T2.16).
+      let players: ReadonlySet<string> = new Set();
+      if (campaign.isOwner) {
+        const r = CharacterReadinessResponse.parse(
+          (await callGameApi(`${base}/character-readiness`)).json,
+        ).data;
+        if (r.view === 'manager') players = new Set(r.players.map((x) => x.profileId));
+      }
       setState({
         kind: 'ready',
         entry: CharacterResponse.parse(a.json).data,
         me: Me.parse((me.json as { data: unknown }).data).profileId,
-        campaign: CampaignDetail.parse((c.json as { data: unknown }).data),
+        campaign,
+        players,
       });
     } catch (err) {
       setState(
@@ -110,7 +128,8 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
     state.campaign.isOwner &&
     state.campaign.status !== 'archived' &&
     e.sheet.ownerProfileId !== state.me &&
-    ['draft', 'changes_requested', 'pending_review'].includes(e.sheet.status);
+    ['draft', 'changes_requested', 'pending_review'].includes(e.sheet.status) &&
+    state.players.has(e.sheet.ownerProfileId); // never for a co-DM's own character
   return (
     <>
       {back}
