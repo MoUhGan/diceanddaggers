@@ -407,6 +407,13 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
         }
 
         if (!settings.allowMultiplePlayerCharacters) {
+          // Serialize this player's creates (T2.21): the campaign lock above is shared, so
+          // without this two tabs could both see "no character yet" and both insert. Read
+          // committed gives the count below a fresh snapshot once the lock is ours.
+          await c.query(
+            `SELECT 1 FROM campaign_members WHERE campaign_id = $1 AND profile_id = $2 FOR UPDATE`,
+            [campaignId, profileId],
+          );
           const has = await c.query(
             `SELECT 1 FROM actors WHERE campaign_id = $1 AND owner_profile_id = $2 AND kind = 'pc'
                 AND creation_status <> 'retired' LIMIT 1`,
@@ -564,9 +571,14 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           }
         }
 
+        // A manager edit while a review is open (owners are locked out then) becomes part of
+        // what is under review (T2.21): the submitted revision moves with it, so a reviewer
+        // still holding the old revision is refused instead of approving unseen content.
         await c.query(
           `UPDATE actors SET name = $3, level = $4, ability_scores = $5, hp_max = $6, hp_current = $7, temp_hp = $8,
                   armor_class = $9, speed = $10, sheet_data = $11, portrait_asset_id = $12, creation_status = $13,
+                  submitted_revision = CASE WHEN $13 = 'pending_review' THEN version + 1
+                                            ELSE submitted_revision END,
                   version = version + 1, updated_at = now()
             WHERE id = $1 AND campaign_id = $2`,
           [

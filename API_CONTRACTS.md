@@ -741,7 +741,7 @@ Responses wrap each entry as `{ "view": "full", "sheet": CharacterSheet }` or `{
 | `pending_review` | review `approve` / `request_changes` / `reject` | `approved` / `changes_requested` / `rejected` |
 | `ready`, `approved` | any `PATCH` when `requireReviewAfterMajorEdit` is ON and a **required** field (E) changed | `draft` |
 
-Every other PATCH leaves the status alone.
+Every other PATCH leaves the status alone. A PATCH by the DM or a co-DM with `actor.manage_all` while the PC is `pending_review` (the owner is locked out then) keeps the status but moves `submittedRevision` to the new version, so a review still naming the old revision gets `409` and nobody approves content they did not see (T2.21).
 
 Owner PATCH is refused with `409 INVALID_STATE`:
 - while `pending_review`: wait for the review;
