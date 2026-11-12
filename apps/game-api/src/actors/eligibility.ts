@@ -137,3 +137,11 @@ export async function loadReadiness(
   });
   return { settings, rows };
 }
+
+/** Who may play (players only), for the live play gate (T2.15). */
+export function createPlayable(db: Queryable) {
+  return async (campaignId: string, profileId?: string): Promise<Map<string, boolean>> => {
+    const { rows } = await loadReadiness(db, campaignId, profileId ?? null);
+    return new Map(rows.filter((r) => r.role === 'player').map((r) => [r.profileId, r.eligible]));
+  };
+}

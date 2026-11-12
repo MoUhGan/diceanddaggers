@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
+import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
 import { solidPng } from './fixtures/png';
 
 /**
@@ -61,6 +61,10 @@ test('DM puts scenes in play; the player table follows live and never sees prepa
   const playerEmail = await register(player, 'Table Player');
   await withTestDb(async (c) =>
     seedMember(c, campaignId, await profileIdForEmail(c, playerEmail), 'player'),
+  );
+  // The player has a ready, chosen character (T2.15 play gate).
+  await withTestDb(async (c) =>
+    makePlayable(c, campaignId, await profileIdForEmail(c, playerEmail)),
   );
 
   // Nothing in play yet.

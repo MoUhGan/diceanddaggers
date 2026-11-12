@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
+import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
 import { solidPng } from './fixtures/png';
 
 /**
@@ -81,6 +81,10 @@ test('DM places and assigns tokens; the player moves only their own; hide, lock 
       [campaignId, profileId],
     );
   });
+  // The player has a ready, chosen character (T2.15 play gate).
+  await withTestDb(async (c) =>
+    makePlayable(c, campaignId, await profileIdForEmail(c, playerEmail)),
+  );
 
   await dm.goto(`/campaigns/${campaignId}/play`);
   await expect(dm.getByTestId('live-status')).toHaveAttribute('data-status', 'live');

@@ -251,8 +251,9 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.snapshotStore && opts.accessDb) registerSnapshotRoutes(app, opts.snapshotStore);
   // Token assignment picker (T2.34); registered with the scene routes.
   if (opts.sceneStore && opts.accessDb)
-    registerActorRoutes(app, opts.accessDb, opts.characterStore);
-  if (opts.waiverStore && opts.accessDb) registerWaiverRoutes(app, opts.waiverStore);
+    registerActorRoutes(app, opts.accessDb, opts.characterStore, opts.revocations);
+  if (opts.waiverStore && opts.accessDb)
+    registerWaiverRoutes(app, opts.waiverStore, opts.revocations);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

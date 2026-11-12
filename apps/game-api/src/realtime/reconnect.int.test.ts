@@ -61,7 +61,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (w) await w.cleanup();
-  w = await createWorld(h.pool, h.key);
+  w = await createWorld(h.pool, h.key, { requireCharacters: false }); // live rooms, not the PC gate
   const r = await w.as(h.app, 'alice', 'POST', `/api/campaigns/${A()}/scenes`, {
     body: { name: 'Cave', dimensions: { widthPixels: 500, heightPixels: 400 } },
     headers: { 'idempotency-key': randomUUID() },

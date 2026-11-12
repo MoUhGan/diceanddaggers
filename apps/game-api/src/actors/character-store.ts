@@ -40,7 +40,14 @@ export type CharacterFail =
   | { kind: 'precondition_required' };
 
 export type CharacterResult =
-  { kind: 'ok'; entry: CharacterListEntry; version: number } | CharacterFail;
+  | {
+      kind: 'ok';
+      entry: CharacterListEntry;
+      version: number;
+      /** The creation status changed (e.g. a re-review sent it back to draft). */
+      statusChanged?: boolean;
+    }
+  | CharacterFail;
 export type CreateCharacterResult =
   | { kind: 'ok'; sheet: CharacterSheet; replay: boolean }
   | { kind: 'key_reused' }
@@ -584,6 +591,7 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           kind: 'ok',
           entry: { view: 'full', sheet: toSheet(row, a) },
           version: Number(row.version),
+          statusChanged: status !== cur.creation_status,
         };
       });
     },

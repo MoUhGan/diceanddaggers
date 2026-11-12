@@ -4,6 +4,7 @@ import { ApiError } from '../http/api-error.js';
 import { uuidParam } from '../http/params.js';
 import { validationDetails } from '../http/validation.js';
 import { notFound, requirePrincipal } from '../security/campaign-access.js';
+import { noRevocations, type RevocationHub } from '../realtime/revocation-hub.js';
 import type { WaiverFail, WaiverStore } from './waiver-store.js';
 
 /**
@@ -29,7 +30,11 @@ function refuse(f: WaiverFail): never {
   }
 }
 
-export function registerWaiverRoutes(app: FastifyInstance, store: WaiverStore): void {
+export function registerWaiverRoutes(
+  app: FastifyInstance,
+  store: WaiverStore,
+  revocations: RevocationHub = noRevocations,
+): void {
   app.get(
     '/api/campaigns/:campaignId/waivers',
     { config: { access: { campaign: 'characters.waive' } } },
@@ -94,6 +99,8 @@ export function registerWaiverRoutes(app: FastifyInstance, store: WaiverStore): 
         req.id,
       );
       if (r.kind !== 'ok') refuse(r);
+      // The player may have just lost the right to play: re-check their live connection.
+      if (r.profileId) revocations.playChanged(uuidParam(req, 'campaignId'), [r.profileId]);
       return reply.code(204).send();
     },
   );

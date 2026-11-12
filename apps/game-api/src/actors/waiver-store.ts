@@ -35,7 +35,7 @@ export interface WaiverStore {
     profileId: string,
     waiverId: string,
     requestId: string,
-  ): Promise<{ kind: 'ok' } | WaiverFail>;
+  ): Promise<{ kind: 'ok'; profileId: string | null } | WaiverFail>;
 }
 
 type Row = {
@@ -193,14 +193,14 @@ export function createWaiverStore(pool: pg.Pool): WaiverStore {
         const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
         if (!a || !can(a, 'characters.waive')) return { kind: 'not_found' };
         const cur = (
-          await c.query<{ revoked: boolean; expired: boolean }>(
-            `SELECT revoked_at IS NOT NULL AS revoked, expires_at <= now() AS expired
+          await c.query<{ revoked: boolean; expired: boolean; profile_id: string }>(
+            `SELECT revoked_at IS NOT NULL AS revoked, expires_at <= now() AS expired, profile_id
                FROM character_waivers WHERE id = $1 AND campaign_id = $2 FOR UPDATE`,
             [waiverId, campaignId],
           )
         ).rows[0];
         if (!cur) return { kind: 'not_found' };
-        if (cur.revoked || cur.expired) return { kind: 'ok' }; // already over: nothing to do
+        if (cur.revoked || cur.expired) return { kind: 'ok', profileId: null }; // already over
         await c.query(
           `UPDATE character_waivers SET revoked_at = now(), revoked_by_profile_id = $2 WHERE id = $1`,
           [waiverId, profileId],
@@ -210,7 +210,7 @@ export function createWaiverStore(pool: pg.Pool): WaiverStore {
           { actor: profileId, campaignId, action: 'waiver.revoke', target: waiverId, requestId },
           {},
         );
-        return { kind: 'ok' };
+        return { kind: 'ok', profileId: cur.profile_id };
       });
     },
   };

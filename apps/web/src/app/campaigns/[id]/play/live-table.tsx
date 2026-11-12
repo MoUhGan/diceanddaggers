@@ -38,6 +38,7 @@ const STATUS_TEXT: Record<LiveStatus, string> = {
   live: 'Live',
   reconnecting: 'Reconnecting…',
   gone: 'Not available',
+  'not-ready': 'Not ready yet',
   'signed-out': 'Signed out',
   error: 'Connection problem',
 };
@@ -165,6 +166,23 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [renderTokens, selectedId, renderObjects, selectedObjectId, ghosts, preview, move],
   );
 
+  if (status === 'not-ready') {
+    return (
+      <div data-testid="live-not-ready">
+        <h1>Your character is not ready for play yet</h1>
+        <p>
+          You can join the table once your character is ready
+          {' — '}or the DM lets you play with it before it is finished.
+        </p>
+        <Link
+          href={`/campaigns/${encodeURIComponent(campaignId)}/lobby`}
+          className="button-link primary"
+        >
+          See what is missing
+        </Link>
+      </div>
+    );
+  }
   if (status === 'gone') {
     return (
       <div data-testid="live-gone">

@@ -59,6 +59,8 @@ export const LIVE_ERROR_CODES = [
   'RATE_LIMITED',
   'UNSUPPORTED_PROTOCOL',
   'READ_ONLY',
+  /** A player without an eligible character (T2.15, §8.0 F): finish it in the lobby. */
+  'CHARACTER_REQUIRED',
   'INTERNAL_ERROR',
 ] as const;
 export type LiveErrorCode = (typeof LIVE_ERROR_CODES)[number];
@@ -117,7 +119,13 @@ export type SceneActivatedEvent = z.infer<typeof SceneActivatedEvent>;
 export const AccessChangedEvent = z
   .object({
     campaignId: z.uuid(),
-    reason: z.enum(['membership_changed', 'campaign_archived', 'campaign_deleted']),
+    /** `play_eligibility`: the player's character can no longer play (T2.15). */
+    reason: z.enum([
+      'membership_changed',
+      'campaign_archived',
+      'campaign_deleted',
+      'play_eligibility',
+    ]),
   })
   .strict();
 export type AccessChangedEvent = z.infer<typeof AccessChangedEvent>;

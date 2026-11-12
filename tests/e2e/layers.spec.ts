@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
+import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
 
 /**
  * T2.35 — map objects and layers in two real browsers. A blank 8 × 6-square scene.
@@ -72,6 +72,10 @@ test('DM-only objects never reach players; public objects and layer locks behave
       [campaignId, actor.rows[0]?.id],
     );
   });
+  // The player has a ready, chosen character (T2.15 play gate).
+  await withTestDb(async (c) =>
+    makePlayable(c, campaignId, await profileIdForEmail(c, playerEmail)),
+  );
 
   await dm.goto(`/campaigns/${campaignId}/play`);
   await dm.getByTestId('scene-choice').selectOption({ label: sceneName });

@@ -203,7 +203,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (w) await w.cleanup();
-  w = await createWorld(pool, key);
+  w = await createWorld(pool, key, { requireCharacters: false }); // live rooms, not the PC gate
   canary = createCanaries();
   cave = await newScene('Cave');
   lair = await newScene(canary.text('lair name'));

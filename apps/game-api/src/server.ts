@@ -12,6 +12,7 @@ import { createSnapshotStore } from './live/snapshot-store.js';
 import { createViewCursorCodec } from './live/view-cursor.js';
 import { createCommandPipeline } from './live/command-pipeline.js';
 import { createLastSeenWriter } from './live/last-seen.js';
+import { createPlayable } from './actors/eligibility.js';
 import { previewTarget } from './live/token-commands.js';
 import { createInviteStore } from './campaigns/invite-store.js';
 import { createMemberStore } from './campaigns/member-store.js';
@@ -75,6 +76,7 @@ async function main(): Promise<void> {
       pipeline: createCommandPipeline(pool),
       previews: (access, campaignId, tokenId) => previewTarget(pool, access, campaignId, tokenId),
       presence: { touch: createLastSeenWriter(pool) }, // T2.37
+      playable: createPlayable(pool), // T2.15 play gate
     },
   });
   revocations.bind(io);

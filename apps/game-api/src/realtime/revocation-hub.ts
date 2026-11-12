@@ -14,7 +14,8 @@ import type { Server } from 'socket.io';
  * Each socket is in `profile:<id>` and `session:<sid>` from its handshake.
  */
 
-export type AccessChangeReason = 'membership_changed' | 'campaign_archived' | 'campaign_deleted';
+export type AccessChangeReason =
+  'membership_changed' | 'campaign_archived' | 'campaign_deleted' | 'play_eligibility';
 
 export type AccessChanged = { campaignId: string; reason: AccessChangeReason };
 
@@ -23,6 +24,11 @@ export interface RevocationHub {
   membersChanged(campaignId: string, profileIds: readonly string[]): void;
   /** Everyone's access changed (archive / delete). */
   campaignClosed(campaignId: string, reason: 'campaign_archived' | 'campaign_deleted'): void;
+  /**
+   * These people's ability to PLAY may have changed (review, selection, waiver — T2.15).
+   * Their sockets leave the campaign rooms and re-join through the gated `campaign.join`.
+   */
+  playChanged(campaignId: string, profileIds: readonly string[]): void;
 }
 
 export const roomsOf = (campaignId: string) => [
@@ -51,6 +57,18 @@ export class SocketRevocationHub implements RevocationHub {
     }
   }
 
+  playChanged(campaignId: string, profileIds: readonly string[]): void {
+    const io = this.#io;
+    if (!io) return;
+    for (const p of profileIds) {
+      io.in(`profile:${p}`).socketsLeave(roomsOf(campaignId));
+      io.to(`profile:${p}`).emit('campaign.access_changed', {
+        campaignId,
+        reason: 'play_eligibility',
+      } satisfies AccessChanged);
+    }
+  }
+
   campaignClosed(campaignId: string, reason: 'campaign_archived' | 'campaign_deleted'): void {
     const io = this.#io;
     if (!io) return;
@@ -68,4 +86,5 @@ export class SocketRevocationHub implements RevocationHub {
 export const noRevocations: RevocationHub = {
   membersChanged: () => undefined,
   campaignClosed: () => undefined,
+  playChanged: () => undefined,
 };

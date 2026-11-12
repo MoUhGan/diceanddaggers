@@ -8,6 +8,7 @@ import { loadEnv, type Env } from '../env.js';
 import { createDbPool } from '../infra/database.js';
 import { createCommandPipeline } from '../live/command-pipeline.js';
 import { createLastSeenWriter } from '../live/last-seen.js';
+import { createPlayable } from '../actors/eligibility.js';
 import type { PresenceTiming } from '../live/presence.js';
 import type { LiveRateLimits } from '../realtime/rate-limits.js';
 import { createSnapshotStore } from '../live/snapshot-store.js';
@@ -35,7 +36,12 @@ export type LiveHarness = {
 };
 
 export async function startLiveHarness(
-  opts: { presence?: Partial<PresenceTiming>; rateLimits?: Partial<LiveRateLimits> } = {},
+  opts: {
+    presence?: Partial<PresenceTiming>;
+    rateLimits?: Partial<LiveRateLimits>;
+    /** How often subscribed players are re-checked against the play gate (T2.15). */
+    playRecheckMs?: number;
+  } = {},
 ): Promise<LiveHarness> {
   const env = loadEnv(process.env);
   const key = newTestKey();
@@ -56,6 +62,8 @@ export async function startLiveHarness(
         snapshots,
         pipeline: createCommandPipeline(pool),
         previews: (a, c, t) => previewTarget(pool, a, c, t),
+        playable: createPlayable(pool),
+        ...(opts.playRecheckMs ? { playRecheckMs: opts.playRecheckMs } : {}),
         presence: {
           touch: createLastSeenWriter(pool),
           ...(opts.presence ? { timing: opts.presence } : {}),

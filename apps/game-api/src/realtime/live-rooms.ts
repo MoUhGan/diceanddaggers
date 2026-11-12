@@ -202,6 +202,13 @@ export type LiveDeps = {
   presence?: PresenceDeps;
   /** Live-traffic limits (T2.38); defaults apply when absent. */
   rateLimits?: Partial<LiveRateLimits>;
+  /**
+   * The play gate (T2.15): who in a campaign may play, by the shared rule (§8.0 F). Members
+   * not listed are not players (or not members) and are decided elsewhere. Absent → no gate.
+   */
+  playable?: (campaignId: string, profileId?: string) => Promise<Map<string, boolean>>;
+  /** How often subscribed players are re-checked (waiver expiry, rule changes). */
+  playRecheckMs?: number;
   log: FastifyBaseLogger;
 };
 
@@ -217,6 +224,10 @@ const err = (code: LiveErrorCode, message: string, retryable = false): LiveError
 });
 const INVALID = err('INVALID_PAYLOAD', 'The request was not valid.');
 const RATE_LIMITED = err('RATE_LIMITED', 'Too many requests. Slow down and try again.', true);
+const CHARACTER_REQUIRED = err(
+  'CHARACTER_REQUIRED',
+  'Your character is not ready for play yet. Open the lobby to see what is missing.',
+);
 
 const otherProtocol = (p: unknown) =>
   typeof p === 'object' && p !== null && 'protocolVersion' in p && p.protocolVersion !== 1;
@@ -285,6 +296,17 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     for (const l of Object.values(limiters)) l.prune(now);
   }, timing.sweepEveryMs);
   sweeper.unref();
+  let rechecking = false;
+  const rechecker = setInterval(() => {
+    if (rechecking) return; // never overlap slow checks
+    rechecking = true;
+    recheckPlayers()
+      .catch((e: unknown) => deps.log.error({ err: e }, 'play eligibility recheck failed'))
+      .finally(() => {
+        rechecking = false;
+      });
+  }, deps.playRecheckMs ?? 15_000);
+  rechecker.unref();
 
   function presenceJoined(socket: Socket, sub: Sub) {
     presence.connect(sub.campaignId, sub.profileId, socket.id, Date.now());
@@ -311,12 +333,41 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     socket.data.live = undefined;
   }
 
-  function evict(socket: Socket, campaignId: string) {
+  function evict(
+    socket: Socket,
+    campaignId: string,
+    reason: AccessChangedEvent['reason'] = 'membership_changed',
+  ) {
     leaveAll(socket);
-    socket.emit('campaign.access_changed', {
-      campaignId,
-      reason: 'membership_changed',
-    } satisfies AccessChangedEvent);
+    socket.emit('campaign.access_changed', { campaignId, reason } satisfies AccessChangedEvent);
+  }
+
+  /** May this person play in this campaign right now? (true for non-players/non-members.) */
+  async function mayPlay(campaignId: string, profileId: string): Promise<boolean> {
+    if (!deps.playable) return true;
+    return (await deps.playable(campaignId, profileId)).get(profileId) ?? true;
+  }
+
+  /**
+   * Re-check every subscribed PLAYER (T2.15): catches what has no event of its own — a
+   * waiver expiring, the DM changing the campaign's character rules. One query per campaign.
+   */
+  async function recheckPlayers(): Promise<void> {
+    if (!deps.playable) return;
+    const byCampaign = new Map<string, Socket[]>();
+    for (const socket of io.sockets.sockets.values()) {
+      const sub = socket.data.live;
+      if (!sub?.access || sub.access.role !== 'player' || !subscribed(socket, sub.campaignId))
+        continue;
+      byCampaign.set(sub.campaignId, [...(byCampaign.get(sub.campaignId) ?? []), socket]);
+    }
+    for (const [campaignId, sockets] of byCampaign) {
+      const ok = await deps.playable(campaignId);
+      for (const socket of sockets) {
+        const who = socket.data.live?.profileId ?? '';
+        if (ok.get(who) === false) evict(socket, campaignId, 'play_eligibility');
+      }
+    }
   }
 
   /** Adopt a freshly loaded snapshot as this socket's view. */
@@ -576,6 +627,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
 
     close() {
       clearInterval(sweeper);
+      clearInterval(rechecker);
     },
 
     register(socket) {
@@ -593,6 +645,11 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
           if (!req.success) return ack(snapFail(INVALID));
           const { campaignId } = req.data;
           if (socket.data.live && socket.data.live.campaignId !== campaignId) leaveAll(socket);
+          // The play gate (T2.15): no subscription, no snapshot without an eligible character.
+          if (!(await mayPlay(campaignId, profileId()))) {
+            if (socket.data.live?.campaignId === campaignId) leaveAll(socket);
+            return ack(snapFail(CHARACTER_REQUIRED));
+          }
           const sub: Sub = socket.data.live ?? {
             campaignId,
             profileId: profileId(),
@@ -625,6 +682,10 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
           const sub = socket.data.live;
           if (!sub || !subscribed(socket, req.data.campaignId)) {
             return ack(snapFail(err('NOT_SUBSCRIBED', 'Join the campaign first.', true)));
+          }
+          if (!(await mayPlay(req.data.campaignId, sub.profileId))) {
+            evict(socket, req.data.campaignId, 'play_eligibility');
+            return ack(snapFail(CHARACTER_REQUIRED));
           }
           await sync(socket, sub, req.data.sceneId, 'view', ack);
         },

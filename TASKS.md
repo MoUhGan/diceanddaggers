@@ -825,7 +825,29 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - The drill scenario gives Bob a real ready, selected character through the API.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 337 and E2E 58 all passed.
   - **Docs:** `API_CONTRACTS.md` §8.0 "As implemented (T2.14)".
-- [ ] **T2.15 — Gate Socket.IO handshake/join/actions.** On scene/campaign join, reconnect and state-changing commands revalidate character eligibility, membership and token ownership. Block gameplay for incomplete/unapproved PCs; revoke room/action rights when approval, waiver or membership is withdrawn.
+- [x] **T2.15 — Gate Socket.IO handshake/join/actions.** On scene/campaign join, reconnect and state-changing commands revalidate character eligibility, membership and token ownership. Block gameplay for incomplete/unapproved PCs; revoke room/action rights when approval, waiver or membership is withdrawn.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Join/scene.view** (`realtime/live-rooms.ts`): the shared rule (`createPlayable` over `loadReadiness`) is checked before subscribing. A non-eligible player → `CHARACTER_REQUIRED`, no room. `scene.view` re-checks and evicts.
+  - **Commands** (`live/command-pipeline.ts`): `playRefusal` inside the transaction after the archived check → `CHARACTER_REQUIRED`, rollback.
+  - **Revocation:**
+    - New hub method `playChanged` (reason `play_eligibility`), called after commit for review decisions, re-review → draft (`statusChanged`), selection and waiver revocation.
+    - A periodic recheck (15 s; 200 ms in tests) evicts subscribed players who lost eligibility without an event (waiver expiry, rule changes).
+  - **Client:** `LiveStatus` `not-ready` → the play page shows "Your character is not ready for play yet" with "See what is missing" → lobby.
+  - **Integration** `realtime/play-gate.int.test.ts` (6):
+    - A player without a character is refused and receives no events while the DM acts; co-DM and spectator join.
+    - Ready → move ok; draft → the next move is refused and the token is unchanged in the DB.
+    - Selecting a draft → evicted at once, rejoin refused.
+    - Waiver revoked → evicted at once.
+    - Waiver expired (no event) → evicted by the recheck.
+    - `scene.view` after losing eligibility → refused and evicted.
+  - **Mutation checks:** no join gate (3 failed), no command gate (1), no recheck (1); restored.
+  - **Fixtures:** live-room suites (presence, rate limits, reconnect, tokens) opt out with `requireCharacters: false`. Table E2E specs (layers, live-table, presence, reconnect, tokens) now give the player a ready, chosen character (`makePlayable`).
+  - **E2E** `tests/e2e/play-gate.spec.ts`:
+    - A player opening `/play` directly sees the not-ready screen and the lobby link, not the table; the DM is live.
+    - A DM waiver (issued in the UI) lets the player in.
+    - Revoking it closes the player's open table live. No page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 343 and E2E 59 all passed.
+  - **Docs:** `API_CONTRACTS.md` §8.0, `REALTIME_PROTOCOL.md` §11.2.
 - [ ] **T2.16 — Keep facilitator/spectator exceptions safe.** DM and co-DM facilitating the game and spectators are not forced to create PCs, but their own role-specific controls are still enforced. A player with a waiver is not magically elevated to DM, granted hidden data, or allowed to control someone else's token.
 - [ ] **T2.17 — Connect PC to actor/token permissions.** Once eligible, link the selected actor to its playable token without creating duplicates on reconnect; only approved controller movement/edits succeed. Private actor data must not appear in other players' snapshots, deltas, error details, signed assets or logs.
 

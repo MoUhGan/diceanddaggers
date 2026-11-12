@@ -23,6 +23,7 @@ import {
   requirePrincipal,
   type Queryable,
 } from '../security/campaign-access.js';
+import { noRevocations, type RevocationHub } from '../realtime/revocation-hub.js';
 import type { CharacterFail, CharacterStore } from './character-store.js';
 import { loadReadiness, type ReadinessRow as Row } from './eligibility.js';
 
@@ -101,6 +102,7 @@ export function registerActorRoutes(
   app: FastifyInstance,
   db: Queryable,
   characters?: CharacterStore,
+  revocations: RevocationHub = noRevocations,
 ): void {
   const accessOf = async (req: FastifyRequest, campaignId: string) => {
     const a = await loadCampaignAccess(db, campaignId, requirePrincipal(req.principal).profileId);
@@ -273,6 +275,9 @@ export function registerActorRoutes(
         req.id,
       );
       if (r.kind !== 'ok') refuse(r);
+      if (r.statusChanged && r.entry.view === 'full') {
+        revocations.playChanged(campaignId, [r.entry.sheet.ownerProfileId]);
+      }
       reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
       return { data: r.entry, meta: { requestId: req.id } };
     },
@@ -313,6 +318,9 @@ export function registerActorRoutes(
         req.id,
       );
       if (r.kind !== 'ok') refuse(r);
+      if (r.entry.view === 'full') {
+        revocations.playChanged(campaignId, [r.entry.sheet.ownerProfileId]);
+      }
       reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
       return { data: r.entry, meta: { requestId: req.id } };
     },
@@ -324,13 +332,10 @@ export function registerActorRoutes(
     { config: { access: { campaign: 'campaign.read' } } },
     async (req, reply): Promise<CharacterResponse> => {
       const campaignId = uuidParam(req, 'campaignId');
-      const r = await characters.select(
-        campaignId,
-        requirePrincipal(req.principal).profileId,
-        uuidParam(req, 'actorId'),
-        req.id,
-      );
+      const me = requirePrincipal(req.principal).profileId;
+      const r = await characters.select(campaignId, me, uuidParam(req, 'actorId'), req.id);
       if (r.kind !== 'ok') refuse(r);
+      revocations.playChanged(campaignId, [me]);
       reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
       return { data: r.entry, meta: { requestId: req.id } };
     },

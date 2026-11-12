@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
+import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
 
 /**
  * T2.37 — presence on the live table, two browsers. Each sees the other "Online"; a second
@@ -47,6 +47,10 @@ test('party list: both online, two tabs count once, closing every tab → offlin
   await withTestDb(async (c) => {
     await seedMember(c, campaignId, await profileIdForEmail(c, playerEmail), 'player');
   });
+  // The player has a ready, chosen character (T2.15 play gate).
+  await withTestDb(async (c) =>
+    makePlayable(c, campaignId, await profileIdForEmail(c, playerEmail)),
+  );
 
   const errors: string[] = [];
   for (const p of [dm, player]) p.on('pageerror', (e) => errors.push(e.message));

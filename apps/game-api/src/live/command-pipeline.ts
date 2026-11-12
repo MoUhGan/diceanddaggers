@@ -3,6 +3,7 @@ import type { LiveErrorCode } from '@vtt/shared';
 import type pg from 'pg';
 import { canonicalJson } from '../campaigns/campaign-routes.js';
 import { loadCampaignAccess } from '../security/campaign-access.js';
+import { playRefusal } from '../security/play-gate.js';
 import type { CampaignAccess } from '../security/capabilities.js';
 
 /**
@@ -197,6 +198,15 @@ export function createCommandPipeline(pool: pg.Pool, opts: PipelineOptions = {})
       if (access.status === 'archived') {
         await tx.query('ROLLBACK');
         return reject('READ_ONLY', 'This campaign is archived and read-only.');
+      }
+      // The play gate (T2.15, §8.0 F): a player plays only with an eligible character. Read
+      // inside this transaction, so a revoked waiver or a new review stops the next command.
+      if (await playRefusal(tx, access)) {
+        await tx.query('ROLLBACK');
+        return reject(
+          'CHARACTER_REQUIRED',
+          'Your character is not ready for play yet. Open the lobby to see what is missing.',
+        );
       }
 
       const st = (

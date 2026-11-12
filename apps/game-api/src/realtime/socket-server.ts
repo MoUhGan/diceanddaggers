@@ -40,7 +40,10 @@ export type SocketServerOptions = {
   /** Live-traffic limits (T2.38); defaults apply when absent. */
   rateLimits?: Partial<LiveRateLimits>;
   /** Campaign rooms and live commands (T2.32). Without it only the handshake exists. */
-  live?: Pick<LiveDeps, 'snapshots' | 'pipeline' | 'previews' | 'presence'> & {
+  live?: Pick<
+    LiveDeps,
+    'snapshots' | 'pipeline' | 'previews' | 'presence' | 'playable' | 'playRecheckMs'
+  > & {
     commands?: LiveDeps['commands'];
   };
 };

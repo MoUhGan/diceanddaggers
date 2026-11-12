@@ -54,7 +54,15 @@ import { sendReliably, type Ack, type Transport } from './reliable-command';
  * "syncing" = joined, waiting for the full projected snapshot that REPLACES the view.
  */
 export type LiveStatus =
-  'connecting' | 'syncing' | 'live' | 'reconnecting' | 'gone' | 'signed-out' | 'error';
+  | 'connecting'
+  | 'syncing'
+  | 'live'
+  | 'reconnecting'
+  | 'gone'
+  | 'signed-out'
+  | 'error'
+  /** A player whose character cannot play yet (T2.15 play gate): see the lobby. */
+  | 'not-ready';
 export type AnyToken = ManagerToken | MemberToken;
 export type AnyObject = ManagerSceneObject | MemberSceneObject;
 export type CommandResult =
@@ -112,7 +120,13 @@ export function useCampaignLive(campaignId: string) {
           for (const resolve of waiting) resolve();
         } else {
           setSnapshot(null);
-          setStatus(ack.error.code === 'NOT_FOUND' ? 'gone' : 'error');
+          setStatus(
+            ack.error.code === 'NOT_FOUND'
+              ? 'gone'
+              : ack.error.code === 'CHARACTER_REQUIRED'
+                ? 'not-ready'
+                : 'error',
+          );
         }
       } catch {
         if (!cancelled) setStatus('error');

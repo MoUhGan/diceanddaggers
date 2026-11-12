@@ -793,7 +793,13 @@ The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Ret
 - Never gated: campaign, members, lobby/readiness, characters, editor, submit, select — a player must be able to get ready without being ready.
 - Re-checked on every request, so a status change, an approval or a revoked waiver applies at once.
 - The reviewed route-policy table marks gated routes `+play`.
-- Socket.IO join, reconnect and commands: T2.15.
+- **Socket.IO (T2.15):**
+  - `campaign.join` and `scene.view` refuse a non-eligible player with live error `CHARACTER_REQUIRED`. The join adds no room; a scene view also evicts.
+  - Every durable command re-checks inside its transaction, so nothing commits.
+  - Eligibility lost while connected → `campaign.access_changed` with reason `play_eligibility`, rooms left:
+    - **immediately** after a review decision, an edit that sends the PC back to draft, a new selection, or a waiver revocation (revocation hub `playChanged`);
+    - **within ~15 s** for everything else (waiver expiry, campaign rule changes) via a periodic recheck of subscribed players.
+  - The client shows a "not ready yet → lobby" screen (`LiveStatus` `not-ready`).
 
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`
 

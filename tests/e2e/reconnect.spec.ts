@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
-import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
+import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
 
 /**
  * T2.36 — the player's game connection drops mid-game (simulated by intercepting the
@@ -87,6 +87,10 @@ test('offline player: reconnecting shown, offline move applied once after reconn
       );
     }
   });
+  // The player has a ready, chosen character (T2.15 play gate).
+  await withTestDb(async (c) =>
+    makePlayable(c, campaignId, await profileIdForEmail(c, playerEmail)),
+  );
 
   await dm.goto(`/campaigns/${campaignId}/play`);
   await dm.getByTestId('scene-choice').selectOption({ label: sceneName });

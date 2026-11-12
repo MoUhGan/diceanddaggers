@@ -630,6 +630,10 @@ Tune after real local tests. DM commands may need different legitimate-use limit
 - **Keys:** commands are keyed by person, not by the campaign id a client sends, so invented ids cannot create unlimited keys.
 - **Gate C:** behind a proxy, the handshake address must come from a trusted forwarded header.
 
+**Play gate (T2.15).** A player needs an eligible character (API_CONTRACTS §8.0 F) to join, view scenes or send commands.
+- Refusals use the error code `CHARACTER_REQUIRED`.
+- Losing eligibility sends `campaign.access_changed {reason: "play_eligibility"}` and leaves the rooms, immediately on review/selection/waiver events and otherwise at the periodic recheck (default 15 s).
+
 ### 11.3 Sensitive flows requiring negative tests
 
 - Unauthorized player guesses another campaign UUID, token ID, encounter ID or private channel ID.

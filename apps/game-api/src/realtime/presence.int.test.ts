@@ -74,7 +74,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (w) await w.cleanup();
-  w = await createWorld(h.pool, h.key);
+  w = await createWorld(h.pool, h.key, { requireCharacters: false }); // live rooms, not the PC gate
 });
 afterEach(() => clients.closeAll());
 afterAll(async () => {

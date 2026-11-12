@@ -68,3 +68,35 @@ export async function seedMember(
     [campaignId, profileId, role],
   );
 }
+
+/**
+ * Make a player able to play (T2.15 play gate): their newest character becomes ready and
+ * selected; if they have none, a ready one is created. For specs about the table itself.
+ */
+export async function makePlayable(
+  c: pg.Client,
+  campaignId: string,
+  profileId: string,
+): Promise<string> {
+  const existing = await c.query<{ id: string }>(
+    `SELECT id FROM actors WHERE campaign_id = $1 AND owner_profile_id = $2 AND kind = 'pc'
+      ORDER BY created_at DESC LIMIT 1`,
+    [campaignId, profileId],
+  );
+  let id = existing.rows[0]?.id;
+  if (id) {
+    await c.query(`UPDATE actors SET creation_status = 'ready' WHERE id = $1`, [id]);
+  } else {
+    const r = await c.query<{ id: string }>(
+      `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, creation_status)
+       VALUES ($1, $2, 'pc', 'Adventurer', 'ready') RETURNING id`,
+      [campaignId, profileId],
+    );
+    id = r.rows[0]?.id ?? '';
+  }
+  await c.query(
+    `UPDATE campaign_members SET selected_actor_id = $3 WHERE campaign_id = $1 AND profile_id = $2`,
+    [campaignId, profileId, id],
+  );
+  return id;
+}
