@@ -8,6 +8,8 @@ import {
   type ActorListResponse,
   type CharacterListResponse,
   type CharacterResponse,
+  type CharacterReadiness,
+  type ReadinessRow,
 } from '@vtt/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ApiError } from '../http/api-error.js';
@@ -22,6 +24,19 @@ import {
   type Queryable,
 } from '../security/campaign-access.js';
 import type { CharacterFail, CharacterStore } from './character-store.js';
+import { loadReadiness, type ReadinessRow as Row } from './eligibility.js';
+
+/** The wire row (no role), with waiver details only for managers. */
+const wireRow = (r: Row, withWaiver: boolean): ReadinessRow => ({
+  profileId: r.profileId,
+  displayName: r.displayName,
+  selectedActor: r.selectedActor,
+  ownCharacters: r.ownCharacters,
+  eligible: r.eligible,
+  blocker: r.blocker,
+  viaWaiver: r.viaWaiver,
+  waiver: withWaiver ? r.waiver : null,
+});
 
 /**
  * Actor routes.
@@ -141,6 +156,40 @@ export function registerActorRoutes(
   );
 
   if (!characters) return;
+
+  // Readiness (T2.13, §8.0 C/F): managers and reviewers see every player; others see their
+  // own row and only "who is ready" for the rest. Eligibility comes from the ONE shared rule.
+  app.get(
+    '/api/campaigns/:campaignId/character-readiness',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const access = await accessOf(req, campaignId);
+      const { settings, rows } = await loadReadiness(db, campaignId);
+      const players = rows.filter((r) => r.role === 'player');
+      const rules = {
+        completenessProfile: settings.characters.completenessProfile,
+        requiredBeforePlay: settings.characters.requiredBeforePlay,
+        approvalRequired: settings.characters.approvalRequired,
+      };
+      const manager = can(access, 'characters.manage_all') || can(access, 'characters.review');
+      const data: CharacterReadiness = manager
+        ? { view: 'manager', ...rules, players: players.map((r) => wireRow(r, true)) }
+        : {
+            view: 'member',
+            ...rules,
+            me: (() => {
+              const mine = players.find((r) => r.profileId === access.profileId);
+              return mine ? wireRow(mine, false) : null;
+            })(),
+            party: players
+              .filter((r) => r.profileId !== access.profileId)
+              .map((r) => ({ displayName: r.displayName, eligible: r.eligible })),
+          };
+      reply.header('cache-control', 'private, no-store');
+      return { data, meta: { requestId: req.id } };
+    },
+  );
 
   app.post(
     '/api/campaigns/:campaignId/actors',

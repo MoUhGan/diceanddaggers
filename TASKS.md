@@ -601,7 +601,7 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - Retiring a character waits for Phase 3.
     - Owners cannot edit while a character is awaiting review.
   - `CHARACTER_SHEETS.md` §6.2 corrected: no `sheet_data.creation`; `speed` is JSON.
-- [ ] **T2.03 — Build login → campaign → character route.** After authenticated campaign selection, show "Your Character" with Create, Continue Draft, Select Existing, and status; route a new player to a fillable form instead of the live map. Allow lobby access before eligibility. Show DM/co-DM and spectator navigation appropriate to role.
+- [x] **T2.03 — Build login → campaign → character route.** After authenticated campaign selection, show "Your Character" with Create, Continue Draft, Select Existing, and status; route a new player to a fillable form instead of the live map. Allow lobby access before eligibility. Show DM/co-DM and spectator navigation appropriate to role.
   *Partial 2026-11-11 (LOCAL) — not ticked:*
   - **Built:**
     - `/campaigns/[id]/characters` (My Characters): own characters with status and next step; a create form (players when `creationAllowed`, DM; never spectators; respects the one-character rule). The DM and co-DMs with `actor.manage_all` also see every player character in full; other members see summaries.
@@ -613,7 +613,7 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **Repo checks:** format, lint and typecheck exit 0. Unit 248, integration 298 and E2E 50 all passed.
   - **Still open:**
     - ~~"Select Existing"~~ done with T2.09 (2026-11-11): "Play <name>" on the Characters page.
-    - Lobby access: no lobby page exists yet.
+    - ~~Lobby access~~ done with T2.13 (2026-11-11): `/campaigns/[id]/lobby`, reachable before eligibility. **T2.03 complete.**
     - The Table link is still visible to players without a character; the server-side gate is T2.14.
 - [x] **T2.04 — Implement minimum sheet editor.** Save character name, class/role, species/ancestry, background, starting level, six ability scores when required by completion profile, current/max HP, AC, speed, and optional portrait placeholder. Accept meaningful manual/freeform values until the SRD 5.2.1 pack is imported (P3-10, ADR-052); P3-01 then adds SRD choices over the same fields. Preserve unrelated existing actor fields.
   - **Owner-confirmed field list (T2.01, 2026-11-11):** `CHARACTER_SHEETS.md` §4.1.1. It adds temp HP, size, appearance and backstory (all optional) to the list above. Initiative and passive Perception wait for Phase 3.
@@ -783,7 +783,26 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **E2E** `tests/e2e/character-waiver.spec.ts`: setting off → explanation; the DM turns the setting on in campaign settings, issues a 1-week waiver (DB: active, 7 days, reason), it persists after reload, revokes it (DB: revoked, row kept); the player never sees the panel.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 273, integration 326 and E2E 57 all passed.
   - **Enforcement** (expired/revoked waivers stop participation) is part of the play gate, T2.14–T2.15.
-- [ ] **T2.13 — Player and DM readiness views.** Player sees Not Started/Draft/Ready/Awaiting Approval/Approved/Changes Requested and next action. DM sees member roster, selected character, readiness, reviewer actions and waivers. Only publish safe status aggregates; keep other players' sheet details and private review comments inaccessible.
+- [x] **T2.13 — Player and DM readiness views.** Player sees Not Started/Draft/Ready/Awaiting Approval/Approved/Changes Requested and next action. DM sees member roster, selected character, readiness, reviewer actions and waivers. Only publish safe status aggregates; keep other players' sheet details and private review comments inaccessible.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Shared eligibility** `apps/game-api/src/actors/eligibility.ts`: `decideEligibility` (pure, unit 7, every branch of §8.0 F, waivers included) and `loadReadiness` (one SQL query). Reused by T2.14/T2.15.
+  - **`GET …/character-readiness`**:
+    - Managers and reviewers get every player's row (chosen character, status, eligible, blocker, waiver).
+    - Others get their own row (waiver details withheld) and only `{displayName, eligible}` for the rest.
+  - **Integration** `actors/readiness.int.test.ts` (6):
+    - The step sequence no character → not chosen → needs ready → eligible.
+    - Approval on: needs approval → approved; rejected → unplayable.
+    - Waivers: active covering → eligible via waiver; for another character, expired or revoked → not; never rescues rejected.
+    - A player never sees another player's character name or id (canary).
+    - Spectator and plain co-DM → member view; the review or manage grant → manager view.
+    - Characters not required → all eligible; removed members unlisted; outsider 404.
+  - **Mutation check:** counting revoked waivers failed a test; restored.
+  - **UI** `/campaigns/[id]/lobby` (new, "Lobby" in the campaign navigation):
+    - "You" card: a player's readiness with the one next step and its link. DM/co-DM/spectator are told they need no character.
+    - The DM gets a roster table (player, character + status, ready, waiver expiry); others get "Who is ready".
+    - Plus "Go to the table".
+  - **E2E** `tests/e2e/lobby.spec.ts` (three browsers): the lobby leads the player create → choose → finish (links checked) → "ready to play"; the DM roster follows each step; the spectator sees "<player> — Ready" and never the character name. No page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 332 and E2E 58 all passed.
 
 **P2-12 — Server-enforced live-play guard**
 

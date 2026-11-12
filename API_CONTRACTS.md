@@ -779,6 +779,13 @@ The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Ret
 - The target must be an active **player**; `actorId`, if given, must be their own PC and not rejected or retired → otherwise `422`.
 - `DELETE` of an expired or already-revoked waiver is a `204` no-op (not re-audited).
 
+**As implemented (T2.13), readiness:**
+- Rule F lives in ONE function, `apps/game-api/src/actors/eligibility.ts` (`decideEligibility` + `loadReadiness`); the play gate (T2.14/T2.15) reuses it.
+- `GET …/character-readiness` → `{view: "manager", completenessProfile, requiredBeforePlay, approvalRequired, players: Row[]}` for the owner and co-DMs with `characters.review` or `actor.manage_all`; otherwise `{view: "member", …rules, me: Row | null, party: [{displayName, eligible}]}`.
+- Row: `{profileId, displayName, selectedActor {id, name, status} | null, ownCharacters, eligible, blocker, viaWaiver, waiver}`. `waiver` (id, expiry, actor) is shown to managers only; a player only sees `viaWaiver`.
+- `blocker` ∈ `no_character | not_selected | needs_ready | needs_approval | unplayable` (replaces the earlier `status | "not_started"` idea).
+- Only players are listed; DM, co-DMs and spectators never need a character.
+
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`
 
 List only allowed actors, with `kind=pc|npc|monster|companion` filter **applied after permission scoping**. A player's view has owned/full character entries and published safe summaries of others; hidden monsters/NPC sheets are never returned. `POST` accepts `kind`, `name`, safe ruleset fields and an allowlisted initial sheet model. Owner DM can create NPC/monster; players may create their own PCs when campaign settings allow; companions require parent ownership and current campaign verification.

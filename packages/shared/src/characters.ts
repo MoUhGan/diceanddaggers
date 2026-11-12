@@ -266,3 +266,66 @@ export const WaiverListResponse = z
   .object({ data: z.array(Waiver), meta: z.object({ requestId: z.string() }).strict() })
   .strict();
 export type WaiverListResponse = z.infer<typeof WaiverListResponse>;
+
+/**
+ * Readiness (T2.13, API_CONTRACTS.md §8.0 C/F). Why a player cannot play yet:
+ * no_character → create one; not_selected → choose one; needs_ready → finish and mark it
+ * ready; needs_approval → wait for the DM; unplayable → the chosen one was rejected/retired.
+ */
+export const READINESS_BLOCKERS = [
+  'no_character',
+  'not_selected',
+  'needs_ready',
+  'needs_approval',
+  'unplayable',
+] as const;
+export type ReadinessBlocker = (typeof READINESS_BLOCKERS)[number];
+
+/** A full readiness row: reviewers/managers see everyone's; a player sees only their own. */
+export const ReadinessRow = z
+  .object({
+    profileId: z.uuid(),
+    displayName: z.string(),
+    selectedActor: z
+      .object({ id: z.uuid(), name: z.string(), status: z.enum(CREATION_STATUSES) })
+      .strict()
+      .nullable(),
+    ownCharacters: z.number().int().nonnegative(),
+    eligible: z.boolean(),
+    blocker: z.enum(READINESS_BLOCKERS).nullable(),
+    viaWaiver: z.boolean(),
+    /** The active waiver covering the chosen character (managers only; null for players). */
+    waiver: z
+      .object({ id: z.uuid(), expiresAt: z.string(), actorId: z.uuid().nullable() })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type ReadinessRow = z.infer<typeof ReadinessRow>;
+
+const ReadinessRules = {
+  completenessProfile: z.enum(COMPLETENESS_PROFILES),
+  requiredBeforePlay: z.boolean(),
+  approvalRequired: z.boolean(),
+};
+
+export const CharacterReadiness = z.discriminatedUnion('view', [
+  /** DM, co-DM with characters.review or actor.manage_all: every player in full. */
+  z
+    .object({ view: z.literal('manager'), ...ReadinessRules, players: z.array(ReadinessRow) })
+    .strict(),
+  /** Everyone else: my own row (players), and only name + ready for the rest. */
+  z
+    .object({
+      view: z.literal('member'),
+      ...ReadinessRules,
+      me: ReadinessRow.nullable(),
+      party: z.array(z.object({ displayName: z.string(), eligible: z.boolean() }).strict()),
+    })
+    .strict(),
+]);
+export type CharacterReadiness = z.infer<typeof CharacterReadiness>;
+
+export const CharacterReadinessResponse = z
+  .object({ data: CharacterReadiness, meta: z.object({ requestId: z.string() }).strict() })
+  .strict();

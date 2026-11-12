@@ -212,6 +212,7 @@ describe('every /api route declares its access policy — T1.16', () => {
         'POST /api/campaigns/:campaignId/actors/:actorId/submit → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/select → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/review → campaign.read',
+        'GET /api/campaigns/:campaignId/character-readiness → campaign.read',
         'GET /api/campaigns/:campaignId/waivers → characters.waive',
         'POST /api/campaigns/:campaignId/waivers → characters.waive',
         'DELETE /api/campaigns/:campaignId/waivers/:waiverId → characters.waive',

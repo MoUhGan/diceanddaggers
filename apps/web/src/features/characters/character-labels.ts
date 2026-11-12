@@ -1,4 +1,4 @@
-import type { CharacterSheet, CreationStatus } from '@vtt/shared';
+import type { CharacterSheet, CreationStatus, ReadinessBlocker } from '@vtt/shared';
 
 /**
  * Character status wording (CHARACTER_SHEETS.md / Amendment Set 2 B-02, UI_UX_SPEC.md §6.1).
@@ -56,3 +56,35 @@ export function primaryCharacter(own: readonly CharacterSheet[]): CharacterSheet
     null
   );
 }
+
+/** Why a player cannot play yet, and the one thing to do about it (T2.13). */
+export const BLOCKER_TEXT: Record<
+  ReadinessBlocker,
+  { text: string; action: 'characters' | 'sheet' | null; actionText: string | null }
+> = {
+  no_character: {
+    text: 'You need a character before you can join the game.',
+    action: 'characters',
+    actionText: 'Create your character',
+  },
+  not_selected: {
+    text: 'Choose which of your characters you will play.',
+    action: 'characters',
+    actionText: 'Choose a character',
+  },
+  needs_ready: {
+    text: 'Finish your character and mark it ready.',
+    action: 'sheet',
+    actionText: 'Continue your character',
+  },
+  needs_approval: {
+    text: 'Your character is waiting for the DM’s approval.',
+    action: 'sheet',
+    actionText: 'View your character',
+  },
+  unplayable: {
+    text: 'The character you chose can no longer be played. Choose or create another.',
+    action: 'characters',
+    actionText: 'Your characters',
+  },
+};
