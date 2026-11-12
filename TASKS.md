@@ -890,7 +890,19 @@ Do not mark these checkpoints complete merely because tests were described. A fe
 
 **P2-13 — Acceptance and regression tests (required local evidence)**
 
-- [ ] **T2.18 — New-member onboarding E2E.** Fresh invited player signs in, sees character form, autosaves draft, closes browser, returns after local API/PostgreSQL restart, resumes identical data, submits valid sheet, selects PC, joins when review OFF.
+- [x] **T2.18 — New-member onboarding E2E.** Fresh invited player signs in, sees character form, autosaves draft, closes browser, returns after local API/PostgreSQL restart, resumes identical data, submits valid sheet, selects PC, joins when review OFF.
+  *Evidence 2026-11-11/12 (LOCAL):*
+  - **E2E** `tests/e2e/onboarding.spec.ts`, normal run (in every `pnpm test:e2e`):
+    - The DM creates an invitation; a fresh person opens the link, creates an account, confirms the email (Mailpit) and joins.
+    - "Create your character" leads to the form, not the map. A partial draft (12 fields) autosaves.
+    - The whole browser context is closed. Signing in fresh shows the draft identical, still Draft, Armor Class missing.
+    - Finish → Mark ready (review OFF) → the lobby says "choose" → Play Wren → "You are ready to play." → Go to the table → live, not gated. No page errors.
+  - **Restart drill** (opt-in `ONBOARD_PHASE=seed|resume`; each Playwright run starts fresh API and web processes):
+    - Seed at 02:31:05Z (state in `C:\vtt-data\drills\onboarding-e2e.json`, test DB only).
+    - Service `postgresql-x64-17` restarted: postmaster start 2026-11-11T22:56:52Z → 2026-11-12T02:31:23Z.
+    - Resume **PASS**: identical draft, finished, ready, chosen, at the live table.
+  - Found while writing it: the spec must wait for navigation to `/register` after "Create an account"; fixed in the spec (not an app bug).
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 352 and E2E 61 passed (2 drill-only steps skipped in normal runs).
 - [ ] **T2.19 — Review and waiver E2E.** With approval ON, pending character is denied game access; DM/co-DM requests changes then approves revision; waiver permits only the scoped exception and revocation denies access again.
 - [ ] **T2.20 — Bypass/role security tests.** Attempt entry by direct URL, REST, Socket.IO, replay/reconnect, stale session and manipulated character JSON; verify all unauthorized paths reject without leaking hidden DM data, another player's sheet or cross-campaign state.
 - [ ] **T2.21 — Concurrency and multiple-character tests.** Conflicting tabs/devices, multiple owned drafts, two selected-PC attempts, changed ruleset/completion profile, retired character and revoked membership; prove no lost writes, duplicate actor/token selection or unreviewed approval.
