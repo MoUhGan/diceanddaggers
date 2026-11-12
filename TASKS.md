@@ -903,7 +903,20 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - Resume **PASS**: identical draft, finished, ready, chosen, at the live table.
   - Found while writing it: the spec must wait for navigation to `/register` after "Create an account"; fixed in the spec (not an app bug).
   - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 352 and E2E 61 passed (2 drill-only steps skipped in normal runs).
-- [ ] **T2.19 — Review and waiver E2E.** With approval ON, pending character is denied game access; DM/co-DM requests changes then approves revision; waiver permits only the scoped exception and revocation denies access again.
+- [x] **T2.19 — Review and waiver E2E.** With approval ON, pending character is denied game access; DM/co-DM requests changes then approves revision; waiver permits only the scoped exception and revocation denies access again.
+  *Evidence 2026-11-12 (LOCAL):*
+  - **E2E** `tests/e2e/review-waiver-gate.spec.ts` (three browsers: DM, co-DM with `characters.review`, player; approval ON):
+    - A submitted, chosen character is kept out of the table (not-ready screen).
+    - The **co-DM** requests changes with a note → still out.
+    - The player sees the note, fixes Strength and resubmits; the DM sees the fix and approves → in.
+    - A waiver issued for one unfinished character (Sketch): the player choosing another unfinished one (Doodle) is out; choosing Sketch is in.
+    - Revoking the waiver closes the player's open table live. No page errors.
+    - Passed 3× in a row.
+  - **Coverage map:** the server side of the same rules is already proven by `actors/characters.int.test.ts` (review rules), `actors/readiness.int.test.ts` (scoped, expired and revoked waivers), and `security/play-gate.int.test.ts` + `realtime/play-gate.int.test.ts` (HTTP and live gate).
+  - **Found while writing it:**
+    - The game-token endpoint allows 10 tokens a minute per account (API_CONTRACTS §4.2), and every full page load takes one. The test now navigates by clicking app links like a person, instead of reloading a dozen times a minute.
+    - Its navigation helper first waits for the page to settle, because a non-waiting `count()` raced a loading page.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 352 and E2E 62 passed (2 drill-only steps skipped).
 - [ ] **T2.20 — Bypass/role security tests.** Attempt entry by direct URL, REST, Socket.IO, replay/reconnect, stale session and manipulated character JSON; verify all unauthorized paths reject without leaking hidden DM data, another player's sheet or cross-campaign state.
 - [ ] **T2.21 — Concurrency and multiple-character tests.** Conflicting tabs/devices, multiple owned drafts, two selected-PC attempts, changed ruleset/completion profile, retired character and revoked membership; prove no lost writes, duplicate actor/token selection or unreviewed approval.
 - [ ] **T2.22 — Multi-client multiplayer and persistence test.** A DM + 4–5 clients with eligible selected PCs (plus optional facilitator/spectator) move tokens and reconnect after server restart; game and sheets are identical and campaign isolation holds.
