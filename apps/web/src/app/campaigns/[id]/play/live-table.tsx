@@ -50,6 +50,47 @@ const cellText = (p: Point) => {
 
 type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
 
+/**
+ * Put MY chosen character on the scene in play (T2.17). Hidden once it is there — the
+ * snapshot tells this player which token is theirs, so a reload or reconnect never offers a
+ * second one, and the server refuses duplicates anyway.
+ */
+function PlaceMine({
+  character,
+  onScene,
+  command,
+  onDone,
+}: {
+  character: { id: string; name: string };
+  onScene: boolean;
+  command: Command;
+  onDone: (message: string | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  if (onScene) return null;
+  return (
+    <section aria-labelledby="place-mine-heading" data-testid="place-mine">
+      <h2 id="place-mine-heading" className="small">
+        Your character
+      </h2>
+      <button
+        type="button"
+        className="primary"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void command('token.place_own', {}).then((r) => {
+            setBusy(false);
+            onDone(r.ok ? null : r.message);
+          });
+        }}
+      >
+        {busy ? 'Placing…' : `Place ${character.name} on the map`}
+      </button>
+    </section>
+  );
+}
+
 export function LiveTable({ campaignId }: { campaignId: string }) {
   const { status, snapshot, ghosts, presence, activate, command, preview, patchToken } =
     useCampaignLive(campaignId);
@@ -236,6 +277,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         <div className="table-layout">
           <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
           <aside className="table-side" aria-label="Table tools">
+            {!canManage && snapshot?.viewer.character && (
+              <PlaceMine
+                character={snapshot.viewer.character}
+                onScene={tokens.some((t) => t.actorId === snapshot.viewer.character?.id)}
+                command={command}
+                onDone={setNotice}
+              />
+            )}
             {canManage && <LayerLocks scene={scene} command={command} onDone={setNotice} />}
             {canManage && <AddToken scene={scene} command={command} onDone={setNotice} />}
             {canManage && <AddToMap scene={scene} command={command} onDone={setNotice} />}

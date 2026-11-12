@@ -9,6 +9,7 @@ import {
   TokenCreateCommand,
   TokenDeleteCommand,
   TokenMoveCommand,
+  TokenPlaceOwnCommand,
   TokenUpdateCommand,
   type TokenEvent,
   type TokenRemovedEvent,
@@ -28,6 +29,7 @@ import { projectObject, projectToken } from '../live/projection.js';
 import { sceneActivate } from '../live/scene-commands.js';
 import {
   tokenCreate,
+  tokenPlaceOwn,
   tokenDelete,
   tokenMove,
   tokenUpdate,
@@ -150,6 +152,16 @@ export const LIVE_COMMANDS: LiveCommand[] = [
   defineLiveCommand({
     schema: TokenCreateCommand,
     spec: tokenCreate,
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(
+        cmd.campaignId,
+        committedVersion,
+        tokenProjector(cmd.campaignId, data, TOKEN_EVENTS.created),
+      ),
+  }),
+  defineLiveCommand({
+    schema: TokenPlaceOwnCommand,
+    spec: tokenPlaceOwn,
     fanout: (p, { cmd, committedVersion, data }) =>
       p.publish(
         cmd.campaignId,

@@ -165,7 +165,7 @@ export function toMemberToken(a: CampaignAccess, t: TokenRow): MemberToken {
   return {
     ...geometry(t),
     controlledByViewer: controlled,
-    ...(controlled ? { version: Number(t.version) } : {}),
+    ...(controlled ? { version: Number(t.version), actorId: t.actor_id } : {}),
   };
 }
 
@@ -183,11 +183,14 @@ export function projectSnapshot(
   access: CampaignAccess,
   view: CanonicalView,
   viewCursor: string,
+  /** The viewer's own chosen, playable character (T2.17). */
+  character: { id: string; name: string } | null = null,
 ): Snapshot {
   const viewer = {
     role: access.role,
     canManageScenes: isManagerView(access),
     canMoveOwnedTokens: movesOwnTokens(access),
+    character,
   };
   const base = {
     campaignId: view.campaignId,

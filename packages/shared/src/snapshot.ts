@@ -38,6 +38,8 @@ export const MemberToken = z
     controlledByViewer: z.boolean(),
     /** Present only when `controlledByViewer` — the `expectedVersion` for a move. */
     version: z.number().int().nonnegative().optional(),
+    /** Present only when `controlledByViewer`: which of MY characters it is (T2.17). */
+    actorId: z.uuid().nullable().optional(),
   })
   .strict();
 export type MemberToken = z.infer<typeof MemberToken>;
@@ -67,6 +69,8 @@ const Viewer = z
     role: ViewerRole,
     canManageScenes: z.boolean(),
     canMoveOwnedTokens: z.boolean(),
+    /** This viewer's own chosen, playable character, if any (T2.17). Never anyone else's. */
+    character: z.object({ id: z.uuid(), name: z.string() }).strict().nullable(),
   })
   .strict();
 

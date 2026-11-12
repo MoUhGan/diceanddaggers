@@ -107,6 +107,18 @@ export function createSnapshotStore(pool: pg.Pool, cursors: ViewCursorCodec): Sn
             ).rows;
           }
         }
+        // The viewer's own chosen character, if it can be played (T2.17).
+        const character =
+          (
+            await c.query<{ id: string; name: string }>(
+              `SELECT a.id, a.name FROM campaign_members m
+                 JOIN actors a ON a.id = m.selected_actor_id AND a.campaign_id = m.campaign_id
+                WHERE m.campaign_id = $1 AND m.profile_id = $2 AND m.is_active
+                  AND a.owner_profile_id = $2 AND a.kind = 'pc'
+                  AND a.creation_status NOT IN ('rejected', 'retired')`,
+              [campaignId, access.profileId],
+            )
+          ).rows[0] ?? null;
         await c.query('COMMIT');
 
         // A member naming an archived active scene: the projection drops it; answer the
@@ -123,6 +135,7 @@ export function createSnapshotStore(pool: pg.Pool, cursors: ViewCursorCodec): Sn
             access,
             { campaignId, stateVersion, activeSceneId, scene, layers, tokens, objects },
             cursor,
+            character,
           ),
         };
       } catch (err) {

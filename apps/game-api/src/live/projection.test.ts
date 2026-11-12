@@ -204,17 +204,25 @@ describe('projectSnapshot — member view (T2.31)', () => {
     }
   });
 
-  it('member tokens carry geometry only: no actor link, lock or visibility fields', () => {
+  it('member tokens carry geometry only; the actor link only on the viewer’s OWN tokens (T2.17)', () => {
     const { view, bobsActor } = world();
     const s = projectSnapshot(viewers.bob, view, CURSOR);
-    expect(JSON.stringify(s)).not.toContain(bobsActor);
     for (const t of s.tokens) {
       expect(Object.keys(t).sort()).toEqual(
         expect.arrayContaining(['id', 'layerId', 'label', 'position', 'size', 'rotation']),
       );
-      expect(t).not.toHaveProperty('actorId');
+      if (t.controlledByViewer) {
+        expect(t.actorId).toBe(bobsActor); // Bob's own character
+      } else {
+        expect(t).not.toHaveProperty('actorId');
+      }
       expect(t).not.toHaveProperty('visibility');
       expect(t).not.toHaveProperty('isLocked');
+    }
+    expect(s.tokens.some((t) => t.controlledByViewer)).toBe(true);
+    // Nobody else ever learns which character a token belongs to.
+    for (const other of [viewers.drew, viewers.coDmPlain]) {
+      expect(JSON.stringify(projectSnapshot(other, view, CURSOR))).not.toContain(bobsActor);
     }
   });
 
@@ -238,6 +246,7 @@ describe('projectSnapshot — member view (T2.31)', () => {
       role: 'player',
       canManageScenes: false,
       canMoveOwnedTokens: true,
+      character: null, // set by the snapshot store from the member's selection (T2.17)
     });
     expect(projectSnapshot(viewers.drew, view, CURSOR).viewer.canMoveOwnedTokens).toBe(false);
     expect(projectSnapshot(viewers.coDmPlain, view, CURSOR).viewer.canMoveOwnedTokens).toBe(false);

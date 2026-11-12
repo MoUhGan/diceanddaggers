@@ -634,6 +634,8 @@ Tune after real local tests. DM commands may need different legitimate-use limit
 - Refusals use the error code `CHARACTER_REQUIRED`.
 - Losing eligibility sends `campaign.access_changed {reason: "play_eligibility"}` and leaves the rooms, immediately on review/selection/waiver events and otherwise at the periodic recheck (default 15 s).
 
+**Placing my character (T2.17).** `token.place_own` (durable; ACK + `token.created` fan-out): a player puts their chosen, playable PC on the scene in play, at most once per scene. Command and event type names are lowercase `snake_case` (a database constraint enforces it).
+
 ### 11.3 Sensitive flows requiring negative tests
 
 - Unauthorized player guesses another campaign UUID, token ID, encounter ID or private channel ID.

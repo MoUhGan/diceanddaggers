@@ -683,7 +683,12 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - Run `36d766f3`: 35/35 views identical — owner and DM full sheets (version 5), co-DM without grant and spectator summaries, removed member 404.
   - **PostgreSQL restart:** service `postgresql-x64-17` restarted (postmaster start 19:42:24Z → after the 22:41:25Z seed). Drill run `36d766f3` verify **PASS**, 35/35 views identical, including the character drafts.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 266, integration 298 and E2E 52 all passed.
-- [ ] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
+- [x] **T2.07 — Protect portrait assets.** If portrait upload is exposed in Phase 2, validate content and size, store privately via local S3 adapter, authorize signed reads, and enforce cleanup/reference ownership. Otherwise show a clear upload placeholder with future work not falsely reported as complete.
+  *Evidence 2026-11-11 (LOCAL) — the task's "placeholder" branch:*
+  - Portrait upload is **not exposed** to players in Phase 2. The editor shows "Portraits can be added in a later update." (`sheet-editor.tsx`).
+  - Nothing claims the feature is done.
+  - Defensive server rule already in place (T2.05): `portraitAssetId` is accepted only if it names a live `portrait` asset of the same campaign; otherwise 422.
+  - Private storage, signed reads and cleanup for portraits arrive when portrait upload is built (a later phase).
 
 **P2-11 — Readiness, character selection and DM review**
 
@@ -858,7 +863,30 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **Mutation check:** gating co-DMs and spectators too failed the first test; restored.
   - **UI fix:** the waiver panel now appears only for players' characters (the owner's roster lists players); a co-DM's own draft offers none. E2E `character-waiver.spec.ts` extended to check this.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 347 and E2E 59 all passed.
-- [ ] **T2.17 — Connect PC to actor/token permissions.** Once eligible, link the selected actor to its playable token without creating duplicates on reconnect; only approved controller movement/edits succeed. Private actor data must not appear in other players' snapshots, deltas, error details, signed assets or logs.
+- [x] **T2.17 — Connect PC to actor/token permissions.** Once eligible, link the selected actor to its playable token without creating duplicates on reconnect; only approved controller movement/edits succeed. Private actor data must not appear in other players' snapshots, deltas, error details, signed assets or logs.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Command** `token.place_own` (`live/token-commands.ts` `tokenPlaceOwn`, registered in `realtime/commands.ts`):
+    - Players only.
+    - Places the member's selected, playable PC on the active scene (label = name, size from the sheet, default the scene centre).
+    - At most one token per character per scene, race-free under the pipeline's campaign_state lock.
+    - Goes through the full pipeline: play gate, receipts (a retry = duplicate ACK), per-viewer fan-out.
+  - **Control:** only the owner moves it (unchanged owner rule plus the T2.15 gate).
+  - **Snapshot:**
+    - `viewer.character` (own chosen PC) and `MemberToken.actorId` only on the viewer's own tokens. The projection and snapshot tests were tightened to that rule: other members never see the id.
+    - The client can tell after a reload or reconnect that the character is already placed.
+  - **Found by the database:** command names must be lowercase `snake_case` (`command_receipts_type_format`), so `token.placeOwn` became `token.place_own`.
+  - **Integration** `realtime/place-own.int.test.ts` (5):
+    - The snapshot names my character; the token is placed at the snapped scene centre with the character's name.
+    - Never twice: same-id retry duplicate, second click refused, reconnect snapshot shows mine and refuses again, two racing tabs → exactly one.
+    - Another player cannot move it; the owner can.
+    - Canaries (class, backstory, actor id) absent from the other player's live events and snapshot. The DM's snapshot has the actor link but never the sheet.
+    - Draft → CHARACTER_REQUIRED; nothing chosen → VALIDATION_FAILED; DM and spectator FORBIDDEN.
+    - Large → 2×2; no scene in play → NOT_FOUND.
+  - **Mutation check:** dropping the "already on the map" guard failed the duplicate test; restored.
+  - **UI:** "Place <name> on the map" on the table for a player whose chosen character is not on the scene; hidden once it is.
+  - **E2E** `tests/e2e/place-own.spec.ts`: place → the DM sees it live → the player moves it → after a reload no button and exactly one token in the DB. No page errors.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 352 and E2E 60 all passed.
+  - **Docs:** `API_CONTRACTS.md` §8.0 "As implemented (T2.17)", `REALTIME_PROTOCOL.md` §11.2.
 
 **P2-13 — Acceptance and regression tests (required local evidence)**
 

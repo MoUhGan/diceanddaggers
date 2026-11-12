@@ -198,7 +198,8 @@ describe('per-role snapshot (T2.31, API-013, T2-07)', () => {
       const r = await get(who);
       expect(r.statusCode, who).toBe(200);
       expect(r.headers['cache-control']).toBe('private, no-store');
-      canary.assertAbsent(r.body, `${who} snapshot`);
+      // Bob may see the link to HIS OWN character on his own token (T2.17); nothing else.
+      expect(canary.found(r.body), who).toEqual(who === 'bob' ? ['actor link'] : []);
       fx.bCanary.assertAbsent(r.body, `${who} snapshot`);
       expect(r.body, who).not.toContain('4242');
       expect(r.body, who).not.toContain('stateVersion');
@@ -215,6 +216,7 @@ describe('per-role snapshot (T2.31, API-013, T2-07)', () => {
       role: 'player',
       canManageScenes: false,
       canMoveOwnedTokens: true,
+      character: null, // Bob has not chosen a character in this fixture
     });
     const mine = bob.tokens.find((t) => t.id === fx.tokens.bobs);
     expect(mine).toMatchObject({ controlledByViewer: true, version: 0, label: 'Sir Clumsy' });

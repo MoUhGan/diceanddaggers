@@ -801,6 +801,13 @@ The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Ret
     - **within ~15 s** for everything else (waiver expiry, campaign rule changes) via a periodic recheck of subscribed players.
   - The client shows a "not ready yet → lobby" screen (`LiveStatus` `not-ready`).
 
+**As implemented (T2.17), my character on the map:**
+- Live command `token.place_own {position?}` (players only): the server places the member's selected, playable PC on the scene in play.
+  - It sets the label to the character's name and the size from the sheet (large 2, huge 3, gargantuan 4, otherwise 1); the default position is the scene centre.
+  - At most one token per character per scene: a second request → `VALIDATION_FAILED`. A same-id retry → duplicate ACK. Concurrent requests serialize on the campaign_state lock.
+- Snapshot `viewer.character` = the viewer's own chosen, playable PC `{id, name}` or `null`.
+- `MemberToken.actorId` is present **only** on tokens the viewer controls (with `version`). Other players never receive anyone else's character id, and token payloads never carry sheet data.
+
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`
 
 List only allowed actors, with `kind=pc|npc|monster|companion` filter **applied after permission scoping**. A player's view has owned/full character entries and published safe summaries of others; hidden monsters/NPC sheets are never returned. `POST` accepts `kind`, `name`, safe ruleset fields and an allowlisted initial sheet model. Owner DM can create NPC/monster; players may create their own PCs when campaign settings allow; companions require parent ownership and current campaign verification.

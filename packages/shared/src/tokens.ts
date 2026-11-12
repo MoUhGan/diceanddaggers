@@ -49,6 +49,19 @@ export const TokenCreateCommand = z
 export type TokenCreateCommand = z.infer<typeof TokenCreateCommand>;
 export type TokenCreateInput = z.input<typeof TokenCreateCommand>;
 
+/**
+ * A player puts THEIR chosen character on the scene in play (T2.17). The server picks the
+ * actor (the member's selected PC), label and size; at most one such token per scene, so a
+ * retry or reconnect never duplicates it. Optional position (default: the scene centre).
+ */
+export const TokenPlaceOwnCommand = z
+  .object({
+    ...envelope,
+    payload: z.object({ position: TokenPosition.optional() }).strict(),
+  })
+  .strict();
+export type TokenPlaceOwnCommand = z.infer<typeof TokenPlaceOwnCommand>;
+
 export const TokenMoveCommand = z
   .object({
     ...envelope,

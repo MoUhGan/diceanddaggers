@@ -4,6 +4,7 @@ import type {
   TokenCreateCommand,
   TokenDeleteCommand,
   TokenMoveCommand,
+  TokenPlaceOwnCommand,
   TokenUpdateCommand,
 } from '@vtt/shared';
 import type pg from 'pg';
@@ -236,6 +237,92 @@ export const tokenCreate: CommandSpec<TokenCreateCommand, TokenChange> = {
         payload: { tokenId: after.id, after },
       },
       data,
+      resourceVersion: Number(after.version),
+    };
+  },
+};
+
+/** Footprint from the sheet's size (T2.17): large 2, huge 3, gargantuan 4, otherwise 1. */
+const SIZE_CELLS: Record<string, 1 | 2 | 3 | 4> = { large: 2, huge: 3, gargantuan: 4 };
+
+/**
+ * `token.place_own` (T2.17): a player puts their CHOSEN character on the scene in play. The
+ * actor, label and size come from the server; at most one token per character per scene —
+ * the pipeline holds the campaign_state row lock, so check-then-insert cannot race, and a
+ * retry or reconnect is refused rather than duplicated. Eligibility is the pipeline's gate.
+ */
+export const tokenPlaceOwn: CommandSpec<TokenPlaceOwnCommand, TokenChange> = {
+  type: 'token.place_own',
+  eventType: 'token.created',
+  allowed: (a) => a.role === 'player',
+  denied: {
+    message: 'Only players place their own character.',
+    targetType: 'campaign',
+    targetId: (c) => c.campaignId,
+  },
+  async execute({ tx, cmd, access, state }) {
+    if (!state.activeSceneId) {
+      return { reject: 'NOT_FOUND', message: 'No scene is in play yet.' };
+    }
+    const actor = (
+      await tx.query<{ id: string; name: string; size: string | null }>(
+        `SELECT a.id, a.name, a.sheet_data->'combat'->>'size' AS size
+           FROM campaign_members m
+           JOIN actors a ON a.id = m.selected_actor_id AND a.campaign_id = m.campaign_id
+          WHERE m.campaign_id = $1 AND m.profile_id = $2 AND m.is_active
+            AND a.owner_profile_id = $2 AND a.kind = 'pc'
+            AND a.creation_status NOT IN ('rejected', 'retired')
+          FOR UPDATE OF a`,
+        [cmd.campaignId, access.profileId],
+      )
+    ).rows[0];
+    if (!actor) {
+      return {
+        reject: 'VALIDATION_FAILED',
+        message: 'Choose which character you will play first.',
+      };
+    }
+    const sceneId = state.activeSceneId;
+    await lockRows<{ id: string }>(tx, 'scenes', cmd.campaignId, [sceneId], 'id');
+    const scene = await readScene(tx, cmd.campaignId, sceneId);
+    if (!scene || scene.is_archived)
+      return { reject: 'NOT_FOUND', message: 'No scene is in play yet.' };
+    const already = await tx.query(
+      `SELECT 1 FROM tokens WHERE campaign_id = $1 AND scene_id = $2 AND actor_id = $3 LIMIT 1`,
+      [cmd.campaignId, scene.id, actor.id],
+    );
+    if (already.rowCount) {
+      return { reject: 'VALIDATION_FAILED', message: `${actor.name} is already on the map.` };
+    }
+    const layer = await layerFor(tx, scene.id, 'tokens');
+    if (!layer) return { reject: 'VALIDATION_FAILED', message: 'That layer does not exist.' };
+    if (layer.is_locked) return LAYER_LOCKED;
+    const cells = SIZE_CELLS[actor.size ?? ''] ?? 1;
+    const f = { width: cells, height: cells };
+    const cell = Number(scene.grid_cell_px);
+    const centre = {
+      x: (scene.width_px - Number(scene.grid_offset_x)) / cell / 2,
+      y: (scene.height_px - Number(scene.grid_offset_y)) / cell / 2,
+    };
+    const pos = place(scene, cmd.payload.position ?? centre, f);
+    if (rejected(pos)) return pos;
+    const id = (
+      await tx.query<{ id: string }>(
+        `INSERT INTO tokens (campaign_id, scene_id, layer_id, actor_id, label, position_x, position_y,
+                             width_cells, height_cells, visibility)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'party') RETURNING id`,
+        [cmd.campaignId, scene.id, layer.id, actor.id, actor.name, pos.x, pos.y, cells, cells],
+      )
+    ).rows[0]?.id;
+    const after = id ? await readToken(tx, cmd.campaignId, id) : null;
+    if (!after) throw new Error('token insert not readable');
+    return {
+      event: {
+        sceneId: scene.id,
+        audience: after.layer_party && after.visibility === 'party' ? 'party' : 'dm',
+        payload: { tokenId: after.id, after },
+      },
+      data: { sceneId: scene.id, before: null, after },
       resourceVersion: Number(after.version),
     };
   },
