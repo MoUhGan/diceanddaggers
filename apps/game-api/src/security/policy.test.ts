@@ -8,6 +8,7 @@ import type { RedeemStore } from '../campaigns/redeem-store.js';
 import type { AssetService } from '../assets/asset-service.js';
 import type { SceneStore } from '../scenes/scene-store.js';
 import type { CharacterStore } from '../actors/character-store.js';
+import type { WaiverStore } from '../actors/waiver-store.js';
 import type { SnapshotStore } from '../live/snapshot-store.js';
 import { loadEnv } from '../env.js';
 import type { ProfileStore } from '../profile/me-routes.js';
@@ -80,6 +81,7 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     'scenes.manage': [owner, coDmScenes],
     'characters.manage_all': [owner, coDmActors],
     'characters.review': [owner, coDmReview],
+    'characters.waive': [owner],
   };
   const everyone = [
     owner,
@@ -169,6 +171,7 @@ describe('every /api route declares its access policy — T1.16', () => {
       assetService: stub as AssetService,
       sceneStore: stub as SceneStore,
       characterStore: stub as CharacterStore,
+      waiverStore: stub as WaiverStore,
       snapshotStore: stub as SnapshotStore,
     });
     await app.ready();
@@ -209,6 +212,9 @@ describe('every /api route declares its access policy — T1.16', () => {
         'POST /api/campaigns/:campaignId/actors/:actorId/submit → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/select → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/review → campaign.read',
+        'GET /api/campaigns/:campaignId/waivers → characters.waive',
+        'POST /api/campaigns/:campaignId/waivers → characters.waive',
+        'DELETE /api/campaigns/:campaignId/waivers/:waiverId → characters.waive',
       ].sort(),
     );
   });

@@ -763,7 +763,26 @@ Do not mark these checkpoints complete merely because tests were described. A fe
   - **Also:** `members.int.test.ts` now counts `GRANT_NAMES` instead of a hard-coded 12.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 272, integration 320 and E2E 56 all passed.
   - **Docs:** `API_CONTRACTS.md` §8.0 "As implemented (T2.11)"; `AUTH_AND_PERMISSIONS.md` §5.3 grant list.
-- [ ] **T2.12 — Scoped DM waiver.** If the DM chooses to allow an unfinished PC into a session, issue a narrowly scoped auditable authorization with purpose, actor, campaign and revocation path. Expired/revoked waivers stop future participation. No blanket user-controlled "skip character" flag.
+- [x] **T2.12 — Scoped DM waiver.** If the DM chooses to allow an unfinished PC into a session, issue a narrowly scoped auditable authorization with purpose, actor, campaign and revocation path. Expired/revoked waivers stop future participation. No blanket user-controlled "skip character" flag.
+  *Evidence 2026-11-11 (LOCAL):*
+  - **Server** `apps/game-api/src/actors/waiver-store.ts`, `waiver-routes.ts`; capability `characters.waive` (owner only):
+    - `POST …/waivers` `{profileId, actorId?, reason, expiresAt}`: only when `allowTemporaryIncompleteOverride` is ON (else 409); future and ≤ 30 days; an active player; their own playable PC if given.
+    - Writes `character_waivers` with issuer and purpose; audited.
+    - `DELETE …/waivers/:id` sets `revoked_at`/`revoked_by` (never deletes), audited; expired or revoked → no-op.
+    - `GET …/waivers` (owner) lists them with `active`.
+    - No player-controlled flag exists: players and co-DMs get 403 (audited).
+  - **Integration** `actors/waivers.int.test.ts` (6):
+    - Setting off → 409.
+    - Issue → active → revoke keeps the row, revoked by the DM → second revoke no-op; audited once each.
+    - A general (no character) waiver.
+    - 12 invalid inputs → 422: past, 31 days, empty or long reason, not a date, co-DM/spectator/outsider/DM target, another player's PC, rejected PC, extra field.
+    - A co-DM with every grant, a player and a spectator → 403 (audited ×3); outsider 404; a campaign-A waiver via campaign B → 404.
+    - Expired shows inactive and its revoke is a no-op; unknown id 404; archived 409.
+  - **Mutation checks:** dropping the 30-day limit and allowing non-player targets each failed a test; restored.
+  - **UI** `apps/web/src/features/characters/waiver-panel.tsx`: on a player's unfinished character, the owner DM sees the active waiver with Revoke, or a form (reason and 1 day–30 days). With the setting off, it explains how to enable it. Players never see it.
+  - **E2E** `tests/e2e/character-waiver.spec.ts`: setting off → explanation; the DM turns the setting on in campaign settings, issues a 1-week waiver (DB: active, 7 days, reason), it persists after reload, revokes it (DB: revoked, row kept); the player never sees the panel.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 273, integration 326 and E2E 57 all passed.
+  - **Enforcement** (expired/revoked waivers stop participation) is part of the play gate, T2.14–T2.15.
 - [ ] **T2.13 — Player and DM readiness views.** Player sees Not Started/Draft/Ready/Awaiting Approval/Approved/Changes Requested and next action. DM sees member roster, selected character, readiness, reviewer actions and waivers. Only publish safe status aggregates; keep other players' sheet details and private review comments inaccessible.
 
 **P2-12 — Server-enforced live-play guard**

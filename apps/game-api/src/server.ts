@@ -7,6 +7,7 @@ import { PrivateAssetStore } from './assets/private-asset-store.js';
 import { createCampaignStore } from './campaigns/campaign-store.js';
 import { createSceneStore } from './scenes/scene-store.js';
 import { createCharacterStore } from './actors/character-store.js';
+import { createWaiverStore } from './actors/waiver-store.js';
 import { createSnapshotStore } from './live/snapshot-store.js';
 import { createViewCursorCodec } from './live/view-cursor.js';
 import { createCommandPipeline } from './live/command-pipeline.js';
@@ -56,6 +57,7 @@ async function main(): Promise<void> {
     redeemStore: createRedeemStore(pool),
     sceneStore: createSceneStore(pool),
     characterStore: createCharacterStore(pool),
+    waiverStore: createWaiverStore(pool),
     snapshotStore: snapshots,
     assetService: createAssetService(
       pool,

@@ -10,6 +10,7 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { SheetEditor } from '../../../../../features/characters/sheet-editor';
+import { WaiverPanel } from '../../../../../features/characters/waiver-panel';
 import { callGameApi, GameApiError } from '../../../../../lib/game-api';
 
 /**
@@ -104,9 +105,24 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
       </div>
     );
   }
+  // The campaign owner may let a player play an unfinished character for a while (T2.12).
+  const waivable =
+    state.campaign.isOwner &&
+    state.campaign.status !== 'archived' &&
+    e.sheet.ownerProfileId !== state.me &&
+    ['draft', 'changes_requested', 'pending_review'].includes(e.sheet.status);
   return (
     <>
       {back}
+      {waivable && (
+        <WaiverPanel
+          campaignId={campaignId}
+          actorId={e.sheet.id}
+          profileId={e.sheet.ownerProfileId}
+          playerName={e.sheet.ownerDisplayName}
+          allowed={state.campaign.settings.characters.allowTemporaryIncompleteOverride}
+        />
+      )}
       <SheetEditor
         url={url}
         sheet={e.sheet}

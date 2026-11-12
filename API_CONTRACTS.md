@@ -772,6 +772,13 @@ The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Ret
 - `CampaignDetail.canReviewCharacters` tells the client whether to show the review queue and panel.
 - Concurrent reviews: the actor row is locked, so exactly one decision lands; the other gets `409`.
 
+**As implemented (T2.12), waivers:**
+- Owner only, through capability `characters.waive` in the shared policy layer (a co-DM never issues waivers, whatever their grants); denials audited.
+- Addition: `GET …/waivers` (owner only) lists the campaign's waivers, newest first, each with `active` (not revoked and not expired), so the DM can see what to revoke.
+- `expiresAt` is an ISO date-time with offset; it must be in the future and at most 30 days ahead → otherwise `422`.
+- The target must be an active **player**; `actorId`, if given, must be their own PC and not rejected or retired → otherwise `422`.
+- `DELETE` of an expired or already-revoked waiver is a `204` no-op (not re-audited).
+
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`
 
 List only allowed actors, with `kind=pc|npc|monster|companion` filter **applied after permission scoping**. A player's view has owned/full character entries and published safe summaries of others; hidden monsters/NPC sheets are never returned. `POST` accepts `kind`, `name`, safe ruleset fields and an allowlisted initial sheet model. Owner DM can create NPC/monster; players may create their own PCs when campaign settings allow; companions require parent ownership and current campaign verification.

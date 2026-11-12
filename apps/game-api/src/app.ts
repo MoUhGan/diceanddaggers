@@ -18,6 +18,8 @@ import type { SceneStore } from './scenes/scene-store.js';
 import { registerSnapshotRoutes } from './live/snapshot-routes.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
 import type { CharacterStore } from './actors/character-store.js';
+import { registerWaiverRoutes } from './actors/waiver-routes.js';
+import type { WaiverStore } from './actors/waiver-store.js';
 import type { SnapshotStore } from './live/snapshot-store.js';
 import type { InviteStore } from './campaigns/invite-store.js';
 import { registerMemberRoutes } from './campaigns/member-routes.js';
@@ -74,6 +76,8 @@ export type BuildAppOptions = {
   sceneStore?: SceneStore;
   /** Player characters (T2.05). Routes are registered when set (needs accessDb). */
   characterStore?: CharacterStore;
+  /** Play waivers (T2.12). Routes are registered when set (needs accessDb). */
+  waiverStore?: WaiverStore;
   /** Per-viewer snapshots (T2.31). Route registered when set (needs accessDb). */
   snapshotStore?: SnapshotStore;
   /** Override redeem attempt limits (tests). */
@@ -248,6 +252,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   // Token assignment picker (T2.34); registered with the scene routes.
   if (opts.sceneStore && opts.accessDb)
     registerActorRoutes(app, opts.accessDb, opts.characterStore);
+  if (opts.waiverStore && opts.accessDb) registerWaiverRoutes(app, opts.waiverStore);
 
   app.setErrorHandler((err: unknown, req, reply) => {
     if (err instanceof ApiError) {

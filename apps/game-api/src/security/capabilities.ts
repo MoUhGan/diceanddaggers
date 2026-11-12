@@ -38,6 +38,8 @@ export const CAPABILITIES = [
   'characters.manage_all',
   /** Review submitted player characters (owner, or co-DM with characters.review). */
   'characters.review',
+  /** Issue and revoke play waivers for unfinished characters (owner only) — T2.12. */
+  'characters.waive',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -69,6 +71,7 @@ export function can(a: Standing, capability: Capability): boolean {
     case 'campaign.restore':
     case 'invites.manage_any_role':
     case 'members.manage_any_role':
+    case 'characters.waive':
       return a.isOwner;
     case 'members.manage':
       return a.isOwner || coDmWith(a, 'members.manage_limited');

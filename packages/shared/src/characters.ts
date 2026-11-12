@@ -222,3 +222,47 @@ export function missingFields(
   if (s.speed.walk === null || s.speed.walk === undefined) missing.push('speed.walk');
   return missing; // hpMax always has a value (at least 1)
 }
+
+/**
+ * DM waivers (T2.12, API_CONTRACTS.md §8.0 C): let one player play with an unfinished
+ * character for a limited time. Scoped to a player (optionally one character), expiring,
+ * revocable, audited. Never something a player can grant themselves.
+ */
+export const WAIVER_MAX_DAYS = 30;
+export const WAIVER_REASON_MAX = 500;
+
+export const CreateWaiverRequest = z
+  .object({
+    profileId: z.uuid(),
+    /** Limit it to this character (must be the player's own); null = any of theirs. */
+    actorId: z.uuid().nullable().optional(),
+    reason: z.string().trim().min(1, 'Say why.').max(WAIVER_REASON_MAX),
+    expiresAt: z.iso.datetime({ offset: true }),
+  })
+  .strict();
+export type CreateWaiverRequest = z.infer<typeof CreateWaiverRequest>;
+
+export const Waiver = z
+  .object({
+    id: z.uuid(),
+    profileId: z.uuid(),
+    displayName: z.string(),
+    actorId: z.uuid().nullable(),
+    actorName: z.string().nullable(),
+    reason: z.string(),
+    expiresAt: z.string(),
+    createdAt: z.string(),
+    revokedAt: z.string().nullable(),
+    /** Not revoked and not yet expired. */
+    active: z.boolean(),
+  })
+  .strict();
+export type Waiver = z.infer<typeof Waiver>;
+
+export const WaiverResponse = z
+  .object({ data: Waiver, meta: z.object({ requestId: z.string() }).strict() })
+  .strict();
+export const WaiverListResponse = z
+  .object({ data: z.array(Waiver), meta: z.object({ requestId: z.string() }).strict() })
+  .strict();
+export type WaiverListResponse = z.infer<typeof WaiverListResponse>;
