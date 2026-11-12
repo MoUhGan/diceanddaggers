@@ -15,7 +15,7 @@ import type { SnapshotStore } from './snapshot-store.js';
 export function registerSnapshotRoutes(app: FastifyInstance, store: SnapshotStore): void {
   app.get(
     '/api/campaigns/:campaignId/snapshot',
-    { config: { access: { campaign: 'campaign.read' } } },
+    { config: { access: { campaign: 'campaign.read', play: true } } },
     async (req, reply): Promise<SnapshotResponse> => {
       const campaignId = uuidParam(req, 'campaignId');
       const q = (req.query ?? {}) as Record<string, unknown>;

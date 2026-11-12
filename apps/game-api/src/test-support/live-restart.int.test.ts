@@ -105,7 +105,7 @@ let bobsToken = '';
 beforeAll(async () => {
   await runMigrations({ databaseUrl: env.databaseUrl });
   pool = createDbPool(env.databaseUrl);
-  w = await createWorld(pool, key);
+  w = await createWorld(pool, key, { requireCharacters: false }); // maps, not the PC gate
   server = await startServer(key);
   const r = await rest(
     'alice',

@@ -55,7 +55,7 @@ export function registerAssetRoutes(
 ): void {
   app.get(
     '/api/campaigns/:campaignId/assets',
-    { config: { access: { campaign: 'campaign.read' } } },
+    { config: { access: { campaign: 'campaign.read', play: true } } },
     async (req, reply): Promise<AssetListResponse> => {
       const campaignId = uuidParam(req, 'campaignId');
       const kind = (req.query as { kind?: unknown }).kind;
@@ -158,7 +158,7 @@ export function registerAssetRoutes(
 
   app.get(
     '/api/campaigns/:campaignId/assets/:assetId/access',
-    { config: { access: { campaign: 'campaign.read' } } },
+    { config: { access: { campaign: 'campaign.read', play: true } } },
     async (req, reply) => {
       const campaignId = uuidParam(req, 'campaignId');
       const r = await service.access(

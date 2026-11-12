@@ -786,6 +786,15 @@ The DM may always PATCH. Submit from any other state is `409 INVALID_STATE`. Ret
 - `blocker` ∈ `no_character | not_selected | needs_ready | needs_approval | unplayable` (replaces the earlier `status | "not_started"` idea).
 - Only players are listed; DM, co-DMs and spectators never need a character.
 
+**As implemented (T2.14), the HTTP play gate:**
+- Routes declare `config.access.play: true`; the shared policy layer then requires a PLAYER to be eligible (rule F, one function) after the capability check. Otherwise → `403 CHARACTER_REQUIRED`: "Your character is not ready for play yet. Open the lobby to see what is missing."
+- DM, co-DMs and spectators pass in their own role. Outsiders still get `404`.
+- Gated: `GET …/snapshot`, `GET …/scenes`, `GET …/scenes/:sceneId`, `GET …/assets`, `GET …/assets/:assetId/access`.
+- Never gated: campaign, members, lobby/readiness, characters, editor, submit, select — a player must be able to get ready without being ready.
+- Re-checked on every request, so a status change, an approval or a revoked waiver applies at once.
+- The reviewed route-policy table marks gated routes `+play`.
+- Socket.IO join, reconnect and commands: T2.15.
+
 ### 8.1 `GET/POST /api/campaigns/:campaignId/actors`
 
 List only allowed actors, with `kind=pc|npc|monster|companion` filter **applied after permission scoping**. A player's view has owned/full character entries and published safe summaries of others; hidden monsters/NPC sheets are never returned. `POST` accepts `kind`, `name`, safe ruleset fields and an allowlisted initial sheet model. Owner DM can create NPC/monster; players may create their own PCs when campaign settings allow; companions require parent ownership and current campaign verification.

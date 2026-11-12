@@ -148,7 +148,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (w) await w.cleanup();
-  w = await createWorld(pool, key);
+  w = await createWorld(pool, key, { requireCharacters: false }); // maps, not the PC gate
   fx = await setup();
 });
 afterAll(async () => {

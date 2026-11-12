@@ -161,7 +161,9 @@ describe('every /api route declares its access policy — T1.16', () => {
       onRouteForTests: (r) => {
         if (!r.url.startsWith('/api/') || r.method === 'HEAD') return;
         const a = (r.config as { access?: RouteAccess } | undefined)?.access;
-        seen.push(`${String(r.method)} ${r.url} → ${typeof a === 'string' ? a : a?.campaign}`);
+        seen.push(
+          `${String(r.method)} ${r.url} → ${typeof a === 'string' ? a : `${a?.campaign}${a?.play ? ' +play' : ''}`}`,
+        );
       },
       profileStore: stub as ProfileStore,
       campaignStore: stub as CampaignStore,
@@ -193,17 +195,17 @@ describe('every /api route declares its access policy — T1.16', () => {
         'POST /api/campaigns/:campaignId/invites → invites.manage',
         'DELETE /api/campaigns/:campaignId/invites/:inviteId → invites.manage',
         'POST /api/invites/redeem → account',
-        'GET /api/campaigns/:campaignId/assets → campaign.read',
+        'GET /api/campaigns/:campaignId/assets → campaign.read +play',
         'POST /api/campaigns/:campaignId/assets/upload-intent → assets.manage',
         'POST /api/campaigns/:campaignId/assets/confirm → assets.manage',
-        'GET /api/campaigns/:campaignId/assets/:assetId/access → campaign.read',
+        'GET /api/campaigns/:campaignId/assets/:assetId/access → campaign.read +play',
         'DELETE /api/campaigns/:campaignId/assets/:assetId → assets.manage',
-        'GET /api/campaigns/:campaignId/scenes → campaign.read',
+        'GET /api/campaigns/:campaignId/scenes → campaign.read +play',
         'POST /api/campaigns/:campaignId/scenes → scenes.manage',
-        'GET /api/campaigns/:campaignId/scenes/:sceneId → campaign.read',
+        'GET /api/campaigns/:campaignId/scenes/:sceneId → campaign.read +play',
         'PATCH /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
         'DELETE /api/campaigns/:campaignId/scenes/:sceneId → scenes.manage',
-        'GET /api/campaigns/:campaignId/snapshot → campaign.read',
+        'GET /api/campaigns/:campaignId/snapshot → campaign.read +play',
         // Any member; the picker (no ?kind) re-checks scenes.manage, the store decides the rest.
         'GET /api/campaigns/:campaignId/actors → campaign.read',
         'POST /api/campaigns/:campaignId/actors → campaign.read',

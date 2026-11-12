@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { ApiError } from '../http/api-error.js';
 import { requireCampaignAccess, requirePrincipal, type Queryable } from './campaign-access.js';
 import type { Capability } from './capabilities.js';
+import { playRefusal } from './play-gate.js';
 
 /**
  * Route access declarations (AUTH_AND_PERMISSIONS.md §7 "used by every route").
@@ -15,6 +16,8 @@ import type { Capability } from './capabilities.js';
  * - `{ campaign: capability }`: enforced BEFORE the handler by `requireCampaignAccess`
  *   on the `:campaignId` path parameter (401 → 404 → 403). Stores re-check inside their
  *   transaction (with row locks) for race-safety, target-specific rules and auditing.
+ * - `play: true` (T2.14): game content. After the capability, a PLAYER must also be
+ *   eligible to play (shared rule, §8.0 F) — otherwise `403 CHARACTER_REQUIRED`.
  */
 export type RouteAccess =
   | 'self'
@@ -23,6 +26,8 @@ export type RouteAccess =
       campaign: Capability;
       /** Record a 403 refusal in `audit_log` (ADR-036) as this action/target. */
       deniedAudit?: { action: string; targetType: string; targetParam?: string };
+      /** Game content: players must be eligible to play (T2.14 play gate). */
+      play?: true;
     };
 
 declare module 'fastify' {
@@ -60,7 +65,11 @@ export function enforceRouteAccess(app: FastifyInstance, accessDb: Queryable | u
       const campaignId =
         typeof params.campaignId === 'string' ? params.campaignId.toLowerCase() : '';
       try {
-        await requireCampaignAccess(accessDb, req.principal, campaignId, access.campaign);
+        const a = await requireCampaignAccess(accessDb, req.principal, campaignId, access.campaign);
+        if (access.play) {
+          const refusal = await playRefusal(accessDb, a);
+          if (refusal) throw refusal;
+        }
       } catch (err) {
         // Only a 403 means "known campaign, member, not allowed": that is worth auditing.
         // 404s are not recorded against a campaign the caller cannot see.

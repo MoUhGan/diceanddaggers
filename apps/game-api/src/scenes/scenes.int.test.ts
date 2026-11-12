@@ -86,7 +86,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (w) await cleanupWorld(w);
-  w = await createWorld(pool, key);
+  w = await createWorld(pool, key, { requireCharacters: false }); // maps, not the PC gate
 });
 afterAll(async () => {
   if (w) await cleanupWorld(w);

@@ -196,6 +196,12 @@ export async function playCharacterScenario(call: Call, campaignId: string): Pro
     expectStatus(r, 200, 'bob autosaves');
     version = data<{ sheet: { version: number } }>(r).sheet.version;
   }
+  // Mark it ready and play it (T2.10/T2.09), so Bob passes the play gate (T2.14).
+  const ready = await call('bob', 'POST', `${base}/${wren.id}/submit`, {
+    headers: { 'if-match': `"${version}"` },
+  });
+  expectStatus(ready, 200, 'bob marks Wren ready');
+  expectStatus(await call('bob', 'POST', `${base}/${wren.id}/select`), 200, 'bob plays Wren');
   await create('alice', { name: 'Spare Hireling', classLabel: 'Fighter', level: 1 });
 }
 

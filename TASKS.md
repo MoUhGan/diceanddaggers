@@ -806,7 +806,25 @@ Do not mark these checkpoints complete merely because tests were described. A fe
 
 **P2-12 — Server-enforced live-play guard**
 
-- [ ] **T2.14 — Gate live-play HTTP/URL routes.** Recheck active campaign membership + player role + selected owned nonretired PC + server-authorized ready/approved or waived status on every relevant game-entry API action; direct route entry and forged requests must fail. Draft editor and lobby must remain accessible.
+- [x] **T2.14 — Gate live-play HTTP/URL routes.** Recheck active campaign membership + player role + selected owned nonretired PC + server-authorized ready/approved or waived status on every relevant game-entry API action; direct route entry and forged requests must fail. Draft editor and lobby must remain accessible.
+  *Evidence 2026-11-11 (LOCAL; HTTP API — the Socket.IO path and the play-page refusal screen are T2.15):*
+  - **Gate:** `apps/game-api/src/security/play-gate.ts` (`playRefusal`, built on the shared `loadReadiness`).
+    - Declared per route with `access.play: true` and enforced in the shared policy layer (`route-access.ts`) after the capability check.
+    - Players need an eligible character or active waiver → otherwise `403 CHARACTER_REQUIRED`. DM, co-DM and spectator pass; outsiders 404.
+  - **Gated:** snapshot, scene list, single scene, asset list, asset access links. The policy table marks them `+play`.
+  - **Open:** campaign, members, lobby/readiness, characters (create, edit, submit, select).
+  - **Integration** `security/play-gate.int.test.ts` (5):
+    - All 5 gated routes → 403 CHARACTER_REQUIRED for a player without a character, while 4 open reads and character creation still work.
+    - DM, co-DM and spectator pass.
+    - Per-request re-check: ready in → draft out → approval on out → approved in.
+    - A waiver lets a draft in and its revocation shuts it out at once.
+    - Characters not required → in; outsiders 404 on every gated route.
+  - **Mutation check:** disabling the gate failed 3 tests; restored.
+  - **Fixtures:**
+    - Map/scene/asset/snapshot/layer suites now state `createWorld(..., { requireCharacters: false })`; character and gate suites keep the default (gate on).
+    - The drill scenario gives Bob a real ready, selected character through the API.
+  - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 337 and E2E 58 all passed.
+  - **Docs:** `API_CONTRACTS.md` §8.0 "As implemented (T2.14)".
 - [ ] **T2.15 — Gate Socket.IO handshake/join/actions.** On scene/campaign join, reconnect and state-changing commands revalidate character eligibility, membership and token ownership. Block gameplay for incomplete/unapproved PCs; revoke room/action rights when approval, waiver or membership is withdrawn.
 - [ ] **T2.16 — Keep facilitator/spectator exceptions safe.** DM and co-DM facilitating the game and spectators are not forced to create PCs, but their own role-specific controls are still enforced. A player with a waiver is not magically elevated to DM, granted hidden data, or allowed to control someone else's token.
 - [ ] **T2.17 — Connect PC to actor/token permissions.** Once eligible, link the selected actor to its playable token without creating duplicates on reconnect; only approved controller movement/edits succeed. Private actor data must not appear in other players' snapshots, deltas, error details, signed assets or logs.

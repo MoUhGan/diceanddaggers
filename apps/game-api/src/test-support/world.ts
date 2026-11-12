@@ -96,7 +96,16 @@ async function assertTestDatabase(pool: pg.Pool): Promise<void> {
   if (!db.endsWith('_test')) throw new Error(`fixture refused: ${db} is not a *_test database`);
 }
 
-export async function createWorld(pool: pg.Pool, key: TestKey): Promise<World> {
+/**
+ * `requireCharacters: false` turns OFF "players need a character before play" in both
+ * fixture campaigns — for suites that test maps, scenes and assets rather than the
+ * character play gate (T2.14). The default keeps the gate on, as in a real campaign.
+ */
+export async function createWorld(
+  pool: pg.Pool,
+  key: TestKey,
+  opts: { requireCharacters?: boolean } = {},
+): Promise<World> {
   await assertTestDatabase(pool);
   const runId = randomUUID().slice(0, 8);
   const people = {} as Record<IdentityName, Identity>;
@@ -132,9 +141,18 @@ export async function createWorld(pool: pg.Pool, key: TestKey): Promise<World> {
     const id =
       (
         await pool.query<{ id: string }>(
-          `INSERT INTO campaigns (owner_profile_id, name, description, status)
-           VALUES ($1, $2, $3, 'active') RETURNING id`,
-          [owner.profileId, FIXTURE_CAMPAIGN_NAME, `Fixture campaign ${label} (${runId})`],
+          `INSERT INTO campaigns (owner_profile_id, name, description, status, settings)
+           VALUES ($1, $2, $3, 'active', $4) RETURNING id`,
+          [
+            owner.profileId,
+            FIXTURE_CAMPAIGN_NAME,
+            `Fixture campaign ${label} (${runId})`,
+            JSON.stringify(
+              opts.requireCharacters === false
+                ? { schemaVersion: 1, characters: { requiredBeforePlay: false } }
+                : {},
+            ),
+          ],
         )
       ).rows[0]?.id ?? '';
     await pool.query(`INSERT INTO campaign_state (campaign_id) VALUES ($1)`, [id]);

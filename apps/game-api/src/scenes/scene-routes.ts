@@ -73,7 +73,7 @@ export function registerSceneRoutes(app: FastifyInstance, store: SceneStore, db:
 
   app.get(
     '/api/campaigns/:campaignId/scenes',
-    { config: { access: { campaign: 'campaign.read' } } },
+    { config: { access: { campaign: 'campaign.read', play: true } } },
     async (req, reply): Promise<SceneListResponse> => {
       const campaignId = uuidParam(req, 'campaignId');
       const q = req.query as { includeArchived?: unknown };
@@ -153,7 +153,7 @@ export function registerSceneRoutes(app: FastifyInstance, store: SceneStore, db:
 
   app.get(
     '/api/campaigns/:campaignId/scenes/:sceneId',
-    { config: { access: { campaign: 'campaign.read' } } },
+    { config: { access: { campaign: 'campaign.read', play: true } } },
     async (req, reply) => {
       const campaignId = uuidParam(req, 'campaignId');
       const scene = await store.get(
