@@ -1,4 +1,5 @@
 import type { StoryChapter, StoryDoc } from '@vtt/shared';
+import { MilestoneButton } from './milestone';
 import { EncounterMonsters } from './stat-block';
 
 /**
@@ -9,7 +10,10 @@ export function ChapterView({
   chapter: c,
   recurringNpcs = [],
   openParts = false,
+  campaignId,
 }: {
+  /** Set for the DM: shows the milestone button. */
+  campaignId?: string;
   chapter: StoryChapter;
   /** Campaign-wide NPCs to list with this chapter's (the table view wants them). */
   recurringNpcs?: StoryDoc['npcs'];
@@ -26,6 +30,12 @@ export function ChapterView({
 
   return (
     <div className="chapter-view stack small">
+      {c.milestoneLevel && (
+        <p className="milestone-line">
+          <strong>Milestone:</strong> the party reaches level {c.milestoneLevel} when this chapter
+          ends. {campaignId && <MilestoneButton campaignId={campaignId} level={c.milestoneLevel} />}
+        </p>
+      )}
       {c.goal && (
         <p>
           <strong>Goal:</strong> {c.goal}

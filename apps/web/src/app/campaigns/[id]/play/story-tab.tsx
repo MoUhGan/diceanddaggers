@@ -111,7 +111,7 @@ export function StoryTab({ campaignId, active }: { campaignId: string; active: b
           {error}
         </p>
       )}
-      <ChapterView chapter={c} recurringNpcs={story.npcs} />
+      <ChapterView chapter={c} recurringNpcs={story.npcs} campaignId={campaignId} />
     </section>
   );
 }

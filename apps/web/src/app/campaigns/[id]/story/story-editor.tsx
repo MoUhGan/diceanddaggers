@@ -34,6 +34,7 @@ function blankChapter(n: number): StoryChapter {
     summary: '',
     goal: '',
     hook: '',
+    milestoneLevel: null,
     scenes: [],
     locations: [],
     npcs: [],
@@ -373,7 +374,12 @@ export function StoryEditor({
               </div>
             </section>
           )}
-          <StoryBody story={story} onChange={change} onExpand={(id) => void expandChapter(id)} />
+          <StoryBody
+            campaignId={campaignId}
+            story={story}
+            onChange={change}
+            onExpand={(id) => void expandChapter(id)}
+          />
         </>
       )}
     </div>
@@ -547,10 +553,12 @@ function Text({
 }
 
 function StoryBody({
+  campaignId,
   story,
   onChange,
   onExpand,
 }: {
+  campaignId: string;
   story: StoryDoc;
   onChange: (s: StoryDoc) => void;
   /** Ask the AI for a detailed version of this chapter. */
@@ -681,7 +689,7 @@ function StoryBody({
               {c.id && editing.has(c.id) ? (
                 <ChapterEditor chapter={c} onChange={(next) => setChapter(i, next)} />
               ) : (
-                <ChapterView chapter={c} />
+                <ChapterView chapter={c} campaignId={campaignId} />
               )}
             </div>
           </details>
@@ -711,6 +719,24 @@ function ChapterEditor({
   return (
     <>
       <Text label="Chapter title" value={c.title} onChange={(v) => set({ title: v })} max={160} />
+      <label className="field">
+        <span>Milestone: the party reaches level … when this chapter ends (optional)</span>
+        <input
+          type="number"
+          min={2}
+          max={20}
+          value={c.milestoneLevel ?? ''}
+          style={{ width: '6rem' }}
+          onChange={(e) =>
+            set({
+              milestoneLevel:
+                e.target.value === ''
+                  ? null
+                  : Math.max(2, Math.min(20, Math.trunc(Number(e.target.value)) || 2)),
+            })
+          }
+        />
+      </label>
       <div className="field-row">
         <Text label="Goal" value={c.goal} onChange={(v) => set({ goal: v })} max={1000} />
         <Text label="Hook" value={c.hook} onChange={(v) => set({ hook: v })} max={2000} />

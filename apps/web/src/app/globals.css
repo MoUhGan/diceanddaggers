@@ -1102,3 +1102,11 @@ label.block {
   background: color-mix(in srgb, #9fb4cf 25%, transparent);
   border-color: #9fb4cf;
 }
+.level-up {
+  border: 2px solid var(--focus);
+}
+.milestone-line {
+  padding: 0.3rem 0.5rem;
+  border-left: 3px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}

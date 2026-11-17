@@ -118,6 +118,7 @@ type Row = {
   speed: Record<string, unknown>;
   sheet_data: Record<string, unknown>;
   portrait_asset_id: string | null;
+  level_up_to: number | null;
   sheet_pdf_name: string | null;
   sheet_pdf_bytes: string | null;
   sheet_pdf_at: Date | null;
@@ -134,7 +135,7 @@ type Row = {
 
 const COLUMNS = `a.id, a.campaign_id, a.owner_profile_id, p.display_name AS owner_display_name, a.name,
   a.level, a.ability_scores, a.hp_max, a.hp_current, a.temp_hp, a.armor_class, a.speed, a.sheet_data,
-  a.portrait_asset_id, sp.metadata->>'displayName' AS sheet_pdf_name,
+  a.portrait_asset_id, a.level_up_to, sp.metadata->>'displayName' AS sheet_pdf_name,
   sp.byte_size::text AS sheet_pdf_bytes, sp.created_at AS sheet_pdf_at, a.creation_status, a.creation_profile, a.submitted_revision::text,
   a.version::text, a.updated_at,
   (m.selected_actor_id IS NOT DISTINCT FROM a.id) AS is_selected,
@@ -188,6 +189,7 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
     appearance: strOrNull(profile.appearance) ?? '',
     backstory: strOrNull(profile.backstory) ?? '',
     portraitAssetId: r.portrait_asset_id,
+    levelUpTo: r.level_up_to !== null && r.level_up_to > (r.level ?? 1) ? r.level_up_to : null,
     build: (() => {
       const p = CharacterBuildSchema.safeParse(sd.build);
       return p.success ? p.data : null;
@@ -464,6 +466,7 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           speed: {},
           sheet_data: {},
           portrait_asset_id: null,
+          level_up_to: null,
           sheet_pdf_name: null,
           sheet_pdf_bytes: null,
           sheet_pdf_at: null,

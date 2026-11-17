@@ -34,6 +34,7 @@ import { DicePanel } from './dice';
 import { FogControls } from './fog';
 import { Party } from './party';
 import { StoryTab } from './story-tab';
+import { MilestoneControl } from '../../../../features/story/milestone';
 
 /**
  * The live table (T2.32; tokens T2.34; map objects and layer locks T2.35). Everyone sees
@@ -531,6 +532,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 />
               )}
               <Party campaignId={campaignId} presence={presence} />
+              {isDmSide && (
+                <details className="fold">
+                  <summary>Level up the party (milestone)</summary>
+                  <div className="fold-body">
+                    <MilestoneControl campaignId={campaignId} />
+                  </div>
+                </details>
+              )}
             </div>
 
             <div

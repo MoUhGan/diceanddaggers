@@ -82,6 +82,8 @@ export const StoryChapter = z
     summary: T(6000),
     goal: T(1000),
     hook: T(2000),
+    /** Milestone leveling: the party reaches this level when the chapter ends (optional). */
+    milestoneLevel: z.number().int().min(2).max(20).nullable().default(null),
     /** Scene-by-scene beats (filled in by Expand with AI, or by hand). */
     scenes: z.array(StoryScene).max(20).default([]),
     locations: z.array(StoryLocation).max(20).default([]),

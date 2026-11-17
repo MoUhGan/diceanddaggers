@@ -1,0 +1,2 @@
+ALTER TABLE "actors" ADD COLUMN "level_up_to" integer;--> statement-breakpoint
+ALTER TABLE "actors" ADD CONSTRAINT "actors_level_up_to" CHECK ("actors"."level_up_to" IS NULL OR ("actors"."level_up_to" BETWEEN 2 AND 20));

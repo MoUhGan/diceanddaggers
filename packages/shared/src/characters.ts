@@ -141,6 +141,8 @@ export const CharacterSheet = z
     appearance: z.string(),
     backstory: z.string(),
     portraitAssetId: z.uuid().nullable(),
+    /** Milestone leveling: the DM has let this character level up to here (null = not now). */
+    levelUpTo: z.number().int().nullable(),
     /** Choices made in the character builder, or null for a hand-filled sheet. */
     build: z.lazy(() => CharacterBuildSchema).nullable(),
     /** An uploaded PDF of an existing sheet (full view only); open it via `…/sheet-pdf`. */
@@ -390,3 +392,24 @@ export type CharacterBuildInput = z.infer<typeof CharacterBuildSchema>;
 
 /** `POST …/actors/:actorId/build` (If-Match required). */
 export const ApplyBuildRequest = z.object({ build: CharacterBuildSchema }).strict();
+
+/** `POST …/milestone` (DM): the party may level up to this level. */
+export const GrantMilestoneRequest = z.object({ level: z.number().int().min(2).max(20) }).strict();
+export const GrantMilestoneResponse = z
+  .object({
+    data: z.object({ level: z.number().int(), characters: z.array(z.string()) }).strict(),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
+
+/**
+ * `POST …/actors/:actorId/level-up` (If-Match): gain one level. HP: the hit die's fixed average or
+ * a server roll, plus the Constitution modifier (minimum 1). `hitDie` is needed only when the
+ * character was not made with the builder (the builder knows its class).
+ */
+export const LevelUpRequest = z
+  .object({
+    hp: z.enum(['average', 'roll']),
+    hitDie: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]).optional(),
+  })
+  .strict();

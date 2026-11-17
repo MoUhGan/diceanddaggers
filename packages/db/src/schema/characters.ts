@@ -55,6 +55,8 @@ export const actors = pgTable(
     sheetPdfAssetId: uuid('sheet_pdf_asset_id'),
     visibility: text('visibility').notNull().default('party'),
     level: integer('level'),
+    /** Milestone leveling: the DM lets this character level up to here (server-only). */
+    levelUpTo: integer('level_up_to'),
     experiencePoints: bigint('experience_points', { mode: 'number' }).notNull().default(0),
     hpCurrent: integer('hp_current').notNull().default(1),
     hpMax: integer('hp_max').notNull().default(1),
@@ -100,6 +102,7 @@ export const actors = pgTable(
       columns: [t.sheetPdfAssetId, t.campaignId],
       foreignColumns: [assets.id, assets.campaignId],
     }).onDelete('restrict'),
+    check('actors_level_up_to', sql`${t.levelUpTo} IS NULL OR (${t.levelUpTo} BETWEEN 2 AND 20)`),
     check('actors_kind', sql`${t.kind} IN ('pc', 'npc', 'monster', 'companion')`),
     check('actors_visibility', sql`${t.visibility} IN ('dm', 'party', 'owner', 'custom')`),
     check('actors_name_length', sql`length(${t.name}) BETWEEN 1 AND 120`),

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SheetEditor } from '../../../../../features/characters/sheet-editor';
 import { SheetPdfPanel } from '../../../../../features/characters/sheet-pdf-panel';
 import { BuildSummary } from '../../../../../features/characters/build-summary';
+import { LevelUpPanel } from '../../../../../features/characters/level-up-panel';
 import { WaiverPanel } from '../../../../../features/characters/waiver-panel';
 import { callGameApi, GameApiError } from '../../../../../lib/game-api';
 
@@ -144,6 +145,15 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
           allowed={state.campaign.settings.characters.allowTemporaryIncompleteOverride}
         />
       )}
+      <LevelUpPanel
+        campaignId={campaignId}
+        sheet={e.sheet}
+        canLevel={
+          state.campaign.status !== 'archived' &&
+          (e.sheet.ownerProfileId === state.me || state.campaign.isOwner)
+        }
+        onDone={() => void load()}
+      />
       <BuildSummary
         sheet={e.sheet}
         builderHref={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}

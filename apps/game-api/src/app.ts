@@ -22,6 +22,7 @@ import { registerCombatRoutes } from './live/combat-routes.js';
 import { registerStoryRoutes } from './story/story-routes.js';
 import type { expandChapterDraft, generateStoryDraft } from './story/story-ai.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
+import { registerLevelRoutes } from './actors/level-routes.js';
 import type { CharacterStore } from './actors/character-store.js';
 import { registerWaiverRoutes } from './actors/waiver-routes.js';
 import type { WaiverStore } from './actors/waiver-store.js';
@@ -265,6 +266,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   // Token assignment picker (T2.34); registered with the scene routes.
   if (opts.sceneStore && opts.accessDb)
     registerActorRoutes(app, opts.accessDb, opts.characterStore, opts.revocations);
+  if (opts.accessDb && opts.characterStore)
+    registerLevelRoutes(app, opts.accessDb, opts.characterStore);
   if (opts.waiverStore && opts.accessDb)
     registerWaiverRoutes(app, opts.waiverStore, opts.revocations);
 
