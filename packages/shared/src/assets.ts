@@ -6,15 +6,23 @@ import { z } from 'zod';
  * arrive with characters (T2.07); handouts with journals (Phase 4).
  */
 
-export const UPLOAD_KINDS = ['map', 'token'] as const;
+/** `handout` = a PDF document; today only a player's existing character sheet. */
+export const UPLOAD_KINDS = ['map', 'token', 'handout'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
 export const IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number];
+export const PDF_MIME_TYPE = 'application/pdf';
+export const UPLOAD_MIME_TYPES = [...IMAGE_MIME_TYPES, PDF_MIME_TYPE] as const;
+export type UploadMimeType = (typeof UPLOAD_MIME_TYPES)[number];
 
 const MiB = 1024 * 1024;
 /** ASSET_STORAGE §7.1 defaults (application limits, not provider limits). */
-export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = { map: 25 * MiB, token: 5 * MiB };
+export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
+  map: 25 * MiB,
+  token: 5 * MiB,
+  handout: 15 * MiB,
+};
 export const MAX_IMAGE_SIDE_PX = 8192;
 export const MAX_IMAGE_MEGAPIXELS = 40;
 /** Uploads in progress per person per campaign, and stored bytes per campaign. */
@@ -28,11 +36,14 @@ export const ASSET_READ_TTL_SECONDS = 60;
 export const IntendedUse = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sceneBackground') }).strict(),
   z.object({ type: z.literal('tokenImage') }).strict(),
+  /** A PDF of an existing character sheet, attached to that player character. */
+  z.object({ type: z.literal('characterSheet'), actorId: z.uuid() }).strict(),
 ]);
 export type IntendedUse = z.infer<typeof IntendedUse>;
 const KIND_FOR_USE: Record<IntendedUse['type'], UploadKind> = {
   sceneBackground: 'map',
   tokenImage: 'token',
+  characterSheet: 'handout',
 };
 
 /** File names are display-only private metadata: control/bidi characters and paths stripped. */
@@ -60,7 +71,7 @@ export const UploadIntentRequest = z
   .object({
     kind: z.enum(UPLOAD_KINDS),
     fileName: z.string().min(1).max(255),
-    mimeType: z.enum(IMAGE_MIME_TYPES),
+    mimeType: z.enum(UPLOAD_MIME_TYPES),
     byteSize: z.number().int().positive(),
     sha256: z
       .string()
@@ -77,11 +88,18 @@ export const UploadIntentRequest = z
         message: `A ${b.intendedUse.type} upload must be a ${KIND_FOR_USE[b.intendedUse.type]}.`,
       });
     }
+    if ((b.kind === 'handout') !== (b.mimeType === PDF_MIME_TYPE)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mimeType'],
+        message: b.kind === 'handout' ? 'Choose a PDF file.' : 'Choose a PNG, JPEG or WebP image.',
+      });
+    }
     if (b.byteSize > MAX_UPLOAD_BYTES[b.kind]) {
       ctx.addIssue({
         code: 'custom',
         path: ['byteSize'],
-        message: `A ${b.kind} image can be at most ${MAX_UPLOAD_BYTES[b.kind] / MiB} MiB.`,
+        message: `That file can be at most ${MAX_UPLOAD_BYTES[b.kind] / MiB} MiB.`,
       });
     }
     if (displayFileName(b.fileName).length === 0) {

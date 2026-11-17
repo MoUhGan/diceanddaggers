@@ -115,6 +115,9 @@ type Row = {
   speed: Record<string, unknown>;
   sheet_data: Record<string, unknown>;
   portrait_asset_id: string | null;
+  sheet_pdf_name: string | null;
+  sheet_pdf_bytes: string | null;
+  sheet_pdf_at: Date | null;
   creation_status: CreationStatus;
   creation_profile: string | null;
   submitted_revision: string | null;
@@ -128,12 +131,14 @@ type Row = {
 
 const COLUMNS = `a.id, a.campaign_id, a.owner_profile_id, p.display_name AS owner_display_name, a.name,
   a.level, a.ability_scores, a.hp_max, a.hp_current, a.temp_hp, a.armor_class, a.speed, a.sheet_data,
-  a.portrait_asset_id, a.creation_status, a.creation_profile, a.submitted_revision::text,
+  a.portrait_asset_id, sp.metadata->>'displayName' AS sheet_pdf_name,
+  sp.byte_size::text AS sheet_pdf_bytes, sp.created_at AS sheet_pdf_at, a.creation_status, a.creation_profile, a.submitted_revision::text,
   a.version::text, a.updated_at,
   (m.selected_actor_id IS NOT DISTINCT FROM a.id) AS is_selected,
   r.decision AS review_decision, r.note AS review_note, r.created_at AS review_at`;
 const FROM = `FROM actors a
   JOIN profiles p ON p.id = a.owner_profile_id
+  LEFT JOIN assets sp ON sp.id = a.sheet_pdf_asset_id AND sp.deleted_at IS NULL
   LEFT JOIN campaign_members m ON m.campaign_id = a.campaign_id AND m.profile_id = a.owner_profile_id
   LEFT JOIN LATERAL (
     SELECT decision, note, created_at FROM character_reviews
@@ -180,6 +185,14 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
     appearance: strOrNull(profile.appearance) ?? '',
     backstory: strOrNull(profile.backstory) ?? '',
     portraitAssetId: r.portrait_asset_id,
+    sheetPdf:
+      r.sheet_pdf_at && r.sheet_pdf_bytes
+        ? {
+            fileName: r.sheet_pdf_name ?? 'character-sheet.pdf',
+            byteSize: Number(r.sheet_pdf_bytes),
+            uploadedAt: r.sheet_pdf_at.toISOString(),
+          }
+        : null,
     status: r.creation_status,
     completenessProfile: r.creation_profile ?? DEFAULT_COMPLETENESS_PROFILE,
     submittedRevision: r.submitted_revision === null ? null : Number(r.submitted_revision),
@@ -444,6 +457,9 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           speed: {},
           sheet_data: {},
           portrait_asset_id: null,
+          sheet_pdf_name: null,
+          sheet_pdf_bytes: null,
+          sheet_pdf_at: null,
           creation_status: 'draft',
           creation_profile: null,
           submitted_revision: null,

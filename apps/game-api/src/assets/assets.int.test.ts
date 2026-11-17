@@ -299,7 +299,7 @@ describe('who may upload (T2.25)', () => {
     const i = UploadIntentResponse.parse(data(await intent('alice', mapBody(b))));
     await put(i.uploadUrl, b);
     expect((await confirm('carmen', i.uploadId)).statusCode).toBe(404);
-    expect((await confirm('alice', i.uploadId, w.campaigns.B.id)).statusCode).toBe(403); // Alice is a player in B
+    expect((await confirm('alice', i.uploadId, w.campaigns.B.id)).statusCode).toBe(404); // not her upload in B (members may confirm only their own uploads)
     expect((await confirm('alice', i.uploadId)).statusCode).toBe(201);
   });
 

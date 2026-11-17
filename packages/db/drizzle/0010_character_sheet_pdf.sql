@@ -1,0 +1,2 @@
+ALTER TABLE "actors" ADD COLUMN "sheet_pdf_asset_id" uuid;--> statement-breakpoint
+ALTER TABLE "actors" ADD CONSTRAINT "actors_sheet_pdf_same_campaign_fk" FOREIGN KEY ("sheet_pdf_asset_id","campaign_id") REFERENCES "public"."assets"("id","campaign_id") ON DELETE restrict ON UPDATE no action;

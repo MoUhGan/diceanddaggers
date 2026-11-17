@@ -141,6 +141,11 @@ export const CharacterSheet = z
     appearance: z.string(),
     backstory: z.string(),
     portraitAssetId: z.uuid().nullable(),
+    /** An uploaded PDF of an existing sheet (full view only); open it via `…/sheet-pdf`. */
+    sheetPdf: z
+      .object({ fileName: z.string(), byteSize: z.number().int(), uploadedAt: z.string() })
+      .strict()
+      .nullable(),
     status: z.enum(CREATION_STATUSES),
     completenessProfile: z.string(),
     submittedRevision: z.number().int().nullable(),

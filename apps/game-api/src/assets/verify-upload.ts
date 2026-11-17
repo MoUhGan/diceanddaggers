@@ -84,3 +84,43 @@ export async function verifyImageUpload(
   }
   return { ok: true, mimeType: sniffed, byteSize: bytes.byteLength, sha256, width, height };
 }
+
+export type VerifiedPdf = {
+  ok: true;
+  mimeType: 'application/pdf';
+  byteSize: number;
+  sha256: string;
+  width: null;
+  height: null;
+};
+
+/**
+ * A PDF (a player's existing character sheet): exact size and checksum, the `%PDF-`
+ * signature at the very start and an end-of-file marker near the end, so a renamed HTML
+ * file or a truncated download is refused. Content is not rendered by the server.
+ */
+export function verifyPdfUpload(
+  bytes: Uint8Array,
+  declared: { byteSize: number; sha256?: string | null },
+): VerifiedPdf | Rejected {
+  if (bytes.byteLength !== declared.byteSize) {
+    return { ok: false, reason: 'The uploaded file size does not match what was declared.' };
+  }
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  if (declared.sha256 && declared.sha256 !== sha256) {
+    return { ok: false, reason: 'The uploaded file does not match its declared checksum.' };
+  }
+  const head = Buffer.from(bytes.subarray(0, 5)).toString('latin1');
+  const tail = Buffer.from(bytes.subarray(Math.max(0, bytes.byteLength - 2048))).toString('latin1');
+  if (head !== '%PDF-' || !tail.includes('%%EOF')) {
+    return { ok: false, reason: 'The file is not a complete PDF.' };
+  }
+  return {
+    ok: true,
+    mimeType: 'application/pdf',
+    byteSize: bytes.byteLength,
+    sha256,
+    width: null,
+    height: null,
+  };
+}

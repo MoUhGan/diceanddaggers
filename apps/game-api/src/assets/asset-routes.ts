@@ -12,12 +12,13 @@ import { ApiError } from '../http/api-error.js';
 import { UUID_RE, uuidParam } from '../http/params.js';
 import { validationDetails } from '../http/validation.js';
 import {
+  forbidden,
   loadCampaignAccess,
   notFound,
   requirePrincipal,
   type Queryable,
 } from '../security/campaign-access.js';
-import type { CampaignAccess } from '../security/capabilities.js';
+import { can, type CampaignAccess } from '../security/capabilities.js';
 import type { AssetService } from './asset-service.js';
 
 /**
@@ -74,10 +75,9 @@ export function registerAssetRoutes(
     '/api/campaigns/:campaignId/assets/upload-intent',
     {
       config: {
-        access: {
-          campaign: 'assets.manage',
-          deniedAudit: { action: 'asset.upload', targetType: 'asset' },
-        },
+        // Members: a character-sheet PDF is authorized per character by the service;
+        // every other upload still needs assets.manage (checked below, denials audited).
+        access: { campaign: 'campaign.read' },
       },
     },
     async (req, reply) => {
@@ -92,12 +92,16 @@ export function registerAssetRoutes(
       }
       const parsed = UploadIntentRequest.safeParse(req.body);
       if (!parsed.success) throw invalid(parsed.error.issues);
-      const r = await service.createIntent(
-        campaignId,
-        await accessOf(db, req, campaignId),
-        parsed.data,
-        key.toLowerCase(),
-      );
+      const who = await accessOf(db, req, campaignId);
+      if (parsed.data.intendedUse.type !== 'characterSheet' && !can(who, 'assets.manage')) {
+        await db.query(
+          `INSERT INTO audit_log (actor_profile_id, campaign_id, action, target_type, target_id, outcome, request_id, metadata)
+           VALUES ($1, $2, 'asset.upload', 'asset', $4, 'denied', $3, '{}')`,
+          [who.profileId, campaignId, req.id, campaignId],
+        );
+        throw forbidden();
+      }
+      const r = await service.createIntent(campaignId, who, parsed.data, key.toLowerCase());
       switch (r.kind) {
         case 'ok':
           // The upload URL is a bearer capability: never cached, never logged.
@@ -132,7 +136,8 @@ export function registerAssetRoutes(
 
   app.post(
     '/api/campaigns/:campaignId/assets/confirm',
-    { config: { access: { campaign: 'assets.manage' } } },
+    // Only the person who created the upload can confirm it (checked by the service).
+    { config: { access: { campaign: 'campaign.read' } } },
     async (req, reply) => {
       const campaignId = uuidParam(req, 'campaignId');
       const parsed = ConfirmUploadRequest.safeParse(req.body);
@@ -197,6 +202,44 @@ export function registerAssetRoutes(
       if (r.kind === 'not_found') throw notFound();
       if (r.kind === 'invalid_state') throw new ApiError(409, 'INVALID_STATE', r.message);
       return reply.code(204).send();
+    },
+  );
+
+  // A character's uploaded sheet PDF. No play gate: a player may need it while still
+  // preparing their character in the lobby. Invisible = not found.
+  app.get(
+    '/api/campaigns/:campaignId/actors/:actorId/sheet-pdf',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const actorId = uuidParam(req, 'actorId');
+      const r = await service.sheetPdfAccess(
+        campaignId,
+        requirePrincipal(req.principal).profileId,
+        actorId,
+      );
+      if (r.kind !== 'ok') throw notFound();
+      reply.header('cache-control', 'no-store');
+      return {
+        data: AssetAccess.parse({ url: r.url, expiresAt: r.expiresAt.toISOString() }),
+        meta: { requestId: req.id },
+      };
+    },
+  );
+  app.delete(
+    '/api/campaigns/:campaignId/actors/:actorId/sheet-pdf',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const actorId = uuidParam(req, 'actorId');
+      const r = await service.removeSheetPdf(
+        campaignId,
+        requirePrincipal(req.principal).profileId,
+        actorId,
+      );
+      if (r.kind !== 'ok') throw notFound();
+      reply.code(204);
+      return null;
     },
   );
 }

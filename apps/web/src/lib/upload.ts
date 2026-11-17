@@ -2,8 +2,9 @@ import {
   AssetSummary,
   IMAGE_MIME_TYPES,
   MAX_UPLOAD_BYTES,
+  PDF_MIME_TYPE,
   UploadIntentResponse,
-  type ImageMimeType,
+  type UploadMimeType,
   type IntendedUse,
   type UploadKind,
 } from '@vtt/shared';
@@ -29,12 +30,16 @@ const MiB = 1024 * 1024;
 
 /** Quick client-side precheck — the server re-checks everything from the real bytes. */
 export function precheck(file: File, kind: UploadKind): string | null {
-  if (!(IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) {
+  // Some systems report PDFs without a type; trust the extension only as a hint.
+  const isPdf = file.type === PDF_MIME_TYPE || (!file.type && /[.]pdf$/i.test(file.name));
+  if (kind === 'handout') {
+    if (!isPdf) return 'Choose a PDF file.';
+  } else if (!(IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) {
     return 'Choose a PNG, JPEG or WebP image.';
   }
   if (file.size === 0) return 'That file is empty.';
   if (file.size > MAX_UPLOAD_BYTES[kind]) {
-    return `That image is too large (max ${MAX_UPLOAD_BYTES[kind] / MiB} MiB).`;
+    return `That file is too large (max ${MAX_UPLOAD_BYTES[kind] / MiB} MiB).`;
   }
   return null;
 }
@@ -90,7 +95,7 @@ export async function uploadImage(opts: {
       body: JSON.stringify({
         kind: opts.kind,
         fileName: opts.file.name,
-        mimeType: opts.file.type as ImageMimeType,
+        mimeType: (opts.kind === 'handout' ? PDF_MIME_TYPE : opts.file.type) as UploadMimeType,
         byteSize: opts.file.size,
         sha256,
         intendedUse: opts.intendedUse,

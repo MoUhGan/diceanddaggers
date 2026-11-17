@@ -51,6 +51,8 @@ export const actors = pgTable(
     parentActorId: uuid('parent_actor_id'),
     name: text('name').notNull(),
     portraitAssetId: uuid('portrait_asset_id'),
+    /** An uploaded PDF of the player's existing character sheet (owner + full-sheet viewers only). */
+    sheetPdfAssetId: uuid('sheet_pdf_asset_id'),
     visibility: text('visibility').notNull().default('party'),
     level: integer('level'),
     experiencePoints: bigint('experience_points', { mode: 'number' }).notNull().default(0),
@@ -91,6 +93,11 @@ export const actors = pgTable(
     foreignKey({
       name: 'actors_portrait_same_campaign_fk',
       columns: [t.portraitAssetId, t.campaignId],
+      foreignColumns: [assets.id, assets.campaignId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'actors_sheet_pdf_same_campaign_fk',
+      columns: [t.sheetPdfAssetId, t.campaignId],
       foreignColumns: [assets.id, assets.campaignId],
     }).onDelete('restrict'),
     check('actors_kind', sql`${t.kind} IN ('pc', 'npc', 'monster', 'companion')`),

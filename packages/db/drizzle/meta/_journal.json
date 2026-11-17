@@ -71,6 +71,13 @@
       "when": 1794934802123,
       "tag": "0009_mvp4_fog",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794936698019,
+      "tag": "0010_character_sheet_pdf",
+      "breakpoints": true
     }
   ]
 }

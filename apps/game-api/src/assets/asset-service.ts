@@ -5,6 +5,7 @@ import {
   displayFileName,
   MAX_PENDING_UPLOADS,
   MAX_UPLOAD_BYTES,
+  PDF_MIME_TYPE,
   UPLOAD_INTENT_TTL_MINUTES,
   UPLOAD_URL_TTL_SECONDS,
   type AssetSummary,
@@ -16,7 +17,7 @@ import type pg from 'pg';
 import { can, type CampaignAccess } from '../security/capabilities.js';
 import { loadCampaignAccess } from '../security/campaign-access.js';
 import { newObjectKey, type PrivateAssetStore } from './private-asset-store.js';
-import { verifyImageUpload } from './verify-upload.js';
+import { verifyImageUpload, verifyPdfUpload } from './verify-upload.js';
 
 /**
  * Private uploads and reads (T2.25; API_CONTRACTS.md §7, ASSET_STORAGE.md §6–§8,
@@ -60,6 +61,14 @@ export interface AssetService {
   list(campaignId: string, access: CampaignAccess, kind?: string): Promise<AssetSummary[]>;
   access(campaignId: string, profileId: string, assetId: string): Promise<AccessResult>;
   softDelete(campaignId: string, access: CampaignAccess, assetId: string): Promise<DeleteResult>;
+  /** A short-lived link to a character's sheet PDF: full-sheet viewers only. */
+  sheetPdfAccess(campaignId: string, profileId: string, actorId: string): Promise<AccessResult>;
+  /** Detach (and retire) a character's sheet PDF: its owner or a full character manager. */
+  removeSheetPdf(
+    campaignId: string,
+    profileId: string,
+    actorId: string,
+  ): Promise<{ kind: 'ok' } | { kind: 'not_found' }>;
 }
 
 type AssetRow = {
@@ -120,6 +129,33 @@ async function readBounded(stream: Readable, limit: number): Promise<Uint8Array 
 
 const archivedMessage = 'Unarchive the campaign before uploading.';
 
+/**
+ * May this person attach a sheet PDF to this player character? Its owner (still an active
+ * member, character not retired or rejected), or anyone who may edit every character.
+ */
+export async function maySetSheetPdf(
+  db: pg.PoolClient | pg.Pool,
+  campaignId: string,
+  who: CampaignAccess,
+  actorId: string,
+): Promise<boolean> {
+  const a = (
+    await db.query<{ owner_profile_id: string | null; creation_status: string }>(
+      `SELECT owner_profile_id, creation_status FROM actors
+        WHERE id = $1 AND campaign_id = $2 AND kind = 'pc'`,
+      [actorId, campaignId],
+    )
+  ).rows[0];
+  if (!a) return false;
+  if (can(who, 'characters.manage_all')) return true;
+  return (
+    a.owner_profile_id === who.profileId &&
+    who.role !== 'spectator' &&
+    a.creation_status !== 'retired' &&
+    a.creation_status !== 'rejected'
+  );
+}
+
 export function createAssetService(
   pool: pg.Pool,
   store: PrivateAssetStore,
@@ -135,7 +171,15 @@ export function createAssetService(
           campaignId,
         ]);
         const fresh = await loadCampaignAccess(c, campaignId, access.profileId, 'share');
-        if (!fresh || !can(fresh, 'assets.manage')) return { kind: 'not_found' };
+        if (!fresh) return { kind: 'not_found' };
+        if (body.intendedUse.type === 'characterSheet') {
+          // The character's owner, or a DM/co-DM who may edit every character.
+          if (!(await maySetSheetPdf(c, campaignId, fresh, body.intendedUse.actorId))) {
+            return { kind: 'not_found' };
+          }
+        } else if (!can(fresh, 'assets.manage')) {
+          return { kind: 'not_found' };
+        }
         if (fresh.status === 'archived') return { kind: 'invalid_state', message: archivedMessage };
 
         // Idempotency: the same key + same request returns the same pending upload with a
@@ -249,10 +293,10 @@ export function createAssetService(
         id: string;
         kind: UploadKind;
         object_key: string;
-        declared_mime_type: ImageMimeType;
+        declared_mime_type: string;
         declared_byte_size: string;
         declared_sha256: string | null;
-        intended_use: { displayName?: string };
+        intended_use: { displayName?: string; type?: string; actorId?: string };
         status: string;
         expired: boolean;
         confirmed_asset_id: string | null;
@@ -307,11 +351,14 @@ export function createAssetService(
       }
       const bytes = await readBounded(await store.openStream(it.object_key), declaredSize);
       if (!bytes) return fail('The uploaded file is larger than declared.');
-      const verdict = await verifyImageUpload(bytes, {
-        mimeType: it.declared_mime_type,
-        byteSize: declaredSize,
-        sha256: it.declared_sha256,
-      });
+      const verdict =
+        it.declared_mime_type === PDF_MIME_TYPE
+          ? verifyPdfUpload(bytes, { byteSize: declaredSize, sha256: it.declared_sha256 })
+          : await verifyImageUpload(bytes, {
+              mimeType: it.declared_mime_type as ImageMimeType,
+              byteSize: declaredSize,
+              sha256: it.declared_sha256,
+            });
       if (!verdict.ok) return fail(verdict.reason);
 
       // Phase 3: record exactly one asset (a concurrent confirm loses the race safely).
@@ -361,6 +408,23 @@ export function createAssetService(
         );
         const row = inserted.rows[0];
         if (!row) throw new Error('asset insert returned nothing');
+        if (it.intended_use.type === 'characterSheet' && it.intended_use.actorId) {
+          // Attach to the character, replacing (and retiring) any earlier PDF.
+          const fresh = await loadCampaignAccess(c, campaignId, access.profileId, 'share');
+          if (!fresh || !(await maySetSheetPdf(c, campaignId, fresh, it.intended_use.actorId))) {
+            throw new Error('character sheet target vanished');
+          }
+          const prev = await c.query<{ sheet_pdf_asset_id: string | null }>(
+            `SELECT sheet_pdf_asset_id FROM actors WHERE id = $1 AND campaign_id = $2 FOR UPDATE`,
+            [it.intended_use.actorId, campaignId],
+          );
+          await c.query(
+            `UPDATE actors SET sheet_pdf_asset_id = $3 WHERE id = $1 AND campaign_id = $2`,
+            [it.intended_use.actorId, campaignId, row.id],
+          );
+          const old = prev.rows[0]?.sheet_pdf_asset_id;
+          if (old) await c.query(`UPDATE assets SET deleted_at = now() WHERE id = $1`, [old]);
+        }
         await c.query(
           `UPDATE asset_upload_intents SET status = 'confirmed', confirmed_asset_id = $2, updated_at = now() WHERE id = $1`,
           [it.id, row.id],
@@ -373,7 +437,7 @@ export function createAssetService(
       const manager = can(access, 'assets.manage');
       const r = await pool.query<AssetRow>(
         `SELECT ${ASSET_COLUMNS} FROM assets a
-          WHERE a.campaign_id = $1 AND a.deleted_at IS NULL
+          WHERE a.campaign_id = $1 AND a.deleted_at IS NULL AND a.mime_type <> 'application/pdf'
             AND ($2::text IS NULL OR a.kind = $2)
             AND ($3::boolean OR EXISTS (
                   SELECT 1 FROM campaign_state cs JOIN scenes s ON s.id = cs.active_scene_id
@@ -393,6 +457,7 @@ export function createAssetService(
       const r = await pool.query<{ object_key: string }>(
         `SELECT a.object_key FROM assets a
           WHERE a.id = $1 AND a.campaign_id = $2 AND a.deleted_at IS NULL
+            AND a.mime_type <> 'application/pdf' -- character PDFs: only via the character
             AND ($3::boolean OR EXISTS (
                   SELECT 1 FROM campaign_state cs JOIN scenes s ON s.id = cs.active_scene_id
                    WHERE cs.campaign_id = a.campaign_id AND s.background_asset_id = a.id AND NOT s.is_archived))`,
@@ -407,6 +472,47 @@ export function createAssetService(
       return { kind: 'ok', url: u.url, expiresAt: u.expiresAt };
     },
 
+    async sheetPdfAccess(campaignId, profileId, actorId) {
+      const who = await loadCampaignAccess(pool, campaignId, profileId);
+      if (!who) return { kind: 'not_found' };
+      // Same rule as the full sheet: owner, or who may manage/review every character.
+      const r = await pool.query<{ object_key: string; owner_profile_id: string | null }>(
+        `SELECT s.object_key, a.owner_profile_id FROM actors a
+           JOIN assets s ON s.id = a.sheet_pdf_asset_id AND s.campaign_id = a.campaign_id AND s.deleted_at IS NULL
+          WHERE a.id = $1 AND a.campaign_id = $2 AND a.kind = 'pc'`,
+        [actorId, campaignId],
+      );
+      const row = r.rows[0];
+      const full =
+        row &&
+        (row.owner_profile_id === profileId ||
+          can(who, 'characters.manage_all') ||
+          can(who, 'characters.review'));
+      if (!row || !full) return { kind: 'not_found' };
+      const u = await store.createDownloadUrl({
+        objectKey: row.object_key,
+        expiresSeconds: ASSET_READ_TTL_SECONDS,
+      });
+      return { kind: 'ok', url: u.url, expiresAt: u.expiresAt };
+    },
+
+    async removeSheetPdf(campaignId, profileId, actorId) {
+      return inTransaction(pool, async (c) => {
+        const who = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!who || !(await maySetSheetPdf(c, campaignId, who, actorId)))
+          return { kind: 'not_found' as const };
+        const prev = await c.query<{ sheet_pdf_asset_id: string | null }>(
+          `SELECT sheet_pdf_asset_id FROM actors WHERE id = $1 AND campaign_id = $2 FOR UPDATE`,
+          [actorId, campaignId],
+        );
+        const old = prev.rows[0]?.sheet_pdf_asset_id;
+        if (!old) return { kind: 'not_found' as const };
+        await c.query(`UPDATE actors SET sheet_pdf_asset_id = NULL WHERE id = $1`, [actorId]);
+        await c.query(`UPDATE assets SET deleted_at = now() WHERE id = $1`, [old]);
+        return { kind: 'ok' as const };
+      });
+    },
+
     async softDelete(campaignId, access, assetId) {
       return inTransaction(pool, async (c): Promise<DeleteResult> => {
         const fresh = await loadCampaignAccess(c, campaignId, access.profileId, 'share');
@@ -418,7 +524,8 @@ export function createAssetService(
         if (!a.rowCount) return { kind: 'not_found' };
         const used = await c.query(
           `SELECT 1 FROM scenes WHERE background_asset_id = $1
-           UNION ALL SELECT 1 FROM scene_objects WHERE asset_id = $1 LIMIT 1`,
+           UNION ALL SELECT 1 FROM scene_objects WHERE asset_id = $1
+           UNION ALL SELECT 1 FROM actors WHERE sheet_pdf_asset_id = $1 LIMIT 1`,
           [assetId],
         );
         if (used.rowCount) return { kind: 'in_use' };
