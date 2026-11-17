@@ -33,6 +33,7 @@ import { CombatPanel } from './combat';
 import { DicePanel } from './dice';
 import { FogControls } from './fog';
 import { Party } from './party';
+import { StoryTab } from './story-tab';
 
 /**
  * The live table (T2.32; tokens T2.34; map objects and layer locks T2.35). Everyone sees
@@ -42,7 +43,7 @@ import { Party } from './party';
  * message if refused. DM controls appear only when the snapshot says `canManageScenes`.
  */
 
-const TABLE_TABS = ['party', 'combat', 'dice', 'chat', 'map'] as const;
+const TABLE_TABS = ['party', 'combat', 'dice', 'chat', 'map', 'story'] as const;
 type TableTab = (typeof TABLE_TABS)[number];
 const TAB_KEY = 'vtt.table.tab';
 
@@ -388,6 +389,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   }
 
   const isSpectator = snapshot?.viewer.role === 'spectator';
+  const isDmSide = snapshot?.viewer.role === 'dm' || snapshot?.viewer.role === 'co_dm';
+  // A remembered Story tab from a campaign where you were the DM: fall back to Party.
+  if (snapshot && !isDmSide && tab === 'story') setTab('party');
   const myCharacter = !canManage ? (snapshot?.viewer.character ?? null) : null;
   const tabs: { id: TableTab; label: string; badge?: number }[] = [
     { id: 'party', label: 'Party' },
@@ -395,6 +399,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     { id: 'dice', label: 'Dice', badge: unread.dice },
     { id: 'chat', label: 'Chat', badge: unread.chat },
     { id: 'map', label: 'Map' },
+    // The campaign story: DM side only (the server refuses it to anyone else).
+    ...(isDmSide ? [{ id: 'story' as const, label: 'Story' }] : []),
   ];
 
   return (
@@ -558,6 +564,18 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 canPost={!isSpectator}
               />
             </div>
+
+            {isDmSide && (
+              <div
+                role="tabpanel"
+                id="panel-story"
+                aria-labelledby="tab-story"
+                hidden={tab !== 'story'}
+                className="side-panel"
+              >
+                <StoryTab campaignId={campaignId} active={tab === 'story'} />
+              </div>
+            )}
 
             <div
               role="tabpanel"

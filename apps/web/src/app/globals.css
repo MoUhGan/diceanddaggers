@@ -780,7 +780,8 @@ label.block {
 }
 .side-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0.25rem;
 }
 .side-tabs button {
@@ -1034,4 +1035,21 @@ label.block {
 .story-preview {
   border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
   padding-top: 0.5rem;
+}
+.story-tab p {
+  margin: 0.2rem 0;
+}
+.story-tab-chapter {
+  flex: 1;
+  text-align: center;
+}
+.story-text {
+  white-space: pre-line;
+}
+.story-list li {
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.story-encounter {
+  padding-left: 0.5rem;
 }
