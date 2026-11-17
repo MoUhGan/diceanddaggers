@@ -17,6 +17,8 @@ export type RenderToken = {
   draggable: boolean;
   /** DM view only: hidden from players (drawn translucent). */
   hiddenFromPlayers?: boolean;
+  /** DM view only: players cannot see it because it is under fog (MVP-4). */
+  inFog?: boolean;
   /** The viewer's own token (drawn in the "mine" colour). */
   mine?: boolean;
 };

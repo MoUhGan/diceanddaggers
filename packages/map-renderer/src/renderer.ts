@@ -100,6 +100,9 @@ export type MapRenderer = {
 const TOKEN_COLOR = 0xb5651d;
 const MINE_COLOR = 0x3fa34d;
 const SELECTED_COLOR = 0xffd54a;
+/** DM view: hidden from players / under fog. */
+const HIDDEN_COLOR = 0xd14cff;
+const FOG_COLOR = 0x9fb4cf;
 
 const BOARD_COLOR = 0x1d2329;
 const EMPTY_SCENE_COLOR = 0x2a3138;
@@ -279,8 +282,36 @@ export async function createMapRenderer(
         .stroke({ width: cell * 0.05, color: 0xffffff, alpha: 0.9 });
       const c = new Container({ label: `token:${t.id}` });
       c.position.set(px.x, px.y);
-      c.alpha = t.hiddenFromPlayers ? 0.5 : 1;
+      // DM view: make tokens players cannot see unmistakable (dashed ring + tag).
+      const concealed = t.hiddenFromPlayers ? 'HIDDEN' : t.inFog ? 'IN FOG' : null;
+      if (concealed) {
+        const ring = r + cell * 0.1;
+        const color = t.hiddenFromPlayers ? HIDDEN_COLOR : FOG_COLOR;
+        const dashes = 14;
+        for (let i = 0; i < dashes; i++) {
+          const start = (i / dashes) * Math.PI * 2;
+          const end = start + (Math.PI * 2) / dashes / 1.8;
+          g.moveTo(Math.cos(start) * ring, Math.sin(start) * ring).arc(0, 0, ring, start, end);
+        }
+        g.stroke({ width: Math.max(2, cell * 0.06), color, alpha: 0.95 });
+      }
+      c.alpha = t.hiddenFromPlayers ? 0.7 : t.inFog ? 0.8 : 1;
       c.addChild(g);
+      if (concealed) {
+        const tag = new Text({
+          text: concealed,
+          style: {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: Math.max(9, cell * 0.2),
+            fontWeight: '700',
+            fill: t.hiddenFromPlayers ? HIDDEN_COLOR : FOG_COLOR,
+            stroke: { color: 0x000000, width: Math.max(2, cell * 0.05) },
+          },
+        });
+        tag.anchor.set(0.5, 1);
+        tag.position.set(0, -r - cell * 0.12);
+        c.addChild(tag);
+      }
       if (t.label) {
         const label = new Text({
           text: t.label.length > 24 ? `${t.label.slice(0, 23)}…` : t.label,

@@ -1094,3 +1094,11 @@ label.block {
 .encounter-monsters summary {
   cursor: pointer;
 }
+.chip-hidden {
+  background: color-mix(in srgb, #d14cff 25%, transparent);
+  border-color: #d14cff;
+}
+.chip-fog {
+  background: color-mix(in srgb, #9fb4cf 25%, transparent);
+  border-color: #9fb4cf;
+}

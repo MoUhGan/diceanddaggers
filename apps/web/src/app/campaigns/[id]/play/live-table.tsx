@@ -176,6 +176,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       new Set((scene?.layers ?? []).filter((l) => l.defaultVisibility === 'dm').map((l) => l.id)),
     [scene],
   );
+  // DM view: is a point under fog (players cannot see tokens whose centre is there)?
+  const fogNow = scene?.fog ?? null;
+  const inFog = useCallback(
+    (p: Point) =>
+      !!fogNow?.enabled &&
+      !fogNow.reveals.some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h),
+    [fogNow],
+  );
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
@@ -188,8 +196,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         mine: !canManage && t.controlledByViewer,
         hiddenFromPlayers:
           'visibility' in t ? t.visibility !== 'party' || dmLayerIds.has(t.layerId) : false,
+        inFog: canManage && inFog(pending.get(t.id) ?? t.position),
       })),
-    [tokens, pending, canManage, dmLayerIds],
+    [tokens, pending, canManage, dmLayerIds, inFog],
   );
 
   const renderObjects = useMemo<RenderObject[]>(
@@ -662,6 +671,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         canManage={canManage}
                         selectedId={selectedId}
                         onSelect={setSelectedId}
+                        dmLayerIds={dmLayerIds}
+                        inFog={inFog}
                       />
                     </div>
                   </details>
@@ -694,11 +705,15 @@ function TokenList({
   canManage,
   selectedId,
   onSelect,
+  dmLayerIds,
+  inFog,
 }: {
   tokens: AnyToken[];
   canManage: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  dmLayerIds: ReadonlySet<string>;
+  inFog: (p: Point) => boolean;
 }) {
   return (
     <section aria-labelledby="token-list-heading">
@@ -720,9 +735,15 @@ function TokenList({
               {cellText(t.position)}
             </span>
             {!canManage && t.controlledByViewer && <span className="chip small">yours</span>}
-            {'visibility' in t && t.visibility !== 'party' && (
-              <span className="chip chip-muted small">hidden</span>
-            )}
+            {'visibility' in t && (t.visibility !== 'party' || dmLayerIds.has(t.layerId)) ? (
+              <span className="chip small chip-hidden" title="Players cannot see this token">
+                hidden
+              </span>
+            ) : canManage && inFog(t.position) ? (
+              <span className="chip small chip-fog" title="Under fog: players cannot see it">
+                in fog
+              </span>
+            ) : null}
           </li>
         ))}
       </ul>
