@@ -83,7 +83,8 @@ const SCHEMA = obj({
 const RULES = [
   'You are a helpful co-writer for a tabletop fantasy role-playing game master (5th edition rules).',
   'Everything you write must be ORIGINAL. Do not copy or retell published adventures, settings or characters.',
-  'Use monsters from the free 5E System Reference Document where possible, with a rough difficulty.',
+  'Use creatures from the free 5E System Reference Document 5.2.1 by their EXACT names (e.g. "Bandit", "Bandit Captain", "Goblin Warrior", "Wolf", "Skeleton") so the app can show their stats;',
+  'write the monsters of each encounter as a count and name list such as "4 Bandit, 1 Bandit Captain", and give a rough difficulty.',
   'Mark required=true for items the party needs to progress. Plain text only (no markdown).',
   'Keep it practical for a game master to run at the table.',
 ].join(' ');

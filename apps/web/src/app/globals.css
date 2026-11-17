@@ -1070,3 +1070,27 @@ label.block {
 .chapter-view {
   padding-top: 0.4rem;
 }
+.stat-block {
+  margin: 0.3rem 0 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--fail) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fail) 30%, transparent);
+}
+.stat-block p {
+  margin: 0.2rem 0;
+}
+.stat-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+}
+.stat-actions li {
+  padding: 0.15rem 0;
+}
+.encounter-monsters {
+  padding-left: 1rem;
+}
+.encounter-monsters summary {
+  cursor: pointer;
+}

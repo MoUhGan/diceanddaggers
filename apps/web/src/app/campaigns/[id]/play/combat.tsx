@@ -1,8 +1,10 @@
 'use client';
 
+import { findMonster, MONSTERS } from '@vtt/game-engine';
 import type { CombatView, CombatantView, HealthBand } from '@vtt/shared';
 import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
+import { StatBlock } from '../../../../features/story/stat-block';
 
 /**
  * Combat tracker (MVP-3). Everything shown here is already filtered by the server for this
@@ -350,39 +352,80 @@ function EditCombatant({
   );
 }
 
+/**
+ * Add someone to the fight. Typing suggests SRD creatures; picking one fills its HP and shows
+ * its stats. "How many" adds numbered copies (Bandit 1, Bandit 2…).
+ */
 function AddCombatant({ act }: { act: (payload: unknown) => Promise<boolean> }) {
   const [name, setName] = useState('');
   const [init, setInit] = useState('');
   const [hpMax, setHpMax] = useState('');
+  const [count, setCount] = useState(1);
   const [hidden, setHidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const monster = name.trim() ? findMonster(name) : null;
+
+  const pick = (value: string) => {
+    setName(value);
+    const m = findMonster(value);
+    if (m && hpMax === '') setHpMax(String(m.hp));
+  };
+
+  const add = async () => {
+    const base = name.trim();
+    if (!base) return;
+    setBusy(true);
+    const n = Math.max(1, Math.min(20, count));
+    let ok = true;
+    for (let i = 1; i <= n && ok; i++) {
+      ok = await act({
+        action: 'add',
+        name: n > 1 ? `${base} ${i}` : base,
+        initiative: init === '' ? null : Math.trunc(Number(init)),
+        hpMax: hpMax === '' ? null : Math.max(1, Math.trunc(Number(hpMax))),
+        isHidden: hidden,
+      });
+    }
+    setBusy(false);
+    if (ok) {
+      setName('');
+      setInit('');
+      setHpMax('');
+      setCount(1);
+    }
+  };
+
   return (
     <form
       className="stack small"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!name.trim()) return;
-        void act({
-          action: 'add',
-          name: name.trim(),
-          initiative: init === '' ? null : Math.trunc(Number(init)),
-          hpMax: hpMax === '' ? null : Math.max(1, Math.trunc(Number(hpMax))),
-          isHidden: hidden,
-        }).then((ok) => {
-          if (ok) {
-            setName('');
-            setInit('');
-            setHpMax('');
-          }
-        });
+        void add();
       }}
     >
       <div className="row">
         <input
           aria-label="Name"
-          placeholder="Goblin"
+          placeholder="Name or SRD monster (e.g. Goblin Warrior)"
+          list="srd-monsters"
           value={name}
           maxLength={120}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => pick(e.target.value)}
+        />
+        <datalist id="srd-monsters">
+          {MONSTERS.map((m) => (
+            <option key={m.id} value={m.name} />
+          ))}
+        </datalist>
+        <input
+          aria-label="How many"
+          type="number"
+          min={1}
+          max={20}
+          value={count}
+          title="How many"
+          style={{ width: '3.5rem' }}
+          onChange={(e) => setCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
         />
         <input
           aria-label="Initiative"
@@ -405,8 +448,19 @@ function AddCombatant({ act }: { act: (payload: unknown) => Promise<boolean> }) 
           <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{' '}
           Hidden
         </label>
-        <button type="submit">Add</button>
+        <button type="submit" disabled={busy || !name.trim()}>
+          {busy ? 'Adding…' : 'Add'}
+        </button>
       </div>
+      {monster && (
+        <details>
+          <summary className="small">
+            SRD: <strong>{monster.name}</strong> — AC {monster.ac} · HP {monster.hp} (
+            {monster.hitDice}) · CR {monster.cr}
+          </summary>
+          <StatBlock monster={monster} />
+        </details>
+      )}
     </form>
   );
 }

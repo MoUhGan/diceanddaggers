@@ -1,4 +1,5 @@
 import type { StoryChapter, StoryDoc } from '@vtt/shared';
+import { EncounterMonsters } from './stat-block';
 
 /**
  * A chapter of the campaign story, read-only, with each part in its own fold-out section.
@@ -62,12 +63,14 @@ export function ChapterView({
                 {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
                 {l.dmNotes && <p className="muted">DM: {l.dmNotes}</p>}
                 {l.encounters.map((e) => (
-                  <p key={e.id ?? e.name} className="story-encounter">
-                    ⚔ <strong>{e.name}</strong>
-                    {e.monsters ? ` — ${e.monsters}` : ''}
-                    {e.difficulty ? ` (${e.difficulty})` : ''}
-                    {e.notes ? `. ${e.notes}` : ''}
-                  </p>
+                  <div key={e.id ?? e.name} className="story-encounter">
+                    <p>
+                      ⚔ <strong>{e.name}</strong>
+                      {e.difficulty ? ` (${e.difficulty})` : ''}
+                    </p>
+                    {e.monsters && <EncounterMonsters text={e.monsters} />}
+                    {e.notes && <p className="muted">{e.notes}</p>}
+                  </div>
                 ))}
               </li>
             ))}
