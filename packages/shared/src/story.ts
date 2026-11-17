@@ -1,0 +1,250 @@
+import { z } from 'zod';
+
+/**
+ * The DM's campaign story (owner request 2026-11-17): theme + tone, then chapters (phases),
+ * each with locations, encounters, NPCs, items, secrets and outcomes. One JSON document per
+ * campaign — the same shape is the downloadable template, the uploaded file and the AI's
+ * output. DM-only: players never receive it.
+ *
+ * Upload-friendly: most fields default to empty, ids are optional (the server assigns them).
+ */
+
+export const STORY_SCHEMA_VERSION = 1;
+const T = (max: number) => z.string().trim().max(max).default('');
+const Id = z.string().trim().min(1).max(40).optional();
+
+export const StoryEncounter = z
+  .object({
+    id: Id,
+    name: T(120),
+    monsters: T(500),
+    difficulty: T(60),
+    notes: T(2000),
+  })
+  .strict();
+
+export const StoryLocation = z
+  .object({
+    id: Id,
+    name: z.string().trim().min(1).max(120),
+    description: T(4000),
+    dmNotes: T(4000),
+    encounters: z.array(StoryEncounter).max(12).default([]),
+  })
+  .strict();
+
+export const StoryNpc = z
+  .object({
+    id: Id,
+    name: z.string().trim().min(1).max(120),
+    role: T(200),
+    description: T(2000),
+    motive: T(1000),
+    secret: T(1000),
+  })
+  .strict();
+
+export const StoryItem = z
+  .object({
+    id: Id,
+    name: z.string().trim().min(1).max(120),
+    description: T(2000),
+    purpose: T(1000),
+    /** The party needs this to progress. */
+    required: z.boolean().default(false),
+  })
+  .strict();
+
+export const StorySecret = z
+  .object({
+    id: Id,
+    text: z.string().trim().min(1).max(2000),
+    howToFind: T(1000),
+  })
+  .strict();
+
+export const StoryChapter = z
+  .object({
+    id: Id,
+    title: z.string().trim().min(1).max(160),
+    /** What happens in this phase (DM view). */
+    summary: T(6000),
+    goal: T(1000),
+    hook: T(2000),
+    locations: z.array(StoryLocation).max(20).default([]),
+    npcs: z.array(StoryNpc).max(30).default([]),
+    items: z.array(StoryItem).max(30).default([]),
+    secrets: z.array(StorySecret).max(30).default([]),
+    outcomes: z
+      .object({ success: T(2000), failure: T(2000) })
+      .strict()
+      .default({ success: '', failure: '' }),
+  })
+  .strict();
+
+export const StoryDoc = z
+  .object({
+    schemaVersion: z.literal(STORY_SCHEMA_VERSION).default(STORY_SCHEMA_VERSION),
+    title: z.string().trim().min(1).max(160),
+    theme: T(200),
+    tone: T(400),
+    premise: T(6000),
+    /** What the DM tells the players at the very start. */
+    playerIntro: T(4000),
+    levelRange: T(40),
+    /** Recurring characters across chapters. */
+    npcs: z.array(StoryNpc).max(40).default([]),
+    chapters: z.array(StoryChapter).min(1).max(15),
+    currentChapterId: z.string().max(40).nullable().default(null),
+    notes: T(8000),
+  })
+  .strict();
+export type StoryDoc = z.infer<typeof StoryDoc>;
+export type StoryDocInput = z.input<typeof StoryDoc>;
+export type StoryChapter = z.infer<typeof StoryChapter>;
+
+export const StoryResponse = z
+  .object({
+    data: z.object({ story: StoryDoc.nullable(), version: z.number().int() }).strict(),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
+export type StoryResponse = z.infer<typeof StoryResponse>;
+
+/** `PUT …/story` (If-Match: the version you loaded; "0" when there is no story yet). */
+export const SaveStoryRequest = z.object({ story: StoryDoc }).strict();
+
+/** Give every entry a stable id (uploads and AI drafts may leave them out). */
+export function withStoryIds(doc: StoryDoc, newId: () => string): StoryDoc {
+  const id = (x: { id?: string | undefined }) => x.id ?? newId();
+  const chapters = doc.chapters.map((c) => ({
+    ...c,
+    id: id(c),
+    locations: c.locations.map((l) => ({
+      ...l,
+      id: id(l),
+      encounters: l.encounters.map((e) => ({ ...e, id: id(e) })),
+    })),
+    npcs: c.npcs.map((n) => ({ ...n, id: id(n) })),
+    items: c.items.map((i) => ({ ...i, id: id(i) })),
+    secrets: c.secrets.map((s) => ({ ...s, id: id(s) })),
+  }));
+  const current =
+    doc.currentChapterId && chapters.some((c) => c.id === doc.currentChapterId)
+      ? doc.currentChapterId
+      : (chapters[0]?.id ?? null);
+  return {
+    ...doc,
+    npcs: doc.npcs.map((n) => ({ ...n, id: id(n) })),
+    chapters,
+    currentChapterId: current,
+  };
+}
+
+/**
+ * The downloadable template: instructions for a person or an AI chat, plus a small example
+ * in the exact upload format. Fill it in, save it as .json, and upload it.
+ */
+export const STORY_TEMPLATE = {
+  _instructions: [
+    'This is a campaign story template for our D&D virtual tabletop.',
+    'Fill it in (or ask an AI chat: "Using this template, write a <theme> campaign with a <tone> tone, N chapters, for levels X-Y. Reply with ONLY the JSON.").',
+    'Keep exactly these field names. Text fields are plain text. "required": true marks items the party needs to progress.',
+    'Use your own original story; do not copy published adventures. Delete this _instructions field or leave it — it is ignored on upload.',
+  ],
+  schemaVersion: STORY_SCHEMA_VERSION,
+  title: 'The Brass Tide',
+  theme: 'Steampunk pirates',
+  tone: 'Swashbuckling and hopeful, with a creeping mystery',
+  premise:
+    'Sky-pirates on clockwork airships race a ruthless guild to a lost engine that can control the winds.',
+  playerIntro:
+    'You wake aboard the airship Copper Gull as alarms ring: a guild warship is closing in.',
+  levelRange: '1-4',
+  npcs: [
+    {
+      name: 'Captain Ada Voss',
+      role: 'Ship captain and ally',
+      description: 'Silver-haired, mechanical arm, never loses her temper.',
+      motive: 'Free the skies from the guild.',
+      secret: 'She once worked for the guild.',
+    },
+  ],
+  chapters: [
+    {
+      title: 'Chapter 1: Boarding Party',
+      summary:
+        'The guild boards the Copper Gull. The party must repel them and learn where the engine is hidden.',
+      goal: 'Survive the boarding and capture a guild officer.',
+      hook: 'Grappling hooks slam into the deck.',
+      locations: [
+        {
+          name: 'Main deck',
+          description: 'Wind, steam vents and swinging rigging.',
+          dmNotes: 'Steam vents burst every other round (Dex save or 1d6 fire).',
+          encounters: [
+            {
+              name: 'Guild boarders',
+              monsters: '4 Bandits, 1 Bandit Captain',
+              difficulty: 'Medium',
+              notes: 'They retreat if the captain falls.',
+            },
+          ],
+        },
+      ],
+      npcs: [],
+      items: [
+        {
+          name: 'Brass star-chart',
+          description: 'A clockwork map that ticks toward the lost engine.',
+          purpose: 'Shows the way to Chapter 2.',
+          required: true,
+        },
+      ],
+      secrets: [
+        {
+          text: 'The officer carries orders signed by Captain Voss’s old name.',
+          howToFind: 'Search the officer or succeed on an Insight check while questioning him.',
+        },
+      ],
+      outcomes: {
+        success: 'The party gets the star-chart and a prisoner.',
+        failure: 'The guild takes the chart; the party must steal it back in Chapter 2.',
+      },
+    },
+  ],
+  notes: '',
+};
+
+/** Parse an uploaded file's text: tolerant of the template's _instructions and code fences. */
+export function parseStoryFile(
+  text: string,
+): { ok: true; story: StoryDoc } | { ok: false; message: string } {
+  let raw: unknown;
+  try {
+    const cleaned = text
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```\s*$/, '');
+    raw = JSON.parse(cleaned);
+  } catch {
+    return {
+      ok: false,
+      message: 'That file is not valid JSON. Save the story exactly as the template shows.',
+    };
+  }
+  if (raw && typeof raw === 'object' && '_instructions' in raw) {
+    const { _instructions: _ignored, ...rest } = raw as Record<string, unknown>;
+    void _ignored;
+    raw = rest;
+  }
+  const parsed = StoryDoc.safeParse(raw);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return {
+      ok: false,
+      message: `The story file has a problem${first ? ` at ${first.path.join('.') || 'the top'}: ${first.message}` : ''}.`,
+    };
+  }
+  return { ok: true, story: parsed.data };
+}

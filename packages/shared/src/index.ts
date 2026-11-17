@@ -24,3 +24,4 @@ export * from './chat';
 export * from './combat';
 export * from './fog';
 export * from './ping';
+export * from './story';
