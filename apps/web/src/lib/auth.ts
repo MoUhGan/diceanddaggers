@@ -38,6 +38,23 @@ function sendInBackground(to: string, message: ReturnType<typeof verificationEma
   });
 }
 
+/**
+ * Make the verification link land on `/verified` (which explains what happened and points
+ * back to where the person was going) instead of jumping straight into the app — the
+ * browser that opens the link may not be the one that signed up.
+ */
+export function withVerifiedLanding(url: string): string {
+  try {
+    const u = new URL(url);
+    const next = u.searchParams.get('callbackURL') ?? '/';
+    const safe = next.startsWith('/') && !next.startsWith('//') ? next : '/';
+    u.searchParams.set('callbackURL', `/verified?next=${encodeURIComponent(safe)}`);
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 export const auth = betterAuth({
   appName: 'Tabletop',
   baseURL: env.authUrl,
@@ -64,10 +81,12 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
-    autoSignInAfterVerification: true,
+    // The emailed link only VERIFIES; it never signs a browser in. Otherwise whoever opens it
+    // (another person, or another browser on the same machine) would be signed in as this user.
+    autoSignInAfterVerification: false,
     expiresIn: 60 * 60 * 24,
     sendVerificationEmail: async ({ user, url }) => {
-      sendInBackground(user.email, verificationEmail(user.name, url));
+      sendInBackground(user.email, verificationEmail(user.name, withVerifiedLanding(url)));
     },
   },
   session: {

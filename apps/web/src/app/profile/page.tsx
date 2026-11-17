@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '../../lib/session';
 import { ResendVerification } from './account-actions';
 import { ProfileSettings } from './profile-settings';
+import { VerifyWatcher } from './verify-watcher';
 
 export const metadata: Metadata = { title: 'Your account · Tabletop' };
 // Personal data: rendered per request, never cached or prerendered.
@@ -32,6 +33,7 @@ export default async function ProfilePage() {
         {!user.emailVerified && (
           <>
             <p className="muted">Confirm your email before you can join a campaign.</p>
+            <VerifyWatcher />
             <ResendVerification email={user.email} />
           </>
         )}

@@ -68,6 +68,26 @@ export function JoinFlow() {
     return () => window.removeEventListener('hashchange', start);
   }, []);
 
+  // While waiting for email confirmation (which may happen in another window), re-check
+  // every few seconds and whenever this tab comes back into view.
+  useEffect(() => {
+    if (state.kind !== 'unverified') return;
+    // Quiet check: only move on (via the normal start) once the address is verified.
+    const check = () =>
+      void authClient
+        .getSession()
+        .then(({ data }) => {
+          if (data?.user.emailVerified) startRef.current();
+        })
+        .catch(() => undefined);
+    const timer = setInterval(check, 4000);
+    window.addEventListener('focus', check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [state.kind]);
+
   async function join() {
     const code = readPendingInvite();
     if (!code) {
@@ -138,6 +158,14 @@ export function JoinFlow() {
             Confirm your email address before joining. Open the link we emailed you, then come back
             here.
           </p>
+          <p className="small muted" role="status">
+            Waiting for confirmation… this page continues by itself once you have clicked the link.
+          </p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => startRef.current()}>
+              I’ve verified — continue
+            </button>
+          </div>
           {state.email && <ResendVerification email={state.email} callbackURL="/join" />}
         </div>
       );
