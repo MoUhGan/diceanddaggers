@@ -546,7 +546,7 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 
 **Milestone 2D — Hardening and gate (P2-09, P2-13):** tasks **T2.18…T2.23** below, plus:
 
-- [ ] **T2.39 — Multi-user map E2E.** 1 DM + 5 players + spectator in separate browser contexts: consistent positions, unauthorized moves refused, simultaneous moves, refresh/reconnect, simulated one-week resume, throttled network.
+- [ ] ~~**T2.39 — Multi-user map E2E.**~~ **Dropped 2026-11-17 (owner MVP fast track, PHASES.md §4):** covered by T2.22 (real server, DM + co-DM + spectator + 5 players, hard restart) plus the existing two-browser E2E specs.
 
 ## 5. Future-phase checkpoints (not active)
 
@@ -945,7 +945,8 @@ Do not mark these checkpoints complete merely because tests were described. A fe
     - Unreviewed approval: a co-DM edit during `pending_review` left `submitted_revision` behind, so the DM's approval of the old revision was accepted. A manager edit during review now moves `submitted_revision` with the version; the stale approval → 409. Documented in `API_CONTRACTS.md` §8.0 D.
   - New suite repeated 5× → 11/11 each time.
   - **Repo checks:** format, lint and typecheck exit 0. Unit 280, integration 368 and E2E 63 passed (2 drill-only steps skipped).
-- [ ] **T2.22 — Multi-client multiplayer and persistence test.** A DM + 4–5 clients with eligible selected PCs (plus optional facilitator/spectator) move tokens and reconnect after server restart; game and sheets are identical and campaign isolation holds.
+- [x] **T2.22 — Multi-client multiplayer and persistence test.** A DM + 4–5 clients with eligible selected PCs (plus optional facilitator/spectator) move tokens and reconnect after server restart; game and sheets are identical and campaign isolation holds.
+  *Evidence 2026-11-17 (LOCAL):* `test-support/table-restart.int.test.ts` (6, real game-api process): 5 players create/submit/select PCs via the API with the gate ON → all eligible; DM activates a scene with a hidden monster; all 5 place tokens at once (one each, seen by all 8 clients); three rounds of simultaneous moves converge on every client; others' tokens and spectator moves refused; DM HP edit; **SIGKILL + restart** → every person's REST snapshot, sheet list and readiness identical, socket rejoin views identical, HP kept, a further simultaneous round converges; canaries: no hidden monster, other backstories or campaign B in any member's events/snapshots; non-members of B get 404 / refused join. Passed 6/6. Lint and game-api typecheck exit 0.
 - [ ] **T2.23 — Verify Phase 2 gate and record evidence.** Map actual test commands, DB migration IDs, role/privacy checks and results to `P2-01`–`P2-13` and Phase 2 exit criteria. Update checkbox status only with observed evidence; **do not start Phase 3 before the owner-facing phase gate is satisfied**.
 
 ### Phase 3 implementation backlog — full editable two-page sheet (PLANNED, NOT ACTIVE)

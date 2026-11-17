@@ -423,6 +423,24 @@ Claude must update this table **only after verified tests**, keeping the phases 
 | 7 | Visual effects + optional AI | NOT STARTED | — |
 | 8 | Local release candidate → Git → Railway staging → production | NOT STARTED | — |
 
+### MVP fast track (owner decision 2026-11-17)
+
+The owner approved a reduced path to the first online game night. It **overrides the phase order above for scheduling**; the full Phase 3–7 scope stays as the post-launch backlog. Release gates A–D and their approvals are unchanged.
+
+| Step | Scope | Source packages |
+|---|---|---|
+| MVP-0 | Close Phase 2: T2.22 done; T2.39 dropped (covered by T2.22 + existing E2E); T2.23 = short gate checklist from existing evidence | P2-* |
+| MVP-1 | Dice: server-generated rolls, modifiers, adv/dis, public or DM-only, persisted roll log | P3-03 |
+| MVP-2 | Chat: campaign chat + whispers, persisted, recipient-filtered | P4-01 (basic) |
+| MVP-3 | Combat lite: initiative order, round/turn, HP/conditions on tokens, DM NPC/monster tokens with simple stat notes | P3-02, P3-04 (lite) |
+| MVP-4 | Fog lite: DM paints/reveals rectangles; server hides covered tokens from members | P3-06 (lite) |
+| MVP-5 | Ruler + ping | P3-07 (part) |
+| MVP-6 | Phase 8 gates A → D (each needs explicit owner approval) | Phase 8 |
+
+**Deferred until after launch:** full two-page sheet and SRD import (P3-01, P3-09, P3-10), encounter library (P3-05), journals/quests/handouts/sessions (P4-02…P4-05, P4-08), **voice/video — use Discord for the MVP** (P4-06), all of Phases 5–7.
+
+**Lean testing (owner decision):** per feature, one happy-path test plus a leak/authorization test wherever secrets are involved (DM-only rolls, fog, whispers). No mutation checks or repeat runs; the full suite (incl. E2E) runs once per MVP step, not per task.
+
 ### Current checkpoint
 
 - **Current phase:** 2 — IN PROGRESS (Phase 1 VERIFIED + owner-approved 2026-11-11; Phase 0 VERIFIED 2026-11-10)
