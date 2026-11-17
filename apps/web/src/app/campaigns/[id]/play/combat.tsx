@@ -78,46 +78,56 @@ export function CombatPanel({
 
   return (
     <section aria-labelledby="combat-heading" className="combat">
-      <h2 id="combat-heading" className="small">
-        Combat · Round {combat.round}
-      </h2>
-      <p className="small" data-testid="combat-turn">
-        {active ? (
-          <>
-            Turn: <strong>{active.name}</strong>
-            {myTurn && ' (you!)'}
-          </>
-        ) : (
-          <span className="muted">{manage ? 'Press Next to begin.' : 'Waiting for the DM…'}</span>
-        )}
-      </p>
-      <div className="row">
+      <div className="combat-head">
+        <h2 id="combat-heading" className="small">
+          Round {combat.round}
+        </h2>
+        <p className="small combat-turn" data-testid="combat-turn">
+          {active ? (
+            <>
+              <strong>{active.name}</strong>
+              {myTurn ? ' — your turn!' : '’s turn'}
+            </>
+          ) : (
+            <span className="muted">{manage ? 'Press Next to begin.' : 'Waiting for the DM…'}</span>
+          )}
+        </p>
         {manage && (
-          <button
-            type="button"
-            onClick={() => void act({ action: 'turn', direction: 'prev' }, combat.version)}
-          >
-            ◀ Previous
-          </button>
+          <div className="row combat-controls">
+            <button
+              type="button"
+              title="Previous turn"
+              aria-label="Previous turn"
+              onClick={() => void act({ action: 'turn', direction: 'prev' }, combat.version)}
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void act({ action: 'turn', direction: 'next' }, combat.version)}
+            >
+              Next ▶
+            </button>
+            <button
+              type="button"
+              className="danger small"
+              onClick={() => {
+                if (window.confirm('End this combat? The tracker will be cleared.'))
+                  void act({ action: 'end' });
+              }}
+            >
+              End
+            </button>
+          </div>
         )}
-        {(manage || myTurn) && (
+        {!manage && myTurn && (
           <button
             type="button"
+            className="primary"
             onClick={() => void act({ action: 'turn', direction: 'next' }, combat.version)}
           >
-            {manage ? 'Next ▶' : 'End my turn'}
-          </button>
-        )}
-        {manage && (
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              if (window.confirm('End this combat? The tracker will be cleared.'))
-                void act({ action: 'end' });
-            }}
-          >
-            End combat
+            End my turn
           </button>
         )}
       </div>
@@ -138,7 +148,14 @@ export function CombatPanel({
           />
         ))}
       </ol>
-      {manage && <AddCombatant act={act} />}
+      {manage && (
+        <details className="fold">
+          <summary>+ Add to combat</summary>
+          <div className="fold-body">
+            <AddCombatant act={act} />
+          </div>
+        </details>
+      )}
     </section>
   );
 }
@@ -160,6 +177,7 @@ function Row({
   const [open, setOpen] = useState(false);
   const editInit = manage || (c.isMine && canAct);
   const editHp = (manage || (c.isMine && canAct)) && c.hp !== null;
+  const hasControls = editInit || editHp || manage;
   const hp = (sign: 1 | -1) => {
     const n = Math.abs(Math.trunc(Number(amount)));
     if (!n) return;
@@ -167,62 +185,84 @@ function Row({
       (ok) => ok && setAmount(''),
     );
   };
+  const pct = c.hp ? Math.max(0, Math.min(100, Math.round((c.hp.current / c.hp.max) * 100))) : 0;
 
   return (
     <li className={`combatant${active ? ' active' : ''}${c.isHidden ? ' hidden-combatant' : ''}`}>
-      <div className="row">
-        <span aria-label={active ? 'Acting now' : undefined}>{active ? '▶' : ' '}</span>
-        {editInit ? (
-          <input
-            type="number"
-            aria-label={`Initiative for ${c.name}`}
-            defaultValue={c.initiative ?? ''}
-            key={`init-${c.initiative ?? ''}`}
-            style={{ width: '3.5rem' }}
-            onBlur={(e) => {
-              const v = e.target.value === '' ? null : Math.trunc(Number(e.target.value));
-              if (v !== c.initiative)
-                void act({ action: 'update', combatantId: c.id, initiative: v });
-            }}
-          />
-        ) : (
-          <span className="muted small" style={{ width: '3.5rem' }}>
-            {c.initiative ?? '—'}
-          </span>
-        )}
-        <strong>{c.name}</strong>
-        {c.isMine && <span className="chip chip-accent">You</span>}
-        {c.isHidden && <span className="chip chip-muted">Hidden</span>}
-        <span className="small">
-          {c.hp ? `${c.hp.current}/${c.hp.max} HP` : c.health ? BAND_TEXT[c.health] : ''}
+      <button
+        type="button"
+        className="combatant-line"
+        aria-expanded={hasControls ? open : undefined}
+        aria-label={`${c.name}${active ? ', acting now' : ''}`}
+        disabled={!hasControls}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="init-badge" title="Initiative">
+          {c.initiative ?? '–'}
         </span>
-      </div>
-      {c.conditions.length > 0 && <p className="small muted">{c.conditions.join(', ')}</p>}
-      {editHp && (
-        <div className="row">
-          <input
-            type="number"
-            min={1}
-            aria-label={`HP amount for ${c.name}`}
-            value={amount}
-            style={{ width: '4.5rem' }}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <button type="button" onClick={() => hp(-1)}>
-            Damage
-          </button>
-          <button type="button" onClick={() => hp(1)}>
-            Heal
-          </button>
+        <span className="combatant-name">
+          {c.name}
+          {c.isMine && <span className="chip chip-accent">You</span>}
+          {c.isHidden && <span className="chip chip-muted">Hidden</span>}
+          {c.conditions.map((x) => (
+            <span key={x} className="chip condition-chip">
+              {x}
+            </span>
+          ))}
+        </span>
+        <span className="combatant-hp small">
+          {c.hp ? (
+            <>
+              {c.hp.current}/{c.hp.max}
+              <span className="hp-bar" aria-hidden="true">
+                <span style={{ width: `${pct}%` }} />
+              </span>
+            </>
+          ) : c.health ? (
+            <span className={`health health-${c.health}`}>{BAND_TEXT[c.health]}</span>
+          ) : null}
+        </span>
+      </button>
+      {open && hasControls && (
+        <div className="combatant-controls stack small">
+          {editInit && (
+            <label>
+              Initiative{' '}
+              <input
+                type="number"
+                aria-label={`Initiative for ${c.name}`}
+                defaultValue={c.initiative ?? ''}
+                key={`init-${c.initiative ?? ''}`}
+                style={{ width: '4rem' }}
+                onBlur={(e) => {
+                  const v = e.target.value === '' ? null : Math.trunc(Number(e.target.value));
+                  if (v !== c.initiative)
+                    void act({ action: 'update', combatantId: c.id, initiative: v });
+                }}
+              />
+            </label>
+          )}
+          {editHp && (
+            <div className="row">
+              <input
+                type="number"
+                min={1}
+                aria-label={`HP amount for ${c.name}`}
+                placeholder="HP"
+                value={amount}
+                style={{ width: '4.5rem' }}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <button type="button" onClick={() => hp(-1)}>
+                Damage
+              </button>
+              <button type="button" onClick={() => hp(1)}>
+                Heal
+              </button>
+            </div>
+          )}
+          {manage && <EditCombatant c={c} act={act} />}
         </div>
-      )}
-      {manage && (
-        <>
-          <button type="button" className="link-button small" onClick={() => setOpen((o) => !o)}>
-            {open ? 'Close' : 'Edit'}
-          </button>
-          {open && <EditCombatant c={c} act={act} />}
-        </>
       )}
     </li>
   );
@@ -336,7 +376,6 @@ function AddCombatant({ act }: { act: (payload: unknown) => Promise<boolean> }) 
         });
       }}
     >
-      <strong>Add to combat</strong>
       <div className="row">
         <input
           aria-label="Name"

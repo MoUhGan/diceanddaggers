@@ -17,7 +17,7 @@ import {
   type Scene,
 } from '@vtt/shared';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapBoard, type MapBoardTokens } from '../../../../features/map/map-board';
 import {
   useCampaignLive,
@@ -41,6 +41,10 @@ import { Party } from './party';
  * is shown at its new spot at once, then confirmed by the server — or put back with a
  * message if refused. DM controls appear only when the snapshot says `canManageScenes`.
  */
+
+const TABLE_TABS = ['party', 'combat', 'dice', 'chat', 'map'] as const;
+type TableTab = (typeof TABLE_TABS)[number];
+const TAB_KEY = 'vtt.table.tab';
 
 const STATUS_TEXT: Record<LiveStatus, string> = {
   connecting: 'Connecting…',
@@ -212,6 +216,34 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [tokens, command, patchToken],
   );
 
+  // Side panel tabs (remembered per browser; storage may be unavailable, which is fine).
+  const [tab, setTab] = useState<TableTab>(() => {
+    try {
+      const t = window.localStorage.getItem(TAB_KEY);
+      return TABLE_TABS.includes(t as TableTab) ? (t as TableTab) : 'party';
+    } catch {
+      return 'party';
+    }
+  });
+  const openTab = useCallback((t: TableTab) => {
+    setTab(t);
+    try {
+      window.localStorage.setItem(TAB_KEY, t);
+    } catch {
+      // private window or blocked storage: the tab simply is not remembered
+    }
+  }, []);
+  // Unread counts for Chat and Dice: what arrived while that tab was not open.
+  const seen = useRef({ chat: -1, dice: -1 });
+  if (seen.current.chat < 0 && messages.length) seen.current.chat = messages.length;
+  if (seen.current.dice < 0 && rolls.length) seen.current.dice = rolls.length;
+  if (tab === 'chat') seen.current.chat = messages.length;
+  if (tab === 'dice') seen.current.dice = rolls.length;
+  const unread = {
+    chat: Math.max(0, messages.length - Math.max(0, seen.current.chat)),
+    dice: Math.max(0, rolls.length - Math.max(0, seen.current.dice)),
+  };
+
   const sceneFog = scene?.fog ?? null;
   const fogView = useMemo(
     () =>
@@ -292,7 +324,10 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       toolActive: tool !== 'none',
       measure: measureLine,
       pings: scenePings,
-      onSelect: setSelectedId,
+      onSelect: (id) => {
+        setSelectedId(id);
+        if (id) openTab('map');
+      },
       onDrag: (id, target) => preview(id, target),
       onDrop: (id, target) => void move(id, target),
       onNudge: (id, dx, dy) => {
@@ -311,6 +346,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       tool,
       measureLine,
       scenePings,
+      openTab,
       preview,
       move,
     ],
@@ -351,46 +387,29 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     );
   }
 
+  const isSpectator = snapshot?.viewer.role === 'spectator';
+  const myCharacter = !canManage ? (snapshot?.viewer.character ?? null) : null;
+  const tabs: { id: TableTab; label: string; badge?: number }[] = [
+    { id: 'party', label: 'Party' },
+    { id: 'combat', label: combat ? 'Combat ⚔' : 'Combat' },
+    { id: 'dice', label: 'Dice', badge: unread.dice },
+    { id: 'chat', label: 'Chat', badge: unread.chat },
+    { id: 'map', label: 'Map' },
+  ];
+
   return (
-    <section aria-labelledby="table-title">
-      <p className="small">
-        <Link href={`/campaigns/${encodeURIComponent(campaignId)}`}>Back to the campaign</Link>
-      </p>
-      <h1 id="table-title" data-testid="live-scene-name">
-        {scene ? scene.name : 'The table'}
-      </h1>
-      <p className="chips">
+    <section aria-labelledby="table-title" className="table-page">
+      <header className="table-header">
+        <Link href={`/campaigns/${encodeURIComponent(campaignId)}`} className="small">
+          ← Campaign
+        </Link>
+        <h1 id="table-title" data-testid="live-scene-name">
+          {scene ? scene.name : 'The table'}
+        </h1>
         <span className="chip" data-testid="live-status" data-status={status}>
           {STATUS_TEXT[status]}
         </span>
-      </p>
-      {snapshot && <Party campaignId={campaignId} presence={presence} />}
-      {snapshot && (
-        <CombatPanel
-          combat={combat}
-          command={command}
-          canStart={snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm'}
-          canAct={snapshot.viewer.role !== 'spectator'}
-        />
-      )}
-      {snapshot && (
-        <DicePanel rolls={rolls} command={command} canRoll={snapshot.viewer.role !== 'spectator'} />
-      )}
-      {snapshot && (
-        <ChatPanel
-          campaignId={campaignId}
-          messages={messages}
-          command={command}
-          canPost={snapshot.viewer.role !== 'spectator'}
-        />
-      )}
-      {canManage && (
-        <SceneSwitcher
-          base={base}
-          activeId={scene?.isActive ? scene.id : null}
-          activate={activate}
-        />
-      )}
+      </header>
       {status === 'error' && (
         <p role="alert" className="alert">
           Could not reach the game. It will retry automatically.
@@ -401,112 +420,252 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           {notice}
         </p>
       )}
-      {view && scene ? (
-        <div className="table-layout">
-          <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
-          <aside className="table-side" aria-label="Table tools">
-            <section aria-labelledby="tools-heading" className="stack">
-              <h2 id="tools-heading" className="small">
-                Map tools
-              </h2>
-              <div className="row" role="group" aria-label="Map tools">
+
+      <div className="table-layout">
+        <div className="table-main">
+          {view && scene ? (
+            <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+          ) : (
+            snapshot && (
+              <div className="table-empty card" data-testid="live-empty">
+                <p className="muted">
+                  {canManage
+                    ? 'Nothing is in play. Open the Map tab and choose a scene to put on the table.'
+                    : 'Waiting for the DM to put a scene on the table.'}
+                </p>
+              </div>
+            )
+          )}
+          {view && scene && (
+            <div className="map-toolbar row" role="group" aria-label="Map tools">
+              <button
+                type="button"
+                aria-pressed={tool === 'ruler'}
+                onClick={() => chooseTool('ruler')}
+              >
+                📏 Ruler
+              </button>
+              {!isSpectator && (
                 <button
                   type="button"
-                  aria-pressed={tool === 'ruler'}
-                  onClick={() => chooseTool('ruler')}
+                  aria-pressed={tool === 'ping'}
+                  onClick={() => chooseTool('ping')}
                 >
-                  Ruler
+                  📍 Ping
                 </button>
-                {snapshot?.viewer.role !== 'spectator' && (
-                  <button
-                    type="button"
-                    aria-pressed={tool === 'ping'}
-                    onClick={() => chooseTool('ping')}
-                  >
-                    Ping
-                  </button>
-                )}
-              </div>
+              )}
               {tool === 'ruler' && (
-                <p className="small" role="status" data-testid="ruler-readout">
+                <span className="small" role="status" data-testid="ruler-readout">
                   {measured
                     ? `Distance: ${measured} (click again to start over)`
                     : measure
                       ? 'Now click where to measure to.'
                       : 'Click where to measure from.'}
-                </p>
+                </span>
               )}
               {tool === 'ping' && (
-                <p className="small muted" role="status">
+                <span className="small muted" role="status">
                   Click the map to point at a spot for everyone.
-                </p>
+                </span>
               )}
-            </section>
-            {!canManage && snapshot?.viewer.character && (
-              <PlaceMine
-                character={snapshot.viewer.character}
-                onScene={tokens.some((t) => t.actorId === snapshot.viewer.character?.id)}
-                command={command}
-                onDone={setNotice}
-              />
-            )}
-            {canManage && (
-              <FogControls
-                scene={scene}
-                command={command}
-                onDone={setNotice}
-                mode={tool === 'fog'}
-                corner={fogCorner}
-                setMode={(on) => chooseTool(on ? 'fog' : 'none')}
-              />
-            )}
-            {canManage && <LayerLocks scene={scene} command={command} onDone={setNotice} />}
-            {canManage && <AddToken scene={scene} command={command} onDone={setNotice} />}
-            {canManage && <AddToMap scene={scene} command={command} onDone={setNotice} />}
-            {canManage && selectedObject && (
-              <ObjectPanel
-                key={selectedObject.id}
-                object={selectedObject}
-                dmLayerIds={dmLayerIds}
-                command={command}
-                onDone={setNotice}
-                onClose={() => setSelectedObjectId(null)}
-              />
-            )}
-            {selected && (
-              <TokenPanel
-                key={selected.id}
-                token={selected}
-                canManage={canManage}
-                base={base}
-                command={command}
-                onDone={setNotice}
-                onClose={() => setSelectedId(null)}
-              />
-            )}
-            <TokenList
-              tokens={tokens}
-              canManage={canManage}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-            />
-            <ObjectList
-              objects={objects}
-              dmLayerIds={dmLayerIds}
-              selectedId={selectedObjectId}
-              onSelect={canManage ? setSelectedObjectId : null}
-            />
-          </aside>
+              {tool === 'fog' && (
+                <span className="small muted" role="status">
+                  Revealing fog: click two corners on the map.
+                </span>
+              )}
+            </div>
+          )}
         </div>
-      ) : (
-        snapshot && (
-          <p className="muted" data-testid="live-empty">
-            {canManage
-              ? 'Nothing is in play. Choose a scene to put on the table.'
-              : 'Waiting for the DM to put a scene on the table.'}
-          </p>
-        )
-      )}
+
+        {snapshot && (
+          <aside className="table-side" aria-label="Table panels">
+            <div className="side-tabs" role="tablist" aria-label="Table panels">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${t.id}`}
+                  aria-selected={tab === t.id}
+                  aria-controls={`panel-${t.id}`}
+                  onClick={() => openTab(t.id)}
+                >
+                  {t.label}
+                  {t.badge ? (
+                    <span className="tab-badge" aria-label={`${t.badge} new`}>
+                      {t.badge > 9 ? '9+' : t.badge}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+
+            <div
+              role="tabpanel"
+              id="panel-party"
+              aria-labelledby="tab-party"
+              hidden={tab !== 'party'}
+              className="side-panel"
+            >
+              {myCharacter && scene && (
+                <PlaceMine
+                  character={myCharacter}
+                  onScene={tokens.some((t) => t.actorId === myCharacter.id)}
+                  command={command}
+                  onDone={setNotice}
+                />
+              )}
+              <Party campaignId={campaignId} presence={presence} />
+            </div>
+
+            <div
+              role="tabpanel"
+              id="panel-combat"
+              aria-labelledby="tab-combat"
+              hidden={tab !== 'combat'}
+              className="side-panel"
+            >
+              <CombatPanel
+                combat={combat}
+                command={command}
+                canStart={snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm'}
+                canAct={!isSpectator}
+              />
+              {!combat && !canManage && <p className="muted small">No combat right now.</p>}
+            </div>
+
+            <div
+              role="tabpanel"
+              id="panel-dice"
+              aria-labelledby="tab-dice"
+              hidden={tab !== 'dice'}
+              className="side-panel"
+            >
+              <DicePanel rolls={rolls} command={command} canRoll={!isSpectator} />
+            </div>
+
+            <div
+              role="tabpanel"
+              id="panel-chat"
+              aria-labelledby="tab-chat"
+              hidden={tab !== 'chat'}
+              className="side-panel"
+            >
+              <ChatPanel
+                campaignId={campaignId}
+                messages={messages}
+                command={command}
+                canPost={!isSpectator}
+              />
+            </div>
+
+            <div
+              role="tabpanel"
+              id="panel-map"
+              aria-labelledby="tab-map"
+              hidden={tab !== 'map'}
+              className="side-panel"
+            >
+              {selected && (
+                <TokenPanel
+                  key={selected.id}
+                  token={selected}
+                  canManage={canManage}
+                  base={base}
+                  command={command}
+                  onDone={setNotice}
+                  onClose={() => setSelectedId(null)}
+                />
+              )}
+              {canManage && selectedObject && (
+                <ObjectPanel
+                  key={selectedObject.id}
+                  object={selectedObject}
+                  dmLayerIds={dmLayerIds}
+                  command={command}
+                  onDone={setNotice}
+                  onClose={() => setSelectedObjectId(null)}
+                />
+              )}
+              {canManage && (
+                <details className="fold" open={!scene}>
+                  <summary>Scenes</summary>
+                  <div className="fold-body">
+                    <SceneSwitcher
+                      base={base}
+                      activeId={scene?.isActive ? scene.id : null}
+                      activate={activate}
+                    />
+                  </div>
+                </details>
+              )}
+              {canManage && scene && (
+                <>
+                  <details className="fold">
+                    <summary>Fog{scene.fog.enabled ? ' (on)' : ''}</summary>
+                    <div className="fold-body">
+                      <FogControls
+                        scene={scene}
+                        command={command}
+                        onDone={setNotice}
+                        mode={tool === 'fog'}
+                        corner={fogCorner}
+                        setMode={(on) => chooseTool(on ? 'fog' : 'none')}
+                      />
+                    </div>
+                  </details>
+                  <details className="fold">
+                    <summary>Add a token</summary>
+                    <div className="fold-body">
+                      <AddToken scene={scene} command={command} onDone={setNotice} />
+                    </div>
+                  </details>
+                  <details className="fold">
+                    <summary>Add a pin, shape or note</summary>
+                    <div className="fold-body">
+                      <AddToMap scene={scene} command={command} onDone={setNotice} />
+                    </div>
+                  </details>
+                  <details className="fold">
+                    <summary>Layers</summary>
+                    <div className="fold-body">
+                      <LayerLocks scene={scene} command={command} onDone={setNotice} />
+                    </div>
+                  </details>
+                </>
+              )}
+              {scene && (
+                <>
+                  <details className="fold" open>
+                    <summary>Tokens ({tokens.length})</summary>
+                    <div className="fold-body">
+                      <TokenList
+                        tokens={tokens}
+                        canManage={canManage}
+                        selectedId={selectedId}
+                        onSelect={setSelectedId}
+                      />
+                    </div>
+                  </details>
+                  {objects.length > 0 && (
+                    <details className="fold">
+                      <summary>Pins, shapes and notes ({objects.length})</summary>
+                      <div className="fold-body">
+                        <ObjectList
+                          objects={objects}
+                          dmLayerIds={dmLayerIds}
+                          selectedId={selectedObjectId}
+                          onSelect={canManage ? setSelectedObjectId : null}
+                        />
+                      </div>
+                    </details>
+                  )}
+                </>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
     </section>
   );
 }

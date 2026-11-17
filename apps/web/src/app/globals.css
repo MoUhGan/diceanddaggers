@@ -726,3 +726,231 @@ label.block {
 .spell-text p {
   margin: 0.3rem 0;
 }
+
+/* Play page layout: map in the middle, one tabbed side panel (owner request 2026-11-17) */
+.table-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.table-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.table-header h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.table-page .table-layout {
+  grid-template-columns: minmax(0, 1fr) 22rem;
+}
+.table-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.table-empty {
+  min-height: 12rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.map-toolbar {
+  gap: 0.5rem;
+  align-items: center;
+}
+.map-toolbar button[aria-pressed='true'],
+.side-tabs button[aria-selected='true'] {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.table-page .table-side {
+  position: sticky;
+  top: 0.5rem;
+  max-height: calc(100vh - 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--surface);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+.side-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.side-tabs button {
+  position: relative;
+  padding: 0.4rem 0.2rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.tab-badge {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.2rem;
+  min-width: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--focus);
+  color: var(--bg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+}
+.side-panel {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+}
+.side-panel[hidden] {
+  display: none;
+}
+.fold {
+  border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  padding-top: 0.4rem;
+}
+.fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.2rem 0;
+}
+.fold-body {
+  padding: 0.4rem 0 0.2rem;
+}
+/* The summary already names the section. */
+.fold-body > section > h2:first-child,
+.fold-body > fieldset > legend {
+  display: none;
+}
+.side-panel .chat .chat-log,
+.side-panel .dice .roll-log {
+  max-height: 45vh;
+}
+@media (max-width: 900px) {
+  .table-page .table-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table-page .table-side {
+    position: static;
+    max-height: none;
+  }
+}
+.party-group {
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.party-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+}
+.party-row .party-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.party-row .chip {
+  margin-left: 0.35rem;
+}
+.combat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.combat-head h2 {
+  margin: 0;
+}
+.combat-turn {
+  margin: 0;
+  flex: 1;
+}
+.combat .combat-list {
+  margin: 0.4rem 0;
+}
+.combat .combatant {
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+.combatant-line {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.5rem;
+  color: inherit;
+  font: inherit;
+}
+.combatant-line:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.combatant.active .combatant-line {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 12%, transparent);
+}
+.init-badge {
+  display: inline-grid;
+  place-items: center;
+  height: 1.9rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
+  font-weight: 700;
+}
+.combatant-name {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.combatant-name .chip {
+  margin-left: 0.3rem;
+  font-weight: 400;
+}
+.condition-chip {
+  background: color-mix(in srgb, var(--fail) 22%, transparent);
+}
+.combatant-hp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  min-width: 3.5rem;
+}
+.hp-bar {
+  display: block;
+  width: 3.5rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+  overflow: hidden;
+}
+.hp-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.health-wounded {
+  color: var(--focus);
+}
+.health-down {
+  color: var(--fail);
+}
+.combatant-controls {
+  padding: 0.5rem 0.5rem 0.25rem 2.7rem;
+}

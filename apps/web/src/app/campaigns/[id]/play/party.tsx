@@ -43,24 +43,55 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
   }, [unknown, loads]);
 
   if (!members) return null;
+  const online = members.filter((m) => (presence.get(m.profileId) ?? 'offline') !== 'offline');
+  // DM side first, then players, then spectators; online people first within each group.
+  const GROUPS: { label: string; roles: CampaignRole[] }[] = [
+    { label: 'DM', roles: ['dm', 'co_dm'] },
+    { label: 'Players', roles: ['player'] },
+    { label: 'Spectators', roles: ['spectator'] },
+  ];
+  const rank = { online: 0, away: 1, offline: 2 } as const;
   return (
     <section aria-labelledby="party-heading" className="party">
       <h2 id="party-heading" className="small">
-        At the table
+        At the table <span className="muted">({online.length} online)</span>
       </h2>
       <ul className="plain party-list" data-testid="party">
-        {members.map((m) => {
-          const status = presence.get(m.profileId) ?? 'offline';
-          return (
-            <li key={m.profileId} data-profile-id={m.profileId} data-presence={status}>
-              <span className={`presence-dot presence-${status}`} aria-hidden="true" />
-              {m.displayName}
-              {m.isSelf && ' (you)'}{' '}
-              <span className="muted small">
-                {ROLE_TEXT[m.role]} · {STATUS_TEXT[status]}
-              </span>
-            </li>
-          );
+        {GROUPS.flatMap((g) => {
+          const people = members
+            .filter((m) => g.roles.includes(m.role))
+            .sort(
+              (a, b) =>
+                rank[presence.get(a.profileId) ?? 'offline'] -
+                  rank[presence.get(b.profileId) ?? 'offline'] ||
+                a.displayName.localeCompare(b.displayName),
+            );
+          if (people.length === 0) return [];
+          return [
+            <li key={`group-${g.label}`} className="party-group" aria-hidden="true">
+              {g.label}
+            </li>,
+            ...people.map((m) => {
+              const status = presence.get(m.profileId) ?? 'offline';
+              return (
+                <li
+                  key={m.profileId}
+                  data-profile-id={m.profileId}
+                  data-presence={status}
+                  className="party-row"
+                  title={`${ROLE_TEXT[m.role]} · ${STATUS_TEXT[status]}`}
+                >
+                  <span className={`presence-dot presence-${status}`} aria-hidden="true" />
+                  <span className="party-name">
+                    {m.displayName}
+                    {m.isSelf && <span className="chip chip-accent">you</span>}
+                    {m.role === 'co_dm' && <span className="chip chip-muted">co-DM</span>}
+                  </span>
+                  <span className="muted small">{STATUS_TEXT[status]}</span>
+                </li>
+              );
+            }),
+          ];
         })}
       </ul>
     </section>
