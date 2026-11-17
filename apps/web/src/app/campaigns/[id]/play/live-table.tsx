@@ -22,6 +22,7 @@ import {
 } from '../../../../features/live/use-campaign-live';
 import { callGameApi } from '../../../../lib/game-api';
 import { AddToMap, LayerLocks, ObjectList, ObjectPanel, toRenderObject } from './map-objects';
+import { ChatPanel } from './chat';
 import { DicePanel } from './dice';
 import { Party } from './party';
 
@@ -93,8 +94,18 @@ function PlaceMine({
 }
 
 export function LiveTable({ campaignId }: { campaignId: string }) {
-  const { status, snapshot, ghosts, presence, rolls, activate, command, preview, patchToken } =
-    useCampaignLive(campaignId);
+  const {
+    status,
+    snapshot,
+    ghosts,
+    presence,
+    rolls,
+    messages,
+    activate,
+    command,
+    preview,
+    patchToken,
+  } = useCampaignLive(campaignId);
   const scene = snapshot?.scene ?? null;
   const canManage = snapshot?.viewer.canManageScenes ?? false;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
@@ -259,6 +270,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       {snapshot && <Party campaignId={campaignId} presence={presence} />}
       {snapshot && (
         <DicePanel rolls={rolls} command={command} canRoll={snapshot.viewer.role !== 'spectator'} />
+      )}
+      {snapshot && (
+        <ChatPanel
+          campaignId={campaignId}
+          messages={messages}
+          command={command}
+          canPost={snapshot.viewer.role !== 'spectator'}
+        />
       )}
       {canManage && (
         <SceneSwitcher

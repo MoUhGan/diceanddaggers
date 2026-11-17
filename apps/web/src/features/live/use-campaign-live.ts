@@ -9,6 +9,10 @@ import {
   PRESENCE_EVENTS,
   PresenceStateEvent,
   PresenceUpdatedEvent,
+  CHAT_EVENTS,
+  ChatListResponse,
+  ChatMessageEvent,
+  type ChatMessage,
   ROLL_EVENTS,
   RollListResponse,
   RollRecordedEvent,
@@ -99,6 +103,8 @@ export function useCampaignLive(campaignId: string) {
   const [presence, setPresence] = useState<Presence>(new Map());
   /** Rolls this viewer may see, newest first (MVP-1). */
   const [rolls, setRolls] = useState<RollEntry[]>([]);
+  /** Chat this viewer may read, newest first (MVP-2). */
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const socketRef = useRef<Socket | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
   const lastPreview = useRef(0);
@@ -126,6 +132,12 @@ export function useCampaignLive(campaignId: string) {
           callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/rolls`)
             .then(({ json }) => {
               if (!cancelled) setRolls((cur) => mergeRolls(RollListResponse.parse(json).data, cur));
+            })
+            .catch(() => undefined);
+          callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/chat`)
+            .then(({ json }) => {
+              if (!cancelled)
+                setMessages((cur) => mergeById(ChatListResponse.parse(json).data, cur));
             })
             .catch(() => undefined);
           const waiting = liveWaiters.current;
@@ -208,6 +220,11 @@ export function useCampaignLive(campaignId: string) {
           const ev = RollRecordedEvent.safeParse(e);
           if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
           setRolls((cur) => mergeRolls([ev.data.roll], cur));
+        });
+        socket.on(CHAT_EVENTS.message, (e: unknown) => {
+          const ev = ChatMessageEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          setMessages((cur) => mergeById([ev.data.message], cur));
         });
         socket.on(TOKEN_EVENTS.created, onToken('upsert'));
         socket.on(TOKEN_EVENTS.moved, onToken('upsert'));
@@ -387,12 +404,25 @@ export function useCampaignLive(campaignId: string) {
     );
   }, []);
 
-  return { status, snapshot, ghosts, presence, rolls, activate, command, preview, patchToken };
+  return {
+    status,
+    snapshot,
+    ghosts,
+    presence,
+    rolls,
+    messages,
+    activate,
+    command,
+    preview,
+    patchToken,
+  };
 }
 
+const mergeRolls = (a: RollEntry[], b: RollEntry[]) => mergeById(a, b);
+
 /** Union by id, newest first, capped at 100. */
-function mergeRolls(a: RollEntry[], b: RollEntry[]): RollEntry[] {
-  const byId = new Map<string, RollEntry>();
+function mergeById<T extends { id: string; createdAt: string }>(a: T[], b: T[]): T[] {
+  const byId = new Map<string, T>();
   for (const r of [...a, ...b]) byId.set(r.id, r);
   return [...byId.values()]
     .sort((x, y) => (x.createdAt < y.createdAt ? 1 : x.createdAt > y.createdAt ? -1 : 0))

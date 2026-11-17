@@ -300,6 +300,7 @@ function handle(
       );
       for (const table of [
         'dice_rolls',
+        'chat_messages',
         'tokens',
         'game_events',
         'command_receipts',

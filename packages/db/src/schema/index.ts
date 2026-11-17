@@ -7,3 +7,4 @@ export * from './scenes';
 export * from './state';
 export * from './live';
 export * from './dice';
+export * from './chat';

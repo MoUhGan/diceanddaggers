@@ -20,3 +20,4 @@ export * from './actors';
 export * from './objects';
 export * from './characters';
 export * from './dice';
+export * from './chat';

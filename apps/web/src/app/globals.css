@@ -599,3 +599,15 @@ button.danger {
   font-weight: 700;
   font-size: 1.15rem;
 }
+.chat .chat-log {
+  max-height: 18rem;
+  overflow-y: auto;
+  margin: 0.5rem 0;
+}
+.chat .chat-log li {
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+.chat .chat-log li.whisper {
+  font-style: italic;
+}

@@ -1,4 +1,7 @@
 import {
+  CHAT_EVENTS,
+  ChatSendCommand,
+  type ChatMessageEvent,
   ROLL_EVENTS,
   RollRequestCommand,
   type RollRecordedEvent,
@@ -29,6 +32,7 @@ import {
   type ObjectChange,
 } from '../live/object-commands.js';
 import { projectObject, projectToken } from '../live/projection.js';
+import { canSeeMessage, chatSend } from '../live/chat-commands.js';
 import { canSeeRoll, rollRequest } from '../live/roll-commands.js';
 import { sceneActivate } from '../live/scene-commands.js';
 import {
@@ -143,6 +147,27 @@ function layerProjector(campaignId: string, change: LayerChange): Projector {
 }
 
 export const LIVE_COMMANDS: LiveCommand[] = [
+  defineLiveCommand({
+    schema: ChatSendCommand,
+    spec: chatSend,
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(cmd.campaignId, committedVersion, (v) =>
+        canSeeMessage(v.profileId, {
+          fromProfileId: data.from.profileId,
+          toProfileId: data.to?.profileId ?? null,
+        })
+          ? {
+              kind: 'event',
+              name: CHAT_EVENTS.message,
+              payload: {
+                protocolVersion: 1,
+                campaignId: cmd.campaignId,
+                message: data,
+              } satisfies ChatMessageEvent,
+            }
+          : null,
+      ),
+  }),
   defineLiveCommand({
     schema: RollRequestCommand,
     spec: rollRequest,
