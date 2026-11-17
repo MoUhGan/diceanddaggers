@@ -163,8 +163,12 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
             ? e.sheet.status !== 'retired' && e.sheet.status !== 'rejected'
             : state.campaign.isOwner)
         }
+        version={e.sheet.version}
+        canFill={lockReason(e.sheet, state.me, state.campaign) === null}
+        onFilled={() => void load()}
       />
       <SheetEditor
+        key={e.sheet.version}
         url={url}
         sheet={e.sheet}
         lockFor={(s) => lockReason(s, state.me, state.campaign)}

@@ -2,8 +2,9 @@
 
 import { MAX_UPLOAD_BYTES, type CharacterSheet } from '@vtt/shared';
 import { useRef, useState } from 'react';
-import { callGameApi, describeFailure } from '../../lib/game-api';
+import { callGameApi, describeFailure, GameApiError } from '../../lib/game-api';
 import { uploadImage, UploadError } from '../../lib/upload';
+import { readSheetPdf, type ImportedSheet, type ImportResult } from './sheet-pdf-import';
 
 /**
  * An uploaded PDF of the player's existing character sheet. Only the owner and the DM side
@@ -12,6 +13,36 @@ import { uploadImage, UploadError } from '../../lib/upload';
  */
 
 const MiB = 1024 * 1024;
+
+const FIELD_LABELS: Partial<Record<keyof ImportedSheet, string>> = {
+  name: 'Name',
+  classLabel: 'Class',
+  level: 'Level',
+  speciesLabel: 'Species',
+  backgroundLabel: 'Background',
+  abilityScores: 'Ability scores',
+  armorClass: 'Armor Class',
+  hpMax: 'HP max',
+  hpCurrent: 'HP now',
+  tempHp: 'Temporary HP',
+  speed: 'Speed',
+  size: 'Size',
+  appearance: 'Appearance',
+  backstory: 'Backstory',
+};
+
+function describeValue(k: keyof ImportedSheet, v: unknown): string {
+  if (k === 'abilityScores' && v && typeof v === 'object') {
+    return Object.entries(v as Record<string, number>)
+      .map(([a, n]) => `${a.toUpperCase()} ${n}`)
+      .join(', ');
+  }
+  if (k === 'speed' && v && typeof v === 'object') {
+    return `${(v as { walk?: number }).walk ?? ''} ft`;
+  }
+  const text = String(v);
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+}
 const size = (n: number) => (n >= MiB ? `${(n / MiB).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
 
 export function SheetPdfPanel({
@@ -19,21 +50,42 @@ export function SheetPdfPanel({
   actorId,
   initial,
   canChange,
+  version,
+  canFill,
+  onFilled,
 }: {
   campaignId: string;
   actorId: string;
   initial: CharacterSheet['sheetPdf'];
   canChange: boolean;
+  /** The sheet's current version (If-Match for filling it). */
+  version: number;
+  /** May this viewer edit the sheet right now (not locked)? */
+  canFill: boolean;
+  /** The sheet was filled from the PDF: reload it. */
+  onFilled: () => void;
 }) {
   const [pdf, setPdf] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [found, setFound] = useState<ImportResult | null>(null);
+  const [chosen, setChosen] = useState<Set<keyof ImportedSheet>>(new Set());
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(actorId)}/sheet-pdf`;
 
   const upload = async (file: File) => {
     setError(null);
+    setFound(null);
     setBusy('Uploading…');
+    // Read the form fields in the browser while it uploads (never blocks the upload).
+    if (canFill) {
+      readSheetPdf(file)
+        .then((r) => {
+          setFound(r);
+          setChosen(new Set(Object.keys(r.values) as (keyof ImportedSheet)[]));
+        })
+        .catch(() => setFound({ fieldCount: 0, values: {} }));
+    }
     try {
       const asset = await uploadImage({
         campaignId,
@@ -85,6 +137,35 @@ export function SheetPdfPanel({
       setPdf(null);
     } catch (err) {
       setError(describeFailure(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Apply the ticked values through the normal character update (validated on the server).
+  const fill = async () => {
+    if (!found) return;
+    const changes: ImportedSheet = {};
+    for (const k of chosen) Object.assign(changes, { [k]: found.values[k] });
+    setBusy('Filling your sheet…');
+    setError(null);
+    try {
+      await callGameApi(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(actorId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json', 'if-match': `"${version}"` },
+          body: JSON.stringify({ changes }),
+        },
+      );
+      setFound(null);
+      onFilled();
+    } catch (err) {
+      setError(
+        err instanceof GameApiError && err.failure.status === 412
+          ? 'Your sheet changed in the meantime. Reload the page and try again.'
+          : describeFailure(err),
+      );
     } finally {
       setBusy(null);
     }
@@ -153,6 +234,60 @@ export function SheetPdfPanel({
         <p role="alert" className="alert">
           {error}
         </p>
+      )}
+      {found && found.fieldCount === 0 && (
+        <p className="small muted" role="status" data-testid="sheet-pdf-nofields">
+          This PDF has no fillable fields (it may be scanned or flattened), so its values can’t be
+          read automatically. It is still saved — fill in the sheet below by hand.
+        </p>
+      )}
+      {found && found.fieldCount > 0 && Object.keys(found.values).length === 0 && (
+        <p className="small muted" role="status">
+          This PDF has form fields, but none we recognise. Fill in the sheet below by hand.
+        </p>
+      )}
+      {found && Object.keys(found.values).length > 0 && (
+        <div className="stack pdf-import" data-testid="sheet-pdf-import">
+          <p>
+            <strong>Found in your PDF.</strong> Untick anything you don’t want, then fill your
+            sheet.
+          </p>
+          <ul className="plain">
+            {(Object.keys(found.values) as (keyof ImportedSheet)[]).map((k) => (
+              <li key={k}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={chosen.has(k)}
+                    onChange={() =>
+                      setChosen((cur) => {
+                        const next = new Set(cur);
+                        if (next.has(k)) next.delete(k);
+                        else next.add(k);
+                        return next;
+                      })
+                    }
+                  />{' '}
+                  <strong>{FIELD_LABELS[k] ?? k}:</strong> {describeValue(k, found.values[k])}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            <button
+              type="button"
+              className="primary"
+              disabled={chosen.size === 0 || busy !== null}
+              onClick={() => void fill()}
+              data-testid="sheet-pdf-fill"
+            >
+              Fill my sheet
+            </button>
+            <button type="button" onClick={() => setFound(null)}>
+              Not now
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );

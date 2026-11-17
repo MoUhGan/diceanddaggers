@@ -21,7 +21,7 @@ const MiB = 1024 * 1024;
 export const MAX_UPLOAD_BYTES: Record<UploadKind, number> = {
   map: 25 * MiB,
   token: 5 * MiB,
-  handout: 15 * MiB,
+  handout: 25 * MiB,
 };
 export const MAX_IMAGE_SIDE_PX = 8192;
 export const MAX_IMAGE_MEGAPIXELS = 40;

@@ -970,3 +970,11 @@ label.block {
   overflow-wrap: anywhere;
   user-select: all;
 }
+.pdf-import {
+  border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  padding-top: 0.5rem;
+}
+.pdf-import li {
+  padding: 0.15rem 0;
+  overflow-wrap: anywhere;
+}
