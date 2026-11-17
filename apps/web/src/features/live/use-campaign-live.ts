@@ -10,6 +10,8 @@ import {
   PresenceStateEvent,
   PresenceUpdatedEvent,
   FOG_EVENTS,
+  MapPingEvent,
+  PING_EVENTS,
   FogChangedEvent,
   COMBAT_EVENTS,
   CombatResponse,
@@ -113,6 +115,9 @@ export function useCampaignLive(campaignId: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   /** The running combat as this viewer may see it (MVP-3). */
   const [combat, setCombat] = useState<CombatView | null>(null);
+  /** Pings on screen right now (MVP-5); each fades after a few seconds. */
+  const [pings, setPings] = useState<{ id: number; sceneId: string; position: Point }[]>([]);
+  const pingSeq = useRef(0);
   const socketRef = useRef<Socket | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
   const lastPreview = useRef(0);
@@ -250,6 +255,16 @@ export function useCampaignLive(campaignId: string) {
               ? ({ ...s, scene: { ...s.scene, fog: ev.data.fog } } as Snapshot)
               : s,
           );
+        });
+        socket.on(PING_EVENTS.ping, (e: unknown) => {
+          const ev = MapPingEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          const id = ++pingSeq.current;
+          setPings((cur) => [
+            ...cur.slice(-9),
+            { id, sceneId: ev.data.sceneId, position: ev.data.position },
+          ]);
+          setTimeout(() => setPings((cur) => cur.filter((p) => p.id !== id)), 3000);
         });
         socket.on(COMBAT_EVENTS.updated, (e: unknown) => {
           const ev = CombatUpdatedEvent.safeParse(e);
@@ -430,6 +445,19 @@ export function useCampaignLive(campaignId: string) {
     [campaignId],
   );
 
+  /** Point at a spot for everyone looking at this scene (no answer; may be rate-limited). */
+  const ping = useCallback(
+    (sceneId: string, position: Point) => {
+      socketRef.current?.emit(PING_EVENTS.ping, {
+        protocolVersion: 1,
+        campaignId,
+        sceneId,
+        position,
+      });
+    },
+    [campaignId],
+  );
+
   /** Apply a confirmed change locally right away (the matching event confirms it again). */
   const patchToken = useCallback((id: string, patch: Partial<AnyToken>) => {
     setSnapshot((s) =>
@@ -447,6 +475,8 @@ export function useCampaignLive(campaignId: string) {
     rolls,
     messages,
     combat,
+    pings,
+    ping,
     activate,
     command,
     preview,

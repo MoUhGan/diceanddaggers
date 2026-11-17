@@ -34,8 +34,14 @@ export type MapBoardTokens = {
   onSelect: (id: string | null) => void;
   onDrag: (id: string, target: Point | null) => void;
   onDrop: (id: string, target: Point) => void;
-  /** A click on empty map: the cell clicked (used by the DM's fog tool). */
+  /** A click on the map while a tool is active: the cell clicked (fog, ruler, ping). */
   onCellClick?: (cell: Cell) => void;
+  /** A tool is active: clicks (even on tokens) go to onCellClick instead of selecting. */
+  toolActive?: boolean;
+  /** Ruler line (grid units), or null. */
+  measure?: { from: Point; to: Point } | null;
+  /** Pings to show now (grid units). */
+  pings?: readonly Point[];
   /** Move the selected token by whole cells (keyboard). */
   onNudge: (id: string, dx: number, dy: number) => void;
 };
@@ -79,8 +85,12 @@ export function MapBoard({
         createMapRenderer(host, {
           onCamera: (c) => setCamera(c),
           onTokenSelect: (id) => {
-            liveRef.current?.onSelect(id);
-            if (id === null && cellRef.current) liveRef.current?.onCellClick?.(cellRef.current);
+            const live = liveRef.current;
+            if (live?.toolActive && cellRef.current) {
+              live.onCellClick?.(cellRef.current);
+              return;
+            }
+            live?.onSelect(id);
           },
           onTokenDrag: (id, t) => liveRef.current?.onDrag(id, t),
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
@@ -127,6 +137,16 @@ export function MapBoard({
   const objects = live?.objects;
   const selectedObjectId = live?.selectedObjectId ?? null;
   const fog = live?.fog ?? null;
+  const measure = live?.measure ?? null;
+  const pings = live?.pings;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setMeasure(measure);
+  }, [status, view, measure]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setPings(pings ?? []);
+  }, [status, view, pings]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setFog(fog);

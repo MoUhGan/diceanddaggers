@@ -6,6 +6,9 @@ import {
   SceneViewRequest,
   TOKEN_EVENTS,
   TokenDragPreview,
+  MapPingRequest,
+  PING_EVENTS,
+  type MapPingEvent,
   type AccessChangedEvent,
   type GameAck,
   type LeaveAck,
@@ -146,6 +149,7 @@ const SUBSCRIPTION_EVENTS = ['campaign.join', 'campaign.leave', 'scene.view'] as
 export const liveEventNames = (commands: readonly LiveCommand[]) => [
   ...SUBSCRIPTION_EVENTS,
   TOKEN_EVENTS_IN.preview,
+  PING_EVENTS.ping,
   PRESENCE_EVENTS.heartbeat,
   ...commands.map((c) => c.event),
 ];
@@ -620,6 +624,36 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     }
   }
 
+  /**
+   * Map ping (MVP-5): to everyone looking at that scene, the sender included. Players and
+   * co-DMs may ping only the scene in play; spectators never. Burst 10, then 1 per 2 s.
+   */
+  function ping(socket: Socket, payload: unknown): void {
+    const req = MapPingRequest.safeParse(payload);
+    if (!req.success) return;
+    const sub = socket.data.live;
+    const { campaignId, sceneId, position } = req.data;
+    if (!sub?.access || !subscribed(socket, campaignId) || sub.syncing) return;
+    if (sub.access.role === 'spectator') return;
+    const scene = sceneId.toLowerCase();
+    if (sub.sceneId !== scene || (!sub.manager && sub.activeSceneId !== scene)) return;
+    if (!allowed(socket, 'join', `ping:${sub.profileId}`, PING_EVENTS.ping)) return;
+    const event: MapPingEvent = {
+      protocolVersion: 1,
+      campaignId,
+      sceneId: scene,
+      position,
+      fromProfileId: sub.profileId,
+    };
+    for (const id of io.sockets.adapter.rooms.get(roomOf(campaignId)) ?? []) {
+      const other = io.sockets.sockets.get(id);
+      const o = other?.data.live;
+      if (!other || !o || o.campaignId !== campaignId || o.syncing || o.sceneId !== scene) continue;
+      if (!o.manager && o.activeSceneId !== scene) continue;
+      other.volatile.emit(PING_EVENTS.ping, event);
+    }
+  }
+
   const snapFail = (e: LiveError): SnapshotAck => ({ ok: false, error: e });
 
   return {
@@ -704,6 +738,8 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
         },
         (e) => ({ ok: false, error: e }),
       );
+
+      socket.on(PING_EVENTS.ping, (payload: unknown) => ping(socket, payload));
 
       // Ephemeral drag preview: no ACK, never stored, dropped when slow (volatile).
       socket.on(TOKEN_EVENTS_IN.preview, (payload: unknown) => {

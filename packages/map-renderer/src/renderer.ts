@@ -90,6 +90,10 @@ export type MapRenderer = {
   setObjects(objects: readonly RenderObject[], selectedId: string | null): void;
   /** Draw the fog over map objects and under tokens (a player's own token stays visible). */
   setFog(fog: RenderFog | null): void;
+  /** Ruler line between two points (grid units), or null (MVP-5). */
+  setMeasure(line: { from: Point; to: Point } | null): void;
+  /** Pings to show right now (grid units). */
+  setPings(points: readonly Point[]): void;
   destroy(): void;
 };
 
@@ -127,7 +131,16 @@ export async function createMapRenderer(
   const fogLayer = new Graphics({ label: 'fog' });
   const tokenLayer = new Container({ label: 'tokens' });
   const ghostLayer = new Graphics({ label: 'drag-ghosts' });
-  world.addChild(backgroundLayer, gridLayer, objectLayer, fogLayer, tokenLayer, ghostLayer);
+  const overlayLayer = new Graphics({ label: 'ruler-and-pings' });
+  world.addChild(
+    backgroundLayer,
+    gridLayer,
+    objectLayer,
+    fogLayer,
+    tokenLayer,
+    ghostLayer,
+    overlayLayer,
+  );
   app.stage.addChild(world);
 
   let scene: MapSceneView | null = null;
@@ -142,6 +155,8 @@ export async function createMapRenderer(
   let objects: readonly RenderObject[] = [];
   let selectedObjectId: string | null = null;
   let fog: RenderFog | null = null;
+  let measure: { from: Point; to: Point } | null = null;
+  let pings: readonly Point[] = [];
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
 
@@ -198,6 +213,31 @@ export async function createMapRenderer(
   function gridAt(p: Point): Point | null {
     if (!scene?.grid) return null;
     return pixelToGrid(screenToMap(p, camera, view()), scene.grid);
+  }
+
+  // ---- ruler and pings ------------------------------------------------------------------
+  function drawOverlay(): void {
+    overlayLayer.clear();
+    const grid = scene?.grid;
+    if (!grid) return;
+    const cell = grid.cellPixels;
+    if (measure) {
+      const a = gridToPixel(measure.from, grid);
+      const b = gridToPixel(measure.to, grid);
+      overlayLayer
+        .moveTo(a.x, a.y)
+        .lineTo(b.x, b.y)
+        .stroke({ width: Math.max(2, cell * 0.08), color: 0xffd54a, alpha: 0.95 });
+      overlayLayer.circle(a.x, a.y, cell * 0.12).fill({ color: 0xffd54a });
+      overlayLayer.circle(b.x, b.y, cell * 0.12).fill({ color: 0xffd54a });
+    }
+    for (const p of pings) {
+      const c = gridToPixel(p, grid);
+      overlayLayer.circle(c.x, c.y, cell * 0.45).stroke({ width: cell * 0.08, color: 0x4fc3f7 });
+      overlayLayer
+        .circle(c.x, c.y, cell * 0.8)
+        .stroke({ width: cell * 0.05, color: 0x4fc3f7, alpha: 0.5 });
+    }
   }
 
   // ---- fog -----------------------------------------------------------------------------
@@ -433,6 +473,7 @@ export async function createMapRenderer(
       drawObjects();
       drawFog();
       drawTokens();
+      drawOverlay();
       drawGhosts();
       if (!next.backgroundUrl) return;
       try {
@@ -476,6 +517,14 @@ export async function createMapRenderer(
       objects = next;
       selectedObjectId = selected;
       drawObjects();
+    },
+    setMeasure(next) {
+      measure = next;
+      drawOverlay();
+    },
+    setPings(next) {
+      pings = next;
+      drawOverlay();
     },
     setFog(next) {
       fog = next;

@@ -1,6 +1,12 @@
 'use client';
 
-import { cellAt, sceneGridBounds, snapCenter, type Point } from '@vtt/game-engine';
+import {
+  cellAt,
+  gridDistanceCells,
+  sceneGridBounds,
+  snapCenter,
+  type Point,
+} from '@vtt/game-engine';
 import type { MapSceneView, RenderObject, RenderToken } from '@vtt/map-renderer';
 import {
   ActorListResponse,
@@ -104,6 +110,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     rolls,
     messages,
     combat,
+    pings,
+    ping,
     activate,
     command,
     preview,
@@ -212,12 +220,32 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         : null,
     [sceneFog, canManage],
   );
-  // DM fog tool: two clicks on empty map = the corners of an area to reveal.
-  const [fogMode, setFogMode] = useState(false);
+  // Map tools (MVP-4/5). While one is active, clicks on the map go to it, not to selection.
+  //   fog (DM): two clicks = the corners of an area to reveal;
+  //   ruler: two clicks = a measured line (a third starts over); ping: one click.
+  const [tool, setTool] = useState<'none' | 'fog' | 'ruler' | 'ping'>('none');
   const [fogCorner, setFogCorner] = useState<{ col: number; row: number } | null>(null);
+  const [measure, setMeasure] = useState<{ from: Point; to: Point | null } | null>(null);
+  const chooseTool = useCallback((t: 'none' | 'fog' | 'ruler' | 'ping') => {
+    setTool((cur) => (cur === t ? 'none' : t));
+    setFogCorner(null);
+    setMeasure(null);
+  }, []);
+  const center = (c: { col: number; row: number }): Point => ({ x: c.col + 0.5, y: c.row + 0.5 });
   const fogPick = useCallback(
     (c: { col: number; row: number }) => {
-      if (!fogMode || !scene) return;
+      if (!scene) return;
+      if (tool === 'ping') {
+        ping(scene.id, center(c));
+        return;
+      }
+      if (tool === 'ruler') {
+        setMeasure((m) =>
+          m && !m.to ? { from: m.from, to: center(c) } : { from: center(c), to: null },
+        );
+        return;
+      }
+      if (tool !== 'fog') return;
       if (!fogCorner) {
         setFogCorner(c);
         return;
@@ -238,8 +266,20 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         if (!r.ok) setNotice(r.message);
       });
     },
-    [fogMode, fogCorner, scene, command],
+    [tool, fogCorner, scene, command, ping],
   );
+  const scenePings = useMemo(
+    () => (scene ? pings.filter((p) => p.sceneId === scene.id).map((p) => p.position) : []),
+    [pings, scene],
+  );
+  const measureLine = useMemo(
+    () => (measure?.to ? { from: measure.from, to: measure.to } : null),
+    [measure],
+  );
+  const measured =
+    measureLine && scene
+      ? `${gridDistanceCells(measureLine.from, measureLine.to) * scene.grid.unitsPerCell} ${scene.grid.unitLabel}`
+      : null;
   const board = useMemo<MapBoardTokens>(
     () => ({
       tokens: renderTokens,
@@ -249,6 +289,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       ghosts,
       fog: fogView,
       onCellClick: fogPick,
+      toolActive: tool !== 'none',
+      measure: measureLine,
+      pings: scenePings,
       onSelect: setSelectedId,
       onDrag: (id, target) => preview(id, target),
       onDrop: (id, target) => void move(id, target),
@@ -265,6 +308,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       ghosts,
       fogView,
       fogPick,
+      tool,
+      measureLine,
+      scenePings,
       preview,
       move,
     ],
@@ -359,6 +405,43 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         <div className="table-layout">
           <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
           <aside className="table-side" aria-label="Table tools">
+            <section aria-labelledby="tools-heading" className="stack">
+              <h2 id="tools-heading" className="small">
+                Map tools
+              </h2>
+              <div className="row" role="group" aria-label="Map tools">
+                <button
+                  type="button"
+                  aria-pressed={tool === 'ruler'}
+                  onClick={() => chooseTool('ruler')}
+                >
+                  Ruler
+                </button>
+                {snapshot?.viewer.role !== 'spectator' && (
+                  <button
+                    type="button"
+                    aria-pressed={tool === 'ping'}
+                    onClick={() => chooseTool('ping')}
+                  >
+                    Ping
+                  </button>
+                )}
+              </div>
+              {tool === 'ruler' && (
+                <p className="small" role="status" data-testid="ruler-readout">
+                  {measured
+                    ? `Distance: ${measured} (click again to start over)`
+                    : measure
+                      ? 'Now click where to measure to.'
+                      : 'Click where to measure from.'}
+                </p>
+              )}
+              {tool === 'ping' && (
+                <p className="small muted" role="status">
+                  Click the map to point at a spot for everyone.
+                </p>
+              )}
+            </section>
             {!canManage && snapshot?.viewer.character && (
               <PlaceMine
                 character={snapshot.viewer.character}
@@ -372,12 +455,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 scene={scene}
                 command={command}
                 onDone={setNotice}
-                mode={fogMode}
+                mode={tool === 'fog'}
                 corner={fogCorner}
-                setMode={(on) => {
-                  setFogMode(on);
-                  setFogCorner(null);
-                }}
+                setMode={(on) => chooseTool(on ? 'fog' : 'none')}
               />
             )}
             {canManage && <LayerLocks scene={scene} command={command} onDone={setNotice} />}
