@@ -268,22 +268,147 @@ export function StoryEditor({ campaignId }: { campaignId: string }) {
       </section>
 
       {!story ? (
-        <section className="card stack">
-          <h2>No story yet</h2>
-          <p>
-            Start from a blank outline, upload a story file, or (soon) let the AI write a first
-            draft from your theme and tone.
-          </p>
-          <div className="row">
-            <button type="button" className="primary" onClick={() => change(blankStory())}>
-              Start a blank story
-            </button>
-          </div>
-        </section>
+        <>
+          <AiCreate campaignId={campaignId} onDraft={setPreview} open />
+          <section className="card stack">
+            <h2>Or start by hand</h2>
+            <p>Start from a blank outline, or upload a story file (above).</p>
+            <div className="row">
+              <button type="button" onClick={() => change(blankStory())}>
+                Start a blank story
+              </button>
+            </div>
+          </section>
+        </>
       ) : (
-        <StoryBody story={story} onChange={change} />
+        <>
+          <AiCreate campaignId={campaignId} onDraft={setPreview} open={false} />
+          <StoryBody story={story} onChange={change} />
+        </>
       )}
     </div>
+  );
+}
+
+/** "Create with AI": the DM's theme and tone → a draft shown in the preview (never auto-saved). */
+function AiCreate({
+  campaignId,
+  onDraft,
+  open,
+}: {
+  campaignId: string;
+  onDraft: (s: StoryDoc) => void;
+  open: boolean;
+}) {
+  const [theme, setTheme] = useState('');
+  const [tone, setTone] = useState('');
+  const [chapters, setChapters] = useState(4);
+  const [levelRange, setLevelRange] = useState('1-5');
+  const [players, setPlayers] = useState(4);
+  const [ideas, setIdeas] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { json } = await callGameApi(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/story/generate`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ theme, tone, chapters, levelRange, players, ideas }),
+        },
+      );
+      const r = parseStoryFile(JSON.stringify((json as { data: { draft: unknown } }).data.draft));
+      if (r.ok) {
+        onDraft(r.story);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else setError(r.message);
+    } catch (err) {
+      setError(describeFailure(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <details className="card story-ai" open={open}>
+      <summary>
+        <strong>✨ Create a story with AI</strong>
+      </summary>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (theme.trim().length >= 2) void run();
+        }}
+      >
+        <div className="field-row">
+          <Text label="Theme" value={theme} onChange={setTheme} max={200} />
+          <Text label="Tone" value={tone} onChange={setTone} max={400} />
+        </div>
+        <p className="small muted">
+          For example — Theme: “Steampunk pirates”. Tone: “swashbuckling, hopeful, a little spooky”.
+        </p>
+        <div className="field-row">
+          <label className="field">
+            <span>Chapters</span>
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={chapters}
+              onChange={(e) => setChapters(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
+            />
+          </label>
+          <Text label="Levels" value={levelRange} onChange={setLevelRange} max={40} />
+          <label className="field">
+            <span>Players</span>
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={players}
+              onChange={(e) => setPlayers(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
+            />
+          </label>
+        </div>
+        <Text
+          label="Your ideas (optional)"
+          value={ideas}
+          onChange={setIdeas}
+          multiline
+          max={2000}
+        />
+        <div className="row">
+          <button
+            type="submit"
+            className="primary"
+            disabled={busy || theme.trim().length < 2}
+            data-testid="story-ai-create"
+          >
+            {busy ? 'Writing your story…' : 'Create with AI'}
+          </button>
+        </div>
+        {busy && (
+          <p className="small muted" role="status">
+            The AI is writing a first draft — this usually takes about a minute. You can review it
+            before anything is saved.
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        )}
+        <p className="small muted">
+          Only your theme, tone and ideas are sent to the AI service — nothing about your players.
+          The draft is yours to edit; nothing is shared with players.
+        </p>
+      </form>
+    </details>
   );
 }
 

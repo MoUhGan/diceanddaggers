@@ -1053,3 +1053,9 @@ label.block {
 .story-encounter {
   padding-left: 0.5rem;
 }
+.story-ai > summary {
+  cursor: pointer;
+}
+.story-ai[open] > summary {
+  margin-bottom: 0.5rem;
+}

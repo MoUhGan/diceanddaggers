@@ -55,6 +55,10 @@ const EnvSchema = z.object({
   // decision 2026-11-17). A long random string; the AES-256 key is derived from it. Unset:
   // codes are shown once only, as before.
   INVITE_CODE_KEY: z.string().min(1).optional(),
+
+  // Optional AI helper (owner request 2026-11-17): server-only key; unset = no AI features.
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  OPENAI_MODEL: z.string().min(1).max(100).default('gpt-5.4-mini'),
 });
 
 /** Every variable game-api reads; .env.example must document each one (env-example.test.ts). */
@@ -66,6 +70,7 @@ export const SECRET_ENV_KEYS = [
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
   'INVITE_CODE_KEY',
+  'OPENAI_API_KEY',
 ];
 
 export type Env = {
@@ -85,6 +90,8 @@ export type Env = {
   };
   /** AES-256-GCM key for stored invite codes, or null (show-once). */
   inviteCodeKey: Buffer | null;
+  /** AI helper, or null when no key is set. */
+  ai: { apiKey: string; model: string } | null;
   gameAccess: {
     publicKeys: PublicEd25519Jwk[];
     issuer: string;
@@ -171,6 +178,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
       secretAccessKey: e.S3_SECRET_ACCESS_KEY,
       forcePathStyle: e.S3_FORCE_PATH_STYLE,
     },
+    ai: e.OPENAI_API_KEY ? { apiKey: e.OPENAI_API_KEY, model: e.OPENAI_MODEL } : null,
     inviteCodeKey: e.INVITE_CODE_KEY
       ? createHash('sha256').update(e.INVITE_CODE_KEY, 'utf8').digest()
       : null,

@@ -18,6 +18,15 @@ import {
   type Queryable,
 } from '../security/campaign-access.js';
 import { can } from '../security/capabilities.js';
+import {
+  GenerateStoryRequest,
+  createDailyCap,
+  generateStoryDraft,
+  type AiConfig,
+} from './story-ai.js';
+
+/** AI drafts per campaign per day (cost control). */
+const AI_DAILY_LIMIT = 20;
 
 /**
  * The DM's campaign story (owner request 2026-11-17).
@@ -38,7 +47,13 @@ function ifMatch(req: FastifyRequest): number | null {
   return m ? Number(m[1]) : null;
 }
 
-export function registerStoryRoutes(app: FastifyInstance, db: Queryable): void {
+export function registerStoryRoutes(
+  app: FastifyInstance,
+  db: Queryable,
+  ai: AiConfig | null = null,
+  generate: typeof generateStoryDraft = generateStoryDraft,
+): void {
+  const cap = createDailyCap(AI_DAILY_LIMIT);
   const accessOf = async (req: FastifyRequest, campaignId: string) => {
     const a = await loadCampaignAccess(db, campaignId, requirePrincipal(req.principal).profileId);
     if (!a) throw notFound();
@@ -128,6 +143,42 @@ export function registerStoryRoutes(app: FastifyInstance, db: Queryable): void {
       }
       reply.header('cache-control', 'private, no-store');
       return { data: { story, version: Number(saved.version) }, meta: { requestId: req.id } };
+    },
+  );
+
+  // AI first draft (never saved here: the DM reviews it and saves with PUT).
+  app.post(
+    '/api/campaigns/:campaignId/story/generate',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const a = await accessOf(req, campaignId);
+      if (!can(a, 'story.write')) throw forbidden('Only the DM can write the campaign story.');
+      if (!ai) {
+        throw new ApiError(503, 'AI_UNAVAILABLE', 'The AI helper is not set up on this server.');
+      }
+      const parsed = GenerateStoryRequest.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ApiError(
+          422,
+          ERROR_CODES.VALIDATION_FAILED,
+          'Some fields are not valid.',
+          {},
+          validationDetails(parsed.error.issues),
+        );
+      }
+      if (!cap.take(campaignId)) {
+        throw new ApiError(
+          429,
+          ERROR_CODES.RATE_LIMITED,
+          'This campaign has used today’s AI drafts. Try again tomorrow.',
+        );
+      }
+      const r = await generate(ai, parsed.data, shortId);
+      if (r.kind === 'unavailable') throw new ApiError(503, 'AI_UNAVAILABLE', r.message);
+      if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
+      reply.header('cache-control', 'private, no-store');
+      return { data: { draft: r.story }, meta: { requestId: req.id } };
     },
   );
 }

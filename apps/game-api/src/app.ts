@@ -20,6 +20,7 @@ import { registerRollRoutes } from './live/roll-routes.js';
 import { registerChatRoutes } from './live/chat-routes.js';
 import { registerCombatRoutes } from './live/combat-routes.js';
 import { registerStoryRoutes } from './story/story-routes.js';
+import type { generateStoryDraft } from './story/story-ai.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
 import type { CharacterStore } from './actors/character-store.js';
 import { registerWaiverRoutes } from './actors/waiver-routes.js';
@@ -72,6 +73,8 @@ export type BuildAppOptions = {
   memberStore?: MemberStore;
   /** Campaign invitations (T1.14). Routes are registered when set. */
   inviteStore?: InviteStore;
+  /** AI story drafting (tests pass a fake; production uses OpenAI). */
+  storyGenerator?: typeof generateStoryDraft;
   /** Invitation redemption (T1.15). Route registered when set. */
   redeemStore?: RedeemStore;
   /** Private uploads and reads (T2.25). Routes are registered when set (needs accessDb). */
@@ -256,7 +259,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.snapshotStore && opts.accessDb) registerRollRoutes(app, opts.accessDb);
   if (opts.snapshotStore && opts.accessDb) registerChatRoutes(app, opts.accessDb);
   if (opts.snapshotStore && opts.accessDb) registerCombatRoutes(app, opts.accessDb);
-  if (opts.accessDb) registerStoryRoutes(app, opts.accessDb);
+  if (opts.accessDb) registerStoryRoutes(app, opts.accessDb, env.ai, opts.storyGenerator);
   // Token assignment picker (T2.34); registered with the scene routes.
   if (opts.sceneStore && opts.accessDb)
     registerActorRoutes(app, opts.accessDb, opts.characterStore, opts.revocations);
