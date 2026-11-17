@@ -61,7 +61,14 @@ export function registerInviteRoutes(
       const { profileId } = requirePrincipal(req.principal);
       const r = await store.list(uuidParam(req, 'campaignId'), profileId);
       if (r.kind !== 'ok') refuse(r);
-      return { data: r.invites.map(toInviteSummary), meta: { requestId: reply.request.id } };
+      return {
+        data: r.invites.map((i) => ({
+          ...toInviteSummary(i),
+          inviteCode: i.code ?? null,
+          inviteUrl: i.code ? `${webOrigin}/join#${i.code}` : null,
+        })),
+        meta: { requestId: reply.request.id },
+      };
     },
   );
 

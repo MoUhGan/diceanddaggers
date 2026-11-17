@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import {
   INVITE_CREATE_PER_HOUR,
   INVITE_OPEN_LIMIT,
@@ -31,6 +31,8 @@ export type InviteRecord = {
   revokedAt: Date | null;
   createdAt: Date;
   createdBy: { profileId: string; displayName: string };
+  /** Listing only: the code of an OPEN invite, when stored encrypted and decryptable. */
+  code?: string | null;
 };
 
 export type IdempotencyScope = { routeKey: string; key: string; requestHash: string };
@@ -77,6 +79,34 @@ export const hashInviteCode = (code: string): string =>
 
 export const newInviteCode = (): string => randomBytes(32).toString('base64url');
 
+/**
+ * Stored invite codes (owner decision 2026-11-17: the DM can see open invites' codes again).
+ * AES-256-GCM with a server-only key; the campaign id is authenticated data, so a sealed code
+ * only opens for its own campaign. Format: v1.<iv>.<tag>.<ciphertext> (base64url).
+ */
+export function sealInviteCode(key: Buffer, campaignId: string, code: string): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, iv);
+  c.setAAD(Buffer.from(campaignId, 'utf8'));
+  const ct = Buffer.concat([c.update(code, 'utf8'), c.final()]);
+  return ['v1', iv, c.getAuthTag(), ct]
+    .map((p) => (typeof p === 'string' ? p : p.toString('base64url')))
+    .join('.');
+}
+
+export function openInviteCode(key: Buffer, campaignId: string, sealed: string): string | null {
+  const [v, iv, tag, ct] = sealed.split('.');
+  if (v !== 'v1' || !iv || !tag || !ct) return null;
+  try {
+    const d = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
+    d.setAAD(Buffer.from(campaignId, 'utf8'));
+    d.setAuthTag(Buffer.from(tag, 'base64url'));
+    return Buffer.concat([d.update(Buffer.from(ct, 'base64url')), d.final()]).toString('utf8');
+  } catch {
+    return null; // wrong key or tampered: behave as if no code were stored
+  }
+}
+
 type Row = {
   id: string;
   invited_role: InvitableRole;
@@ -87,11 +117,12 @@ type Row = {
   created_at: Date;
   created_by_profile_id: string;
   creator_name: string;
+  code_ciphertext: string | null;
 };
 
 const INVITE_COLUMNS = `
   i.id, i.invited_role, i.expires_at, i.max_uses, i.uses_count, i.revoked_at, i.created_at,
-  i.created_by_profile_id, p.display_name AS creator_name`;
+  i.created_by_profile_id, p.display_name AS creator_name, i.code_ciphertext`;
 
 const toRecord = (r: Row): InviteRecord => ({
   id: r.id,
@@ -162,7 +193,7 @@ async function audit(
 
 const NOT_ALLOWED = 'You cannot manage invitations for this campaign.';
 
-export function createInviteStore(pool: pg.Pool): InviteStore {
+export function createInviteStore(pool: pg.Pool, codeKey: Buffer | null = null): InviteStore {
   return {
     async create(campaignId, actorProfileId, body, idem, requestId, receipt) {
       return inTransaction(pool, async (c): Promise<CreateInviteResult> => {
@@ -251,8 +282,8 @@ export function createInviteStore(pool: pg.Pool): InviteStore {
         const code = newInviteCode();
         const inserted = await c.query<{ id: string }>(
           `INSERT INTO campaign_invites
-             (campaign_id, created_by_profile_id, token_hash, invited_role, expires_at, max_uses)
-           VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5), $6)
+             (campaign_id, created_by_profile_id, token_hash, invited_role, expires_at, max_uses, code_ciphertext)
+           VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5), $6, $7)
            RETURNING id`,
           [
             campaignId,
@@ -261,6 +292,7 @@ export function createInviteStore(pool: pg.Pool): InviteStore {
             body.invitedRole,
             body.expiresInHours,
             body.maxUses,
+            codeKey ? sealInviteCode(codeKey, campaignId, code) : null,
           ],
         );
         const id = inserted.rows[0]?.id ?? '';
@@ -313,7 +345,21 @@ export function createInviteStore(pool: pg.Pool): InviteStore {
           LIMIT 200`,
         [campaignId, roles],
       );
-      return { kind: 'ok', invites: r.rows.map(toRecord) };
+      const now = Date.now();
+      return {
+        kind: 'ok',
+        invites: r.rows.map((row) => {
+          const open =
+            row.revoked_at === null &&
+            row.expires_at.getTime() > now &&
+            row.uses_count < row.max_uses;
+          const code =
+            open && codeKey && row.code_ciphertext
+              ? openInviteCode(codeKey, campaignId, row.code_ciphertext)
+              : null;
+          return { ...toRecord(row), code };
+        }),
+      };
     },
 
     async revoke(campaignId, actorProfileId, inviteId, requestId) {

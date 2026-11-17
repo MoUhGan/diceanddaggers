@@ -5,6 +5,7 @@ import {
   INVITE_MAX_USES,
   InviteListResponse,
   type InvitableRole,
+  type InviteListItem,
   type InviteSummary,
 } from '@vtt/shared';
 import { useCallback, useEffect, useState } from 'react';
@@ -43,7 +44,7 @@ export function InvitePanel({
   isOwner: boolean;
   archived: boolean;
 }) {
-  const [invites, setInvites] = useState<InviteSummary[] | null>(null);
+  const [invites, setInvites] = useState<InviteListItem[] | null>(null);
   const [role, setRole] = useState<InvitableRole>('player');
   const [hours, setHours] = useState(168);
   const [maxUses, setMaxUses] = useState(1);
@@ -269,6 +270,22 @@ export function InvitePanel({
                   <span className="muted"> · expires {new Date(i.expiresAt).toLocaleString()}</span>
                 )}
                 <span className="muted"> · by {i.createdBy.displayName}</span>
+                {i.status === 'open' &&
+                  (i.inviteCode ? (
+                    <span className="invite-code-row">
+                      <span className="small">Code:</span>{' '}
+                      <code className="invite-code" data-testid="invite-row-code">
+                        {i.inviteCode}
+                      </code>{' '}
+                      <CopyButton text={i.inviteCode} label="Copy code" />{' '}
+                      {i.inviteUrl && <CopyButton text={i.inviteUrl} label="Copy link" />}
+                    </span>
+                  ) : (
+                    <span className="small muted invite-code-row">
+                      Code not saved (made before codes were kept). Revoke it and create a new one
+                      to get a code.
+                    </span>
+                  ))}
               </span>
               {i.status === 'open' && (
                 <button type="button" className="danger" onClick={() => void revoke(i.id)}>
@@ -280,5 +297,26 @@ export function InvitePanel({
         </ul>
       )}
     </section>
+  );
+}
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [done, setDone] = useState<'ok' | 'fail' | null>(null);
+  return (
+    <button
+      type="button"
+      className="small"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone('ok');
+        } catch {
+          setDone('fail');
+        }
+        setTimeout(() => setDone(null), 2000);
+      }}
+    >
+      {done === 'ok' ? 'Copied' : done === 'fail' ? 'Select and copy' : label}
+    </button>
   );
 }

@@ -64,6 +64,8 @@ export const campaignInvites = pgTable(
       .references(() => profiles.id, { onDelete: 'restrict' }),
     // SHA-256 of a 256-bit random code; the code itself is never stored (AUTH §6.1).
     tokenHash: text('token_hash').notNull().unique(),
+    /** The code itself, AES-256-GCM encrypted with a server-only key (null for older invites). */
+    codeCiphertext: text('code_ciphertext'),
     invitedRole: text('invited_role').notNull().default('player'),
     expiresAt: ts('expires_at').notNull(),
     maxUses: integer('max_uses').notNull().default(1),

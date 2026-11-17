@@ -151,10 +151,13 @@ function Add-MissingEnvLines([string]$File, [System.Collections.Specialized.Orde
     Write-Host "  $([IO.Path]::GetFileName($File)): added $($add.Count) game-access setting(s)"
   }
 }
+$inviteCodeKey = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $apiLines = [ordered]@{
   GAME_ACCESS_JWT_PUBLIC_KEYS = "'$jwks'"
   GAME_ACCESS_JWT_ISSUER      = 'http://localhost:3000'
   GAME_ACCESS_JWT_AUDIENCE    = 'dnd-vtt-game-api'
+  # Encrypts stored invite codes; one shared value so restored databases still decrypt.
+  INVITE_CODE_KEY             = $inviteCodeKey
 }
 foreach ($f in @('.env.local', '.env.test.local', '.env.restore.local')) {
   Add-MissingEnvLines (Join-Path $apiDir $f) $apiLines

@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_invites" ADD COLUMN "code_ciphertext" text;

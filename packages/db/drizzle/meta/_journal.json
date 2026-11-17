@@ -78,6 +78,13 @@
       "when": 1794936698019,
       "tag": "0010_character_sheet_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794943145444,
+      "tag": "0011_invite_code_ciphertext",
+      "breakpoints": true
     }
   ]
 }

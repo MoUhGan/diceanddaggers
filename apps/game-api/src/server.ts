@@ -54,7 +54,7 @@ async function main(): Promise<void> {
     profileStore: createProfileStore(pool),
     campaignStore: createCampaignStore(pool),
     memberStore: createMemberStore(pool),
-    inviteStore: createInviteStore(pool),
+    inviteStore: createInviteStore(pool, env.inviteCodeKey),
     redeemStore: createRedeemStore(pool),
     sceneStore: createSceneStore(pool),
     characterStore: createCharacterStore(pool),

@@ -65,9 +65,19 @@ export const CreatedInvite = InviteSummary.extend({
 }).strict();
 export type CreatedInvite = z.infer<typeof CreatedInvite>;
 
+/**
+ * One invite in the manager's list. `inviteCode`/`inviteUrl` are set for OPEN invites whose code
+ * is stored (encrypted) — null for used-up, expired, revoked or older invites.
+ */
+export const InviteListItem = InviteSummary.extend({
+  inviteCode: z.string().regex(INVITE_CODE_RE).nullable(),
+  inviteUrl: z.string().nullable(),
+}).strict();
+export type InviteListItem = z.infer<typeof InviteListItem>;
+
 export const InviteListResponse = z
   .object({
-    data: z.array(InviteSummary),
+    data: z.array(InviteListItem),
     meta: z.object({ requestId: z.string() }).strict(),
   })
   .strict();

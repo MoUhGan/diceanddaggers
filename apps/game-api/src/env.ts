@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 /**
@@ -49,13 +50,23 @@ const EnvSchema = z.object({
   GAME_ACCESS_JWT_PUBLIC_KEYS: z.string().min(2),
   GAME_ACCESS_JWT_ISSUER: z.url(),
   GAME_ACCESS_JWT_AUDIENCE: z.string().min(1).max(100),
+
+  // Encrypts stored invite codes so the DM can see open invitations' codes again (owner
+  // decision 2026-11-17). A long random string; the AES-256 key is derived from it. Unset:
+  // codes are shown once only, as before.
+  INVITE_CODE_KEY: z.string().min(1).optional(),
 });
 
 /** Every variable game-api reads; .env.example must document each one (env-example.test.ts). */
 export const ENV_KEYS = Object.keys(EnvSchema.shape);
 
 /** Variables whose values are secret: .env.example may only hold <placeholders> for them. */
-export const SECRET_ENV_KEYS = ['DATABASE_URL', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
+export const SECRET_ENV_KEYS = [
+  'DATABASE_URL',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'INVITE_CODE_KEY',
+];
 
 export type Env = {
   nodeEnv: 'development' | 'test' | 'production';
@@ -72,6 +83,8 @@ export type Env = {
     secretAccessKey: string;
     forcePathStyle: boolean;
   };
+  /** AES-256-GCM key for stored invite codes, or null (show-once). */
+  inviteCodeKey: Buffer | null;
   gameAccess: {
     publicKeys: PublicEd25519Jwk[];
     issuer: string;
@@ -158,6 +171,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
       secretAccessKey: e.S3_SECRET_ACCESS_KEY,
       forcePathStyle: e.S3_FORCE_PATH_STYLE,
     },
+    inviteCodeKey: e.INVITE_CODE_KEY
+      ? createHash('sha256').update(e.INVITE_CODE_KEY, 'utf8').digest()
+      : null,
     gameAccess: {
       publicKeys: jwks.keys,
       issuer: new URL(e.GAME_ACCESS_JWT_ISSUER).origin,
