@@ -26,9 +26,8 @@ import {
   type Ability,
   type CharacterBuild,
   type SkillId,
-  type SpellDef,
 } from '@vtt/game-engine';
-import { SpellText } from '../../../../../../features/characters/spell-text';
+import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse } from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -82,58 +81,6 @@ const STEPS = [
   { id: 'review', label: 'Review', fields: [] },
 ] as const;
 const REVIEW = STEPS.length - 1;
-
-/** A pick-N list of spells, each with its full SRD entry one click away. */
-function SpellPicker({
-  options,
-  selected,
-  max,
-  onChange,
-  label,
-}: {
-  options: SpellDef[];
-  selected: string[];
-  max: number;
-  onChange: (ids: string[]) => void;
-  label: string;
-}) {
-  return (
-    <fieldset>
-      <legend>
-        {label} ({selected.length} of {max})
-      </legend>
-      <ul className="plain spell-list">
-        {options.map((s) => {
-          const on = selected.includes(s.id);
-          return (
-            <li key={s.id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={on}
-                  disabled={!on && selected.length >= max}
-                  onChange={() =>
-                    onChange(on ? selected.filter((x) => x !== s.id) : [...selected, s.id])
-                  }
-                />{' '}
-                <strong>{s.name}</strong>{' '}
-                <span className="muted small">
-                  {s.school}
-                  {s.concentration ? ' · Concentration' : ''}
-                  {s.ritual ? ' · Ritual' : ''}
-                </span>
-              </label>
-              <details>
-                <summary className="small">About {s.name}</summary>
-                <SpellText spell={s} />
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-    </fieldset>
-  );
-}
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (s: number) => Math.floor((s - 10) / 2);

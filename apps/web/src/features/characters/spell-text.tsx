@@ -5,9 +5,9 @@ export function SpellText({ spell }: { spell: SpellDef }) {
   return (
     <div className="small spell-text">
       <p className="muted">
-        {spell.level === 0 ? `${spell.school} cantrip` : `Level 1 ${spell.school}`} · Casting time:{' '}
-        {spell.castingTime} · Range: {spell.range} · Components: {spell.components} · Duration:{' '}
-        {spell.duration}
+        {spell.level === 0 ? `${spell.school} cantrip` : `Level ${spell.level} ${spell.school}`} ·
+        Casting time: {spell.castingTime} · Range: {spell.range} · Components: {spell.components} ·
+        Duration: {spell.duration}
       </p>
       {spell.description.split('\n').map((p, i) => (
         <p key={i}>{p}</p>

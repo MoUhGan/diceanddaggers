@@ -13,8 +13,10 @@ import {
   type CreationStatus,
   type ReviewCharacterRequest,
   CharacterBuildSchema,
+  LevelEntrySchema,
 } from '@vtt/shared';
 import type pg from 'pg';
+import { z } from 'zod';
 import { canonicalJson } from '../campaigns/campaign-routes.js';
 import { can, type CampaignAccess } from '../security/capabilities.js';
 import { loadCampaignAccess, type Queryable } from '../security/campaign-access.js';
@@ -193,6 +195,10 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
     build: (() => {
       const p = CharacterBuildSchema.safeParse(sd.build);
       return p.success ? p.data : null;
+    })(),
+    levels: (() => {
+      const p = z.array(LevelEntrySchema).safeParse(sd.levels);
+      return p.success ? p.data : [];
     })(),
     sheetPdf:
       r.sheet_pdf_at && r.sheet_pdf_bytes

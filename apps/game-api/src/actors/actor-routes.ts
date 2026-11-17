@@ -299,6 +299,20 @@ export function registerActorRoutes(
       const build = parsed.data.build as CharacterBuild;
       const problems = checkBuild(build);
       if (problems.length > 0) refuse({ kind: 'invalid', details: problems });
+      {
+        const leveled = await db.query(
+          `SELECT 1 FROM actors WHERE id = $1 AND campaign_id = $2
+              AND jsonb_array_length(COALESCE(sheet_data->'levels', '[]'::jsonb)) > 0`,
+          [actorId, campaignId],
+        );
+        if (leveled.rowCount) {
+          throw new ApiError(
+            409,
+            'INVALID_STATE',
+            'This character has already levelled up, so the level 1 builder is locked. Ask the DM to edit the sheet.',
+          );
+        }
+      }
       const d = deriveSheet(build);
       const r = await characters.update(
         campaignId,

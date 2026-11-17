@@ -145,6 +145,8 @@ export const CharacterSheet = z
     levelUpTo: z.number().int().nullable(),
     /** Choices made in the character builder, or null for a hand-filled sheet. */
     build: z.lazy(() => CharacterBuildSchema).nullable(),
+    /** Levels gained after level 1, oldest first (HP and the level-up wizard's choices). */
+    levels: z.array(z.lazy(() => LevelEntrySchema)),
     /** An uploaded PDF of an existing sheet (full view only); open it via `…/sheet-pdf`. */
     sheetPdf: z
       .object({ fileName: z.string(), byteSize: z.number().int(), uploadedAt: z.string() })
@@ -407,9 +409,35 @@ export const GrantMilestoneResponse = z
  * a server roll, plus the Constitution modifier (minimum 1). `hitDie` is needed only when the
  * character was not made with the builder (the builder knows its class).
  */
+const AbilityId = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+export const AsiChoiceSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('plus-two'), ability: AbilityId }).strict(),
+  z.object({ mode: z.literal('plus-one-one'), first: AbilityId, second: AbilityId }).strict(),
+]);
+const SpellIds = z.array(z.string().min(1).max(40)).max(30);
+/** The level-up wizard's choices (builder-made characters). */
+export const LevelChoicesSchema = z
+  .object({
+    subclass: z.string().min(1).max(60).optional(),
+    asi: AsiChoiceSchema.optional(),
+    cantrips: SpellIds.optional(),
+    spells: SpellIds.optional(),
+    spellbook: SpellIds.optional(),
+  })
+  .strict();
+export const LevelEntrySchema = LevelChoicesSchema.extend({
+  level: z.number().int().min(2).max(20),
+  hpGain: z.number().int(),
+  hitDie: z.number().int().optional(),
+  method: z.string().optional(),
+  roll: z.number().int().nullable().optional(),
+  conMod: z.number().int().optional(),
+}).strip();
+export type LevelEntryData = z.infer<typeof LevelEntrySchema>;
 export const LevelUpRequest = z
   .object({
     hp: z.enum(['average', 'roll']),
     hitDie: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]).optional(),
+    choices: LevelChoicesSchema.optional(),
   })
   .strict();

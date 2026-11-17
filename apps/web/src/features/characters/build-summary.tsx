@@ -1,6 +1,12 @@
 'use client';
 
-import { ABILITY_NAMES, checkBuild, deriveSheet, type CharacterBuild } from '@vtt/game-engine';
+import {
+  ABILITY_NAMES,
+  checkBuild,
+  deriveSheet,
+  type CharacterBuild,
+  type LevelEntry,
+} from '@vtt/game-engine';
 import type { CharacterSheet } from '@vtt/shared';
 import Link from 'next/link';
 import { SpellText } from './spell-text';
@@ -28,7 +34,9 @@ export function BuildSummary({
   const problems = build ? checkBuild(build) : [];
   const spellsMissing = problems.some((p) => SPELL_FIELDS.includes(p.field));
   const d =
-    build && problems.every((p) => SPELL_FIELDS.includes(p.field)) ? deriveSheet(build) : null;
+    build && problems.every((p) => SPELL_FIELDS.includes(p.field))
+      ? deriveSheet(build, sheet.levels as LevelEntry[])
+      : null;
   const chosen = d
     ? [
         ...d.spells.cantrips.map((s) => ({ s, tag: 'Cantrip' })),
@@ -67,9 +75,10 @@ export function BuildSummary({
     <section className="card stack" aria-labelledby="built-heading" data-testid="build-summary">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 id="built-heading" className="small">
-          {d.speciesLabel} {d.classLabel} · {d.backgroundLabel}
+          {d.speciesLabel} {d.classLabel} {d.level}
+          {d.subclassLabel ? ` (${d.subclassLabel})` : ''} · {d.backgroundLabel}
         </h2>
-        {canBuild && (
+        {canBuild && sheet.levels.length === 0 && (
           <Link href={builderHref} className="button-link">
             Change in the builder
           </Link>

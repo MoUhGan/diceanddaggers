@@ -1,9 +1,18 @@
 import { randomInt } from 'node:crypto';
-import { classById, speciesById } from '@vtt/game-engine';
+import {
+  checkLevelChoices,
+  classById,
+  deriveSheet,
+  MAX_SUPPORTED_LEVEL,
+  speciesById,
+  type CharacterBuild,
+  type LevelEntry,
+} from '@vtt/game-engine';
 import {
   CharacterBuildSchema,
   ERROR_CODES,
   GrantMilestoneRequest,
+  LevelEntrySchema,
   LevelUpRequest,
   type CharacterResponse,
 } from '@vtt/shared';
@@ -169,28 +178,75 @@ export function registerLevelRoutes(
           [{ field: 'hitDie', message: 'Choose your hit die.' }],
         );
       }
-      const con = typeof row.ability_scores.con === 'number' ? row.ability_scores.con : 10;
+      const next = level + 1;
+      const stored = LevelEntrySchema.array().safeParse(row.sheet_data.levels ?? []);
+      const history = (stored.success ? stored.data : []) as LevelEntry[];
+      // Builder-made characters (levels 2–5): the wizard's choices are checked here.
+      const b = build.success ? (build.data as CharacterBuild) : null;
+      const wizard = b !== null && next <= MAX_SUPPORTED_LEVEL;
+      const choices = wizard ? (parsed.data.choices ?? {}) : {};
+      const before = b ? deriveSheet(b, history) : null;
+      if (wizard && b && before) {
+        const problems = checkLevelChoices(
+          b,
+          history,
+          next,
+          choices,
+          {
+            cantrips: before.spells.cantrips.map((x) => x.id),
+            spellbook: before.spells.spellbook.map((x) => x.id),
+          },
+          before.scores,
+        );
+        if (problems.length > 0) {
+          throw new ApiError(
+            422,
+            ERROR_CODES.VALIDATION_FAILED,
+            problems[0]?.message ?? 'Some level-up choices are not valid.',
+            {},
+            problems,
+          );
+        }
+      }
+      const con = before
+        ? before.scores.con
+        : typeof row.ability_scores.con === 'number'
+          ? row.ability_scores.con
+          : 10;
       const conMod = Math.floor((con - 10) / 2);
       const rolled = parsed.data.hp === 'roll' ? randomInt(1, die + 1) : null;
       const gain = Math.max(1, (rolled ?? FIXED[die] ?? 1) + conMod) + (species?.hpPerLevel ?? 0);
-      const next = level + 1;
-      const history = Array.isArray(row.sheet_data.levels) ? row.sheet_data.levels : [];
-      const entry = {
+      const entry: LevelEntry = {
         level: next,
         hitDie: die,
         method: parsed.data.hp,
         roll: rolled,
         conMod,
         hpGain: gain,
+        ...choices,
       };
+      const after = b ? deriveSheet(b, [...history, entry]) : null;
+      // HP: builder characters are re-derived (an ASI to Con counts); others just add the gain.
+      const hpDelta = after && before ? after.hpMax - before.hpMax : gain;
       const updated = await db.query(
         `UPDATE actors
-            SET level = $3, hp_max = hp_max + $4, hp_current = hp_current + $4,
+            SET level = $3, hp_max = hp_max + $4, hp_current = GREATEST(0, hp_current + $4),
                 level_up_to = CASE WHEN level_up_to <= $3 THEN NULL ELSE level_up_to END,
                 sheet_data = jsonb_set(sheet_data, '{levels}', $5::jsonb),
+                ability_scores = COALESCE($7::jsonb, ability_scores),
+                armor_class = COALESCE($8, armor_class),
                 version = version + 1, updated_at = now()
           WHERE id = $1 AND campaign_id = $2 AND version = $6`,
-        [actorId, campaignId, next, gain, JSON.stringify([...history, entry]), expected],
+        [
+          actorId,
+          campaignId,
+          next,
+          hpDelta,
+          JSON.stringify([...history, entry]),
+          expected,
+          after ? JSON.stringify(after.scores) : null,
+          after ? after.armorClass : null,
+        ],
       );
       if (!updated.rowCount) {
         throw new ApiError(

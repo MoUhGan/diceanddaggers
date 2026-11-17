@@ -105,7 +105,12 @@ describe('milestone leveling', () => {
     const l2 = sheetOf(await levelUp('bob', id, fresh.version, { hp: 'average' }));
     expect(l2).toMatchObject({ level: 2, hpMax: 20, hpCurrent: 20, levelUpTo: 3 });
     // A roll: 1d10 + 2 → 3..12, decided by the server.
-    const l3 = sheetOf(await levelUp('bob', id, l2.version, { hp: 'roll' }));
+    // Level 3: the wizard requires a subclass.
+    expect((await levelUp('bob', id, l2.version, { hp: 'roll' })).statusCode).toBe(422);
+    const l3 = sheetOf(
+      await levelUp('bob', id, l2.version, { hp: 'roll', choices: { subclass: 'champion' } }),
+    );
+    expect(l3.levels.at(-1)?.subclass).toBe('champion');
     expect(l3.level).toBe(3);
     expect(l3.hpMax - l2.hpMax).toBeGreaterThanOrEqual(3);
     expect(l3.hpMax - l2.hpMax).toBeLessThanOrEqual(12);
@@ -119,5 +124,11 @@ describe('milestone leveling', () => {
       )
     ).rows[0]?.levels;
     expect(history).toHaveLength(2);
+    // The level 1 builder is locked once levelled.
+    const rebuild = await w.as(app, 'bob', 'POST', `/api/campaigns/${A()}/actors/${id}/build`, {
+      body: { build: BUILD },
+      headers: { 'if-match': `"${l3.version}"` },
+    });
+    expect(rebuild.statusCode).toBe(409);
   });
 });

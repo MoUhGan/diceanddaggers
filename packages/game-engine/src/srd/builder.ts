@@ -1,3 +1,5 @@
+import { applyAsis, proficiencyBonusAt, SPELL_PROGRESSION, type LevelEntry } from './leveling';
+import { CLASS_FEATURES, SUBCLASSES } from './features';
 import {
   ABILITIES,
   ARMOR,
@@ -350,7 +352,8 @@ export type DerivedSheet = {
   classLabel: string;
   speciesLabel: string;
   backgroundLabel: string;
-  level: 1;
+  subclassLabel: string | null;
+  level: number;
   scores: Record<Ability, number>;
   modifiers: Record<Ability, number>;
   proficiencyBonus: number;
@@ -394,6 +397,8 @@ export type DerivedSheet = {
     cantrips: number;
     prepared: number;
     slots: number;
+    /** Slots per spell level (index 0 = level 1). */
+    slotsByLevel: number[];
     pact: boolean;
   };
   armorTraining: string;
@@ -414,7 +419,8 @@ const singular = (name: string) =>
   name.replace(/(Handaxes|Daggers|Javelins|Arrows)$/, (w) => w.slice(0, -1));
 
 /** Derive the level-1 sheet. Call `checkBuild` first; this assumes a valid build. */
-export function deriveSheet(b: CharacterBuild): DerivedSheet {
+export function deriveSheet(b: CharacterBuild, history: LevelEntry[] = []): DerivedSheet {
+  const level = 1 + history.length;
   const c = context(b);
   if ('field' in c) throw new Error(c.message);
   const { cls, bg, sp } = c;
@@ -431,11 +437,15 @@ export function deriveSheet(b: CharacterBuild): DerivedSheet {
     for (const a of bg.abilities) scores[a] += 1;
   }
   for (const a of ABILITIES) scores[a] = Math.min(20, scores[a]);
+  // Ability Score Improvements from levels gained.
+  Object.assign(scores, applyAsis(scores, history));
   const m = Object.fromEntries(ABILITIES.map((a) => [a, mod(scores[a])])) as Record<
     Ability,
     number
   >;
-  const pb = PROFICIENCY_BONUS;
+  const pb = level > 1 ? proficiencyBonusAt(level) : PROFICIENCY_BONUS;
+  const subclassId = history.find((h) => h.subclass)?.subclass;
+  const prog = SPELL_PROGRESSION[cls.id];
 
   const saves = ABILITIES.map((a) => {
     const proficient = cls.saves.includes(a);
@@ -521,9 +531,13 @@ export function deriveSheet(b: CharacterBuild): DerivedSheet {
           ability: sc.ability,
           saveDc: 8 + m[sc.ability] + pb,
           attackBonus: m[sc.ability] + pb,
-          cantrips: sc.cantrips + (option?.extraCantrip ? 1 : 0),
-          prepared: sc.prepared,
-          slots: sc.slots,
+          cantrips:
+            (level > 1 && prog ? (prog.cantrips[level - 1] ?? sc.cantrips) : sc.cantrips) +
+            (option?.extraCantrip ? 1 : 0),
+          prepared: level > 1 && prog ? (prog.prepared[level - 1] ?? sc.prepared) : sc.prepared,
+          slots:
+            level > 1 && prog ? (prog.slots[level - 1] ?? []).reduce((t, n) => t + n, 0) : sc.slots,
+          slotsByLevel: prog ? (prog.slots[level - 1] ?? [sc.slots]) : [sc.slots],
           pact: !!sc.pact,
         };
 
@@ -551,14 +565,17 @@ export function deriveSheet(b: CharacterBuild): DerivedSheet {
     classLabel: cls.name,
     speciesLabel: spOption ? `${sp.name} (${spOption.name})` : sp.name,
     backgroundLabel: bg.name,
-    level: 1,
+    subclassLabel: SUBCLASSES.find((x) => x.id === subclassId)?.name ?? null,
+    level,
     scores,
     modifiers: m,
     proficiencyBonus: pb,
     saves,
     skills,
-    hpMax: Math.max(1, cls.hitDie + m.con + (sp.hpPerLevel ?? 0)),
-    hitDie: `1d${cls.hitDie}`,
+    hpMax:
+      Math.max(1, cls.hitDie + m.con + (sp.hpPerLevel ?? 0)) +
+      history.reduce((t, h) => t + h.hpGain, 0),
+    hitDie: `${level}d${cls.hitDie}`,
     armorClass,
     armorClassNote,
     initiative: m.dex + (feats.includes('alert') ? pb : 0),
@@ -568,9 +585,15 @@ export function deriveSheet(b: CharacterBuild): DerivedSheet {
     darkvision: spOption?.darkvision ?? sp.darkvision,
     attacks,
     spells: {
-      cantrips: (b.cantrips ?? []).flatMap((id) => spellById(id) ?? []),
-      prepared: (b.spells ?? []).flatMap((id) => spellById(id) ?? []),
-      spellbook: (b.spellbook ?? []).flatMap((id) => spellById(id) ?? []),
+      cantrips: [...(b.cantrips ?? []), ...history.flatMap((h) => h.cantrips ?? [])].flatMap(
+        (id) => spellById(id) ?? [],
+      ),
+      prepared: ([...history].reverse().find((h) => h.spells)?.spells ?? b.spells ?? []).flatMap(
+        (id) => spellById(id) ?? [],
+      ),
+      spellbook: [...(b.spellbook ?? []), ...history.flatMap((h) => h.spellbook ?? [])].flatMap(
+        (id) => spellById(id) ?? [],
+      ),
       magicInitiate: b.magicInitiate
         ? {
             list: b.magicInitiate.list,
@@ -616,6 +639,21 @@ export function deriveSheet(b: CharacterBuild): DerivedSheet {
           ]
         : []),
       ...featNames,
+      ...CLASS_FEATURES.filter(
+        (f) =>
+          f.classId === cls.id &&
+          f.level >= 2 &&
+          f.level <= level &&
+          (f.subclass === null || f.subclass === subclassId) &&
+          !/ Subclass$/.test(f.name) &&
+          f.name !== 'Ability Score Improvement',
+      ).map((f) => ({
+        name: `${f.name} (level ${f.level})`,
+        summary: f.text,
+        source: f.subclass
+          ? (SUBCLASSES.find((x) => x.id === f.subclass)?.name ?? cls.name)
+          : cls.name,
+      })),
     ],
     equipment,
     gold,
