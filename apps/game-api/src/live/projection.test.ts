@@ -86,6 +86,8 @@ function world() {
     sort_order: 0,
     is_archived: false,
     is_active: true,
+    fog_enabled: false,
+    fog_reveals: [],
     version: '3',
     updated_at: new Date('2026-11-11T00:00:00Z'),
   };

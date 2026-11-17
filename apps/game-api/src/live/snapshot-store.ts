@@ -3,7 +3,13 @@ import type pg from 'pg';
 import { loadCampaignAccess } from '../security/campaign-access.js';
 import type { CampaignAccess } from '../security/capabilities.js';
 import { SCENE_COLUMNS, SCENE_FROM, type LayerRow, type SceneRow } from '../scenes/scene-store.js';
-import { isManagerView, projectSnapshot, type ObjectRow, type TokenRow } from './projection.js';
+import {
+  FOGGED_SQL,
+  isManagerView,
+  projectSnapshot,
+  type ObjectRow,
+  type TokenRow,
+} from './projection.js';
 import type { ViewCursorCodec } from './view-cursor.js';
 
 /**
@@ -38,8 +44,9 @@ const TOKEN_SQL = `
   SELECT t.id, t.layer_id, t.actor_id, t.image_asset_id, t.label,
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
-         a.owner_profile_id AS actor_owner_profile_id
+         a.owner_profile_id AS actor_owner_profile_id, ${FOGGED_SQL} AS fogged
     FROM tokens t
+    JOIN scenes s ON s.id = t.scene_id
     LEFT JOIN actors a ON a.id = t.actor_id AND a.campaign_id = t.campaign_id
    WHERE t.scene_id = $1 AND t.campaign_id = $2
    ORDER BY t.created_at, t.id`;

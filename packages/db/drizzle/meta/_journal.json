@@ -64,6 +64,13 @@
       "when": 1794934031288,
       "tag": "0008_mvp3_combat",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794934802123,
+      "tag": "0009_mvp4_fog",
+      "breakpoints": true
     }
   ]
 }

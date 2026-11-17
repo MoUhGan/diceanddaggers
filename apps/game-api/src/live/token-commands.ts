@@ -10,7 +10,7 @@ import type {
 import type pg from 'pg';
 import { can, type CampaignAccess } from '../security/capabilities.js';
 import { lockRows, versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
-import { controls, isManagerView, memberMaySee, type TokenRow } from './projection.js';
+import { FOGGED_SQL, controls, isManagerView, memberMaySee, type TokenRow } from './projection.js';
 
 /**
  * Token commands on the durable pipeline (REALTIME_PROTOCOL.md §7, §8.2; MAP_ENGINE.md §8;
@@ -47,9 +47,11 @@ const TOKEN_STATE_SQL = `
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          a.owner_profile_id AS actor_owner_profile_id,
-         l.layer_key, (l.default_visibility = 'party') AS layer_party, l.is_locked AS layer_locked
+         l.layer_key, (l.default_visibility = 'party') AS layer_party, l.is_locked AS layer_locked,
+         ${FOGGED_SQL} AS fogged
     FROM tokens t
     JOIN scene_layers l ON l.id = t.layer_id
+    JOIN scenes s ON s.id = t.scene_id
     LEFT JOIN actors a ON a.id = t.actor_id AND a.campaign_id = t.campaign_id
    WHERE t.id = $1 AND t.campaign_id = $2`;
 
@@ -515,7 +517,8 @@ export async function previewTarget(
         [campaignId],
       )
     ).rows[0]?.active_scene_id;
-    const memberVisible = memberMaySee(t, t.layer_party) && t.scene_id === active;
+    // Previews of a token under fog never reach players (MVP-4).
+    const memberVisible = memberMaySee(t, t.layer_party) && !t.fogged && t.scene_id === active;
     if (!isManagerView(access) && !memberVisible) return null;
     return { sceneId: t.scene_id, memberVisible };
   } finally {

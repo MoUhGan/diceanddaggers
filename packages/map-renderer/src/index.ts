@@ -2,5 +2,5 @@
 // WebGL, so client components should load it with a dynamic import.
 export * from './camera';
 export * from './grid-lines';
-export type { MapRenderer, MapRendererCallbacks, MapSceneView } from './renderer';
+export type { MapRenderer, MapRendererCallbacks, MapSceneView, RenderFog } from './renderer';
 export * from './tokens';

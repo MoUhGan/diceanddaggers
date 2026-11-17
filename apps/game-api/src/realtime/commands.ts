@@ -1,4 +1,7 @@
 import {
+  FOG_EVENTS,
+  FogUpdateCommand,
+  type FogChangedEvent,
   COMBAT_EVENTS,
   CombatActCommand,
   type CombatUpdatedEvent,
@@ -37,6 +40,7 @@ import {
 import { projectObject, projectToken } from '../live/projection.js';
 import { canSeeMessage, chatSend } from '../live/chat-commands.js';
 import { combatAct, projectCombat } from '../live/combat-commands.js';
+import { fogUpdate } from '../live/fog-commands.js';
 import { canSeeRoll, rollRequest } from '../live/roll-commands.js';
 import { sceneActivate } from '../live/scene-commands.js';
 import {
@@ -151,6 +155,31 @@ function layerProjector(campaignId: string, change: LayerChange): Projector {
 }
 
 export const LIVE_COMMANDS: LiveCommand[] = [
+  defineLiveCommand({
+    schema: FogUpdateCommand,
+    spec: fogUpdate,
+    // Managers looking at the scene get the new fog; players on it get a fresh view, so
+    // tokens that left or entered the fog appear or vanish exactly as the server decides.
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(cmd.campaignId, committedVersion, (v) => {
+        if (v.manager) {
+          if (v.sceneId !== data.sceneId) return null;
+          return {
+            kind: 'event',
+            name: FOG_EVENTS.changed,
+            payload: {
+              protocolVersion: 1,
+              campaignId: cmd.campaignId,
+              sceneId: data.sceneId,
+              fog: data.fog,
+            } satisfies FogChangedEvent,
+          };
+        }
+        return v.activeSceneId === data.sceneId
+          ? { kind: 'snapshot', name: FOG_EVENTS.refreshed }
+          : null;
+      }),
+  }),
   defineLiveCommand({
     schema: CombatActCommand,
     spec: combatAct,

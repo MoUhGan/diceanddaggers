@@ -9,6 +9,8 @@ import {
   PRESENCE_EVENTS,
   PresenceStateEvent,
   PresenceUpdatedEvent,
+  FOG_EVENTS,
+  FogChangedEvent,
   COMBAT_EVENTS,
   CombatResponse,
   CombatUpdatedEvent,
@@ -231,6 +233,23 @@ export function useCampaignLive(campaignId: string) {
           const ev = RollRecordedEvent.safeParse(e);
           if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
           setRolls((cur) => mergeRolls([ev.data.roll], cur));
+        });
+        // Players: a fresh filtered view after a fog change. Managers: just the new fog.
+        socket.on(FOG_EVENTS.refreshed, (e: unknown) => {
+          const ev = SceneActivatedEvent.safeParse(e);
+          if (!cancelled && ev.success && ev.data.campaignId === campaignId) {
+            setGhosts(new Map());
+            setSnapshot(ev.data.snapshot);
+          }
+        });
+        socket.on(FOG_EVENTS.changed, (e: unknown) => {
+          const ev = FogChangedEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          setSnapshot((s) =>
+            s?.scene && s.scene.id === ev.data.sceneId
+              ? ({ ...s, scene: { ...s.scene, fog: ev.data.fog } } as Snapshot)
+              : s,
+          );
         });
         socket.on(COMBAT_EVENTS.updated, (e: unknown) => {
           const ev = CombatUpdatedEvent.safeParse(e);

@@ -48,7 +48,22 @@ export type TokenRow = {
   version: string;
   /** Owner of the linked actor when it is a PC (joined by the loader). */
   actor_owner_profile_id: string | null;
+  /** Under fog on its scene (MVP-4), computed by the loader with FOGGED_SQL. */
+  fogged?: boolean;
 };
+
+/**
+ * Fog lite (MVP-4): a token is fogged when its scene has fog on and its CENTER lies outside
+ * every revealed rectangle. Needs `t` = tokens and `s` = its scene in the query.
+ */
+export const FOGGED_SQL = `(s.fog_enabled AND NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(s.fog_reveals) r
+     WHERE t.position_x >= (r->>'x')::numeric AND t.position_x <= (r->>'x')::numeric + (r->>'w')::numeric
+       AND t.position_y >= (r->>'y')::numeric AND t.position_y <= (r->>'y')::numeric + (r->>'h')::numeric))`;
+
+/** Under fog, members see a token only when it is their own character's. */
+export const clearOfFog = (a: CampaignAccess, t: TokenRow) =>
+  !t.fogged || (t.actor_owner_profile_id !== null && t.actor_owner_profile_id === a.profileId);
 
 export type CanonicalView = {
   campaignId: string;
@@ -176,7 +191,9 @@ export function projectToken(
   layerIsParty: boolean,
 ): ManagerToken | MemberToken | null {
   if (isManagerView(a)) return ManagerToken.parse(toManagerToken(t));
-  return memberMaySee(t, layerIsParty) ? MemberToken.parse(toMemberToken(a, t)) : null;
+  return memberMaySee(t, layerIsParty) && clearOfFog(a, t)
+    ? MemberToken.parse(toMemberToken(a, t))
+    : null;
 }
 
 export function projectSnapshot(
@@ -229,7 +246,7 @@ export function projectSnapshot(
     ...base,
     scene: toScene(visibleScene, partyLayers),
     tokens: view.tokens
-      .filter((t) => memberMaySee(t, partyLayerIds.has(t.layer_id)))
+      .filter((t) => memberMaySee(t, partyLayerIds.has(t.layer_id)) && clearOfFog(access, t))
       .map((t) => toMemberToken(access, t)),
     objects: view.objects.flatMap((o) => {
       const x = projectObject(access, o, partyLayerIds.has(o.layer_id));

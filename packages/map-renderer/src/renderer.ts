@@ -48,6 +48,14 @@ export type MapSceneView = {
   backgroundUrl: string | null;
 };
 
+/** Fog lite (MVP-4): when enabled, everything outside the revealed cell rectangles is covered. */
+export type RenderFog = {
+  enabled: boolean;
+  reveals: readonly { x: number; y: number; w: number; h: number }[];
+  /** true for players (solid), false for the DM (see-through). */
+  opaque: boolean;
+};
+
 export type MapRendererCallbacks = {
   /** Fired after every camera change (pan, zoom, fit, resize). */
   onCamera?: (camera: Camera, limits: ZoomLimits) => void;
@@ -80,6 +88,8 @@ export type MapRenderer = {
   setGhosts(ghosts: ReadonlyMap<string, Point>): void;
   /** Replace the drawn map objects (T2.35), drawn under the tokens. */
   setObjects(objects: readonly RenderObject[], selectedId: string | null): void;
+  /** Draw the fog over map objects and under tokens (a player's own token stays visible). */
+  setFog(fog: RenderFog | null): void;
   destroy(): void;
 };
 
@@ -114,9 +124,10 @@ export async function createMapRenderer(
   const backgroundLayer = new Container({ label: 'background' });
   const gridLayer = new Graphics({ label: 'grid' });
   const objectLayer = new Container({ label: 'objects' });
+  const fogLayer = new Graphics({ label: 'fog' });
   const tokenLayer = new Container({ label: 'tokens' });
   const ghostLayer = new Graphics({ label: 'drag-ghosts' });
-  world.addChild(backgroundLayer, gridLayer, objectLayer, tokenLayer, ghostLayer);
+  world.addChild(backgroundLayer, gridLayer, objectLayer, fogLayer, tokenLayer, ghostLayer);
   app.stage.addChild(world);
 
   let scene: MapSceneView | null = null;
@@ -130,6 +141,7 @@ export async function createMapRenderer(
   let ghosts: ReadonlyMap<string, Point> = new Map();
   let objects: readonly RenderObject[] = [];
   let selectedObjectId: string | null = null;
+  let fog: RenderFog | null = null;
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
 
@@ -186,6 +198,22 @@ export async function createMapRenderer(
   function gridAt(p: Point): Point | null {
     if (!scene?.grid) return null;
     return pixelToGrid(screenToMap(p, camera, view()), scene.grid);
+  }
+
+  // ---- fog -----------------------------------------------------------------------------
+  function drawFog(): void {
+    fogLayer.clear();
+    const grid = scene?.grid;
+    if (!scene || !grid || !fog?.enabled) return;
+    fogLayer.rect(0, 0, scene.widthPixels, scene.heightPixels).fill({
+      color: 0x0b0d10,
+      alpha: fog.opaque ? 1 : 0.5,
+    });
+    for (const r of fog.reveals) {
+      const a = gridToPixel({ x: r.x, y: r.y }, grid);
+      const b = gridToPixel({ x: r.x + r.w, y: r.y + r.h }, grid);
+      fogLayer.rect(a.x, a.y, b.x - a.x, b.y - a.y).cut();
+    }
   }
 
   // ---- tokens --------------------------------------------------------------------------
@@ -403,6 +431,7 @@ export async function createMapRenderer(
       apply(fitCamera(next, view()));
       dragging = null;
       drawObjects();
+      drawFog();
       drawTokens();
       drawGhosts();
       if (!next.backgroundUrl) return;
@@ -447,6 +476,10 @@ export async function createMapRenderer(
       objects = next;
       selectedObjectId = selected;
       drawObjects();
+    },
+    setFog(next) {
+      fog = next;
+      drawFog();
     },
     setGhosts(next) {
       ghosts = next;

@@ -25,6 +25,7 @@ import { AddToMap, LayerLocks, ObjectList, ObjectPanel, toRenderObject } from '.
 import { ChatPanel } from './chat';
 import { CombatPanel } from './combat';
 import { DicePanel } from './dice';
+import { FogControls } from './fog';
 import { Party } from './party';
 
 /**
@@ -203,6 +204,42 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [tokens, command, patchToken],
   );
 
+  const sceneFog = scene?.fog ?? null;
+  const fogView = useMemo(
+    () =>
+      sceneFog
+        ? { enabled: sceneFog.enabled, reveals: sceneFog.reveals, opaque: !canManage }
+        : null,
+    [sceneFog, canManage],
+  );
+  // DM fog tool: two clicks on empty map = the corners of an area to reveal.
+  const [fogMode, setFogMode] = useState(false);
+  const [fogCorner, setFogCorner] = useState<{ col: number; row: number } | null>(null);
+  const fogPick = useCallback(
+    (c: { col: number; row: number }) => {
+      if (!fogMode || !scene) return;
+      if (!fogCorner) {
+        setFogCorner(c);
+        return;
+      }
+      const x = Math.min(fogCorner.col, c.col);
+      const y = Math.min(fogCorner.row, c.row);
+      setFogCorner(null);
+      void command('fog.update', {
+        sceneId: scene.id,
+        change: {
+          op: 'reveal',
+          x,
+          y,
+          w: Math.abs(fogCorner.col - c.col) + 1,
+          h: Math.abs(fogCorner.row - c.row) + 1,
+        },
+      }).then((r) => {
+        if (!r.ok) setNotice(r.message);
+      });
+    },
+    [fogMode, fogCorner, scene, command],
+  );
   const board = useMemo<MapBoardTokens>(
     () => ({
       tokens: renderTokens,
@@ -210,6 +247,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       objects: renderObjects,
       selectedObjectId,
       ghosts,
+      fog: fogView,
+      onCellClick: fogPick,
       onSelect: setSelectedId,
       onDrag: (id, target) => preview(id, target),
       onDrop: (id, target) => void move(id, target),
@@ -218,7 +257,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         if (t) void move(id, { x: t.position.x + dx, y: t.position.y + dy });
       },
     }),
-    [renderTokens, selectedId, renderObjects, selectedObjectId, ghosts, preview, move],
+    [
+      renderTokens,
+      selectedId,
+      renderObjects,
+      selectedObjectId,
+      ghosts,
+      fogView,
+      fogPick,
+      preview,
+      move,
+    ],
   );
 
   if (status === 'not-ready') {
@@ -316,6 +365,19 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 onScene={tokens.some((t) => t.actorId === snapshot.viewer.character?.id)}
                 command={command}
                 onDone={setNotice}
+              />
+            )}
+            {canManage && (
+              <FogControls
+                scene={scene}
+                command={command}
+                onDone={setNotice}
+                mode={fogMode}
+                corner={fogCorner}
+                setMode={(on) => {
+                  setFogMode(on);
+                  setFogCorner(null);
+                }}
               />
             )}
             {canManage && <LayerLocks scene={scene} command={command} onDone={setNotice} />}

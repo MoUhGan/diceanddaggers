@@ -1,7 +1,13 @@
 'use client';
 
 import type { Camera, Cell, Point } from '@vtt/game-engine';
-import type { MapRenderer, MapSceneView, RenderObject, RenderToken } from '@vtt/map-renderer';
+import type {
+  MapRenderer,
+  MapSceneView,
+  RenderFog,
+  RenderObject,
+  RenderToken,
+} from '@vtt/map-renderer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -23,9 +29,13 @@ export type MapBoardTokens = {
   objects: readonly RenderObject[];
   selectedObjectId: string | null;
   ghosts: ReadonlyMap<string, Point>;
+  /** Fog lite (MVP-4); null = none. */
+  fog?: RenderFog | null;
   onSelect: (id: string | null) => void;
   onDrag: (id: string, target: Point | null) => void;
   onDrop: (id: string, target: Point) => void;
+  /** A click on empty map: the cell clicked (used by the DM's fog tool). */
+  onCellClick?: (cell: Cell) => void;
   /** Move the selected token by whole cells (keyboard). */
   onNudge: (id: string, dx: number, dy: number) => void;
 };
@@ -53,6 +63,7 @@ export function MapBoard({
   const [status, setStatus] = useState<Status>('starting');
   const [camera, setCamera] = useState<Camera | null>(null);
   const [cell, setCell] = useState<Cell | null>(null);
+  const cellRef = useRef<Cell | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
 
@@ -67,10 +78,16 @@ export function MapBoard({
       .then(({ createMapRenderer }) =>
         createMapRenderer(host, {
           onCamera: (c) => setCamera(c),
-          onTokenSelect: (id) => liveRef.current?.onSelect(id),
+          onTokenSelect: (id) => {
+            liveRef.current?.onSelect(id);
+            if (id === null && cellRef.current) liveRef.current?.onCellClick?.(cellRef.current);
+          },
           onTokenDrag: (id, t) => liveRef.current?.onDrag(id, t),
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
-          onPointerCell: (c) => setCell(c),
+          onPointerCell: (c) => {
+            cellRef.current = c;
+            setCell(c);
+          },
           onProblem: (p) =>
             setProblem(
               p === 'background'
@@ -109,6 +126,11 @@ export function MapBoard({
   const ghosts = live?.ghosts;
   const objects = live?.objects;
   const selectedObjectId = live?.selectedObjectId ?? null;
+  const fog = live?.fog ?? null;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setFog(fog);
+  }, [status, view, fog]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setObjects(objects ?? [], selectedObjectId);

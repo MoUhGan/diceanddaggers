@@ -122,6 +122,20 @@ export const SceneGrid = z
   .strict();
 
 /** A scene as this viewer may see it. Players never receive the `gm` layer. */
+/** Fog lite (MVP-4): a revealed rectangle in whole grid cells (x, y = top-left cell). */
+export const FogRect = z
+  .object({
+    id: z.string().min(1).max(40),
+    x: z.number().int().min(-1000).max(10_000),
+    y: z.number().int().min(-1000).max(10_000),
+    w: z.number().int().min(1).max(1000),
+    h: z.number().int().min(1).max(1000),
+  })
+  .strict();
+export type FogRect = z.infer<typeof FogRect>;
+export const SceneFog = z.object({ enabled: z.boolean(), reveals: z.array(FogRect) }).strict();
+export type SceneFog = z.infer<typeof SceneFog>;
+
 export const Scene = z
   .object({
     id: z.uuid(),
@@ -135,6 +149,7 @@ export const Scene = z
     isArchived: z.boolean(),
     isActive: z.boolean(),
     layers: z.array(SceneLayer),
+    fog: SceneFog,
     version: z.number().int().nonnegative(),
     updatedAt: z.string(),
   })

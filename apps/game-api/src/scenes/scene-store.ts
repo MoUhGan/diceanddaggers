@@ -3,6 +3,7 @@ import {
   DEFAULT_LAYERS,
   sanitizeCampaignSettings,
   type CreateSceneBody,
+  type FogRect,
   type Scene,
   type UpdateSceneBody,
 } from '@vtt/shared';
@@ -70,6 +71,8 @@ export type SceneRow = {
   sort_order: number;
   is_archived: boolean;
   is_active: boolean;
+  fog_enabled: boolean;
+  fog_reveals: FogRect[];
   version: string;
   updated_at: Date;
 };
@@ -86,7 +89,8 @@ export type LayerRow = {
 export const SCENE_COLUMNS = `s.id, s.name, s.background_asset_id, s.grid_type, s.hex_orientation,
   s.grid_cell_px::text, s.grid_offset_x::text, s.grid_offset_y::text, s.grid_units_per_cell::text,
   s.grid_unit_label, s.width_px, s.height_px, s.sort_order, s.is_archived,
-  (cs.active_scene_id IS NOT DISTINCT FROM s.id) AS is_active, s.version::text AS version, s.updated_at`;
+  (cs.active_scene_id IS NOT DISTINCT FROM s.id) AS is_active, s.fog_enabled, s.fog_reveals,
+  s.version::text AS version, s.updated_at`;
 
 export const SCENE_FROM = `FROM scenes s LEFT JOIN campaign_state cs ON cs.campaign_id = s.campaign_id`;
 
@@ -147,6 +151,7 @@ export function toScene(r: SceneRow, layers: LayerRow[]): Scene {
       defaultVisibility: l.default_visibility,
       isLocked: l.is_locked,
     })),
+    fog: { enabled: r.fog_enabled, reveals: r.fog_reveals },
     version: Number(r.version),
     updatedAt: r.updated_at.toISOString(),
   };

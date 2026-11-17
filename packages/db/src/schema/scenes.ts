@@ -215,6 +215,11 @@ export const scenes = pgTable(
       .default(sql`'{}'::jsonb`),
     sortOrder: integer('sort_order').notNull().default(0),
     isArchived: boolean('is_archived').notNull().default(false),
+    /** Fog lite (MVP-4): when on, only `fog_reveals` rectangles (grid cells) are uncovered. */
+    fogEnabled: boolean('fog_enabled').notNull().default(false),
+    fogReveals: jsonb('fog_reveals')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     version: bigint('version', { mode: 'number' }).notNull().default(0),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
