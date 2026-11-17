@@ -439,7 +439,7 @@ The owner approved a reduced path to the first online game night. It **overrides
 
 **Deferred until after launch:** full two-page sheet and SRD import (P3-01, P3-09, P3-10), encounter library (P3-05), journals/quests/handouts/sessions (P4-02…P4-05, P4-08), **voice/video — use Discord for the MVP** (P4-06), all of Phases 5–7.
 
-**Lean testing (owner decision):** per feature, one happy-path test plus a leak/authorization test wherever secrets are involved (DM-only rolls, fog, whispers). No mutation checks or repeat runs; the full suite (incl. E2E) runs once per MVP step, not per task.
+**Lean testing (owner decision):** no new or repeated E2E runs — the owner tests in the browser. Per feature at most one small integration test, mainly for secrets (DM-only rolls, fog, whispers); lint, typecheck, unit and integration once per MVP step.
 
 ### Current checkpoint
 
