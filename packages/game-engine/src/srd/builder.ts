@@ -81,7 +81,7 @@ export type CharacterBuild = {
 
 const spellById = (id: string) => SPELLS.find((s) => s.id === id);
 /** Spells a class (or Magic Initiate list) may pick at this level. */
-export const spellsFor = (list: string, level: 0 | 1) =>
+export const spellsFor = (list: string, level: number) =>
   SPELLS.filter((s) => s.level === level && s.classes.includes(list));
 
 /** How many spells a class picks at level 1 (0s for non-casters). */

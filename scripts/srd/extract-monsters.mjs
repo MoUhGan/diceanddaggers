@@ -23,7 +23,7 @@ const FOOTER = /^\d+ System Reference Document 5\.2\.1$|^System Reference Docume
 const lines = fs
   .readFileSync(input, 'utf8')
   .split(/\r?\n/)
-  .map((l) => l.replace(/\f/g, '').trim())
+  .map((l) => fixText(l.replace(/\f/g, '')).trim())
   .filter((l) => l !== '' && !FOOTER.test(l));
 
 const heads = [];
@@ -141,3 +141,8 @@ export const MONSTERS: MonsterDef[] = ${JSON.stringify(unique, null, 2)};
 `;
 fs.writeFileSync(output, header);
 process.stdout.write(`${unique.length} creatures\n`);
+
+/** pdftotext turns the PDF's bullets and soft hyphens into U+FFFD: restore them. */
+function fixText(s) {
+  return s.replace(/(?<=[A-Za-z])�(?=[a-z])/g, '').replace(/�/g, '•');
+}

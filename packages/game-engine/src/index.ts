@@ -5,3 +5,4 @@ export * from './srd/builder';
 export * from './srd/spells';
 export * from './srd/monsters';
 export * from './srd/monster-lookup';
+export * from './srd/features';
