@@ -715,3 +715,14 @@ label.block {
   padding: 0;
   margin: 0;
 }
+.spell-list li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+}
+.spell-list details summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.spell-text p {
+  margin: 0.3rem 0;
+}

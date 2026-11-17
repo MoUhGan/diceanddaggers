@@ -19,10 +19,16 @@ import {
   classById,
   deriveSheet,
   speciesById,
+  magicInitiateList,
+  MAGIC_INITIATE_LISTS,
+  spellCounts,
+  spellsFor,
   type Ability,
   type CharacterBuild,
   type SkillId,
+  type SpellDef,
 } from '@vtt/game-engine';
+import { SpellText } from '../../../../../../features/characters/spell-text';
 import { CharacterResponse } from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -50,14 +56,84 @@ const EMPTY: Draft = {
 };
 
 const STEPS = [
-  { id: 'class', label: 'Class', fields: ['classId', 'classOption', 'fightingStyle', 'classEquipment'] },
-  { id: 'background', label: 'Background', fields: ['backgroundId', 'abilityBonus', 'backgroundEquipment'] },
-  { id: 'species', label: 'Species', fields: ['speciesId', 'speciesOption', 'size', 'speciesFeat'] },
+  {
+    id: 'class',
+    label: 'Class',
+    fields: ['classId', 'classOption', 'fightingStyle', 'classEquipment'],
+  },
+  {
+    id: 'background',
+    label: 'Background',
+    fields: ['backgroundId', 'abilityBonus', 'backgroundEquipment'],
+  },
+  {
+    id: 'species',
+    label: 'Species',
+    fields: ['speciesId', 'speciesOption', 'size', 'speciesFeat'],
+  },
   { id: 'abilities', label: 'Ability scores', fields: ['baseScores'] },
-  { id: 'skills', label: 'Skills', fields: ['classSkills', 'speciesSkill', 'skilledSkills', 'expertise'] },
+  {
+    id: 'skills',
+    label: 'Skills',
+    fields: ['classSkills', 'speciesSkill', 'skilledSkills', 'expertise'],
+  },
+  { id: 'spells', label: 'Spells', fields: ['cantrips', 'spells', 'spellbook', 'magicInitiate'] },
   { id: 'details', label: 'Languages', fields: ['languages'] },
   { id: 'review', label: 'Review', fields: [] },
 ] as const;
+const REVIEW = STEPS.length - 1;
+
+/** A pick-N list of spells, each with its full SRD entry one click away. */
+function SpellPicker({
+  options,
+  selected,
+  max,
+  onChange,
+  label,
+}: {
+  options: SpellDef[];
+  selected: string[];
+  max: number;
+  onChange: (ids: string[]) => void;
+  label: string;
+}) {
+  return (
+    <fieldset>
+      <legend>
+        {label} ({selected.length} of {max})
+      </legend>
+      <ul className="plain spell-list">
+        {options.map((s) => {
+          const on = selected.includes(s.id);
+          return (
+            <li key={s.id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={on}
+                  disabled={!on && selected.length >= max}
+                  onChange={() =>
+                    onChange(on ? selected.filter((x) => x !== s.id) : [...selected, s.id])
+                  }
+                />{' '}
+                <strong>{s.name}</strong>{' '}
+                <span className="muted small">
+                  {s.school}
+                  {s.concentration ? ' · Concentration' : ''}
+                  {s.ritual ? ' · Ritual' : ''}
+                </span>
+              </label>
+              <details>
+                <summary className="small">About {s.name}</summary>
+                <SpellText spell={s} />
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (s: number) => Math.floor((s - 10) / 2);
@@ -154,7 +230,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
             <button
               type="button"
               aria-current={i === step ? 'step' : undefined}
-              className={stepProblems(i).length === 0 && i !== 6 ? 'done' : undefined}
+              className={stepProblems(i).length === 0 && i !== REVIEW ? 'done' : undefined}
               onClick={() => setStep(i)}
             >
               {i + 1}. {s.label}
@@ -184,6 +260,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                           fightingStyle: undefined,
                           expertise: undefined,
                           classEquipment: 'A',
+                          cantrips: [],
+                          spells: [],
+                          spellbook: [],
                         })
                       }
                     />
@@ -250,7 +329,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                           checked={b.classEquipment === e.id}
                           onChange={() => set({ classEquipment: e.id })}
                         />{' '}
-                        {e.items.length ? `${e.items.join(', ')} and ${e.gp} GP` : `${e.gp} GP to spend`}
+                        {e.items.length
+                          ? `${e.items.join(', ')} and ${e.gp} GP`
+                          : `${e.gp} GP to spend`}
                       </label>
                     ))}
                   </fieldset>
@@ -273,6 +354,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                           backgroundId: g.id,
                           abilityBonus: { mode: 'one-one-one' },
                           backgroundEquipment: 'A',
+                          magicInitiate: undefined,
                           classSkills: b.classSkills.filter((s) => !g.skills.includes(s)),
                         })
                       }
@@ -309,7 +391,11 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         checked={b.abilityBonus?.mode === 'two-one'}
                         onChange={() =>
                           set({
-                            abilityBonus: { mode: 'two-one', plus2: bg.abilities[0], plus1: bg.abilities[1] },
+                            abilityBonus: {
+                              mode: 'two-one',
+                              plus2: bg.abilities[0],
+                              plus1: bg.abilities[1],
+                            },
                           })
                         }
                       />{' '}
@@ -324,7 +410,12 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                               value={b.abilityBonus?.mode === 'two-one' ? b.abilityBonus[k] : ''}
                               onChange={(e) =>
                                 b.abilityBonus?.mode === 'two-one' &&
-                                set({ abilityBonus: { ...b.abilityBonus, [k]: e.target.value as Ability } })
+                                set({
+                                  abilityBonus: {
+                                    ...b.abilityBonus,
+                                    [k]: e.target.value as Ability,
+                                  },
+                                })
                               }
                             >
                               {bg.abilities.map((a) => (
@@ -348,7 +439,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                           checked={b.backgroundEquipment === e.id}
                           onChange={() => set({ backgroundEquipment: e.id as 'A' | 'B' })}
                         />{' '}
-                        {e.items.length ? `${e.items.join(', ')} and ${e.gp} GP` : `${e.gp} GP to spend`}
+                        {e.items.length
+                          ? `${e.items.join(', ')} and ${e.gp} GP`
+                          : `${e.gp} GP to spend`}
                       </label>
                     ))}
                   </fieldset>
@@ -426,7 +519,10 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                       <select
                         value={b.speciesFeat ?? ''}
                         onChange={(e) =>
-                          set({ speciesFeat: (e.target.value || undefined) as CharacterBuild['speciesFeat'] })
+                          set({
+                            speciesFeat: (e.target.value ||
+                              undefined) as CharacterBuild['speciesFeat'],
+                          })
                         }
                       >
                         <option value="">Choose…</option>
@@ -488,7 +584,10 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
               )}
               {b.abilityMethod === 'rolled' && (
                 <div className="row">
-                  <button type="button" onClick={() => setRolled(Array.from({ length: 6 }, roll4d6))}>
+                  <button
+                    type="button"
+                    onClick={() => setRolled(Array.from({ length: 6 }, roll4d6))}
+                  >
                     {rolled.length ? 'Roll again' : 'Roll six scores'}
                   </button>
                   {rolled.length > 0 && <span>Rolled: {rolled.join(', ')}</span>}
@@ -518,7 +617,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                                 type="button"
                                 aria-label={`Lower ${ABILITY_NAMES[a]}`}
                                 disabled={base <= 8}
-                                onClick={() => set({ baseScores: { ...b.baseScores, [a]: base - 1 } })}
+                                onClick={() =>
+                                  set({ baseScores: { ...b.baseScores, [a]: base - 1 } })
+                                }
                               >
                                 −
                               </button>
@@ -527,7 +628,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                                 type="button"
                                 aria-label={`Raise ${ABILITY_NAMES[a]}`}
                                 disabled={base >= 15}
-                                onClick={() => set({ baseScores: { ...b.baseScores, [a]: base + 1 } })}
+                                onClick={() =>
+                                  set({ baseScores: { ...b.baseScores, [a]: base + 1 } })
+                                }
                               >
                                 +
                               </button>
@@ -537,7 +640,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                               aria-label={ABILITY_NAMES[a]}
                               value={base || ''}
                               onChange={(e) =>
-                                set({ baseScores: { ...b.baseScores, [a]: Number(e.target.value) || 0 } })
+                                set({
+                                  baseScores: { ...b.baseScores, [a]: Number(e.target.value) || 0 },
+                                })
                               }
                             >
                               <option value="">—</option>
@@ -579,7 +684,13 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                                 disabled={fromBg}
                                 checked={fromBg || b.classSkills.includes(id as SkillId)}
                                 onChange={() =>
-                                  set({ classSkills: toggle(b.classSkills, id as SkillId, cls.skills.count) })
+                                  set({
+                                    classSkills: toggle(
+                                      b.classSkills,
+                                      id as SkillId,
+                                      cls.skills.count,
+                                    ),
+                                  })
                                 }
                               />{' '}
                               {skillName(id)}
@@ -595,14 +706,18 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                       <span>{sp.name}: one more skill</span>
                       <select
                         value={b.speciesSkill ?? ''}
-                        onChange={(e) => set({ speciesSkill: (e.target.value || undefined) as SkillId })}
+                        onChange={(e) =>
+                          set({ speciesSkill: (e.target.value || undefined) as SkillId })
+                        }
                       >
                         <option value="">Choose…</option>
-                        {(sp.skillChoice === 'any' ? SKILLS.map((s) => s.id) : sp.skillChoice).map((id) => (
-                          <option key={id} value={id}>
-                            {skillName(id)}
-                          </option>
-                        ))}
+                        {(sp.skillChoice === 'any' ? SKILLS.map((s) => s.id) : sp.skillChoice).map(
+                          (id) => (
+                            <option key={id} value={id}>
+                              {skillName(id)}
+                            </option>
+                          ),
+                        )}
                       </select>
                     </label>
                   )}
@@ -615,7 +730,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                             <input
                               type="checkbox"
                               checked={(b.skilledSkills ?? []).includes(s.id)}
-                              onChange={() => set({ skilledSkills: toggle(b.skilledSkills ?? [], s.id, 3) })}
+                              onChange={() =>
+                                set({ skilledSkills: toggle(b.skilledSkills ?? [], s.id, 3) })
+                              }
                             />{' '}
                             {s.name}
                           </label>
@@ -627,20 +744,25 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     <fieldset>
                       <legend>Expertise: choose {cls.expertise} of your skills</legend>
                       <div className="choice-grid compact">
-                        {[...bgSkills, ...b.classSkills, ...(b.speciesSkill ? [b.speciesSkill] : []), ...(b.skilledSkills ?? [])].map(
-                          (id) => (
-                            <label key={id} className="block">
-                              <input
-                                type="checkbox"
-                                checked={(b.expertise ?? []).includes(id)}
-                                onChange={() =>
-                                  set({ expertise: toggle(b.expertise ?? [], id, cls.expertise ?? 0) })
-                                }
-                              />{' '}
-                              {skillName(id)}
-                            </label>
-                          ),
-                        )}
+                        {[
+                          ...bgSkills,
+                          ...b.classSkills,
+                          ...(b.speciesSkill ? [b.speciesSkill] : []),
+                          ...(b.skilledSkills ?? []),
+                        ].map((id) => (
+                          <label key={id} className="block">
+                            <input
+                              type="checkbox"
+                              checked={(b.expertise ?? []).includes(id)}
+                              onChange={() =>
+                                set({
+                                  expertise: toggle(b.expertise ?? [], id, cls.expertise ?? 0),
+                                })
+                              }
+                            />{' '}
+                            {skillName(id)}
+                          </label>
+                        ))}
                       </div>
                     </fieldset>
                   )}
@@ -649,7 +771,138 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
             </>
           )}
 
-          {step === 5 && (
+          {step === 5 &&
+            (() => {
+              const counts = b.classId ? spellCounts(b as CharacterBuild) : null;
+              const mi =
+                b.classId && b.backgroundId ? magicInitiateList(b as CharacterBuild) : null;
+              if (!cls) return <p className="muted">Choose a class first.</p>;
+              if (!counts?.cantrips && !counts?.prepared && !mi) {
+                return (
+                  <p className="muted">
+                    {cls.name}s don’t pick spells at level 1. Nothing to do here — go on to
+                    Languages.
+                  </p>
+                );
+              }
+              const cantrips = b.cantrips ?? [];
+              const spells = b.spells ?? [];
+              const book = b.spellbook ?? [];
+              const miState = b.magicInitiate ?? {
+                list: (mi && mi !== 'choose' ? mi : 'cleric') as 'cleric' | 'druid' | 'wizard',
+                cantrips: [],
+                spell: '',
+                ability: 'wis' as const,
+              };
+              const setMi = (patch: Partial<typeof miState>) =>
+                set({ magicInitiate: { ...miState, ...patch } });
+              return (
+                <>
+                  {preview?.spellcasting || cls.spellcasting ? (
+                    <p className="small muted">
+                      {cls.name} spellcasting uses{' '}
+                      {ABILITY_NAMES[cls.spellcasting?.ability ?? 'int']}. At level 1 you have{' '}
+                      {cls.spellcasting?.slots} level 1{' '}
+                      {cls.spellcasting?.pact ? 'Pact slot' : 'spell slots'}.
+                    </p>
+                  ) : null}
+                  {counts && counts.cantrips > 0 && (
+                    <SpellPicker
+                      label={`${cls.name} cantrips`}
+                      options={spellsFor(cls.id, 0)}
+                      selected={cantrips}
+                      max={counts.cantrips}
+                      onChange={(ids) => set({ cantrips: ids })}
+                    />
+                  )}
+                  {counts && counts.spellbook > 0 && (
+                    <SpellPicker
+                      label="Spellbook: level 1 Wizard spells"
+                      options={spellsFor('wizard', 1)}
+                      selected={book}
+                      max={counts.spellbook}
+                      onChange={(ids) =>
+                        set({ spellbook: ids, spells: spells.filter((x) => ids.includes(x)) })
+                      }
+                    />
+                  )}
+                  {counts && counts.prepared > 0 && (
+                    <SpellPicker
+                      label={
+                        counts.spellbook
+                          ? 'Prepared from your spellbook'
+                          : `${cls.name} level 1 spells`
+                      }
+                      options={
+                        counts.spellbook
+                          ? spellsFor('wizard', 1).filter((s) => book.includes(s.id))
+                          : spellsFor(cls.id, 1)
+                      }
+                      selected={spells}
+                      max={counts.prepared}
+                      onChange={(ids) => set({ spells: ids })}
+                    />
+                  )}
+                  {mi && (
+                    <fieldset>
+                      <legend>Magic Initiate feat</legend>
+                      <div className="row">
+                        <label>
+                          Spell list{' '}
+                          <select
+                            value={miState.list}
+                            disabled={mi !== 'choose'}
+                            onChange={(e) =>
+                              setMi({
+                                list: e.target.value as typeof miState.list,
+                                cantrips: [],
+                                spell: '',
+                              })
+                            }
+                          >
+                            {MAGIC_INITIATE_LISTS.map((l) => (
+                              <option key={l} value={l}>
+                                {l[0]?.toUpperCase()}
+                                {l.slice(1)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Spellcasting ability{' '}
+                          <select
+                            value={miState.ability}
+                            onChange={(e) =>
+                              setMi({ ability: e.target.value as 'int' | 'wis' | 'cha' })
+                            }
+                          >
+                            <option value="int">Intelligence</option>
+                            <option value="wis">Wisdom</option>
+                            <option value="cha">Charisma</option>
+                          </select>
+                        </label>
+                      </div>
+                      <SpellPicker
+                        label="Two cantrips"
+                        options={spellsFor(miState.list, 0).filter((s) => !cantrips.includes(s.id))}
+                        selected={miState.cantrips}
+                        max={2}
+                        onChange={(ids) => setMi({ cantrips: ids })}
+                      />
+                      <SpellPicker
+                        label="One level 1 spell (once per Long Rest without a slot)"
+                        options={spellsFor(miState.list, 1)}
+                        selected={miState.spell ? [miState.spell] : []}
+                        max={1}
+                        onChange={(ids) => setMi({ spell: ids[0] ?? '' })}
+                      />
+                    </fieldset>
+                  )}
+                </>
+              );
+            })()}
+
+          {step === 6 && (
             <>
               <fieldset>
                 <legend>You know Common. Choose two more languages.</legend>
@@ -689,7 +942,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
             </>
           )}
 
-          {step === 6 && (
+          {step === REVIEW && (
             <>
               {problems.length > 0 ? (
                 <>
@@ -704,7 +957,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                             setStep(
                               Math.max(
                                 0,
-                                STEPS.findIndex((s) => (s.fields as readonly string[]).includes(p.field)),
+                                STEPS.findIndex((s) =>
+                                  (s.fields as readonly string[]).includes(p.field),
+                                ),
                               ),
                             )
                           }
@@ -738,7 +993,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
             </>
           )}
 
-          {stepProblems(step).length > 0 && step !== 6 && (
+          {stepProblems(step).length > 0 && step !== REVIEW && (
             <ul className="small muted">
               {stepProblems(step).map((p) => (
                 <li key={p.field + p.message}>{p.message}</li>
@@ -772,9 +1027,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                 <strong>Initiative</strong> {signed(preview.initiative)} · <strong>Speed</strong>{' '}
                 {preview.speed} ft · <strong>Passive Perception</strong> {preview.passivePerception}
               </p>
-              <p>
-                {ABILITIES.map((a) => `${a.toUpperCase()} ${preview.scores[a]}`).join(' · ')}
-              </p>
+              <p>{ABILITIES.map((a) => `${a.toUpperCase()} ${preview.scores[a]}`).join(' · ')}</p>
               {preview.spellcasting && (
                 <p>
                   <strong>Spells</strong> DC {preview.spellcasting.saveDc}, attack{' '}
@@ -784,7 +1037,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
               {preview.attacks.length > 0 && (
                 <p>
                   <strong>Attacks</strong>{' '}
-                  {preview.attacks.map((x) => `${x.name} ${signed(x.bonus)} (${x.damage})`).join('; ')}
+                  {preview.attacks
+                    .map((x) => `${x.name} ${signed(x.bonus)} (${x.damage})`)
+                    .join('; ')}
                 </p>
               )}
             </>
@@ -792,9 +1047,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
             <p className="muted">Numbers appear here once every choice is made.</p>
           )}
           <p className="muted">
-            This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”)
-            by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd, licensed
-            under CC-BY-4.0.
+            This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by
+            Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd, licensed under
+            CC-BY-4.0.
           </p>
         </aside>
       </div>

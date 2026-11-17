@@ -122,6 +122,15 @@ describe('character builder (SRD 5.2.1, level 1)', () => {
       speciesSkill: undefined,
       speciesFeat: undefined,
       size: undefined,
+      cantrips: ['fire-bolt', 'light', 'mage-hand'],
+      spellbook: ['magic-missile', 'shield', 'sleep', 'detect-magic', 'feather-fall', 'mage-armor'],
+      spells: ['magic-missile', 'shield', 'sleep', 'mage-armor'],
+      magicInitiate: {
+        list: 'wizard',
+        cantrips: ['ray-of-frost', 'prestidigitation'],
+        spell: 'thunderwave',
+        ability: 'int',
+      },
     };
     expect(checkBuild(wizard)).toEqual([]);
     expect(deriveSheet(wizard)).toMatchObject({
@@ -161,6 +170,76 @@ describe('character builder (SRD 5.2.1, level 1)', () => {
     expect(checkBuild({ ...fighter, classId: 'necromancer' })).toEqual([
       { field: 'classId', message: 'Choose a class.' },
     ]);
+  });
+
+  it('spells: right counts, from the class list; wizards prepare from the spellbook; Magic Initiate', () => {
+    const cleric: CharacterBuild = {
+      ...fighter,
+      classId: 'cleric',
+      classSkills: ['history', 'medicine'],
+      classEquipment: 'A',
+      classOption: 'thaumaturge', // one extra cantrip
+      fightingStyle: undefined,
+      backgroundId: 'acolyte',
+      abilityBonus: { mode: 'two-one', plus2: 'wis', plus1: 'int' },
+      speciesFeat: 'savage-attacker',
+      cantrips: ['guidance', 'sacred-flame', 'thaumaturgy', 'light'],
+      spells: ['bless', 'cure-wounds', 'guiding-bolt', 'shield-of-faith'],
+      magicInitiate: {
+        list: 'cleric',
+        cantrips: ['resistance', 'spare-the-dying'],
+        spell: 'command',
+        ability: 'wis',
+      },
+    };
+    expect(checkBuild(cleric)).toEqual([]);
+    const s = deriveSheet(cleric);
+    expect(s.spells.cantrips.map((x) => x.name)).toEqual([
+      'Guidance',
+      'Sacred Flame',
+      'Thaumaturgy',
+      'Light',
+    ]);
+    expect(s.spells.prepared[0]).toMatchObject({ name: 'Bless', level: 1, school: 'Enchantment' });
+    expect(s.spells.magicInitiate).toMatchObject({ list: 'cleric', spell: { name: 'Command' } });
+
+    const fields = (b: Partial<CharacterBuild>) =>
+      checkBuild({ ...cleric, ...b }).map((p) => p.field);
+    expect(fields({ cantrips: ['guidance', 'sacred-flame', 'thaumaturgy'] })).toContain('cantrips'); // one short
+    expect(
+      fields({ cantrips: ['guidance', 'sacred-flame', 'thaumaturgy', 'fire-bolt'] }),
+    ).toContain('cantrips'); // not Cleric
+    expect(fields({ spells: ['bless', 'cure-wounds', 'guiding-bolt', 'magic-missile'] })).toContain(
+      'spells',
+    );
+    expect(fields({ spells: ['bless', 'bless', 'guiding-bolt', 'shield-of-faith'] })).toContain(
+      'spells',
+    );
+    expect(fields({ spellbook: ['shield'] })).toContain('spellbook');
+    expect(
+      fields({
+        magicInitiate: {
+          list: 'wizard',
+          cantrips: ['fire-bolt', 'light'],
+          spell: 'shield',
+          ability: 'int',
+        },
+      }),
+    ).toContain('magicInitiate'); // Acolyte's list is Cleric
+    expect(
+      fields({
+        magicInitiate: {
+          list: 'cleric',
+          cantrips: ['guidance', 'resistance'],
+          spell: 'command',
+          ability: 'wis',
+        },
+      }),
+    ).toContain('magicInitiate'); // already knows Guidance
+    // A fighter has no spells to choose at all.
+    expect(checkBuild({ ...fighter, cantrips: ['fire-bolt'] }).map((p) => p.field)).toContain(
+      'cantrips',
+    );
   });
 
   it('the data covers the whole SRD: 12 classes, 4 backgrounds, 9 species', () => {

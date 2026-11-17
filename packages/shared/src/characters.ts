@@ -372,6 +372,18 @@ export const CharacterBuildSchema = z
       .strict(),
     languages: z.array(z.string().max(40)).max(2),
     alignment: z.string().max(40).optional(),
+    cantrips: z.array(Id).max(6).optional(),
+    spells: z.array(Id).max(6).optional(),
+    spellbook: z.array(Id).max(6).optional(),
+    magicInitiate: z
+      .object({
+        list: z.enum(['cleric', 'druid', 'wizard']),
+        cantrips: z.array(Id).max(2),
+        spell: Id,
+        ability: z.enum(['int', 'wis', 'cha']),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type CharacterBuildInput = z.infer<typeof CharacterBuildSchema>;

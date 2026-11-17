@@ -98,5 +98,44 @@ describe('character builder route', () => {
       headers: { 'if-match': '"1"' },
     });
     expect(sub.statusCode).toBe(200);
+
+    // A spellcaster's picks (incl. Magic Initiate) pass the strict schema and are kept.
+    const wiz = await w.as(app, 'bob', 'POST', `/api/campaigns/${A()}/actors`, {
+      body: { name: 'Quill' },
+      headers: { 'idempotency-key': randomUUID() },
+    });
+    const wid = (wiz.json() as { data: { sheet: { id: string } } }).data.sheet.id;
+    const wizard = {
+      ...BUILD,
+      classId: 'wizard',
+      classSkills: ['investigation', 'medicine'],
+      fightingStyle: undefined,
+      backgroundId: 'sage',
+      abilityBonus: { mode: 'two-one', plus2: 'int', plus1: 'con' },
+      baseScores: { str: 8, dex: 12, con: 13, int: 15, wis: 14, cha: 10 },
+      speciesFeat: 'alert',
+      cantrips: ['fire-bolt', 'light', 'mage-hand'],
+      spellbook: ['magic-missile', 'shield', 'sleep', 'detect-magic', 'feather-fall', 'mage-armor'],
+      spells: ['magic-missile', 'shield', 'sleep', 'mage-armor'],
+      magicInitiate: {
+        list: 'wizard',
+        cantrips: ['ray-of-frost', 'prestidigitation'],
+        spell: 'thunderwave',
+        ability: 'int',
+      },
+    };
+    const saved = await w.as(app, 'bob', 'POST', `/api/campaigns/${A()}/actors/${wid}/build`, {
+      body: { build: wizard },
+      headers: { 'if-match': '"0"' },
+    });
+    expect(saved.statusCode).toBe(200);
+    const ws = CharacterResponse.parse(saved.json()).data;
+    expect(ws.view === 'full' && ws.sheet.build?.spells).toEqual(wizard.spells);
+    // Missing spells are refused for a caster.
+    const nospells = await w.as(app, 'bob', 'POST', `/api/campaigns/${A()}/actors/${wid}/build`, {
+      body: { build: { ...wizard, spells: [] } },
+      headers: { 'if-match': '"1"' },
+    });
+    expect(nospells.statusCode).toBe(422);
   });
 });

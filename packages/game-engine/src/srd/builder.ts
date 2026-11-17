@@ -4,6 +4,7 @@ import {
   backgroundById,
   classById,
   FIGHTING_STYLES,
+  MAGIC_INITIATE_LISTS,
   ORIGIN_FEATS,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
@@ -18,10 +19,12 @@ import {
   type ClassDef,
   type Feature,
   type FightingStyleId,
+  type MagicInitiateList,
   type OriginFeatId,
   type SkillId,
   type SpeciesDef,
 } from './data';
+import { SPELLS, type SpellDef } from './spells';
 
 /**
  * The level-1 character builder's rules (SRD 5.2.1, pp. 19–22): check a build, then derive
@@ -59,7 +62,49 @@ export type CharacterBuild = {
   baseScores: Record<Ability, number>;
   languages: string[];
   alignment?: string | undefined;
+  /** Class cantrips (ids from the class's spell list). */
+  cantrips?: string[] | undefined;
+  /** Prepared level 1 spells; a Wizard prepares them from the spellbook. */
+  spells?: string[] | undefined;
+  /** Wizard only: the six level 1 spells in the spellbook. */
+  spellbook?: string[] | undefined;
+  /** Magic Initiate feat (from the background, or a Human's Versatile feat). */
+  magicInitiate?:
+    | {
+        list: MagicInitiateList;
+        cantrips: string[];
+        spell: string;
+        ability: 'int' | 'wis' | 'cha';
+      }
+    | undefined;
 };
+
+const spellById = (id: string) => SPELLS.find((s) => s.id === id);
+/** Spells a class (or Magic Initiate list) may pick at this level. */
+export const spellsFor = (list: string, level: 0 | 1) =>
+  SPELLS.filter((s) => s.level === level && s.classes.includes(list));
+
+/** How many spells a class picks at level 1 (0s for non-casters). */
+export function spellCounts(b: Pick<CharacterBuild, 'classId' | 'classOption'>) {
+  const cls = classById(b.classId);
+  const sc = cls?.spellcasting;
+  if (!cls || !sc) return { cantrips: 0, prepared: 0, spellbook: 0 };
+  const extra = cls.choice?.options.find((o) => o.id === b.classOption)?.extraCantrip ? 1 : 0;
+  return {
+    cantrips: sc.cantrips + extra,
+    prepared: sc.prepared,
+    spellbook: cls.id === 'wizard' ? 6 : 0,
+  };
+}
+
+/** The Magic Initiate list this build must use, if it has the feat: fixed by a background, or chosen. */
+export function magicInitiateList(b: CharacterBuild): MagicInitiateList | 'choose' | null {
+  const bg = backgroundById(b.backgroundId);
+  const sp = speciesById(b.speciesId);
+  if (bg?.feat.id === 'magic-initiate') return bg.feat.list ?? 'choose';
+  if (sp?.originFeat && b.speciesFeat === 'magic-initiate') return 'choose';
+  return null;
+}
 
 export type BuildProblem = { field: string; message: string };
 
@@ -222,6 +267,73 @@ export function checkBuild(b: CharacterBuild): BuildProblem[] {
     }
   }
 
+  // Spells (class features, pp. 28–82): the right number, from the class's own list.
+  const counts = spellCounts(b);
+  const pick = (ids: string[] | undefined, level: 0 | 1, list: string) =>
+    (ids ?? []).every(
+      (id) => spellById(id)?.level === level && spellById(id)?.classes.includes(list),
+    );
+  const distinct = (ids: string[] | undefined) => new Set(ids ?? []).size === (ids ?? []).length;
+  const cantrips = b.cantrips ?? [];
+  if (cantrips.length !== counts.cantrips || !distinct(cantrips) || !pick(cantrips, 0, cls.id)) {
+    out.push({
+      field: 'cantrips',
+      message: counts.cantrips
+        ? `Choose ${counts.cantrips} ${cls.name} cantrips.`
+        : `${cls.name}s do not choose cantrips at level 1.`,
+    });
+  }
+  if (counts.spellbook) {
+    const book = b.spellbook ?? [];
+    if (book.length !== counts.spellbook || !distinct(book) || !pick(book, 1, cls.id)) {
+      out.push({
+        field: 'spellbook',
+        message: `Choose ${counts.spellbook} level 1 Wizard spells for your spellbook.`,
+      });
+    }
+  } else if ((b.spellbook ?? []).length > 0) {
+    out.push({ field: 'spellbook', message: 'Only Wizards keep a spellbook.' });
+  }
+  const prepared = b.spells ?? [];
+  if (
+    prepared.length !== counts.prepared ||
+    !distinct(prepared) ||
+    !pick(prepared, 1, cls.id) ||
+    (counts.spellbook > 0 && prepared.some((id) => !(b.spellbook ?? []).includes(id)))
+  ) {
+    out.push({
+      field: 'spells',
+      message: counts.prepared
+        ? counts.spellbook
+          ? `Prepare ${counts.prepared} spells from your spellbook.`
+          : `Choose ${counts.prepared} level 1 ${cls.name} spells.`
+        : `${cls.name}s do not prepare spells at level 1.`,
+    });
+  }
+  const mi = magicInitiateList(b);
+  if (mi) {
+    const m = b.magicInitiate;
+    const listOk = m && (mi === 'choose' ? MAGIC_INITIATE_LISTS.includes(m.list) : m.list === mi);
+    if (
+      !m ||
+      !listOk ||
+      m.cantrips.length !== 2 ||
+      !distinct(m.cantrips) ||
+      !pick(m.cantrips, 0, m.list) ||
+      m.cantrips.some((id) => cantrips.includes(id)) ||
+      !pick([m.spell], 1, m.list) ||
+      !['int', 'wis', 'cha'].includes(m.ability)
+    ) {
+      out.push({
+        field: 'magicInitiate',
+        message:
+          'Magic Initiate: choose a list, two of its cantrips you do not already know, one level 1 spell and a spellcasting ability.',
+      });
+    }
+  } else if (b.magicInitiate) {
+    out.push({ field: 'magicInitiate', message: 'You do not have the Magic Initiate feat.' });
+  }
+
   // Languages: Common plus two standard ones (p. 20).
   const langs = b.languages ?? [];
   if (
@@ -261,6 +373,20 @@ export type DerivedSheet = {
   size: 'small' | 'medium';
   darkvision: number;
   attacks: { name: string; bonus: number; damage: string }[];
+  /** The chosen spells, with their full SRD entries. */
+  spells: {
+    cantrips: SpellDef[];
+    prepared: SpellDef[];
+    spellbook: SpellDef[];
+    magicInitiate: null | {
+      list: MagicInitiateList;
+      ability: Ability;
+      saveDc: number;
+      attackBonus: number;
+      cantrips: SpellDef[];
+      spell: SpellDef | null;
+    };
+  };
   spellcasting: null | {
     ability: Ability;
     saveDc: number;
@@ -441,6 +567,21 @@ export function deriveSheet(b: CharacterBuild): DerivedSheet {
     size,
     darkvision: spOption?.darkvision ?? sp.darkvision,
     attacks,
+    spells: {
+      cantrips: (b.cantrips ?? []).flatMap((id) => spellById(id) ?? []),
+      prepared: (b.spells ?? []).flatMap((id) => spellById(id) ?? []),
+      spellbook: (b.spellbook ?? []).flatMap((id) => spellById(id) ?? []),
+      magicInitiate: b.magicInitiate
+        ? {
+            list: b.magicInitiate.list,
+            ability: b.magicInitiate.ability,
+            saveDc: 8 + m[b.magicInitiate.ability] + pb,
+            attackBonus: m[b.magicInitiate.ability] + pb,
+            cantrips: b.magicInitiate.cantrips.flatMap((id) => spellById(id) ?? []),
+            spell: spellById(b.magicInitiate.spell) ?? null,
+          }
+        : null,
+    },
     spellcasting,
     armorTraining,
     weaponProficiencies: option?.martialWeapons ? `${cls.weapons}; Martial weapons` : cls.weapons,

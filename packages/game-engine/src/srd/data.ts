@@ -447,6 +447,9 @@ export const ORIGIN_FEATS = [
   },
 ] as const;
 export type OriginFeatId = (typeof ORIGIN_FEATS)[number]['id'];
+/** Magic Initiate: two cantrips and one level 1 spell from one of these lists (p. 87). */
+export const MAGIC_INITIATE_LISTS = ['cleric', 'druid', 'wizard'] as const;
+export type MagicInitiateList = (typeof MAGIC_INITIATE_LISTS)[number];
 
 export const FIGHTING_STYLES = [
   { id: 'archery', name: 'Archery', summary: '+2 to attack rolls with Ranged weapons.' },
@@ -1100,7 +1103,11 @@ export type BackgroundDef = {
   name: string;
   page: number;
   abilities: [Ability, Ability, Ability];
-  feat: { id: OriginFeatId; label: string };
+  feat: {
+    id: OriginFeatId;
+    label: string;
+    /** Magic Initiate: its fixed spell list. */ list?: MagicInitiateList;
+  };
   skills: [SkillId, SkillId];
   tool: string;
   equipment: EquipmentOption[];
@@ -1111,7 +1118,7 @@ export const BACKGROUNDS: BackgroundDef[] = [
     name: 'Acolyte',
     page: 83,
     abilities: ['int', 'wis', 'cha'],
-    feat: { id: 'magic-initiate', label: 'Magic Initiate (Cleric)' },
+    feat: { id: 'magic-initiate', label: 'Magic Initiate (Cleric)', list: 'cleric' },
     skills: ['insight', 'religion'],
     tool: "Calligrapher's Supplies",
     equipment: [
@@ -1151,7 +1158,7 @@ export const BACKGROUNDS: BackgroundDef[] = [
     name: 'Sage',
     page: 83,
     abilities: ['con', 'int', 'wis'],
-    feat: { id: 'magic-initiate', label: 'Magic Initiate (Wizard)' },
+    feat: { id: 'magic-initiate', label: 'Magic Initiate (Wizard)', list: 'wizard' },
     skills: ['arcana', 'history'],
     tool: "Calligrapher's Supplies",
     equipment: [

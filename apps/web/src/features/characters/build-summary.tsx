@@ -3,6 +3,7 @@
 import { ABILITY_NAMES, checkBuild, deriveSheet, type CharacterBuild } from '@vtt/game-engine';
 import type { CharacterSheet } from '@vtt/shared';
 import Link from 'next/link';
+import { SpellText } from './spell-text';
 
 /**
  * The character-builder side of a sheet: a link to (re)open the builder, and — when the
@@ -22,7 +23,25 @@ export function BuildSummary({
   canBuild: boolean;
 }) {
   const build = sheet.build as CharacterBuild | null;
-  const d = build && checkBuild(build).length === 0 ? deriveSheet(build) : null;
+  // Builds saved before spell picking existed are still shown, with a nudge to pick spells.
+  const SPELL_FIELDS = ['cantrips', 'spells', 'spellbook', 'magicInitiate'];
+  const problems = build ? checkBuild(build) : [];
+  const spellsMissing = problems.some((p) => SPELL_FIELDS.includes(p.field));
+  const d =
+    build && problems.every((p) => SPELL_FIELDS.includes(p.field)) ? deriveSheet(build) : null;
+  const chosen = d
+    ? [
+        ...d.spells.cantrips.map((s) => ({ s, tag: 'Cantrip' })),
+        ...d.spells.prepared.map((s) => ({ s, tag: 'Prepared' })),
+        ...d.spells.spellbook
+          .filter((s) => !d.spells.prepared.some((p) => p.id === s.id))
+          .map((s) => ({ s, tag: 'In spellbook' })),
+        ...(d.spells.magicInitiate?.cantrips ?? []).map((s) => ({ s, tag: 'Magic Initiate' })),
+        ...(d.spells.magicInitiate?.spell
+          ? [{ s: d.spells.magicInitiate.spell, tag: 'Magic Initiate (1/Long Rest)' }]
+          : []),
+      ]
+    : [];
 
   if (!d) {
     if (!canBuild) return null;
@@ -99,6 +118,44 @@ export function BuildSummary({
           {d.spellcasting.prepared} prepared spells, {d.spellcasting.slots} level 1{' '}
           {d.spellcasting.pact ? 'Pact slot' : 'slots'}.
         </p>
+      )}
+      {spellsMissing && (
+        <p className="alert small" role="status">
+          Spells not chosen yet.{' '}
+          {canBuild ? (
+            <Link href={builderHref}>Pick them in the builder</Link>
+          ) : (
+            'The player picks them in the builder.'
+          )}
+        </p>
+      )}
+      {chosen.length > 0 && (
+        <>
+          <h3 className="small">Spells</h3>
+          {d.spells.magicInitiate && (
+            <p className="small muted">
+              Magic Initiate ({d.spells.magicInitiate.list}):{' '}
+              {ABILITY_NAMES[d.spells.magicInitiate.ability]}, save DC{' '}
+              {d.spells.magicInitiate.saveDc}, attack {signed(d.spells.magicInitiate.attackBonus)}
+            </p>
+          )}
+          <ul className="plain spell-list" data-testid="chosen-spells">
+            {chosen.map(({ s, tag }) => (
+              <li key={`${tag}-${s.id}`}>
+                <details>
+                  <summary>
+                    <strong>{s.name}</strong>{' '}
+                    <span className="muted small">
+                      {tag} · {s.castingTime} · {s.range}
+                      {s.concentration ? ' · Concentration' : ''}
+                    </span>
+                  </summary>
+                  <SpellText spell={s} />
+                </details>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <h3 className="small">Features and traits</h3>
       <ul className="small">
