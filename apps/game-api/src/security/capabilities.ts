@@ -42,6 +42,10 @@ export const CAPABILITIES = [
   'characters.waive',
   /** Run combat: start/end, add, edit, hidden combatants, notes (owner, or co-DM with combat.manage) — MVP-3. */
   'combat.manage',
+  /** Read the campaign story (owner, or co-DM with dm_notes.read). */
+  'story.read',
+  /** Change the campaign story (owner, or co-DM with dm_notes.write). */
+  'story.write',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -88,5 +92,9 @@ export function can(a: Standing, capability: Capability): boolean {
       return a.isOwner || coDmWith(a, 'scene.manage');
     case 'combat.manage':
       return a.isOwner || coDmWith(a, 'combat.manage');
+    case 'story.read':
+      return a.isOwner || coDmWith(a, 'dm_notes.read');
+    case 'story.write':
+      return a.isOwner || coDmWith(a, 'dm_notes.write');
   }
 }

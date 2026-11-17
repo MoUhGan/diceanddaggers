@@ -19,6 +19,7 @@ import { registerSnapshotRoutes } from './live/snapshot-routes.js';
 import { registerRollRoutes } from './live/roll-routes.js';
 import { registerChatRoutes } from './live/chat-routes.js';
 import { registerCombatRoutes } from './live/combat-routes.js';
+import { registerStoryRoutes } from './story/story-routes.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
 import type { CharacterStore } from './actors/character-store.js';
 import { registerWaiverRoutes } from './actors/waiver-routes.js';
@@ -255,6 +256,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.snapshotStore && opts.accessDb) registerRollRoutes(app, opts.accessDb);
   if (opts.snapshotStore && opts.accessDb) registerChatRoutes(app, opts.accessDb);
   if (opts.snapshotStore && opts.accessDb) registerCombatRoutes(app, opts.accessDb);
+  if (opts.accessDb) registerStoryRoutes(app, opts.accessDb);
   // Token assignment picker (T2.34); registered with the scene routes.
   if (opts.sceneStore && opts.accessDb)
     registerActorRoutes(app, opts.accessDb, opts.characterStore, opts.revocations);

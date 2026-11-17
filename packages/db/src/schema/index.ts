@@ -9,3 +9,4 @@ export * from './live';
 export * from './dice';
 export * from './chat';
 export * from './combat';
+export * from './story';

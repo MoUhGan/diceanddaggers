@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  ERROR_CODES,
+  SaveStoryRequest,
+  StoryDoc,
+  withStoryIds,
+  type StoryResponse,
+} from '@vtt/shared';
+import { ApiError } from '../http/api-error.js';
+import { uuidParam } from '../http/params.js';
+import { validationDetails } from '../http/validation.js';
+import {
+  forbidden,
+  loadCampaignAccess,
+  notFound,
+  requirePrincipal,
+  type Queryable,
+} from '../security/campaign-access.js';
+import { can } from '../security/capabilities.js';
+
+/**
+ * The DM's campaign story (owner request 2026-11-17).
+ *
+ *   GET …/story  → { story | null, version }   — owner, or co-DM with dm_notes.read
+ *   PUT …/story  → save the whole document     — owner, or co-DM with dm_notes.write
+ *                  If-Match: the version loaded ("0" when there is no story yet).
+ *
+ * Players and spectators get 403 (they are members, so the campaign itself is not secret);
+ * outsiders get 404. The story is never part of snapshots or live events.
+ */
+
+const shortId = () => randomUUID().slice(0, 8);
+
+function ifMatch(req: FastifyRequest): number | null {
+  const h = req.headers['if-match'];
+  const m = typeof h === 'string' ? /^"(\d{1,15})"$/.exec(h.trim()) : null;
+  return m ? Number(m[1]) : null;
+}
+
+export function registerStoryRoutes(app: FastifyInstance, db: Queryable): void {
+  const accessOf = async (req: FastifyRequest, campaignId: string) => {
+    const a = await loadCampaignAccess(db, campaignId, requirePrincipal(req.principal).profileId);
+    if (!a) throw notFound();
+    return a;
+  };
+
+  app.get(
+    '/api/campaigns/:campaignId/story',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply): Promise<StoryResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const a = await accessOf(req, campaignId);
+      if (!can(a, 'story.read')) throw forbidden('Only the DM can see the campaign story.');
+      const r = await db.query<{ story: unknown; version: string }>(
+        `SELECT story, version::text FROM campaign_stories WHERE campaign_id = $1`,
+        [campaignId],
+      );
+      const row = r.rows[0];
+      const parsed = row ? StoryDoc.safeParse(row.story) : null;
+      reply.header('cache-control', 'private, no-store');
+      return {
+        data: {
+          story: parsed?.success ? parsed.data : null,
+          version: row ? Number(row.version) : 0,
+        },
+        meta: { requestId: req.id },
+      };
+    },
+  );
+
+  app.put(
+    '/api/campaigns/:campaignId/story',
+    { config: { access: { campaign: 'campaign.read' } }, bodyLimit: 1024 * 1024 },
+    async (req, reply): Promise<StoryResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const a = await accessOf(req, campaignId);
+      if (!can(a, 'story.write')) throw forbidden('Only the DM can change the campaign story.');
+      if (a.status === 'archived') {
+        throw new ApiError(
+          409,
+          'INVALID_STATE',
+          'Unarchive the campaign before changing its story.',
+        );
+      }
+      const expected = ifMatch(req);
+      if (expected === null) {
+        throw new ApiError(
+          428,
+          'PRECONDITION_REQUIRED',
+          'Send If-Match with the version you are editing.',
+        );
+      }
+      const parsed = SaveStoryRequest.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ApiError(
+          422,
+          ERROR_CODES.VALIDATION_FAILED,
+          'The story is not valid.',
+          {},
+          validationDetails(parsed.error.issues),
+        );
+      }
+      const story = withStoryIds(parsed.data.story, shortId);
+      const profileId = requirePrincipal(req.principal).profileId;
+      // Create (expected 0) or update exactly the version the DM loaded.
+      const r =
+        expected === 0
+          ? await db.query<{ version: string }>(
+              `INSERT INTO campaign_stories (campaign_id, story, version, updated_by_profile_id)
+               VALUES ($1, $2, 1, $3)
+               ON CONFLICT (campaign_id) DO NOTHING RETURNING version::text`,
+              [campaignId, JSON.stringify(story), profileId],
+            )
+          : await db.query<{ version: string }>(
+              `UPDATE campaign_stories
+                  SET story = $2, version = version + 1, updated_by_profile_id = $3, updated_at = now()
+                WHERE campaign_id = $1 AND version = $4 RETURNING version::text`,
+              [campaignId, JSON.stringify(story), profileId, expected],
+            );
+      const saved = r.rows[0];
+      if (!saved) {
+        throw new ApiError(
+          412,
+          ERROR_CODES.PRECONDITION_FAILED,
+          'The story changed elsewhere. Reload it and try again.',
+        );
+      }
+      reply.header('cache-control', 'private, no-store');
+      return { data: { story, version: Number(saved.version) }, meta: { requestId: req.id } };
+    },
+  );
+}

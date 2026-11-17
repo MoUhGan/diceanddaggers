@@ -76,6 +76,8 @@ describe('capability matrix (AUTH §5.2) — T1.16', () => {
     'invites.manage_any_role': [owner],
     'members.manage_any_role': [owner],
     'combat.manage': [owner],
+    'story.read': [owner],
+    'story.write': [owner],
     'members.manage': [owner, coDmMembers],
     'invites.manage': [owner, coDmInvites],
     'assets.manage': [owner, coDmScenes],
@@ -212,6 +214,8 @@ describe('every /api route declares its access policy — T1.16', () => {
         'GET /api/campaigns/:campaignId/rolls → campaign.read +play',
         'GET /api/campaigns/:campaignId/chat → campaign.read +play',
         'GET /api/campaigns/:campaignId/combat → campaign.read +play',
+        'GET /api/campaigns/:campaignId/story → campaign.read',
+        'PUT /api/campaigns/:campaignId/story → campaign.read',
         // Any member; the picker (no ?kind) re-checks scenes.manage, the store decides the rest.
         'GET /api/campaigns/:campaignId/actors → campaign.read',
         'POST /api/campaigns/:campaignId/actors → campaign.read',

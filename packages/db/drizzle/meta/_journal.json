@@ -85,6 +85,13 @@
       "when": 1794943145444,
       "tag": "0011_invite_code_ciphertext",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794949529441,
+      "tag": "0012_campaign_stories",
+      "breakpoints": true
     }
   ]
 }

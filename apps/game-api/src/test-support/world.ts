@@ -299,6 +299,7 @@ function handle(
         [profileIds],
       );
       for (const table of [
+        'campaign_stories',
         'combatants',
         'combat_encounters',
         'dice_rolls',

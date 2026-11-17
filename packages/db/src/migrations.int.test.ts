@@ -83,6 +83,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0009_mvp4_fog',
       '0010_character_sheet_pdf',
       '0011_invite_code_ciphertext',
+      '0012_campaign_stories',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -102,6 +103,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       'campaign_invites',
       'campaign_members',
       'campaign_state',
+      'campaign_stories',
       'campaigns',
       'character_reviews',
       'character_waivers',
@@ -249,6 +251,7 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
       '0009_mvp4_fog',
       '0010_character_sheet_pdf',
       '0011_invite_code_ciphertext',
+      '0012_campaign_stories',
     ]);
 
     await withClient(async (c) => {
@@ -324,6 +327,7 @@ describe('upgrade of a populated Phase 2a database to Phase 2b (T2.29)', () => {
       '0009_mvp4_fog',
       '0010_character_sheet_pdf',
       '0011_invite_code_ciphertext',
+      '0012_campaign_stories',
     ]);
 
     await withClient(async (c) => {
