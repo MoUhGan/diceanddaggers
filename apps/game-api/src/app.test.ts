@@ -114,6 +114,21 @@ describe('CORS', () => {
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();
   });
 
+  it('lets the web app use every method its routes need (PUT saves the campaign story)', async () => {
+    app = await buildApp({ env, logger: false });
+    const pre = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/campaigns/00000000-0000-4000-8000-000000000000/story',
+      headers: {
+        origin: 'http://localhost:3000',
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers': 'authorization,content-type,if-match',
+      },
+    });
+    const methods = String(pre.headers['access-control-allow-methods'] ?? '');
+    for (const m of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) expect(methods).toContain(m);
+  });
+
   it('does not allow credentials or the 127.0.0.1 alias of the web origin', async () => {
     app = await buildApp({ env, logger: false });
     const alias = await app.inject({
