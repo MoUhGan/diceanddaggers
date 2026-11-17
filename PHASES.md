@@ -171,31 +171,31 @@ pnpm build
 
 ### Work packages
 
-- [ ] **P2-01 — Assets:** Authorized map/token/portrait uploads to the **local S3-compatible store** via a provider-neutral adapter; validate file type/size; store object metadata in local PostgreSQL; issue expiring signed reads or an authorized proxy. Railway private bucket compatibility is retested at Gate C.
-- [ ] **P2-02 — Scene model:** Create/edit/delete/switch maps within campaigns; active scene pointer, per-scene square grid dimensions, origin, cell size, rotation/alignment options.
-- [ ] **P2-03 — PixiJS canvas:** Background layer, zoom, pan, fullscreen, responsive sizing, coordinate transforms, and visual square-grid overlay.
-- [ ] **P2-04 — Token handling:** Place, select, drag, snap, rotate, name, and assign tokens to permitted actors/players.
-- [ ] **P2-05 — Basic layers:** Background, objects, visible tokens, and DM-only layer; send **sanitized** player/spectator snapshots.
-- [ ] **P2-06 — Authoritative socket commands:** Authenticate socket, join authorized campaign/scene room, validate movement rights and bounds, serialize conflicting moves, broadcast versioned updates.
-- [ ] **P2-07 — Autosave + reconnect:** Persist accepted commands transactionally; implement idempotent command IDs, snapshot/version sync, reconnect after disconnect, and state reload after server restart.
-- [ ] **P2-08 — Presence:** Connected/away/disconnected indicators with appropriate heartbeat/expiration handling.
-- [ ] **P2-09 — Multi-user tests:** 1 DM + 4–5 player browsers; token movement, denial of unauthorized movement, simultaneous edits, refresh/reconnect, and one-week resume simulation.
-- [ ] **P2-10 — Pre-game character sheet (minimum):** After login and campaign membership, let a player create or resume an owned `actors.kind=pc` draft. Provide character name, role/class label, species/ancestry, background, starting level, six abilities when the chosen completion profile requires them, HP/current/max, AC, speed and optional portrait. Allow valid freeform/manual entries when the campaign has no chosen licensed ruleset. Persist autosaved edits and revisions in **local PostgreSQL** and show a server-acknowledged save status; support multiple personal drafts without accidental overwrites.
-- [ ] **P2-11 — Character submission, selection, and optional DM review:** Implement campaign-configurable minimum completion profiles (`tabletop-basic-v1` by default; optional `freeform-minimal-v1`), server-validated draft → ready → approved/changes-requested transitions, one selected playable PC per player/campaign, and an optional DM approval requirement. Only authorized DM/co-DM reviewers may approve or request edits. Provide a clearly scoped, time/actor-attributed, auditable DM waiver for an unfinished sheet; never let player-authored JSON set its own approval or waiver.
-- [ ] **P2-12 — Authoritative pre-game entry guard:** Permit player login, campaign entry, draft editing, and a safe lobby without a complete character; deny **live-play participation** through direct URLs, REST game-access checks and `Socket.IO` join/commands until the user has an owned selected ready/approved PC or a valid DM waiver. Revalidate on reconnect, membership revocation, character retirement and approval changes. Spectators and co-DMs acting only as facilitators are exempt from player-PC readiness, but retain strict role permissions. Do not send hidden DM data or another player's private sheet in readiness events.
-- [ ] **P2-13 — Character-onboarding tests:** Exercise two player accounts, a DM, optional co-DM/spectator, two campaigns, unfinished drafts, all completion profiles, approval ON/OFF, change requests, explicit waiver and waiver revocation, manipulated approval payloads, direct URL/API/socket bypasses, two candidate PCs/selection, autosave conflicts, restart/reconnect, and hidden-sheet/cross-campaign isolation.
+- [x] **P2-01 — Assets:** Authorized map/token/portrait uploads to the **local S3-compatible store** via a provider-neutral adapter; validate file type/size; store object metadata in local PostgreSQL; issue expiring signed reads or an authorized proxy. Railway private bucket compatibility is retested at Gate C.
+- [x] **P2-02 — Scene model:** Create/edit/delete/switch maps within campaigns; active scene pointer, per-scene square grid dimensions, origin, cell size, rotation/alignment options.
+- [x] **P2-03 — PixiJS canvas:** Background layer, zoom, pan, fullscreen, responsive sizing, coordinate transforms, and visual square-grid overlay.
+- [x] **P2-04 — Token handling:** Place, select, drag, snap, rotate, name, and assign tokens to permitted actors/players.
+- [x] **P2-05 — Basic layers:** Background, objects, visible tokens, and DM-only layer; send **sanitized** player/spectator snapshots.
+- [x] **P2-06 — Authoritative socket commands:** Authenticate socket, join authorized campaign/scene room, validate movement rights and bounds, serialize conflicting moves, broadcast versioned updates.
+- [x] **P2-07 — Autosave + reconnect:** Persist accepted commands transactionally; implement idempotent command IDs, snapshot/version sync, reconnect after disconnect, and state reload after server restart.
+- [x] **P2-08 — Presence:** Connected/away/disconnected indicators with appropriate heartbeat/expiration handling.
+- [x] **P2-09 — Multi-user tests:** 1 DM + 4–5 player browsers; token movement, denial of unauthorized movement, simultaneous edits, refresh/reconnect, and one-week resume simulation.
+- [x] **P2-10 — Pre-game character sheet (minimum):** After login and campaign membership, let a player create or resume an owned `actors.kind=pc` draft. Provide character name, role/class label, species/ancestry, background, starting level, six abilities when the chosen completion profile requires them, HP/current/max, AC, speed and optional portrait. Allow valid freeform/manual entries when the campaign has no chosen licensed ruleset. Persist autosaved edits and revisions in **local PostgreSQL** and show a server-acknowledged save status; support multiple personal drafts without accidental overwrites.
+- [x] **P2-11 — Character submission, selection, and optional DM review:** Implement campaign-configurable minimum completion profiles (`tabletop-basic-v1` by default; optional `freeform-minimal-v1`), server-validated draft → ready → approved/changes-requested transitions, one selected playable PC per player/campaign, and an optional DM approval requirement. Only authorized DM/co-DM reviewers may approve or request edits. Provide a clearly scoped, time/actor-attributed, auditable DM waiver for an unfinished sheet; never let player-authored JSON set its own approval or waiver.
+- [x] **P2-12 — Authoritative pre-game entry guard:** Permit player login, campaign entry, draft editing, and a safe lobby without a complete character; deny **live-play participation** through direct URLs, REST game-access checks and `Socket.IO` join/commands until the user has an owned selected ready/approved PC or a valid DM waiver. Revalidate on reconnect, membership revocation, character retirement and approval changes. Spectators and co-DMs acting only as facilitators are exempt from player-PC readiness, but retain strict role permissions. Do not send hidden DM data or another player's private sheet in readiness events.
+- [x] **P2-13 — Character-onboarding tests:** Exercise two player accounts, a DM, optional co-DM/spectator, two campaigns, unfinished drafts, all completion profiles, approval ON/OFF, change requests, explicit waiver and waiver revocation, manipulated approval payloads, direct URL/API/socket bypasses, two candidate PCs/selection, autosave conflicts, restart/reconnect, and hidden-sheet/cross-campaign isolation.
 
 ### Exit criteria
 
-- [ ] DM and player browsers see consistent map and token positions after each accepted action.
-- [ ] Only assigned/authorized tokens can be moved by players; spectator cannot alter scenes.
-- [ ] Hidden-layer records never appear in unauthorized network responses or event replay.
-- [ ] Refresh, disconnect, and API restart lead to the same last-committed state.
-- [ ] DM can return to an earlier campaign and reopen the exact saved scene after a simulated multiweek gap.
-- [ ] Assets do not break merely because their signed URLs expired; backend can issue fresh authorized URLs.
-- [ ] A new player logs in, joins a campaign, creates or resumes a **minimal fillable digital sheet**, gets an authenticated save confirmation, closes the browser, and resumes the identical character after a local API/PostgreSQL restart.
-- [ ] A player with only an incomplete or unapproved sheet cannot participate in live gameplay, **including via direct URL, REST, Socket.IO or reconnect**. With review disabled, a validated ready PC qualifies; with review enabled, explicit DM/co-DM approval is required. Approved DM waiver is narrowly scoped and recorded.
-- [ ] A player with a selected eligible PC can enter a map and move only their authorized token; spectators and nonplaying co-DMs are not forced into a PC-creation workflow; other players cannot read/edit another user's private sheet.
+- [x] DM and player browsers see consistent map and token positions after each accepted action.
+- [x] Only assigned/authorized tokens can be moved by players; spectator cannot alter scenes.
+- [x] Hidden-layer records never appear in unauthorized network responses or event replay.
+- [x] Refresh, disconnect, and API restart lead to the same last-committed state.
+- [x] DM can return to an earlier campaign and reopen the exact saved scene after a simulated multiweek gap.
+- [x] Assets do not break merely because their signed URLs expired; backend can issue fresh authorized URLs.
+- [x] A new player logs in, joins a campaign, creates or resumes a **minimal fillable digital sheet**, gets an authenticated save confirmation, closes the browser, and resumes the identical character after a local API/PostgreSQL restart.
+- [x] A player with only an incomplete or unapproved sheet cannot participate in live gameplay, **including via direct URL, REST, Socket.IO or reconnect**. With review disabled, a validated ready PC qualifies; with review enabled, explicit DM/co-DM approval is required. Approved DM waiver is narrowly scoped and recorded.
+- [x] A player with a selected eligible PC can enter a map and move only their authorized token; spectators and nonplaying co-DMs are not forced into a PC-creation workflow; other players cannot read/edit another user's private sheet.
 
 **Release gate:** A real group can join and use a saved multiplayer map safely **after creating/selecting eligible characters**, with a working draft/lobby flow. No complete spell/advancement wizard is required yet.
 
@@ -415,7 +415,7 @@ Claude must update this table **only after verified tests**, keeping the phases 
 |---|---|---|---|
 | 0 | Local repository + infrastructure foundation | VERIFIED | 2026-11-10 LOCAL: P0-01…P0-08 and all exit criteria verified with recorded evidence (TASKS.md §3–§4); PostgreSQL service restart verified 23:13 UTC. No remote push, no Railway. |
 | 1 | Authentication, campaigns, roles, invitations | VERIFIED | 2026-11-11 LOCAL: P1-01…P1-07 and all exit criteria verified by tests (docs/PHASE1_GATE.md); owner ran the two-browser demo and approved 2026-11-11. No remote push, no Railway. |
-| 2 | Multiplayer maps + persistent sessions + pre-game character readiness | NOT STARTED | — |
+| 2 | Multiplayer maps + persistent sessions + pre-game character readiness | VERIFIED | 2026-11-17 LOCAL: exit criteria mapped to tests in docs/PHASE2_GATE.md; owner approved moving on (MVP fast track). No remote push, no Railway. |
 | 3 | Full digital character sheets + dice + combat | NOT STARTED | — |
 | 4 | Journals + chat + voice/video | NOT STARTED | — |
 | 5 | Hex + geometry + dynamic lighting | NOT STARTED | — |
