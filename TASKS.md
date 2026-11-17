@@ -548,6 +548,15 @@ The `P0-xx` headings below match the **revised** `PHASES.md`. Each original task
 
 - [ ] ~~**T2.39 — Multi-user map E2E.**~~ **Dropped 2026-11-17 (owner MVP fast track, PHASES.md §4):** covered by T2.22 (real server, DM + co-DM + spectator + 5 players, hard restart) plus the existing two-browser E2E specs.
 
+## 4C. ACTIVE: MVP fast track (owner decision 2026-11-17; PHASES.md §4)
+
+- [x] **MVP-1 — Dice.** *Evidence 2026-11-17 (LOCAL):* engine `packages/game-engine/src/dice.ts` (bounded grammar: d4–d100, `kh`/`kl` for advantage/disadvantage, constants; server RNG injected); migration `0006_mvp1_dice_rolls` (faces stored); contracts `packages/shared/src/dice.ts`; `roll.request` → `roll.recorded` via the live pipeline (`live/roll-commands.ts`), modes public / `dm_only` (roller + DM + co-DM with `dm_notes.read`) / `self_only`; spectators refused; one visibility rule `canSeeRoll` for fan-out and `GET /api/campaigns/:id/rolls` (last 50, play-gated); web dice tray + log on the play page (`play/dice.tsx`). Tests: engine unit 4, integration `realtime/dice.int.test.ts` 3 (public, private audiences + log, refusals), E2E `tests/e2e/dice.spec.ts` (live share, private stays private, reload). Dev DB: `pnpm backup` then `pnpm db:migrate` → applied 0006.
+- [ ] **MVP-2 — Chat:** campaign chat + whispers, persisted, recipient-filtered.
+- [ ] **MVP-3 — Combat lite.**
+- [ ] **MVP-4 — Fog lite.**
+- [ ] **MVP-5 — Ruler + ping.**
+- [ ] **MVP-6 — Release gates A → D** (each needs owner approval).
+
 ## 5. Future-phase checkpoints (not active)
 
 When a future phase starts, expand its `P{N}-xx` packages from `PHASES.md` into task-level checkboxes. Keep this tracker as the working board and `PHASES.md` as the phase-level authority. **Everything in Phases 1–7 runs locally**; no Railway DB connection or remote Git push.

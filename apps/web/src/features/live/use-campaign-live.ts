@@ -9,6 +9,10 @@ import {
   PRESENCE_EVENTS,
   PresenceStateEvent,
   PresenceUpdatedEvent,
+  ROLL_EVENTS,
+  RollListResponse,
+  RollRecordedEvent,
+  type RollEntry,
   SceneObjectEvent,
   SceneObjectRemovedEvent,
   SceneActivatedEvent,
@@ -28,6 +32,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { authClient } from '../../lib/auth-client';
+import { callGameApi } from '../../lib/game-api';
 import { gameAccess, NotSignedInError } from '../../lib/game-access-client';
 import { connectGameSocket } from '../../lib/game-socket';
 import { publicConfig } from '../../lib/public-config';
@@ -92,6 +97,8 @@ export function useCampaignLive(campaignId: string) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [ghosts, setGhosts] = useState<ReadonlyMap<string, Point>>(new Map());
   const [presence, setPresence] = useState<Presence>(new Map());
+  /** Rolls this viewer may see, newest first (MVP-1). */
+  const [rolls, setRolls] = useState<RollEntry[]>([]);
   const socketRef = useRef<Socket | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
   const lastPreview = useRef(0);
@@ -115,6 +122,12 @@ export function useCampaignLive(campaignId: string) {
         if (ack.ok) {
           setSnapshot(ack.snapshot); // replaces the whole view
           setStatus('live');
+          // The roll log is read separately; live events then add to it.
+          callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/rolls`)
+            .then(({ json }) => {
+              if (!cancelled) setRolls((cur) => mergeRolls(RollListResponse.parse(json).data, cur));
+            })
+            .catch(() => undefined);
           const waiting = liveWaiters.current;
           liveWaiters.current = [];
           for (const resolve of waiting) resolve();
@@ -190,6 +203,11 @@ export function useCampaignLive(campaignId: string) {
             setGhosts(new Map());
             setSnapshot(ev.data.snapshot);
           }
+        });
+        socket.on(ROLL_EVENTS.recorded, (e: unknown) => {
+          const ev = RollRecordedEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          setRolls((cur) => mergeRolls([ev.data.roll], cur));
         });
         socket.on(TOKEN_EVENTS.created, onToken('upsert'));
         socket.on(TOKEN_EVENTS.moved, onToken('upsert'));
@@ -369,5 +387,14 @@ export function useCampaignLive(campaignId: string) {
     );
   }, []);
 
-  return { status, snapshot, ghosts, presence, activate, command, preview, patchToken };
+  return { status, snapshot, ghosts, presence, rolls, activate, command, preview, patchToken };
+}
+
+/** Union by id, newest first, capped at 100. */
+function mergeRolls(a: RollEntry[], b: RollEntry[]): RollEntry[] {
+  const byId = new Map<string, RollEntry>();
+  for (const r of [...a, ...b]) byId.set(r.id, r);
+  return [...byId.values()]
+    .sort((x, y) => (x.createdAt < y.createdAt ? 1 : x.createdAt > y.createdAt ? -1 : 0))
+    .slice(0, 100);
 }

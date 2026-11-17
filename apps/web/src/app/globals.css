@@ -585,3 +585,17 @@ button.danger {
   color: var(--muted);
   font-weight: 600;
 }
+.dice .roll-log {
+  max-height: 16rem;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+}
+.dice .roll-log li {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  overflow-wrap: anywhere;
+}
+.roll-total {
+  font-weight: 700;
+  font-size: 1.15rem;
+}

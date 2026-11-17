@@ -43,6 +43,13 @@
       "when": 1794404573894,
       "tag": "0005_phase2_actors_tokens_live",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794931777263,
+      "tag": "0006_mvp1_dice_rolls",
+      "breakpoints": true
     }
   ]
 }

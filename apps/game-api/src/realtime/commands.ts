@@ -1,4 +1,7 @@
 import {
+  ROLL_EVENTS,
+  RollRequestCommand,
+  type RollRecordedEvent,
   LayerUpdateCommand,
   OBJECT_EVENTS,
   ObjectCreateCommand,
@@ -26,6 +29,7 @@ import {
   type ObjectChange,
 } from '../live/object-commands.js';
 import { projectObject, projectToken } from '../live/projection.js';
+import { canSeeRoll, rollRequest } from '../live/roll-commands.js';
 import { sceneActivate } from '../live/scene-commands.js';
 import {
   tokenCreate,
@@ -139,6 +143,28 @@ function layerProjector(campaignId: string, change: LayerChange): Projector {
 }
 
 export const LIVE_COMMANDS: LiveCommand[] = [
+  defineLiveCommand({
+    schema: RollRequestCommand,
+    spec: rollRequest,
+    // Every joined viewer allowed to read this roll, whatever scene they look at.
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(cmd.campaignId, committedVersion, (v) =>
+        canSeeRoll(v.access, {
+          rollMode: data.rollMode,
+          rolledByProfileId: data.rolledBy.profileId,
+        })
+          ? {
+              kind: 'event',
+              name: ROLL_EVENTS.recorded,
+              payload: {
+                protocolVersion: 1,
+                campaignId: cmd.campaignId,
+                roll: data,
+              } satisfies RollRecordedEvent,
+            }
+          : null,
+      ),
+  }),
   defineLiveCommand({
     schema: SceneActivateCommand,
     spec: sceneActivate,

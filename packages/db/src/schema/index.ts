@@ -6,3 +6,4 @@ export * from './membership';
 export * from './scenes';
 export * from './state';
 export * from './live';
+export * from './dice';
