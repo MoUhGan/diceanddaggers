@@ -3,6 +3,7 @@
 import { StoryResponse, type StoryDoc } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { ChapterView } from '../../../../features/story/chapter-view';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 
 /**
@@ -110,114 +111,7 @@ export function StoryTab({ campaignId, active }: { campaignId: string; active: b
           {error}
         </p>
       )}
-      {c.goal && (
-        <p>
-          <strong>Goal:</strong> {c.goal}
-        </p>
-      )}
-      {c.hook && (
-        <p>
-          <strong>Hook:</strong> {c.hook}
-        </p>
-      )}
-      {c.summary && <p className="story-text">{c.summary}</p>}
-
-      {c.scenes.length > 0 && (
-        <details className="fold" open>
-          <summary>Scenes ({c.scenes.length})</summary>
-          <ol className="story-list story-scenes">
-            {c.scenes.map((sc) => (
-              <li key={sc.id ?? sc.title}>
-                <strong>{sc.title}</strong>
-                {sc.description && <p className="story-text">{sc.description}</p>}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-
-      {c.locations.length > 0 && (
-        <details className="fold" open>
-          <summary>Locations ({c.locations.length})</summary>
-          <ul className="plain story-list">
-            {c.locations.map((l) => (
-              <li key={l.id ?? l.name}>
-                <strong>{l.name}</strong>
-                {l.description && <p>{l.description}</p>}
-                {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
-                {l.dmNotes && <p className="muted">DM: {l.dmNotes}</p>}
-                {l.encounters.map((e) => (
-                  <p key={e.id ?? e.name} className="story-encounter">
-                    ⚔ <strong>{e.name}</strong>
-                    {e.monsters ? ` — ${e.monsters}` : ''}
-                    {e.difficulty ? ` (${e.difficulty})` : ''}
-                    {e.notes ? `. ${e.notes}` : ''}
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {(c.npcs.length > 0 || story.npcs.length > 0) && (
-        <details className="fold">
-          <summary>NPCs ({c.npcs.length + story.npcs.length})</summary>
-          <ul className="plain story-list">
-            {[...c.npcs, ...story.npcs].map((n) => (
-              <li key={n.id ?? n.name}>
-                <strong>{n.name}</strong>
-                {n.role ? ` — ${n.role}` : ''}
-                {n.description && <p>{n.description}</p>}
-                {n.motive && <p className="muted">Wants: {n.motive}</p>}
-                {n.secret && <p className="muted">Secret: {n.secret}</p>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {c.items.length > 0 && (
-        <details className="fold">
-          <summary>Items ({c.items.length})</summary>
-          <ul className="plain story-list">
-            {c.items.map((it) => (
-              <li key={it.id ?? it.name}>
-                <strong>{it.name}</strong>
-                {it.required && <span className="chip chip-accent">needed</span>}
-                {it.description && <p>{it.description}</p>}
-                {it.purpose && <p className="muted">{it.purpose}</p>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {c.secrets.length > 0 && (
-        <details className="fold">
-          <summary>Secrets &amp; clues ({c.secrets.length})</summary>
-          <ul className="plain story-list">
-            {c.secrets.map((s) => (
-              <li key={s.id ?? s.text}>
-                {s.text}
-                {s.howToFind && <p className="muted">Found by: {s.howToFind}</p>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {(c.outcomes.success || c.outcomes.failure) && (
-        <details className="fold">
-          <summary>Outcomes</summary>
-          {c.outcomes.success && (
-            <p>
-              <strong>Success:</strong> {c.outcomes.success}
-            </p>
-          )}
-          {c.outcomes.failure && (
-            <p>
-              <strong>Failure:</strong> {c.outcomes.failure}
-            </p>
-          )}
-        </details>
-      )}
+      <ChapterView chapter={c} recurringNpcs={story.npcs} />
     </section>
   );
 }

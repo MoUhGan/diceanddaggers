@@ -1059,3 +1059,14 @@ label.block {
 .story-ai[open] > summary {
   margin-bottom: 0.5rem;
 }
+.story-chapter-preview {
+  border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: 0.4rem;
+  padding: 0.4rem 0.6rem;
+}
+.story-chapter-preview > summary {
+  cursor: pointer;
+}
+.chapter-view {
+  padding-top: 0.4rem;
+}

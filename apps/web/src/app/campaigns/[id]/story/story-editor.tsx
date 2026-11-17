@@ -9,6 +9,7 @@ import {
 } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChapterView } from '../../../../features/story/chapter-view';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 
 /**
@@ -289,11 +290,22 @@ export function StoryEditor({
               {preview.theme ? ` · ${preview.theme}` : ''}
               {preview.tone ? ` · ${preview.tone}` : ''}
             </p>
-            <ol className="small">
+            {preview.premise && <p className="story-text small">{preview.premise}</p>}
+            <div className="stack">
               {preview.chapters.map((c, i) => (
-                <li key={c.id ?? i}>{c.title}</li>
+                <details key={c.id ?? i} className="story-chapter-preview">
+                  <summary>
+                    <strong>{c.title}</strong>
+                    <span className="muted small">
+                      {' '}
+                      · {c.scenes.length} scenes · {c.locations.length} locations · {c.npcs.length}{' '}
+                      NPCs
+                    </span>
+                  </summary>
+                  <ChapterView chapter={c} />
+                </details>
               ))}
-            </ol>
+            </div>
             {story && <p className="small alert">Using it replaces your current story.</p>}
             <div className="row">
               <button type="button" className="primary" onClick={() => void save(preview)}>
@@ -339,12 +351,7 @@ export function StoryEditor({
                 {expanded.npcs.length} NPCs · {expanded.items.length} items ·{' '}
                 {expanded.secrets.length} secrets
               </p>
-              <p className="story-text">{expanded.summary}</p>
-              <ol className="small">
-                {expanded.scenes.map((sc) => (
-                  <li key={sc.id ?? sc.title}>{sc.title}</li>
-                ))}
-              </ol>
+              <ChapterView chapter={expanded} />
               <div className="row">
                 <button
                   type="button"
@@ -550,6 +557,15 @@ function StoryBody({
   onExpand: (chapterId: string) => void;
 }) {
   const set = (patch: Partial<StoryDoc>) => onChange({ ...story, ...patch });
+  // Chapters open as a readable view; Edit switches one to the form.
+  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
+  const toggleEdit = (id: string) =>
+    setEditing((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const setChapter = (i: number, c: StoryChapter) =>
     set({ chapters: story.chapters.map((x, j) => (j === i ? c : x)) });
   const move = (i: number, d: -1 | 1) => {
@@ -605,11 +621,7 @@ function StoryBody({
           </button>
         </div>
         {story.chapters.map((c, i) => (
-          <details
-            key={c.id ?? i}
-            className="card story-chapter"
-            open={c.id === story.currentChapterId}
-          >
+          <details key={c.id ?? i} className="card story-chapter">
             <summary>
               <strong>{c.title}</strong>
               {c.id === story.currentChapterId && <span className="chip chip-accent">Current</span>}
@@ -626,6 +638,13 @@ function StoryBody({
                   onClick={() => set({ currentChapterId: c.id ?? null })}
                 >
                   Set as current
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!!c.id && editing.has(c.id)}
+                  onClick={() => c.id && toggleEdit(c.id)}
+                >
+                  {c.id && editing.has(c.id) ? 'Done editing' : '✏️ Edit'}
                 </button>
                 <button type="button" onClick={() => c.id && onExpand(c.id)}>
                   ✨ Expand with AI
@@ -659,7 +678,11 @@ function StoryBody({
                   Delete chapter
                 </button>
               </div>
-              <ChapterEditor chapter={c} onChange={(next) => setChapter(i, next)} />
+              {c.id && editing.has(c.id) ? (
+                <ChapterEditor chapter={c} onChange={(next) => setChapter(i, next)} />
+              ) : (
+                <ChapterView chapter={c} />
+              )}
             </div>
           </details>
         ))}
