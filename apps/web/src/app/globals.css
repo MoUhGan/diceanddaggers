@@ -978,3 +978,24 @@ label.block {
   padding: 0.15rem 0;
   overflow-wrap: anywhere;
 }
+.score-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+.score-chip {
+  min-width: 2.2rem;
+  padding: 0.25rem 0.5rem;
+  text-align: center;
+  font-weight: 700;
+  border-radius: 0.4rem;
+  border: 1px solid var(--focus);
+  background: color-mix(in srgb, var(--focus) 15%, transparent);
+}
+.score-chip.used {
+  opacity: 0.35;
+  text-decoration: line-through;
+  border-color: color-mix(in srgb, var(--muted) 40%, transparent);
+  background: transparent;
+}

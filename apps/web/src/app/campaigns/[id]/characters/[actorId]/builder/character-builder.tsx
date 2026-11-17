@@ -593,6 +593,34 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   {rolled.length > 0 && <span>Rolled: {rolled.join(', ')}</span>}
                 </div>
               )}
+              {b.abilityMethod !== 'point-buy' &&
+                (() => {
+                  const pool: number[] =
+                    b.abilityMethod === 'standard' ? [...STANDARD_ARRAY] : rolled;
+                  if (pool.length === 0) return null;
+                  // Gray out each score once it has been given to an ability.
+                  const left = ABILITIES.map((a) => b.baseScores[a]).filter((s) => s > 0);
+                  return (
+                    <p className="score-pool" aria-label="Scores to assign">
+                      {[...pool]
+                        .sort((x, y) => y - x)
+                        .map((v, i) => {
+                          const k = left.indexOf(v);
+                          const used = k >= 0;
+                          if (used) left.splice(k, 1);
+                          return (
+                            <span
+                              key={`${v}-${i}`}
+                              className={`score-chip${used ? ' used' : ''}`}
+                              title={used ? 'Already assigned' : 'Still to assign'}
+                            >
+                              {v}
+                            </span>
+                          );
+                        })}
+                    </p>
+                  );
+                })()}
               <table className="ability-table">
                 <thead>
                   <tr>
@@ -646,11 +674,21 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                               }
                             >
                               <option value="">—</option>
-                              {[...new Set(pool)].map((v) => (
-                                <option key={v} value={v}>
-                                  {v}
-                                </option>
-                              ))}
+                              {[...new Set(pool)]
+                                .sort((x, y) => y - x)
+                                .map((v) => {
+                                  // How many of this score are still free for THIS ability.
+                                  const elsewhere = ABILITIES.filter(
+                                    (o) => o !== a && b.baseScores[o] === v,
+                                  ).length;
+                                  const used = pool.filter((p) => p === v).length - elsewhere <= 0;
+                                  return (
+                                    <option key={v} value={v} disabled={used}>
+                                      {v}
+                                      {used ? ' (used)' : ''}
+                                    </option>
+                                  );
+                                })}
                             </select>
                           )}
                         </td>
