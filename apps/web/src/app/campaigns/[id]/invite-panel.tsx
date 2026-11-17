@@ -51,6 +51,7 @@ export function InvitePanel({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [fresh, setFresh] = useState<CreatedInvite | null>(null);
   const [copied, setCopied] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
   // One key per filled-in form, so a double click never makes two invitations.
   const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
 
@@ -80,6 +81,7 @@ export function InvitePanel({
     setBusy(true);
     setNotice(null);
     setCopied(false);
+    setCodeCopied(false);
     try {
       const { json } = await callGameApi(`/api/campaigns/${campaignId}/invites`, {
         method: 'POST',
@@ -162,6 +164,39 @@ export function InvitePanel({
               Done
             </button>
           </div>
+          {fresh.inviteCode && (
+            <>
+              <p className="small">
+                Or give them just the code — they paste it under <strong>Join a campaign</strong> on
+                their Campaigns page:
+              </p>
+              <input
+                readOnly
+                aria-label="Invite code"
+                data-testid="invite-code"
+                value={fresh.inviteCode}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(fresh.inviteCode ?? '');
+                      setCodeCopied(true);
+                    } catch {
+                      setNotice({
+                        ok: false,
+                        text: 'Could not copy automatically. Select the code and copy it.',
+                      });
+                    }
+                  }}
+                >
+                  {codeCopied ? 'Copied' : 'Copy code'}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 

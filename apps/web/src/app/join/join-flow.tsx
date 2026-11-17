@@ -1,6 +1,6 @@
 'use client';
 
-import { RedeemInviteResult } from '@vtt/shared';
+import { INVITE_CODE_RE, RedeemInviteResult } from '@vtt/shared';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { authClient } from '../../lib/auth-client';
@@ -41,6 +41,7 @@ export function JoinFlow() {
   const [state, setState] = useState<State>({ kind: 'checking' });
   // One key per opened link: a double click or retry never redeems twice.
   const idemKey = useRef('');
+  const startRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const start = () => {
@@ -59,6 +60,7 @@ export function JoinFlow() {
         else setState({ kind: 'ready' });
       });
     };
+    startRef.current = start;
     start();
     // Opening another (or the same) invitation link while already on /join only changes
     // the fragment — the page does not reload — so start over when it changes.
@@ -108,8 +110,10 @@ export function JoinFlow() {
     case 'no-invite':
       return (
         <div data-testid="join-no-invite">
-          <p>There is no invitation to continue. Open the invitation link you were sent.</p>
-          <Link href="/campaigns">Go to your campaigns</Link>
+          <CodeEntry onCode={() => startRef.current()} />
+          <p className="small muted">
+            <Link href="/campaigns">Go to your campaigns</Link>
+          </p>
         </div>
       );
     case 'signed-out':
@@ -202,4 +206,57 @@ export function JoinFlow() {
         </div>
       );
   }
+}
+
+/**
+ * Join by typing or pasting a campaign invite code (or the whole invitation link). The code
+ * is kept like a link's code (browser storage, at most an hour) and redeemed the same way.
+ */
+function CodeEntry({ onCode }: { onCode: () => void }) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    const raw = value.trim();
+    const code = (raw.includes('#') ? raw.slice(raw.lastIndexOf('#') + 1) : raw).trim();
+    if (!INVITE_CODE_RE.test(code) || !savePendingInvite(code)) {
+      setError('That is not a valid invite code. Copy the whole code (or link) from your DM.');
+      return;
+    }
+    setError(null);
+    onCode();
+  };
+  return (
+    <form
+      className="stack"
+      data-testid="join-code-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <h1>Join a campaign</h1>
+      <p>Paste the invite code (or invitation link) your DM gave you.</p>
+      <label className="field">
+        <span>Invite code</span>
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="e.g. Xy3k…"
+          data-testid="join-code-input"
+        />
+      </label>
+      <div className="actions">
+        <button type="submit" className="primary" disabled={!value.trim()}>
+          Continue
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
 }

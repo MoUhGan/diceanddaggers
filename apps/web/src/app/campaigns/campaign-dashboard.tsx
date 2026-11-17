@@ -63,6 +63,9 @@ export function CampaignDashboard({ justDeleted = false }: { justDeleted?: boole
     <div className="page-actions">
       <Link href="/campaigns/new" className="button-link primary">
         Create Campaign
+      </Link>{' '}
+      <Link href="/join" className="button-link" data-testid="join-campaign-link">
+        Join a campaign
       </Link>
     </div>
   );
