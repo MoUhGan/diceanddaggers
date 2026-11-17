@@ -75,7 +75,16 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 40) || 'story';
 
-export function StoryEditor({ campaignId }: { campaignId: string }) {
+export type AiStart = { theme: string; tone: string; chapters: number } | null;
+
+export function StoryEditor({
+  campaignId,
+  aiStart = null,
+}: {
+  campaignId: string;
+  /** From Create Campaign: pre-fill the AI form and start writing at once. */
+  aiStart?: AiStart;
+}) {
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/story`;
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [story, setStory] = useState<StoryDoc | null>(null);
@@ -269,7 +278,7 @@ export function StoryEditor({ campaignId }: { campaignId: string }) {
 
       {!story ? (
         <>
-          <AiCreate campaignId={campaignId} onDraft={setPreview} open />
+          <AiCreate campaignId={campaignId} onDraft={setPreview} open start={aiStart} />
           <section className="card stack">
             <h2>Or start by hand</h2>
             <p>Start from a blank outline, or upload a story file (above).</p>
@@ -282,7 +291,7 @@ export function StoryEditor({ campaignId }: { campaignId: string }) {
         </>
       ) : (
         <>
-          <AiCreate campaignId={campaignId} onDraft={setPreview} open />
+          <AiCreate campaignId={campaignId} onDraft={setPreview} open start={aiStart} />
           <StoryBody story={story} onChange={change} />
         </>
       )}
@@ -295,14 +304,16 @@ function AiCreate({
   campaignId,
   onDraft,
   open,
+  start,
 }: {
   campaignId: string;
   onDraft: (s: StoryDoc) => void;
   open: boolean;
+  start: AiStart;
 }) {
-  const [theme, setTheme] = useState('');
-  const [tone, setTone] = useState('');
-  const [chapters, setChapters] = useState(4);
+  const [theme, setTheme] = useState(start?.theme ?? '');
+  const [tone, setTone] = useState(start?.tone ?? '');
+  const [chapters, setChapters] = useState(start?.chapters ?? 4);
   const [levelRange, setLevelRange] = useState('1-5');
   const [players, setPlayers] = useState(4);
   const [ideas, setIdeas] = useState('');
@@ -333,8 +344,18 @@ function AiCreate({
     }
   };
 
+  // Started from Create Campaign: run once, and drop the request from the address bar so a
+  // refresh does not start another draft.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!start || started.current) return;
+    started.current = true;
+    window.history.replaceState(null, '', window.location.pathname);
+    void run();
+  }, [start]);
+
   return (
-    <details className="card story-ai" open={open}>
+    <details className="card story-ai" open={open} data-testid="story-ai">
       <summary>
         <strong>✨ Create a story with AI</strong>
       </summary>

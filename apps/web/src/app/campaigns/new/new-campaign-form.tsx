@@ -14,6 +14,10 @@ export function NewCampaignForm() {
   const router = useRouter();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  // Optional: let the AI write the campaign story right after creating it.
+  const [theme, setTheme] = useState('');
+  const [tone, setTone] = useState('');
+  const [chapters, setChapters] = useState(4);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
@@ -35,7 +39,17 @@ export function NewCampaignForm() {
         body: JSON.stringify({ name, description }),
       });
       const created = CampaignDetail.parse((json as { data: unknown }).data);
-      router.push(`/campaigns/${created.id}`);
+      if (theme.trim().length >= 2) {
+        const q = new URLSearchParams({
+          ai: '1',
+          theme: theme.trim(),
+          tone: tone.trim(),
+          chapters: String(chapters),
+        });
+        router.push(`/campaigns/${created.id}/story?${q.toString()}`);
+      } else {
+        router.push(`/campaigns/${created.id}`);
+      }
     } catch (err) {
       setError(describeFailure(err));
       setBusy(false);
@@ -66,6 +80,44 @@ export function NewCampaignForm() {
           Players can read this. Up to {CAMPAIGN_DESCRIPTION_MAX} characters — keep secrets out.
         </span>
       </div>
+      <fieldset className="plain-fieldset stack">
+        <legend>✨ Story (optional) — the AI writes it for you</legend>
+        <div className="field">
+          <label htmlFor="campaign-theme">Theme</label>
+          <input
+            id="campaign-theme"
+            value={theme}
+            maxLength={200}
+            placeholder="e.g. Steampunk pirates"
+            onChange={(e) => setTheme(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="campaign-tone">Tone</label>
+          <input
+            id="campaign-tone"
+            value={tone}
+            maxLength={400}
+            placeholder="e.g. swashbuckling, hopeful, a little spooky"
+            onChange={(e) => setTone(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="campaign-chapters">Chapters</label>
+          <input
+            id="campaign-chapters"
+            type="number"
+            min={1}
+            max={8}
+            value={chapters}
+            onChange={(e) => setChapters(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
+          />
+        </div>
+        <span className="hint">
+          Fill in a theme and, after creating the campaign, the AI drafts the story (about a
+          minute). You review it before anything is saved. Leave it empty to skip.
+        </span>
+      </fieldset>
       <button type="submit" className="primary" disabled={busy}>
         {busy ? 'Creating…' : 'Create Campaign'}
       </button>
