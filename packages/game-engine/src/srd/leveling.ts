@@ -1,5 +1,11 @@
 import { ABILITIES, classById, type Ability } from './data';
-import { CLASS_FEATURES, SUBCLASSES, type ClassFeatureDef, type SubclassDef } from './features';
+import {
+  CLASS_FEATURES as SRD_FEATURES,
+  SUBCLASSES as SRD_SUBCLASSES,
+  type ClassFeatureDef,
+  type SubclassDef,
+} from './features';
+import { onSpellList, ORIGINAL_FEATURES, ORIGINAL_SUBCLASSES } from './original';
 import { SPELLS } from './spells';
 
 /**
@@ -11,6 +17,12 @@ import { SPELLS } from './spells';
  */
 
 export const MAX_SUPPORTED_LEVEL = 5;
+
+/** SRD class features plus our original classes' (Tinkerer). */
+export const ALL_CLASS_FEATURES: ClassFeatureDef[] = [...SRD_FEATURES, ...ORIGINAL_FEATURES];
+export const ALL_SUBCLASSES: SubclassDef[] = [...SRD_SUBCLASSES, ...ORIGINAL_SUBCLASSES];
+const CLASS_FEATURES = ALL_CLASS_FEATURES;
+const SUBCLASSES = ALL_SUBCLASSES;
 
 /** Spell progression for levels 1..5 (index 0 = level 1). */
 type Progression = {
@@ -31,6 +43,8 @@ export const SPELL_PROGRESSION: Record<string, Progression> = {
   wizard: { cantrips: [3, 3, 3, 4, 4], prepared: [4, 5, 6, 7, 9], slots: FULL },
   paladin: { cantrips: [0, 0, 0, 0, 0], prepared: [2, 3, 4, 5, 6], slots: HALF },
   ranger: { cantrips: [0, 0, 0, 0, 0], prepared: [2, 3, 4, 5, 6], slots: HALF },
+  // Original Tinkerer: half caster with cantrips from level 1.
+  tinkerer: { cantrips: [2, 2, 2, 2, 3], prepared: [2, 3, 4, 5, 6], slots: HALF },
   warlock: {
     cantrips: [2, 2, 2, 3, 3],
     prepared: [2, 3, 4, 5, 6],
@@ -183,7 +197,9 @@ export function checkLevelChoices(
     new Set(cantrips).size !== cantrips.length ||
     cantrips.some(
       (id) =>
-        spell(id)?.level !== 0 || !spell(id)?.classes.includes(list) || known.cantrips.includes(id),
+        spell(id)?.level !== 0 ||
+        !onSpellList(spell(id) ?? { id, classes: [] }, list) ||
+        known.cantrips.includes(id),
     )
   ) {
     out.push({
@@ -227,8 +243,7 @@ export function checkLevelChoices(
       new Set(prepared).size !== prepared.length ||
       prepared.some((id) => {
         const s = spell(id);
-        if (!s || s.level < 1 || s.level > need.maxSpellLevel || !s.classes.includes(list))
-          return true;
+        if (!s || s.level < 1 || s.level > need.maxSpellLevel || !onSpellList(s, list)) return true;
         return need.spellbookAdd > 0 && !fromBook.includes(id);
       })
     ) {

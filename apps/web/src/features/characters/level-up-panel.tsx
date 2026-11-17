@@ -322,7 +322,7 @@ export function LevelUpPanel({
               <select value={die ?? ''} onChange={(e) => setDie(Number(e.target.value) || null)}>
                 <option value="">Choose…</option>
                 <option value={6}>d6 (Sorcerer, Wizard)</option>
-                <option value={8}>d8 (Bard, Cleric, Druid, Monk, Rogue, Warlock)</option>
+                <option value={8}>d8 (Bard, Cleric, Druid, Monk, Rogue, Tinkerer, Warlock)</option>
                 <option value={10}>d10 (Fighter, Paladin, Ranger)</option>
                 <option value={12}>d12 (Barbarian)</option>
               </select>

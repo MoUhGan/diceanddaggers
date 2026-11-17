@@ -232,7 +232,8 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   <p className="small muted">
                     Saving throws: {cls.saves.map((a) => ABILITY_NAMES[a]).join(' and ')} · Armor:{' '}
                     {Object.keys(cls.armor).join(', ') || 'none'} · Weapons: {cls.weapons}
-                    {cls.tools ? ` · Tools: ${cls.tools}` : ''} · SRD p. {cls.page}
+                    {cls.tools ? ` · Tools: ${cls.tools}` : ''} ·{' '}
+                    {cls.page ? `SRD p. ${cls.page}` : 'Original content (not SRD)'}
                   </p>
                   {cls.choice && (
                     <fieldset>
@@ -481,7 +482,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                       </select>
                     </label>
                   )}
-                  <p className="small muted">SRD p. {sp.page}</p>
+                  <p className="small muted">
+                    {sp.page ? `SRD p. ${sp.page}` : 'Original content (not SRD)'}
+                  </p>
                 </>
               )}
             </>

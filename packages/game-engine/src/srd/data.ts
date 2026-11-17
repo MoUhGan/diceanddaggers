@@ -11,6 +11,8 @@
  * Feature `summary` texts are short summaries, not the full rules text.
  */
 
+import { FORGED, TINKERER } from './original';
+
 export const RULESET_ID = 'srd-5.2.1';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
@@ -1094,6 +1096,7 @@ export const CLASSES: ClassDef[] = [
     spellcasting: { ability: 'int', cantrips: 3, prepared: 4, slots: 2 },
     notes: ['Pick 3 Wizard cantrips, 6 spellbook spells, and prepare 4.'],
   },
+  TINKERER,
 ];
 
 // ---- backgrounds (p. 83) ------------------------------------------------------------------
@@ -1471,6 +1474,7 @@ export const SPECIES: SpeciesDef[] = [
       ],
     },
   },
+  FORGED,
 ];
 
 export const classById = (id: string) => CLASSES.find((c) => c.id === id);

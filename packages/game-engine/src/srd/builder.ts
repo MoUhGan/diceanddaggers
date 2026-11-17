@@ -1,5 +1,9 @@
 import { applyAsis, proficiencyBonusAt, SPELL_PROGRESSION, type LevelEntry } from './leveling';
-import { CLASS_FEATURES, SUBCLASSES } from './features';
+import { CLASS_FEATURES as SRD_FEATURES, SUBCLASSES as SRD_SUBCLASSES } from './features';
+import { onSpellList, ORIGINAL_FEATURES, ORIGINAL_SUBCLASSES } from './original';
+
+const CLASS_FEATURES = [...SRD_FEATURES, ...ORIGINAL_FEATURES];
+const SUBCLASSES = [...SRD_SUBCLASSES, ...ORIGINAL_SUBCLASSES];
 import {
   ABILITIES,
   ARMOR,
@@ -84,7 +88,7 @@ export type CharacterBuild = {
 const spellById = (id: string) => SPELLS.find((s) => s.id === id);
 /** Spells a class (or Magic Initiate list) may pick at this level. */
 export const spellsFor = (list: string, level: number) =>
-  SPELLS.filter((s) => s.level === level && s.classes.includes(list));
+  SPELLS.filter((s) => s.level === level && onSpellList(s, list));
 
 /** How many spells a class picks at level 1 (0s for non-casters). */
 export function spellCounts(b: Pick<CharacterBuild, 'classId' | 'classOption'>) {
@@ -272,9 +276,10 @@ export function checkBuild(b: CharacterBuild): BuildProblem[] {
   // Spells (class features, pp. 28–82): the right number, from the class's own list.
   const counts = spellCounts(b);
   const pick = (ids: string[] | undefined, level: 0 | 1, list: string) =>
-    (ids ?? []).every(
-      (id) => spellById(id)?.level === level && spellById(id)?.classes.includes(list),
-    );
+    (ids ?? []).every((id) => {
+      const s = spellById(id);
+      return s?.level === level && onSpellList(s, list);
+    });
   const distinct = (ids: string[] | undefined) => new Set(ids ?? []).size === (ids ?? []).length;
   const cantrips = b.cantrips ?? [];
   if (cantrips.length !== counts.cantrips || !distinct(cantrips) || !pick(cantrips, 0, cls.id)) {
