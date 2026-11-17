@@ -79,6 +79,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0005_phase2_actors_tokens_live',
       '0006_mvp1_dice_rolls',
       '0007_mvp2_chat',
+      '0008_mvp3_combat',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -102,6 +103,8 @@ describe('migrations on a fresh database (T0.26)', () => {
       'character_reviews',
       'character_waivers',
       'chat_messages',
+      'combat_encounters',
+      'combatants',
       'command_receipts',
       'dice_rolls',
       'game_events',
@@ -239,6 +242,7 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
       '0005_phase2_actors_tokens_live',
       '0006_mvp1_dice_rolls',
       '0007_mvp2_chat',
+      '0008_mvp3_combat',
     ]);
 
     await withClient(async (c) => {
@@ -310,6 +314,7 @@ describe('upgrade of a populated Phase 2a database to Phase 2b (T2.29)', () => {
       '0005_phase2_actors_tokens_live',
       '0006_mvp1_dice_rolls',
       '0007_mvp2_chat',
+      '0008_mvp3_combat',
     ]);
 
     await withClient(async (c) => {

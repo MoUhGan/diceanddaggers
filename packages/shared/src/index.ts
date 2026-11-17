@@ -21,3 +21,4 @@ export * from './objects';
 export * from './characters';
 export * from './dice';
 export * from './chat';
+export * from './combat';

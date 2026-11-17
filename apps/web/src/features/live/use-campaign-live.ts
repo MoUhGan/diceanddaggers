@@ -9,6 +9,10 @@ import {
   PRESENCE_EVENTS,
   PresenceStateEvent,
   PresenceUpdatedEvent,
+  COMBAT_EVENTS,
+  CombatResponse,
+  CombatUpdatedEvent,
+  type CombatView,
   CHAT_EVENTS,
   ChatListResponse,
   ChatMessageEvent,
@@ -105,6 +109,8 @@ export function useCampaignLive(campaignId: string) {
   const [rolls, setRolls] = useState<RollEntry[]>([]);
   /** Chat this viewer may read, newest first (MVP-2). */
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** The running combat as this viewer may see it (MVP-3). */
+  const [combat, setCombat] = useState<CombatView | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
   const lastPreview = useRef(0);
@@ -132,6 +138,11 @@ export function useCampaignLive(campaignId: string) {
           callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/rolls`)
             .then(({ json }) => {
               if (!cancelled) setRolls((cur) => mergeRolls(RollListResponse.parse(json).data, cur));
+            })
+            .catch(() => undefined);
+          callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/combat`)
+            .then(({ json }) => {
+              if (!cancelled) setCombat(CombatResponse.parse(json).data);
             })
             .catch(() => undefined);
           callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/chat`)
@@ -220,6 +231,11 @@ export function useCampaignLive(campaignId: string) {
           const ev = RollRecordedEvent.safeParse(e);
           if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
           setRolls((cur) => mergeRolls([ev.data.roll], cur));
+        });
+        socket.on(COMBAT_EVENTS.updated, (e: unknown) => {
+          const ev = CombatUpdatedEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          setCombat(ev.data.combat);
         });
         socket.on(CHAT_EVENTS.message, (e: unknown) => {
           const ev = ChatMessageEvent.safeParse(e);
@@ -411,6 +427,7 @@ export function useCampaignLive(campaignId: string) {
     presence,
     rolls,
     messages,
+    combat,
     activate,
     command,
     preview,

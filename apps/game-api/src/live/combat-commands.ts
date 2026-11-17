@@ -1,0 +1,389 @@
+import {
+  healthBand,
+  type CombatActCommand,
+  type CombatView,
+  type CombatantView,
+} from '@vtt/shared';
+import type { Queryable } from '../security/campaign-access.js';
+import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
+import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
+
+/**
+ * Combat lite (`combat.act` → `combat.updated`) — MVP-3.
+ *
+ * The full ("canonical") combat is loaded once and projected per viewer by `projectCombat`,
+ * the ONE rule for live fan-out and `GET …/combat`:
+ *   managers (DM, co-DM with combat.manage): everything, incl. hidden combatants and notes;
+ *   others: no hidden combatants, no notes, exact HP only for their own character (a
+ *   healthy/wounded/down band for the rest), token ids only for party-visible tokens.
+ * A PC combatant's HP is read from and written to its actor, so sheet and tracker agree.
+ */
+
+export type CanonicalCombatant = {
+  id: string;
+  name: string;
+  initiative: number | null;
+  tokenId: string | null;
+  tokenPartyVisible: boolean;
+  /** Set when the combatant is a player character: its owner. */
+  pcOwnerProfileId: string | null;
+  actorId: string | null;
+  hpCurrent: number | null;
+  hpMax: number | null;
+  conditions: string[];
+  isHidden: boolean;
+  notes: string;
+  createdAt: string;
+};
+export type CanonicalCombat = {
+  id: string;
+  round: number;
+  activeCombatantId: string | null;
+  version: number;
+  combatants: CanonicalCombatant[];
+};
+
+export const managesCombat = (a: Standing) => can(a, 'combat.manage');
+
+/** Initiative high → low (unset last), then the order they joined. */
+const inOrder = (cs: CanonicalCombatant[]) =>
+  [...cs].sort(
+    (a, b) =>
+      (b.initiative ?? -1000) - (a.initiative ?? -1000) ||
+      a.createdAt.localeCompare(b.createdAt) ||
+      a.id.localeCompare(b.id),
+  );
+
+export async function loadCombat(
+  db: Queryable,
+  campaignId: string,
+): Promise<CanonicalCombat | null> {
+  const e = (
+    await db.query<{
+      id: string;
+      round: number;
+      active_combatant_id: string | null;
+      version: string;
+    }>(
+      `SELECT id, round, active_combatant_id, version::text FROM combat_encounters WHERE campaign_id = $1`,
+      [campaignId],
+    )
+  ).rows[0];
+  if (!e) return null;
+  const rows = await db.query<{
+    id: string;
+    name: string;
+    initiative: number | null;
+    token_id: string | null;
+    token_party: boolean | null;
+    actor_id: string | null;
+    pc_owner: string | null;
+    c_hp_current: number | null;
+    c_hp_max: number | null;
+    a_hp_current: number | null;
+    a_hp_max: number | null;
+    conditions: string[];
+    is_hidden: boolean;
+    notes: string;
+    created_at: Date;
+  }>(
+    `SELECT c.id, c.name, c.initiative, c.token_id,
+            (t.visibility = 'party' AND l.default_visibility = 'party') AS token_party,
+            c.actor_id, CASE WHEN a.kind = 'pc' THEN a.owner_profile_id END AS pc_owner,
+            c.hp_current AS c_hp_current, c.hp_max AS c_hp_max,
+            a.hp_current AS a_hp_current, a.hp_max AS a_hp_max,
+            c.conditions, c.is_hidden, c.notes, c.created_at
+       FROM combatants c
+       LEFT JOIN tokens t ON t.id = c.token_id
+       LEFT JOIN scene_layers l ON l.id = t.layer_id
+       LEFT JOIN actors a ON a.id = c.actor_id AND a.campaign_id = c.campaign_id
+      WHERE c.encounter_id = $1`,
+    [e.id],
+  );
+  const combatants = rows.rows.map((r): CanonicalCombatant => {
+    const pc = r.pc_owner !== null;
+    return {
+      id: r.id,
+      name: r.name,
+      initiative: r.initiative,
+      tokenId: r.token_id,
+      tokenPartyVisible: r.token_party === true,
+      pcOwnerProfileId: r.pc_owner,
+      actorId: r.actor_id,
+      hpCurrent: pc ? r.a_hp_current : r.c_hp_current,
+      hpMax: pc ? r.a_hp_max : r.c_hp_max,
+      conditions: r.conditions,
+      isHidden: r.is_hidden,
+      notes: r.notes,
+      createdAt: r.created_at.toISOString(),
+    };
+  });
+  return {
+    id: e.id,
+    round: e.round,
+    activeCombatantId: e.active_combatant_id,
+    version: Number(e.version),
+    combatants: inOrder(combatants),
+  };
+}
+
+export function projectCombat(
+  c: CanonicalCombat,
+  viewer: Standing & { profileId: string },
+): CombatView {
+  const manage = managesCombat(viewer);
+  const visible = c.combatants.filter((x) => manage || !x.isHidden);
+  const view = visible.map((x): CombatantView => {
+    const mine = x.pcOwnerProfileId !== null && x.pcOwnerProfileId === viewer.profileId;
+    const tracked = x.hpCurrent !== null && x.hpMax !== null;
+    const exact = tracked && (manage || mine);
+    return {
+      id: x.id,
+      name: x.name,
+      initiative: x.initiative,
+      tokenId: manage || x.tokenPartyVisible ? x.tokenId : null,
+      isMine: mine,
+      hp: exact ? { current: x.hpCurrent ?? 0, max: x.hpMax ?? 1 } : null,
+      health: tracked && !exact ? healthBand(x.hpCurrent ?? 0, x.hpMax ?? 1) : null,
+      conditions: x.conditions,
+      ...(manage ? { isHidden: x.isHidden, notes: x.notes } : {}),
+    };
+  });
+  return {
+    round: c.round,
+    activeCombatantId:
+      c.activeCombatantId && visible.some((x) => x.id === c.activeCombatantId)
+        ? c.activeCombatantId
+        : null,
+    version: c.version,
+    canManage: manage,
+    combatants: view,
+  };
+}
+
+const reject = (code: Rejection['reject'], message: string): Rejection => ({
+  reject: code,
+  message,
+});
+const NOT_FOUND = reject('NOT_FOUND', 'That combatant is not in this combat.');
+const DM_ONLY = reject('FORBIDDEN', 'Only the DM can do that in combat.');
+
+async function bump(tx: Queryable, id: string, set = '') {
+  await tx.query(
+    `UPDATE combat_encounters SET ${set ? `${set}, ` : ''}version = version + 1 WHERE id = $1`,
+    [id],
+  );
+}
+
+export const combatAct: CommandSpec<CombatActCommand, CanonicalCombat | null> = {
+  type: 'combat.act',
+  eventType: 'combat.updated',
+  allowed: (a) => a.role !== 'spectator',
+  denied: {
+    message: 'Spectators cannot change the combat.',
+    targetType: 'campaign',
+    targetId: (cmd) => cmd.campaignId,
+  },
+  async execute({ tx, cmd, access, state }) {
+    const r = await act(tx, cmd, access, state.activeSceneId);
+    if ('reject' in r) return r;
+    const after = await loadCombat(tx, cmd.campaignId);
+    return {
+      event: { sceneId: null, audience: 'custom', payload: { action: cmd.payload.action } },
+      data: after,
+      ...(after ? { resourceVersion: after.version } : {}),
+    };
+  },
+};
+
+async function act(
+  tx: Queryable,
+  cmd: CombatActCommand,
+  access: CampaignAccess,
+  activeSceneId: string | null,
+): Promise<{ ok: true } | Rejection> {
+  const p = cmd.payload;
+  const campaignId = cmd.campaignId;
+  const manage = managesCombat(access);
+  const enc = (
+    await tx.query<{
+      id: string;
+      round: number;
+      active_combatant_id: string | null;
+      version: string;
+    }>(
+      `SELECT id, round, active_combatant_id, version::text FROM combat_encounters
+        WHERE campaign_id = $1 FOR UPDATE`,
+      [campaignId],
+    )
+  ).rows[0];
+
+  if (p.action === 'start') {
+    if (!manage) return DM_ONLY;
+    if (enc) return reject('VALIDATION_FAILED', 'A combat is already running.');
+    const id = (
+      await tx.query<{ id: string }>(
+        `INSERT INTO combat_encounters (campaign_id) VALUES ($1) RETURNING id`,
+        [campaignId],
+      )
+    ).rows[0]?.id;
+    if (p.addSceneTokens && activeSceneId) {
+      // Every token on the scene in play; ones players cannot see join hidden.
+      await tx.query(
+        `INSERT INTO combatants (encounter_id, campaign_id, token_id, actor_id, name, is_hidden)
+         SELECT $1, t.campaign_id, t.id, t.actor_id,
+                left(COALESCE(NULLIF(t.label, ''), a.name, 'Token'), 120),
+                NOT (t.visibility = 'party' AND l.default_visibility = 'party')
+           FROM tokens t
+           JOIN scene_layers l ON l.id = t.layer_id
+           LEFT JOIN actors a ON a.id = t.actor_id
+          WHERE t.campaign_id = $2 AND t.scene_id = $3
+          ORDER BY t.created_at, t.id`,
+        [id, campaignId, activeSceneId],
+      );
+    }
+    return { ok: true };
+  }
+
+  if (!enc) return reject('VALIDATION_FAILED', 'No combat is running.');
+  const combat = await loadCombat(tx, campaignId);
+  if (!combat) return reject('VALIDATION_FAILED', 'No combat is running.');
+  const find = (id: string) => combat.combatants.find((x) => x.id === id.toLowerCase());
+  const mine = (x: CanonicalCombatant) => x.pcOwnerProfileId === access.profileId;
+
+  switch (p.action) {
+    case 'add': {
+      if (!manage) return DM_ONLY;
+      let actorId: string | null = null;
+      if (p.tokenId) {
+        const t = (
+          await tx.query<{ actor_id: string | null }>(
+            `SELECT actor_id FROM tokens WHERE id = $1 AND campaign_id = $2`,
+            [p.tokenId, campaignId],
+          )
+        ).rows[0];
+        if (!t) return reject('NOT_FOUND', 'That token was not found.');
+        actorId = t.actor_id;
+      }
+      await tx.query(
+        `INSERT INTO combatants (encounter_id, campaign_id, token_id, actor_id, name, initiative, hp_current, hp_max, is_hidden)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8)`,
+        [enc.id, campaignId, p.tokenId, actorId, p.name, p.initiative, p.hpMax, p.isHidden],
+      );
+      break;
+    }
+    case 'update': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      const keys = Object.keys(p).filter((k) => k !== 'action' && k !== 'combatantId');
+      if (!manage && !(mine(x) && keys.every((k) => k === 'initiative'))) {
+        return reject('FORBIDDEN', 'You can only set your own character’s initiative.');
+      }
+      const sets: string[] = [];
+      const vals: unknown[] = [x.id];
+      const put = (col: string, v: unknown) => {
+        vals.push(v);
+        sets.push(`${col} = $${vals.length}`);
+      };
+      if (p.name !== undefined) put('name', p.name);
+      if (p.initiative !== undefined) put('initiative', p.initiative);
+      if (p.conditions !== undefined) put('conditions', JSON.stringify(p.conditions));
+      if (p.isHidden !== undefined) put('is_hidden', p.isHidden);
+      if (p.notes !== undefined) put('notes', p.notes);
+      if (p.hpMax !== undefined) {
+        if (x.pcOwnerProfileId) {
+          return reject('VALIDATION_FAILED', 'A player character’s max HP is set on their sheet.');
+        }
+        put('hp_max', p.hpMax);
+        vals.push(p.hpMax);
+        sets.push(`hp_current = LEAST(COALESCE(hp_current, $${vals.length}), $${vals.length})`);
+      }
+      if (sets.length)
+        await tx.query(`UPDATE combatants SET ${sets.join(', ')} WHERE id = $1`, vals);
+      break;
+    }
+    case 'hp': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      if (!manage && !mine(x)) return reject('FORBIDDEN', 'You can only change your own HP.');
+      if (x.hpMax === null) return reject('VALIDATION_FAILED', 'Set a max HP for them first.');
+      if (x.pcOwnerProfileId && x.actorId) {
+        await tx.query(
+          `UPDATE actors SET hp_current = GREATEST(0, LEAST(hp_max, hp_current + $2)),
+                  version = version + 1, updated_at = now() WHERE id = $1`,
+          [x.actorId, p.delta],
+        );
+      } else {
+        await tx.query(
+          `UPDATE combatants SET hp_current = GREATEST(0, LEAST(hp_max, COALESCE(hp_current, hp_max) + $2))
+            WHERE id = $1`,
+          [x.id, p.delta],
+        );
+      }
+      break;
+    }
+    case 'remove': {
+      if (!manage) return DM_ONLY;
+      const x = find(p.combatantId);
+      if (!x) return NOT_FOUND;
+      if (combat.activeCombatantId === x.id) {
+        const order = combat.combatants;
+        const i = order.findIndex((c) => c.id === x.id);
+        const next = order.filter((c) => c.id !== x.id)[i] ?? null;
+        await tx.query(`UPDATE combat_encounters SET active_combatant_id = $2 WHERE id = $1`, [
+          enc.id,
+          next?.id ?? null,
+        ]);
+      }
+      await tx.query(`DELETE FROM combatants WHERE id = $1`, [x.id]);
+      break;
+    }
+    case 'turn': {
+      if (cmd.expectedVersion === undefined) {
+        return reject('VALIDATION_FAILED', 'Reload the combat and try again.');
+      }
+      if (!versionMatches(Number(enc.version), cmd.expectedVersion)) {
+        return reject('STALE_VERSION', 'The turn already moved on.');
+      }
+      const active = combat.activeCombatantId ? find(combat.activeCombatantId) : undefined;
+      if (!manage && !(p.direction === 'next' && active && mine(active))) {
+        return reject(
+          'FORBIDDEN',
+          'Only the DM, or the player whose turn it is, can end the turn.',
+        );
+      }
+      const order = combat.combatants;
+      if (order.length === 0)
+        return reject('VALIDATION_FAILED', 'Add someone to the combat first.');
+      let i = active ? order.findIndex((c) => c.id === active.id) : -1;
+      let round = enc.round;
+      if (p.direction === 'next') {
+        i += 1;
+        if (i >= order.length) {
+          i = 0;
+          round += 1;
+        } else if (!active) {
+          i = 0;
+        }
+      } else {
+        i -= 1;
+        if (i < 0) {
+          i = order.length - 1;
+          round = Math.max(1, round - 1);
+        }
+      }
+      await tx.query(
+        `UPDATE combat_encounters SET active_combatant_id = $2, round = $3 WHERE id = $1`,
+        [enc.id, order[i]?.id ?? null, round],
+      );
+      break;
+    }
+    case 'end': {
+      if (!manage) return DM_ONLY;
+      await tx.query(`DELETE FROM combat_encounters WHERE id = $1`, [enc.id]);
+      return { ok: true };
+    }
+  }
+  await bump(tx, enc.id);
+  return { ok: true };
+}

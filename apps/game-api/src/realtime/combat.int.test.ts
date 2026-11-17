@@ -1,0 +1,156 @@
+/**
+ * MVP-3 combat lite over real sockets + PostgreSQL: what each viewer sees, a PC's HP lives on
+ * the character, players may only touch their own character, and turns cannot be skipped.
+ */
+import { randomUUID } from 'node:crypto';
+import { CombatResponse, CombatUpdatedEvent, type CombatView } from '@vtt/shared';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  command,
+  inbox,
+  join,
+  liveClients,
+  must,
+  startLiveHarness,
+  until,
+  type LiveHarness,
+} from '../test-support/live-harness.js';
+import { createWorld, type IdentityName, type World } from '../test-support/world.js';
+
+let h: LiveHarness;
+let w: World;
+let clients: ReturnType<typeof liveClients>;
+const A = () => w.campaigns.A.id;
+let pc = '';
+
+const view = async (who: IdentityName) =>
+  CombatResponse.parse((await w.as(h.app, who, 'GET', `/api/campaigns/${A()}/combat`)).json()).data;
+const latest = (got: ReturnType<typeof inbox>): CombatView | null | undefined => {
+  const e = got.filter((x) => x.name === 'combat.updated').at(-1);
+  return e ? CombatUpdatedEvent.parse(e.data).combat : undefined;
+};
+
+beforeAll(async () => {
+  h = await startLiveHarness();
+  clients = liveClients(h, () => w);
+});
+beforeEach(async () => {
+  if (w) await w.cleanup();
+  w = await createWorld(h.pool, h.key, { requireCharacters: false });
+  const r = await w.as(h.app, 'alice', 'POST', `/api/campaigns/${A()}/scenes`, {
+    body: { name: 'Crypt', dimensions: { widthPixels: 500, heightPixels: 400 } },
+    headers: { 'idempotency-key': randomUUID() },
+  });
+  const scene = (r.json() as { data: { id: string } }).data.id;
+  await h.pool.query(`UPDATE campaign_state SET active_scene_id = $2 WHERE campaign_id = $1`, [
+    A(),
+    scene,
+  ]);
+  pc = must(
+    (
+      await h.pool.query<{ id: string }>(
+        `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, creation_status, hp_max, hp_current)
+         VALUES ($1, $2, 'pc', 'Wren', 'ready', 20, 20) RETURNING id`,
+        [A(), w.people.bob.profileId],
+      )
+    ).rows[0],
+  ).id;
+  await h.pool.query(
+    `INSERT INTO tokens (campaign_id, scene_id, layer_id, actor_id, label, position_x, position_y, visibility)
+     SELECT $1::uuid, $2::uuid, id, $3::uuid, 'Wren', 1.5, 1.5, 'party' FROM scene_layers WHERE scene_id = $2 AND layer_key = 'tokens'
+     UNION ALL
+     SELECT $1::uuid, $2::uuid, id, NULL::uuid, 'Lurking ghoul', 3.5, 3.5, 'dm' FROM scene_layers WHERE scene_id = $2 AND layer_key = 'tokens'`,
+    [A(), scene, pc],
+  );
+});
+afterEach(() => clients.closeAll());
+afterAll(async () => {
+  if (w) await w.cleanup();
+  await h?.close();
+});
+
+describe('combat lite (MVP-3)', () => {
+  it('start from the scene, private parts stay private, HP on the character, turns in order', async () => {
+    const s = {} as Record<'alice' | 'bob' | 'drew', Awaited<ReturnType<typeof clients.connect>>>;
+    const got = {} as Record<'alice' | 'bob' | 'drew', ReturnType<typeof inbox>>;
+    for (const p of ['alice', 'bob', 'drew'] as const) {
+      s[p] = await clients.connect(p);
+      await join(s[p], A());
+      got[p] = inbox(s[p]);
+    }
+    const act = (p: 'alice' | 'bob' | 'drew', payload: unknown, v?: string) =>
+      command(s[p], A(), 'combat.act', payload, v);
+
+    expect(await act('bob', { action: 'start' })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    expect((await act('alice', { action: 'start' })).ok).toBe(true);
+    const dm = must(await view('alice'));
+    const ghoul = must(dm.combatants.find((c) => c.name === 'Lurking ghoul'));
+    const wren = must(dm.combatants.find((c) => c.name === 'Wren'));
+    expect(ghoul).toMatchObject({ isHidden: true });
+
+    await act('alice', {
+      action: 'update',
+      combatantId: ghoul.id,
+      hpMax: 30,
+      initiative: 15,
+      notes: 'flees at 5 HP',
+    });
+    await act('alice', { action: 'add', name: 'Goblin', hpMax: 7, initiative: 12 });
+    expect((await act('bob', { action: 'update', combatantId: wren.id, initiative: 14 })).ok).toBe(
+      true,
+    );
+    expect(
+      await act('bob', { action: 'update', combatantId: wren.id, conditions: ['hasted'] }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+
+    // Players and spectators: no ghoul, no notes; exact HP only for their own character.
+    const bob = must(await view('bob'));
+    expect(bob.combatants.map((c) => c.name)).toEqual(['Wren', 'Goblin']);
+    expect(JSON.stringify(bob)).not.toMatch(/ghoul|flees|isHidden|notes/i);
+    expect(bob.combatants[0]).toMatchObject({ isMine: true, hp: { current: 20, max: 20 } });
+    expect(bob.combatants[1]).toMatchObject({ hp: null, health: 'healthy' });
+    const goblin = must(bob.combatants[1]).id;
+    expect(await act('bob', { action: 'hp', combatantId: goblin, delta: -3 })).toMatchObject({
+      ok: false,
+    });
+    expect(await act('bob', { action: 'hp', combatantId: ghoul.id, delta: -3 })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+
+    // Damage to Wren lands on the character sheet.
+    expect((await act('alice', { action: 'hp', combatantId: wren.id, delta: -12 })).ok).toBe(true);
+    const hp = await h.pool.query<{ hp_current: number }>(
+      `SELECT hp_current FROM actors WHERE id = $1`,
+      [pc],
+    );
+    expect(hp.rows[0]?.hp_current).toBe(8);
+    await until(() => latest(got.drew)?.combatants[0]?.health === 'wounded');
+    expect(JSON.stringify(got.drew)).not.toMatch(/ghoul|flees/i);
+
+    // Turns: ghoul (15, hidden) → Wren (14) → Goblin (12); two clicks on one version move once.
+    let v = String(must(await view('alice')).version);
+    expect((await act('alice', { action: 'turn', direction: 'next' }, v)).ok).toBe(true);
+    expect(must(await view('bob')).activeCombatantId).toBeNull(); // the hidden ghoul acts
+    expect(await act('alice', { action: 'turn', direction: 'next' }, v)).toMatchObject({
+      ok: false,
+      error: { code: 'STALE_VERSION' },
+    });
+    v = String(must(await view('alice')).version);
+    await act('alice', { action: 'turn', direction: 'next' }, v);
+    expect(must(await view('bob')).activeCombatantId).toBe(wren.id);
+    v = String(must(await view('bob')).version);
+    expect((await act('bob', { action: 'turn', direction: 'next' }, v)).ok).toBe(true); // end my turn
+    expect(must(await view('bob')).activeCombatantId).toBe(goblin);
+
+    expect((await act('alice', { action: 'end' })).ok).toBe(true);
+    expect(await view('bob')).toBeNull();
+    await until(() => latest(got.bob) === null);
+  });
+});

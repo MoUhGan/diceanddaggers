@@ -40,6 +40,8 @@ export const CAPABILITIES = [
   'characters.review',
   /** Issue and revoke play waivers for unfinished characters (owner only) — T2.12. */
   'characters.waive',
+  /** Run combat: start/end, add, edit, hidden combatants, notes (owner, or co-DM with combat.manage) — MVP-3. */
+  'combat.manage',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -84,5 +86,7 @@ export function can(a: Standing, capability: Capability): boolean {
     case 'assets.manage':
     case 'scenes.manage':
       return a.isOwner || coDmWith(a, 'scene.manage');
+    case 'combat.manage':
+      return a.isOwner || coDmWith(a, 'combat.manage');
   }
 }

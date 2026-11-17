@@ -1,4 +1,7 @@
 import {
+  COMBAT_EVENTS,
+  CombatActCommand,
+  type CombatUpdatedEvent,
   CHAT_EVENTS,
   ChatSendCommand,
   type ChatMessageEvent,
@@ -33,6 +36,7 @@ import {
 } from '../live/object-commands.js';
 import { projectObject, projectToken } from '../live/projection.js';
 import { canSeeMessage, chatSend } from '../live/chat-commands.js';
+import { combatAct, projectCombat } from '../live/combat-commands.js';
 import { canSeeRoll, rollRequest } from '../live/roll-commands.js';
 import { sceneActivate } from '../live/scene-commands.js';
 import {
@@ -147,6 +151,21 @@ function layerProjector(campaignId: string, change: LayerChange): Projector {
 }
 
 export const LIVE_COMMANDS: LiveCommand[] = [
+  defineLiveCommand({
+    schema: CombatActCommand,
+    spec: combatAct,
+    // Everyone joined gets the combat as they may see it (or null when it ended).
+    fanout: (p, { cmd, committedVersion, data }) =>
+      p.publish(cmd.campaignId, committedVersion, (v) => ({
+        kind: 'event',
+        name: COMBAT_EVENTS.updated,
+        payload: {
+          protocolVersion: 1,
+          campaignId: cmd.campaignId,
+          combat: data ? projectCombat(data, v.access) : null,
+        } satisfies CombatUpdatedEvent,
+      })),
+  }),
   defineLiveCommand({
     schema: ChatSendCommand,
     spec: chatSend,

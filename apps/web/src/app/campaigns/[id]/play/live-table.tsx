@@ -23,6 +23,7 @@ import {
 import { callGameApi } from '../../../../lib/game-api';
 import { AddToMap, LayerLocks, ObjectList, ObjectPanel, toRenderObject } from './map-objects';
 import { ChatPanel } from './chat';
+import { CombatPanel } from './combat';
 import { DicePanel } from './dice';
 import { Party } from './party';
 
@@ -101,6 +102,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     presence,
     rolls,
     messages,
+    combat,
     activate,
     command,
     preview,
@@ -268,6 +270,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         </span>
       </p>
       {snapshot && <Party campaignId={campaignId} presence={presence} />}
+      {snapshot && (
+        <CombatPanel
+          combat={combat}
+          command={command}
+          canStart={snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm'}
+          canAct={snapshot.viewer.role !== 'spectator'}
+        />
+      )}
       {snapshot && (
         <DicePanel rolls={rolls} command={command} canRoll={snapshot.viewer.role !== 'spectator'} />
       )}

@@ -57,6 +57,13 @@
       "when": 1794933205995,
       "tag": "0007_mvp2_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794934031288,
+      "tag": "0008_mvp3_combat",
+      "breakpoints": true
     }
   ]
 }

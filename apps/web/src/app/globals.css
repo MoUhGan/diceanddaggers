@@ -611,3 +611,17 @@ button.danger {
 .chat .chat-log li.whisper {
   font-style: italic;
 }
+.combat .combat-list {
+  margin: 0.5rem 0;
+}
+.combat .combatant {
+  padding: 0.35rem 0.4rem;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.combat .combatant.active {
+  outline: 2px solid var(--focus);
+}
+.combat .combatant.hidden-combatant {
+  opacity: 0.7;
+}
