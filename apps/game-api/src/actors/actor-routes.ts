@@ -1,5 +1,7 @@
+import { checkBuild, deriveSheet, type CharacterBuild } from '@vtt/game-engine';
 import {
   ActorSummary,
+  ApplyBuildRequest,
   CharacterSheet,
   CreateCharacterRequest,
   ERROR_CODES,
@@ -273,6 +275,51 @@ export function registerActorRoutes(
         ifMatch(req),
         parsed.data.changes,
         req.id,
+      );
+      if (r.kind !== 'ok') refuse(r);
+      if (r.statusChanged && r.entry.view === 'full') {
+        revocations.playChanged(campaignId, [r.entry.sheet.ownerProfileId]);
+      }
+      reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
+      return { data: r.entry, meta: { requestId: req.id } };
+    },
+  );
+
+  // Character builder (SRD 5.2.1, level 1): the server re-checks every choice and derives
+  // every number itself, then saves through the normal update (ownership, If-Match, owner
+  // locks and re-review rules all apply). The choices are kept as sheet_data.build.
+  app.post(
+    '/api/campaigns/:campaignId/actors/:actorId/build',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply): Promise<CharacterResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const actorId = uuidParam(req, 'actorId');
+      const parsed = ApplyBuildRequest.safeParse(req.body);
+      if (!parsed.success) throw invalidBody(parsed.error.issues);
+      const build = parsed.data.build as CharacterBuild;
+      const problems = checkBuild(build);
+      if (problems.length > 0) refuse({ kind: 'invalid', details: problems });
+      const d = deriveSheet(build);
+      const r = await characters.update(
+        campaignId,
+        requirePrincipal(req.principal).profileId,
+        actorId,
+        ifMatch(req),
+        {
+          level: 1,
+          classLabel: d.classLabel,
+          speciesLabel: d.speciesLabel,
+          backgroundLabel: d.backgroundLabel,
+          abilityScores: d.scores,
+          hpMax: d.hpMax,
+          hpCurrent: d.hpMax,
+          tempHp: 0,
+          armorClass: d.armorClass,
+          speed: { walk: d.speed },
+          size: d.size,
+        },
+        req.id,
+        { build: parsed.data.build },
       );
       if (r.kind !== 'ok') refuse(r);
       if (r.statusChanged && r.entry.view === 'full') {

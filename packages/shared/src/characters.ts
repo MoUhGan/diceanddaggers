@@ -141,6 +141,8 @@ export const CharacterSheet = z
     appearance: z.string(),
     backstory: z.string(),
     portraitAssetId: z.uuid().nullable(),
+    /** Choices made in the character builder, or null for a hand-filled sheet. */
+    build: z.lazy(() => CharacterBuildSchema).nullable(),
     /** An uploaded PDF of an existing sheet (full view only); open it via `…/sheet-pdf`. */
     sheetPdf: z
       .object({ fileName: z.string(), byteSize: z.number().int(), uploadedAt: z.string() })
@@ -334,3 +336,45 @@ export type CharacterReadiness = z.infer<typeof CharacterReadiness>;
 export const CharacterReadinessResponse = z
   .object({ data: CharacterReadiness, meta: z.object({ requestId: z.string() }).strict() })
   .strict();
+
+/**
+ * The level-1 character builder's choices (SRD 5.2.1). Shape only: ids, legality and every
+ * derived number are checked and computed by `@vtt/game-engine` on the server.
+ */
+const Id = z.string().min(1).max(40);
+const Score = z.number().int().min(3).max(18);
+export const CharacterBuildSchema = z
+  .object({
+    ruleset: z.literal('srd-5.2.1'),
+    classId: Id,
+    classSkills: z.array(Id).max(4),
+    classEquipment: z.enum(['A', 'B', 'C']),
+    classOption: Id.optional(),
+    fightingStyle: Id.optional(),
+    expertise: z.array(Id).max(2).optional(),
+    backgroundId: Id,
+    abilityBonus: z.discriminatedUnion('mode', [
+      z
+        .object({ mode: z.literal('two-one'), plus2: z.enum(ABILITIES), plus1: z.enum(ABILITIES) })
+        .strict(),
+      z.object({ mode: z.literal('one-one-one') }).strict(),
+    ]),
+    backgroundEquipment: z.enum(['A', 'B']),
+    speciesId: Id,
+    speciesOption: Id.optional(),
+    size: z.enum(['small', 'medium']).optional(),
+    speciesSkill: Id.optional(),
+    speciesFeat: Id.optional(),
+    skilledSkills: z.array(Id).max(3).optional(),
+    abilityMethod: z.enum(['standard', 'point-buy', 'rolled']),
+    baseScores: z
+      .object({ str: Score, dex: Score, con: Score, int: Score, wis: Score, cha: Score })
+      .strict(),
+    languages: z.array(z.string().max(40)).max(2),
+    alignment: z.string().max(40).optional(),
+  })
+  .strict();
+export type CharacterBuildInput = z.infer<typeof CharacterBuildSchema>;
+
+/** `POST …/actors/:actorId/build` (If-Match required). */
+export const ApplyBuildRequest = z.object({ build: CharacterBuildSchema }).strict();

@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { SheetEditor } from '../../../../../features/characters/sheet-editor';
 import { SheetPdfPanel } from '../../../../../features/characters/sheet-pdf-panel';
+import { BuildSummary } from '../../../../../features/characters/build-summary';
 import { WaiverPanel } from '../../../../../features/characters/waiver-panel';
 import { callGameApi, GameApiError } from '../../../../../lib/game-api';
 
@@ -143,6 +144,15 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
           allowed={state.campaign.settings.characters.allowTemporaryIncompleteOverride}
         />
       )}
+      <BuildSummary
+        sheet={e.sheet}
+        builderHref={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/build`}
+        canBuild={
+          lockReason(e.sheet, state.me, state.campaign) === null &&
+          e.sheet.status !== 'retired' &&
+          e.sheet.status !== 'rejected'
+        }
+      />
       <SheetPdfPanel
         campaignId={campaignId}
         actorId={e.sheet.id}

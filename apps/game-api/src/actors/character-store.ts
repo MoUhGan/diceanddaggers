@@ -12,6 +12,7 @@ import {
   type CreateCharacterRequest,
   type CreationStatus,
   type ReviewCharacterRequest,
+  CharacterBuildSchema,
 } from '@vtt/shared';
 import type pg from 'pg';
 import { canonicalJson } from '../campaigns/campaign-routes.js';
@@ -71,6 +72,8 @@ export interface CharacterStore {
     expectedVersion: number | null,
     changes: CharacterFields,
     requestId: string,
+    /** Extra sheet_data keys written with the change (the builder's `build`). */
+    extraSheetData?: Record<string, unknown>,
   ): Promise<CharacterResult>;
   /**
    * Owner chooses this as their one character for play in the campaign (§8.0 C, T2.09).
@@ -185,6 +188,10 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
     appearance: strOrNull(profile.appearance) ?? '',
     backstory: strOrNull(profile.backstory) ?? '',
     portraitAssetId: r.portrait_asset_id,
+    build: (() => {
+      const p = CharacterBuildSchema.safeParse(sd.build);
+      return p.success ? p.data : null;
+    })(),
     sheetPdf:
       r.sheet_pdf_at && r.sheet_pdf_bytes
         ? {
@@ -513,7 +520,15 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
       });
     },
 
-    async update(campaignId, profileId, actorId, expectedVersion, changes, requestId) {
+    async update(
+      campaignId,
+      profileId,
+      actorId,
+      expectedVersion,
+      changes,
+      requestId,
+      extraSheetData,
+    ) {
       return inTransaction(pool, async (c): Promise<CharacterResult> => {
         const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
         if (!a) return { kind: 'not_found' };
@@ -550,6 +565,7 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           return badPortrait;
         }
         const v = applyChanges(cur, changes);
+        if (extraSheetData) v.sheetData = { ...v.sheetData, ...extraSheetData };
         if (v.hpCurrent > v.hpMax) {
           return {
             kind: 'invalid',

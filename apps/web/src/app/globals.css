@@ -625,3 +625,93 @@ button.danger {
 .combat .combatant.hidden-combatant {
   opacity: 0.7;
 }
+
+/* Character builder (SRD 5.2.1, level 1) */
+.builder-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 1rem;
+}
+.builder-steps button {
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+}
+.builder-steps button[aria-current='step'] {
+  outline: 2px solid var(--focus);
+}
+.builder-steps button.done::after {
+  content: ' ✓';
+  color: var(--ok);
+}
+.builder-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .builder-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem;
+}
+.choice-grid.compact {
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.25rem 0.75rem;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+}
+.choice.picked {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 12%, transparent);
+}
+label.block {
+  display: block;
+  padding: 0.15rem 0;
+}
+.builder fieldset {
+  border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+}
+.ability-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.ability-table th,
+.ability-table td {
+  text-align: left;
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.sheet-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.15rem 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
