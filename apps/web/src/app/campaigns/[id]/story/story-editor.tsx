@@ -282,7 +282,7 @@ export function StoryEditor({ campaignId }: { campaignId: string }) {
         </>
       ) : (
         <>
-          <AiCreate campaignId={campaignId} onDraft={setPreview} open={false} />
+          <AiCreate campaignId={campaignId} onDraft={setPreview} open />
           <StoryBody story={story} onChange={change} />
         </>
       )}
