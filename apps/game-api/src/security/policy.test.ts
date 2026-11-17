@@ -217,6 +217,7 @@ describe('every /api route declares its access policy — T1.16', () => {
         'GET /api/campaigns/:campaignId/story → campaign.read',
         'PUT /api/campaigns/:campaignId/story → campaign.read',
         'POST /api/campaigns/:campaignId/story/generate → campaign.read',
+        'POST /api/campaigns/:campaignId/story/expand → campaign.read',
         // Any member; the picker (no ?kind) re-checks scenes.manage, the store decides the rest.
         'GET /api/campaigns/:campaignId/actors → campaign.read',
         'POST /api/campaigns/:campaignId/actors → campaign.read',

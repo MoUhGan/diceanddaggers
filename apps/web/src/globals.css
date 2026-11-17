@@ -1,0 +1,11 @@
+.read-aloud {
+  margin: 0.35rem 0;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--focus);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+  font-style: italic;
+  white-space: pre-line;
+}
+.story-scenes {
+  padding-left: 1.2rem;
+}

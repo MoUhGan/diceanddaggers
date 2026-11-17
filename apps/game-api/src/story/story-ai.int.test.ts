@@ -12,7 +12,7 @@ import { createDbPool } from '../infra/database.js';
 import { newTestKey } from '../security/test-tokens.js';
 import { buildFullApp } from '../test-support/full-app.js';
 import { createWorld, type IdentityName, type World } from '../test-support/world.js';
-import type { generateStoryDraft } from './story-ai.js';
+import type { expandChapterDraft, generateStoryDraft } from './story-ai.js';
 
 const base = loadEnv(process.env);
 const key = newTestKey();
@@ -33,6 +33,16 @@ const fake: typeof generateStoryDraft = async (_cfg, req, newId) => {
   });
   return { kind: 'ok', story };
 };
+const expanded: string[] = [];
+const fakeExpand: typeof expandChapterDraft = async (_cfg, story, chapterId) => {
+  expanded.push(chapterId);
+  const c = story.chapters.find((x) => x.id === chapterId);
+  if (!c) return { kind: 'failed', message: 'no' };
+  return {
+    kind: 'ok',
+    chapter: { ...c, scenes: [{ id: 's1', title: 'Scene 1', description: 'More detail' }] },
+  };
+};
 const generate = (who: IdentityName, body: unknown, on = app) =>
   w.as(on, who, 'POST', `/api/campaigns/${A()}/story/generate`, { body });
 
@@ -41,6 +51,7 @@ beforeAll(async () => {
   pool = createDbPool(base.databaseUrl);
   app = await buildFullApp({ ...base, ai: { apiKey: 'test', model: 'fake' } }, pool, key, {
     storyGenerator: fake,
+    storyExpander: fakeExpand,
   });
   noAi = await buildFullApp({ ...base, ai: null }, pool, key);
 });
@@ -80,5 +91,34 @@ describe('AI story drafts', () => {
     expect((await generate('alice', body)).statusCode).toBe(429);
 
     expect((await generate('alice', body, noAi)).statusCode).toBe(503);
+  });
+
+  it('expand: DM-only, needs a saved story, returns a detailed draft of that chapter', async () => {
+    const expandOf = (who: IdentityName, chapterId: string) =>
+      w.as(app, who, 'POST', `/api/campaigns/${A()}/story/expand`, { body: { chapterId } });
+    expect((await expandOf('alice', 'nope')).statusCode).toBe(409); // nothing saved yet
+
+    const story = StoryDoc.parse({ title: 'Saved', chapters: [{ id: 'c1', title: 'One' }] });
+    const put = await app.inject({
+      method: 'PUT',
+      url: `/api/campaigns/${A()}/story`,
+      headers: {
+        authorization: `Bearer ${await w.people.alice.token()}`,
+        'content-type': 'application/json',
+        'if-match': '"0"',
+      },
+      payload: JSON.stringify({ story }),
+    });
+    expect(put.statusCode).toBe(200);
+    expect((await expandOf('bob', 'c1')).statusCode).toBe(403);
+    const r = await expandOf('alice', 'c1');
+    expect(r.statusCode).toBe(200);
+    expect(
+      (r.json() as { data: { chapter: { id: string; scenes: unknown[] } } }).data.chapter,
+    ).toMatchObject({
+      id: 'c1',
+      scenes: [{ title: 'Scene 1' }],
+    });
+    expect(expanded).toEqual(['c1']);
   });
 });

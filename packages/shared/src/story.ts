@@ -28,6 +28,8 @@ export const StoryLocation = z
     id: Id,
     name: z.string().trim().min(1).max(120),
     description: T(4000),
+    /** Boxed text the DM reads to the players on arrival. */
+    readAloud: T(4000),
     dmNotes: T(4000),
     encounters: z.array(StoryEncounter).max(12).default([]),
   })
@@ -63,6 +65,15 @@ export const StorySecret = z
   })
   .strict();
 
+/** One step of a chapter, in play order. */
+export const StoryScene = z
+  .object({
+    id: Id,
+    title: z.string().trim().min(1).max(160),
+    description: T(6000),
+  })
+  .strict();
+
 export const StoryChapter = z
   .object({
     id: Id,
@@ -71,6 +82,8 @@ export const StoryChapter = z
     summary: T(6000),
     goal: T(1000),
     hook: T(2000),
+    /** Scene-by-scene beats (filled in by Expand with AI, or by hand). */
+    scenes: z.array(StoryScene).max(20).default([]),
     locations: z.array(StoryLocation).max(20).default([]),
     npcs: z.array(StoryNpc).max(30).default([]),
     items: z.array(StoryItem).max(30).default([]),
@@ -114,6 +127,11 @@ export type StoryResponse = z.infer<typeof StoryResponse>;
 /** `PUT …/story` (If-Match: the version you loaded; "0" when there is no story yet). */
 export const SaveStoryRequest = z.object({ story: StoryDoc }).strict();
 
+/** `POST …/story/expand`: a detailed AI rewrite of one chapter (returned as a draft). */
+export const ExpandChapterRequest = z
+  .object({ chapterId: z.string().min(1).max(40), ideas: z.string().trim().max(2000).default('') })
+  .strict();
+
 /** Give every entry a stable id (uploads and AI drafts may leave them out). */
 export function withStoryIds(doc: StoryDoc, newId: () => string): StoryDoc {
   const id = (x: { id?: string | undefined }) => x.id ?? newId();
@@ -128,6 +146,7 @@ export function withStoryIds(doc: StoryDoc, newId: () => string): StoryDoc {
     npcs: c.npcs.map((n) => ({ ...n, id: id(n) })),
     items: c.items.map((i) => ({ ...i, id: id(i) })),
     secrets: c.secrets.map((s) => ({ ...s, id: id(s) })),
+    scenes: c.scenes.map((s) => ({ ...s, id: id(s) })),
   }));
   const current =
     doc.currentChapterId && chapters.some((c) => c.id === doc.currentChapterId)

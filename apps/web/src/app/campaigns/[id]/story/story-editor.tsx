@@ -33,6 +33,7 @@ function blankChapter(n: number): StoryChapter {
     summary: '',
     goal: '',
     hook: '',
+    scenes: [],
     locations: [],
     npcs: [],
     items: [],
@@ -93,6 +94,8 @@ export function StoryEditor({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [preview, setPreview] = useState<StoryDoc | null>(null);
+  const [expanding, setExpanding] = useState<StoryChapter | null>(null);
+  const [expanded, setExpanded] = useState<StoryChapter | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
@@ -151,6 +154,34 @@ export function StoryEditor({
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  // AI: a detailed version of one saved chapter, shown as a preview before replacing it.
+  const expandChapter = async (chapterId: string) => {
+    setNotice(null);
+    setExpanded(null);
+    if (dirty) {
+      setNotice({
+        ok: false,
+        text: 'Save your changes first — the AI works from the saved story.',
+      });
+      return;
+    }
+    const target = story?.chapters.find((c) => c.id === chapterId) ?? null;
+    setExpanding(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try {
+      const { json } = await callGameApi(`${url}/expand`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chapterId }),
+      });
+      setExpanded((json as { data: { chapter: StoryChapter } }).data.chapter);
+    } catch (err) {
+      setNotice({ ok: false, text: describeFailure(err) });
+    } finally {
+      setExpanding(null);
     }
   };
 
@@ -292,7 +323,50 @@ export function StoryEditor({
       ) : (
         <>
           <AiCreate campaignId={campaignId} onDraft={setPreview} open start={aiStart} />
-          <StoryBody story={story} onChange={change} />
+          {expanding && (
+            <section className="card stack story-preview" role="status">
+              <p>
+                <strong>Writing a detailed version of “{expanding.title}”…</strong> this usually
+                takes a minute or two.
+              </p>
+            </section>
+          )}
+          {expanded && (
+            <section className="card stack story-preview" data-testid="chapter-preview">
+              <h2>Detailed draft: {expanded.title}</h2>
+              <p className="small muted">
+                {expanded.scenes.length} scenes · {expanded.locations.length} locations ·{' '}
+                {expanded.npcs.length} NPCs · {expanded.items.length} items ·{' '}
+                {expanded.secrets.length} secrets
+              </p>
+              <p className="story-text">{expanded.summary}</p>
+              <ol className="small">
+                {expanded.scenes.map((sc) => (
+                  <li key={sc.id ?? sc.title}>{sc.title}</li>
+                ))}
+              </ol>
+              <div className="row">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    change({
+                      ...story,
+                      chapters: story.chapters.map((x) => (x.id === expanded.id ? expanded : x)),
+                    });
+                    setExpanded(null);
+                    setNotice({ ok: true, text: 'Chapter replaced — review it, then Save.' });
+                  }}
+                >
+                  Replace this chapter
+                </button>
+                <button type="button" onClick={() => setExpanded(null)}>
+                  Cancel
+                </button>
+              </div>
+            </section>
+          )}
+          <StoryBody story={story} onChange={change} onExpand={(id) => void expandChapter(id)} />
         </>
       )}
     </div>
@@ -465,7 +539,16 @@ function Text({
   );
 }
 
-function StoryBody({ story, onChange }: { story: StoryDoc; onChange: (s: StoryDoc) => void }) {
+function StoryBody({
+  story,
+  onChange,
+  onExpand,
+}: {
+  story: StoryDoc;
+  onChange: (s: StoryDoc) => void;
+  /** Ask the AI for a detailed version of this chapter. */
+  onExpand: (chapterId: string) => void;
+}) {
   const set = (patch: Partial<StoryDoc>) => onChange({ ...story, ...patch });
   const setChapter = (i: number, c: StoryChapter) =>
     set({ chapters: story.chapters.map((x, j) => (j === i ? c : x)) });
@@ -544,6 +627,9 @@ function StoryBody({ story, onChange }: { story: StoryDoc; onChange: (s: StoryDo
                 >
                   Set as current
                 </button>
+                <button type="button" onClick={() => c.id && onExpand(c.id)}>
+                  ✨ Expand with AI
+                </button>
                 <button type="button" disabled={i === 0} onClick={() => move(i, -1)}>
                   ↑
                 </button>
@@ -612,6 +698,29 @@ function ChapterEditor({
         onChange={(v) => set({ summary: v })}
         multiline
       />
+      <h3 className="small">Scenes (in play order)</h3>
+      <Rows
+        items={c.scenes}
+        onChange={(scenes) => set({ scenes })}
+        blank={() => ({ id: newId(), title: 'New scene', description: '' })}
+        addLabel="+ Scene"
+        render={(sc, put) => (
+          <>
+            <Text
+              label="Scene"
+              value={sc.title}
+              onChange={(v) => put({ ...sc, title: v })}
+              max={160}
+            />
+            <Text
+              label="What happens"
+              value={sc.description}
+              onChange={(v) => put({ ...sc, description: v })}
+              multiline
+            />
+          </>
+        )}
+      />
       <div className="field-row">
         <Text
           label="If they succeed"
@@ -635,6 +744,7 @@ function ChapterEditor({
           id: newId(),
           name: 'New location',
           description: '',
+          readAloud: '',
           dmNotes: '',
           encounters: [],
         })}
@@ -646,6 +756,12 @@ function ChapterEditor({
               label="Description"
               value={l.description}
               onChange={(v) => put({ ...l, description: v })}
+              multiline
+            />
+            <Text
+              label="Read aloud to the players"
+              value={l.readAloud}
+              onChange={(v) => put({ ...l, readAloud: v })}
               multiline
             />
             <Text

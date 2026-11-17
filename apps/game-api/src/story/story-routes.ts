@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   ERROR_CODES,
+  ExpandChapterRequest,
   SaveStoryRequest,
   StoryDoc,
   withStoryIds,
@@ -21,6 +22,7 @@ import { can } from '../security/capabilities.js';
 import {
   GenerateStoryRequest,
   createDailyCap,
+  expandChapterDraft,
   generateStoryDraft,
   type AiConfig,
 } from './story-ai.js';
@@ -52,6 +54,7 @@ export function registerStoryRoutes(
   db: Queryable,
   ai: AiConfig | null = null,
   generate: typeof generateStoryDraft = generateStoryDraft,
+  expand: typeof expandChapterDraft = expandChapterDraft,
 ): void {
   const cap = createDailyCap(AI_DAILY_LIMIT);
   const accessOf = async (req: FastifyRequest, campaignId: string) => {
@@ -179,6 +182,52 @@ export function registerStoryRoutes(
       if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
       reply.header('cache-control', 'private, no-store');
       return { data: { draft: r.story }, meta: { requestId: req.id } };
+    },
+  );
+
+  // AI: a detailed version of one SAVED chapter (a draft; the DM decides to use it).
+  app.post(
+    '/api/campaigns/:campaignId/story/expand',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const a = await accessOf(req, campaignId);
+      if (!can(a, 'story.write')) throw forbidden('Only the DM can write the campaign story.');
+      if (!ai) {
+        throw new ApiError(503, 'AI_UNAVAILABLE', 'The AI helper is not set up on this server.');
+      }
+      const parsed = ExpandChapterRequest.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ApiError(
+          422,
+          ERROR_CODES.VALIDATION_FAILED,
+          'Some fields are not valid.',
+          {},
+          validationDetails(parsed.error.issues),
+        );
+      }
+      const row = (
+        await db.query<{ story: unknown }>(
+          'SELECT story FROM campaign_stories WHERE campaign_id = $1',
+          [campaignId],
+        )
+      ).rows[0];
+      const story = row ? StoryDoc.safeParse(row.story) : null;
+      if (!story?.success || !story.data.chapters.some((c) => c.id === parsed.data.chapterId)) {
+        throw new ApiError(409, 'INVALID_STATE', 'Save the story first, then expand the chapter.');
+      }
+      if (!cap.take(campaignId)) {
+        throw new ApiError(
+          429,
+          ERROR_CODES.RATE_LIMITED,
+          'This campaign has used today’s AI drafts. Try again tomorrow.',
+        );
+      }
+      const r = await expand(ai, story.data, parsed.data.chapterId, parsed.data.ideas, shortId);
+      if (r.kind === 'unavailable') throw new ApiError(503, 'AI_UNAVAILABLE', r.message);
+      if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
+      reply.header('cache-control', 'private, no-store');
+      return { data: { chapter: r.chapter }, meta: { requestId: req.id } };
     },
   );
 }

@@ -122,6 +122,20 @@ export function StoryTab({ campaignId, active }: { campaignId: string; active: b
       )}
       {c.summary && <p className="story-text">{c.summary}</p>}
 
+      {c.scenes.length > 0 && (
+        <details className="fold" open>
+          <summary>Scenes ({c.scenes.length})</summary>
+          <ol className="story-list story-scenes">
+            {c.scenes.map((sc) => (
+              <li key={sc.id ?? sc.title}>
+                <strong>{sc.title}</strong>
+                {sc.description && <p className="story-text">{sc.description}</p>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
       {c.locations.length > 0 && (
         <details className="fold" open>
           <summary>Locations ({c.locations.length})</summary>
@@ -130,6 +144,7 @@ export function StoryTab({ campaignId, active }: { campaignId: string; active: b
               <li key={l.id ?? l.name}>
                 <strong>{l.name}</strong>
                 {l.description && <p>{l.description}</p>}
+                {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
                 {l.dmNotes && <p className="muted">DM: {l.dmNotes}</p>}
                 {l.encounters.map((e) => (
                   <p key={e.id ?? e.name} className="story-encounter">
