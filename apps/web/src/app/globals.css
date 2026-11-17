@@ -999,3 +999,39 @@ label.block {
   border-color: color-mix(in srgb, var(--muted) 40%, transparent);
   background: transparent;
 }
+
+/* Campaign story (DM) */
+.story-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.story-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.story-header h1 {
+  margin: 0;
+}
+.story-chapter > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.story-rows {
+  padding-left: 0.75rem;
+  border-left: 2px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.story-row {
+  padding: 0.5rem 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.story-preview {
+  border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  padding-top: 0.5rem;
+}

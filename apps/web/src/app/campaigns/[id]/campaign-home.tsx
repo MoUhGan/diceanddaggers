@@ -114,6 +114,9 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
         <Link href={`/campaigns/${c.id}/characters`}>Characters</Link>
         <Link href={`/campaigns/${c.id}/play`}>Table</Link>
         {c.canManageScenes && <Link href={`/campaigns/${c.id}/scenes`}>Scenes</Link>}
+        {(c.myRole === 'dm' || c.myRole === 'co_dm') && (
+          <Link href={`/campaigns/${c.id}/story`}>Story</Link>
+        )}
       </nav>
 
       {c.myRole === 'player' && <YourCharacterCard campaignId={c.id} />}

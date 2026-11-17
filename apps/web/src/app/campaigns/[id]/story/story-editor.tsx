@@ -1,0 +1,723 @@
+'use client';
+
+import {
+  STORY_TEMPLATE,
+  StoryResponse,
+  parseStoryFile,
+  type StoryChapter,
+  type StoryDoc,
+} from '@vtt/shared';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
+
+/**
+ * The DM's campaign story (owner request 2026-11-17): overview + chapters (phases), each with
+ * locations, encounters, NPCs, items and secrets. Download a template to fill in (or hand to
+ * an AI chat), upload the result, edit here, and see the current chapter on the play page.
+ * DM-only: the server refuses everyone else.
+ */
+
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'forbidden' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready' };
+
+const newId = () => crypto.randomUUID().slice(0, 8);
+
+function blankChapter(n: number): StoryChapter {
+  return {
+    id: newId(),
+    title: `Chapter ${n}`,
+    summary: '',
+    goal: '',
+    hook: '',
+    locations: [],
+    npcs: [],
+    items: [],
+    secrets: [],
+    outcomes: { success: '', failure: '' },
+  };
+}
+
+function blankStory(): StoryDoc {
+  const first = blankChapter(1);
+  return {
+    schemaVersion: 1,
+    title: 'Untitled campaign',
+    theme: '',
+    tone: '',
+    premise: '',
+    playerIntro: '',
+    levelRange: '1-5',
+    npcs: [],
+    chapters: [first],
+    currentChapterId: first.id ?? null,
+    notes: '',
+  };
+}
+
+function download(name: string, data: unknown) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40) || 'story';
+
+export function StoryEditor({ campaignId }: { campaignId: string }) {
+  const url = `/api/campaigns/${encodeURIComponent(campaignId)}/story`;
+  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [story, setStory] = useState<StoryDoc | null>(null);
+  const [version, setVersion] = useState(0);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [preview, setPreview] = useState<StoryDoc | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      const { json } = await callGameApi(url);
+      const d = StoryResponse.parse(json).data;
+      setStory(d.story);
+      setVersion(d.version);
+      setDirty(false);
+      setLoad({ kind: 'ready' });
+    } catch (err) {
+      if (err instanceof GameApiError && err.failure.status === 403) setLoad({ kind: 'forbidden' });
+      else setLoad({ kind: 'error', message: describeFailure(err) });
+    }
+  }, [url]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  // Warn before leaving with unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const change = (next: StoryDoc) => {
+    setStory(next);
+    setDirty(true);
+  };
+
+  const save = async (doc: StoryDoc | null = story) => {
+    if (!doc) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      const { json } = await callGameApi(url, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'if-match': `"${version}"` },
+        body: JSON.stringify({ story: doc }),
+      });
+      const d = StoryResponse.parse(json).data;
+      setStory(d.story);
+      setVersion(d.version);
+      setDirty(false);
+      setPreview(null);
+      setNotice({ ok: true, text: 'Story saved.' });
+    } catch (err) {
+      setNotice({
+        ok: false,
+        text:
+          err instanceof GameApiError && err.failure.status === 412
+            ? 'The story was changed elsewhere. Reload the page to get the latest version.'
+            : describeFailure(err),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const back = (
+    <nav aria-label="Breadcrumb" className="breadcrumbs">
+      <Link href={`/campaigns/${encodeURIComponent(campaignId)}`}>Campaign</Link>
+    </nav>
+  );
+  if (load.kind === 'loading') return <p className="muted">Loading the story…</p>;
+  if (load.kind === 'forbidden') {
+    return (
+      <div>
+        {back}
+        <h1>Story</h1>
+        <p>Only the DM can see the campaign story.</p>
+      </div>
+    );
+  }
+  if (load.kind === 'error') {
+    return (
+      <div>
+        {back}
+        <p role="alert" className="alert">
+          {load.message}
+        </p>
+      </div>
+    );
+  }
+
+  const onFile = async (file: File) => {
+    setNotice(null);
+    if (file.size > 1024 * 1024) {
+      setNotice({ ok: false, text: 'That file is too large for a story (1 MB max).' });
+      return;
+    }
+    const r = parseStoryFile(await file.text());
+    if (!r.ok) setNotice({ ok: false, text: r.message });
+    else setPreview(r.story);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  return (
+    <div className="story-page">
+      {back}
+      <div className="story-header">
+        <h1>{story ? story.title : 'Campaign story'}</h1>
+        {story && (
+          <div className="row">
+            <span className={`chip ${dirty ? 'chip-accent' : 'chip-muted'}`} role="status">
+              {dirty ? 'Unsaved changes' : 'Saved'}
+            </span>
+            <button
+              type="button"
+              className="primary"
+              disabled={!dirty || saving}
+              onClick={() => void save()}
+              data-testid="story-save"
+            >
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <section className="card stack" aria-label="Story files">
+        <div className="row">
+          <button type="button" onClick={() => download('story-template.json', STORY_TEMPLATE)}>
+            ⬇ Download template
+          </button>
+          <label className="button-link" style={{ position: 'relative', cursor: 'pointer' }}>
+            ⬆ Upload story file
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json,.txt"
+              data-testid="story-upload"
+              style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void onFile(f);
+              }}
+            />
+          </label>
+          {story && (
+            <button type="button" onClick={() => download(`${slug(story.title)}.json`, story)}>
+              ⬇ Download my story
+            </button>
+          )}
+        </div>
+        <p className="small muted">
+          Tip: download the template, give it to ChatGPT with your idea (for example “a steampunk
+          pirate campaign, swashbuckling tone, 4 chapters, levels 1–5”), save its answer as a .json
+          file and upload it here.
+        </p>
+        {notice && (
+          <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
+            {notice.text}
+          </p>
+        )}
+        {preview && (
+          <div className="stack story-preview" data-testid="story-preview">
+            <p>
+              <strong>{preview.title}</strong> — {preview.chapters.length} chapter
+              {preview.chapters.length === 1 ? '' : 's'}
+              {preview.theme ? ` · ${preview.theme}` : ''}
+              {preview.tone ? ` · ${preview.tone}` : ''}
+            </p>
+            <ol className="small">
+              {preview.chapters.map((c, i) => (
+                <li key={c.id ?? i}>{c.title}</li>
+              ))}
+            </ol>
+            {story && <p className="small alert">Using it replaces your current story.</p>}
+            <div className="row">
+              <button type="button" className="primary" onClick={() => void save(preview)}>
+                Use this story
+              </button>
+              <button type="button" onClick={() => setPreview(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {!story ? (
+        <section className="card stack">
+          <h2>No story yet</h2>
+          <p>
+            Start from a blank outline, upload a story file, or (soon) let the AI write a first
+            draft from your theme and tone.
+          </p>
+          <div className="row">
+            <button type="button" className="primary" onClick={() => change(blankStory())}>
+              Start a blank story
+            </button>
+          </div>
+        </section>
+      ) : (
+        <StoryBody story={story} onChange={change} />
+      )}
+    </div>
+  );
+}
+
+// ---- editing ---------------------------------------------------------------------------
+
+function Text({
+  label,
+  value,
+  onChange,
+  multiline,
+  max,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  multiline?: boolean;
+  max?: number;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {multiline ? (
+        <textarea
+          value={value}
+          rows={3}
+          maxLength={max ?? 6000}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : (
+        <input value={value} maxLength={max ?? 200} onChange={(e) => onChange(e.target.value)} />
+      )}
+    </label>
+  );
+}
+
+function StoryBody({ story, onChange }: { story: StoryDoc; onChange: (s: StoryDoc) => void }) {
+  const set = (patch: Partial<StoryDoc>) => onChange({ ...story, ...patch });
+  const setChapter = (i: number, c: StoryChapter) =>
+    set({ chapters: story.chapters.map((x, j) => (j === i ? c : x)) });
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= story.chapters.length) return;
+    const next = [...story.chapters];
+    [next[i], next[j]] = [next[j] as StoryChapter, next[i] as StoryChapter];
+    set({ chapters: next });
+  };
+
+  return (
+    <>
+      <section className="card stack" aria-labelledby="overview-heading">
+        <h2 id="overview-heading">Overview</h2>
+        <div className="field-row">
+          <Text label="Title" value={story.title} onChange={(v) => set({ title: v })} max={160} />
+          <Text
+            label="Levels"
+            value={story.levelRange}
+            onChange={(v) => set({ levelRange: v })}
+            max={40}
+          />
+        </div>
+        <div className="field-row">
+          <Text label="Theme" value={story.theme} onChange={(v) => set({ theme: v })} />
+          <Text label="Tone" value={story.tone} onChange={(v) => set({ tone: v })} max={400} />
+        </div>
+        <Text
+          label="Premise (DM only)"
+          value={story.premise}
+          onChange={(v) => set({ premise: v })}
+          multiline
+        />
+        <Text
+          label="Read to the players at the start"
+          value={story.playerIntro}
+          onChange={(v) => set({ playerIntro: v })}
+          multiline
+        />
+      </section>
+
+      <section className="stack" aria-labelledby="chapters-heading">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <h2 id="chapters-heading">Chapters</h2>
+          <button
+            type="button"
+            disabled={story.chapters.length >= 15}
+            onClick={() =>
+              set({ chapters: [...story.chapters, blankChapter(story.chapters.length + 1)] })
+            }
+          >
+            + Add chapter
+          </button>
+        </div>
+        {story.chapters.map((c, i) => (
+          <details
+            key={c.id ?? i}
+            className="card story-chapter"
+            open={c.id === story.currentChapterId}
+          >
+            <summary>
+              <strong>{c.title}</strong>
+              {c.id === story.currentChapterId && <span className="chip chip-accent">Current</span>}
+              <span className="muted small">
+                {' '}
+                · {c.locations.length} locations · {c.npcs.length} NPCs · {c.items.length} items
+              </span>
+            </summary>
+            <div className="stack">
+              <div className="row">
+                <button
+                  type="button"
+                  disabled={c.id === story.currentChapterId}
+                  onClick={() => set({ currentChapterId: c.id ?? null })}
+                >
+                  Set as current
+                </button>
+                <button type="button" disabled={i === 0} onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={i === story.chapters.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={story.chapters.length <= 1}
+                  onClick={() => {
+                    if (!window.confirm(`Delete “${c.title}”?`)) return;
+                    const chapters = story.chapters.filter((_, j) => j !== i);
+                    set({
+                      chapters,
+                      currentChapterId:
+                        story.currentChapterId === c.id
+                          ? (chapters[0]?.id ?? null)
+                          : story.currentChapterId,
+                    });
+                  }}
+                >
+                  Delete chapter
+                </button>
+              </div>
+              <ChapterEditor chapter={c} onChange={(next) => setChapter(i, next)} />
+            </div>
+          </details>
+        ))}
+      </section>
+
+      <section className="card stack" aria-labelledby="npcs-heading">
+        <h2 id="npcs-heading">Recurring NPCs</h2>
+        <NpcList list={story.npcs} onChange={(npcs) => set({ npcs })} />
+      </section>
+      <section className="card stack">
+        <Text label="DM notes" value={story.notes} onChange={(v) => set({ notes: v })} multiline />
+      </section>
+      <p className="small muted">The whole story is visible to the DM only.</p>
+    </>
+  );
+}
+
+function ChapterEditor({
+  chapter: c,
+  onChange,
+}: {
+  chapter: StoryChapter;
+  onChange: (c: StoryChapter) => void;
+}) {
+  const set = (patch: Partial<StoryChapter>) => onChange({ ...c, ...patch });
+  return (
+    <>
+      <Text label="Chapter title" value={c.title} onChange={(v) => set({ title: v })} max={160} />
+      <div className="field-row">
+        <Text label="Goal" value={c.goal} onChange={(v) => set({ goal: v })} max={1000} />
+        <Text label="Hook" value={c.hook} onChange={(v) => set({ hook: v })} max={2000} />
+      </div>
+      <Text
+        label="What happens"
+        value={c.summary}
+        onChange={(v) => set({ summary: v })}
+        multiline
+      />
+      <div className="field-row">
+        <Text
+          label="If they succeed"
+          value={c.outcomes.success}
+          onChange={(v) => set({ outcomes: { ...c.outcomes, success: v } })}
+          multiline
+        />
+        <Text
+          label="If they fail"
+          value={c.outcomes.failure}
+          onChange={(v) => set({ outcomes: { ...c.outcomes, failure: v } })}
+          multiline
+        />
+      </div>
+
+      <h3 className="small">Locations</h3>
+      <Rows
+        items={c.locations}
+        onChange={(locations) => set({ locations })}
+        blank={() => ({
+          id: newId(),
+          name: 'New location',
+          description: '',
+          dmNotes: '',
+          encounters: [],
+        })}
+        addLabel="+ Location"
+        render={(l, put) => (
+          <>
+            <Text label="Name" value={l.name} onChange={(v) => put({ ...l, name: v })} max={120} />
+            <Text
+              label="Description"
+              value={l.description}
+              onChange={(v) => put({ ...l, description: v })}
+              multiline
+            />
+            <Text
+              label="DM notes"
+              value={l.dmNotes}
+              onChange={(v) => put({ ...l, dmNotes: v })}
+              multiline
+            />
+            <p className="small">
+              <strong>Encounters</strong>
+            </p>
+            <Rows
+              items={l.encounters}
+              onChange={(encounters) => put({ ...l, encounters })}
+              blank={() => ({
+                id: newId(),
+                name: 'New encounter',
+                monsters: '',
+                difficulty: '',
+                notes: '',
+              })}
+              addLabel="+ Encounter"
+              render={(e, putE) => (
+                <>
+                  <div className="field-row">
+                    <Text
+                      label="Name"
+                      value={e.name}
+                      onChange={(v) => putE({ ...e, name: v })}
+                      max={120}
+                    />
+                    <Text
+                      label="Difficulty"
+                      value={e.difficulty}
+                      onChange={(v) => putE({ ...e, difficulty: v })}
+                      max={60}
+                    />
+                  </div>
+                  <Text
+                    label="Monsters"
+                    value={e.monsters}
+                    onChange={(v) => putE({ ...e, monsters: v })}
+                    max={500}
+                  />
+                  <Text
+                    label="Notes"
+                    value={e.notes}
+                    onChange={(v) => putE({ ...e, notes: v })}
+                    multiline
+                  />
+                </>
+              )}
+            />
+          </>
+        )}
+      />
+
+      <h3 className="small">NPCs</h3>
+      <NpcList list={c.npcs} onChange={(npcs) => set({ npcs })} />
+
+      <h3 className="small">Items</h3>
+      <Rows
+        items={c.items}
+        onChange={(items) => set({ items })}
+        blank={() => ({
+          id: newId(),
+          name: 'New item',
+          description: '',
+          purpose: '',
+          required: false,
+        })}
+        addLabel="+ Item"
+        render={(it, put) => (
+          <>
+            <div className="field-row">
+              <Text
+                label="Name"
+                value={it.name}
+                onChange={(v) => put({ ...it, name: v })}
+                max={120}
+              />
+              <label className="field">
+                <span>Needed to progress?</span>
+                <input
+                  type="checkbox"
+                  checked={it.required}
+                  onChange={(e) => put({ ...it, required: e.target.checked })}
+                />
+              </label>
+            </div>
+            <Text
+              label="Description"
+              value={it.description}
+              onChange={(v) => put({ ...it, description: v })}
+              multiline
+            />
+            <Text
+              label="Purpose"
+              value={it.purpose}
+              onChange={(v) => put({ ...it, purpose: v })}
+              max={1000}
+            />
+          </>
+        )}
+      />
+
+      <h3 className="small">Secrets and clues</h3>
+      <Rows
+        items={c.secrets}
+        onChange={(secrets) => set({ secrets })}
+        blank={() => ({ id: newId(), text: 'A secret', howToFind: '' })}
+        addLabel="+ Secret"
+        render={(s, put) => (
+          <>
+            <Text
+              label="Secret"
+              value={s.text}
+              onChange={(v) => put({ ...s, text: v })}
+              multiline
+            />
+            <Text
+              label="How players can find it"
+              value={s.howToFind}
+              onChange={(v) => put({ ...s, howToFind: v })}
+              max={1000}
+            />
+          </>
+        )}
+      />
+    </>
+  );
+}
+
+function NpcList({
+  list,
+  onChange,
+}: {
+  list: StoryDoc['npcs'];
+  onChange: (l: StoryDoc['npcs']) => void;
+}) {
+  return (
+    <Rows
+      items={list}
+      onChange={onChange}
+      blank={() => ({
+        id: newId(),
+        name: 'New NPC',
+        role: '',
+        description: '',
+        motive: '',
+        secret: '',
+      })}
+      addLabel="+ NPC"
+      render={(n, put) => (
+        <>
+          <div className="field-row">
+            <Text label="Name" value={n.name} onChange={(v) => put({ ...n, name: v })} max={120} />
+            <Text label="Role" value={n.role} onChange={(v) => put({ ...n, role: v })} />
+          </div>
+          <Text
+            label="Description"
+            value={n.description}
+            onChange={(v) => put({ ...n, description: v })}
+            multiline
+          />
+          <div className="field-row">
+            <Text
+              label="Wants"
+              value={n.motive}
+              onChange={(v) => put({ ...n, motive: v })}
+              max={1000}
+            />
+            <Text
+              label="Secret"
+              value={n.secret}
+              onChange={(v) => put({ ...n, secret: v })}
+              max={1000}
+            />
+          </div>
+        </>
+      )}
+    />
+  );
+}
+
+/** A list of small editable cards with add / remove. */
+function Rows<T extends { id?: string | undefined }>({
+  items,
+  onChange,
+  blank,
+  render,
+  addLabel,
+}: {
+  items: T[];
+  onChange: (items: T[]) => void;
+  blank: () => T;
+  render: (item: T, put: (next: T) => void) => React.ReactNode;
+  addLabel: string;
+}) {
+  return (
+    <div className="stack story-rows">
+      {items.map((it, i) => (
+        <div key={it.id ?? i} className="story-row">
+          {render(it, (next) => onChange(items.map((x, j) => (j === i ? next : x))))}
+          <button
+            type="button"
+            className="link-button small"
+            onClick={() => onChange(items.filter((_, j) => j !== i))}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <div>
+        <button type="button" className="small" onClick={() => onChange([...items, blank()])}>
+          {addLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
