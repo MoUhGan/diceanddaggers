@@ -5,13 +5,13 @@ import {
   ABILITY_NAMES,
   ALIGNMENTS,
   BACKGROUNDS,
-  CLASSES,
+  allClasses,
   FIGHTING_STYLES,
   ORIGIN_FEATS,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
   SKILLS,
-  SPECIES,
+  allSpecies,
   STANDARD_ARRAY,
   STANDARD_LANGUAGES,
   backgroundById,
@@ -82,6 +82,12 @@ const STEPS = [
 ] as const;
 const REVIEW = STEPS.length - 1;
 
+const pageLabel = (page: number) =>
+  page > 0
+    ? `SRD p. ${page}`
+    : page === 0
+      ? 'Original content (not SRD)'
+      : 'Homebrew (this campaign)';
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (s: number) => Math.floor((s - 10) / 2);
 const skillName = (id: string) => SKILLS.find((s) => s.id === id)?.name ?? id;
@@ -193,7 +199,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
           {step === 0 && (
             <>
               <div className="choice-grid">
-                {CLASSES.map((c) => (
+                {allClasses().map((c) => (
                   <label key={c.id} className={`choice${b.classId === c.id ? ' picked' : ''}`}>
                     <input
                       type="radio"
@@ -232,8 +238,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   <p className="small muted">
                     Saving throws: {cls.saves.map((a) => ABILITY_NAMES[a]).join(' and ')} · Armor:{' '}
                     {Object.keys(cls.armor).join(', ') || 'none'} · Weapons: {cls.weapons}
-                    {cls.tools ? ` · Tools: ${cls.tools}` : ''} ·{' '}
-                    {cls.page ? `SRD p. ${cls.page}` : 'Original content (not SRD)'}
+                    {cls.tools ? ` · Tools: ${cls.tools}` : ''} · {pageLabel(cls.page)}
                   </p>
                   {cls.choice && (
                     <fieldset>
@@ -401,7 +406,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
           {step === 2 && (
             <>
               <div className="choice-grid">
-                {SPECIES.map((s) => (
+                {allSpecies().map((s) => (
                   <label key={s.id} className={`choice${b.speciesId === s.id ? ' picked' : ''}`}>
                     <input
                       type="radio"
@@ -482,9 +487,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                       </select>
                     </label>
                   )}
-                  <p className="small muted">
-                    {sp.page ? `SRD p. ${sp.page}` : 'Original content (not SRD)'}
-                  </p>
+                  <p className="small muted">{pageLabel(sp.page)}</p>
                 </>
               )}
             </>

@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import {
   checkLevelChoices,
+  withHomebrew,
   classById,
   deriveSheet,
   MAX_SUPPORTED_LEVEL,
@@ -28,6 +29,7 @@ import {
   type Queryable,
 } from '../security/campaign-access.js';
 import { can } from '../security/capabilities.js';
+import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { CharacterStore } from './character-store.js';
 
 /**
@@ -164,70 +166,78 @@ export function registerLevelRoutes(
           'This character changed elsewhere. Reload and try again.',
         );
       }
-      // Hit die: from the builder's class, else the one the player names.
-      const build = CharacterBuildSchema.safeParse(row.sheet_data.build);
-      const cls = build.success ? classById(build.data.classId) : undefined;
-      const species = build.success ? speciesById(build.data.speciesId) : undefined;
-      const die = cls?.hitDie ?? parsed.data.hitDie;
-      if (!die) {
-        throw new ApiError(
-          422,
-          ERROR_CODES.VALIDATION_FAILED,
-          'Choose your class’s hit die (d6, d8, d10 or d12).',
-          {},
-          [{ field: 'hitDie', message: 'Choose your hit die.' }],
-        );
-      }
-      const next = level + 1;
-      const stored = LevelEntrySchema.array().safeParse(row.sheet_data.levels ?? []);
-      const history = (stored.success ? stored.data : []) as LevelEntry[];
-      // Builder-made characters (levels 2–5): the wizard's choices are checked here.
-      const b = build.success ? (build.data as CharacterBuild) : null;
-      const wizard = b !== null && next <= MAX_SUPPORTED_LEVEL;
-      const choices = wizard ? (parsed.data.choices ?? {}) : {};
-      const before = b ? deriveSheet(b, history) : null;
-      if (wizard && b && before) {
-        const problems = checkLevelChoices(
-          b,
-          history,
-          next,
-          choices,
-          {
-            cantrips: before.spells.cantrips.map((x) => x.id),
-            spellbook: before.spells.spellbook.map((x) => x.id),
-          },
-          before.scores,
-        );
-        if (problems.length > 0) {
+      const hb = asEngineHomebrew((await loadHomebrew(db, campaignId)).homebrew);
+      // Everything below until the UPDATE is synchronous, with the campaign's homebrew active.
+      const { entry, after, hpDelta } = withHomebrew(hb, () => {
+        // Hit die: from the builder's class, else the one the player names.
+        const build = CharacterBuildSchema.safeParse(row.sheet_data.build);
+        const cls = build.success ? classById(build.data.classId) : undefined;
+        const species = build.success ? speciesById(build.data.speciesId) : undefined;
+        const die = cls?.hitDie ?? parsed.data.hitDie;
+        if (!die) {
           throw new ApiError(
             422,
             ERROR_CODES.VALIDATION_FAILED,
-            problems[0]?.message ?? 'Some level-up choices are not valid.',
+            'Choose your class’s hit die (d6, d8, d10 or d12).',
             {},
-            problems,
+            [{ field: 'hitDie', message: 'Choose your hit die.' }],
           );
         }
-      }
-      const con = before
-        ? before.scores.con
-        : typeof row.ability_scores.con === 'number'
-          ? row.ability_scores.con
-          : 10;
-      const conMod = Math.floor((con - 10) / 2);
-      const rolled = parsed.data.hp === 'roll' ? randomInt(1, die + 1) : null;
-      const gain = Math.max(1, (rolled ?? FIXED[die] ?? 1) + conMod) + (species?.hpPerLevel ?? 0);
-      const entry: LevelEntry = {
-        level: next,
-        hitDie: die,
-        method: parsed.data.hp,
-        roll: rolled,
-        conMod,
-        hpGain: gain,
-        ...choices,
-      };
-      const after = b ? deriveSheet(b, [...history, entry]) : null;
-      // HP: builder characters are re-derived (an ASI to Con counts); others just add the gain.
-      const hpDelta = after && before ? after.hpMax - before.hpMax : gain;
+        const next = level + 1;
+        const stored = LevelEntrySchema.array().safeParse(row.sheet_data.levels ?? []);
+        const history = (stored.success ? stored.data : []) as LevelEntry[];
+        // Builder-made characters (levels 2–5): the wizard's choices are checked here.
+        const b = build.success ? (build.data as CharacterBuild) : null;
+        const wizard = b !== null && next <= MAX_SUPPORTED_LEVEL;
+        const choices = wizard ? (parsed.data.choices ?? {}) : {};
+        const before = b ? deriveSheet(b, history) : null;
+        if (wizard && b && before) {
+          const problems = checkLevelChoices(
+            b,
+            history,
+            next,
+            choices,
+            {
+              cantrips: before.spells.cantrips.map((x) => x.id),
+              spellbook: before.spells.spellbook.map((x) => x.id),
+            },
+            before.scores,
+          );
+          if (problems.length > 0) {
+            throw new ApiError(
+              422,
+              ERROR_CODES.VALIDATION_FAILED,
+              problems[0]?.message ?? 'Some level-up choices are not valid.',
+              {},
+              problems,
+            );
+          }
+        }
+        const con = before
+          ? before.scores.con
+          : typeof row.ability_scores.con === 'number'
+            ? row.ability_scores.con
+            : 10;
+        const conMod = Math.floor((con - 10) / 2);
+        const rolled = parsed.data.hp === 'roll' ? randomInt(1, die + 1) : null;
+        const gain = Math.max(1, (rolled ?? FIXED[die] ?? 1) + conMod) + (species?.hpPerLevel ?? 0);
+        const entry: LevelEntry = {
+          level: next,
+          hitDie: die,
+          method: parsed.data.hp,
+          roll: rolled,
+          conMod,
+          hpGain: gain,
+          ...choices,
+        };
+        const after = b ? deriveSheet(b, [...history, entry]) : null;
+        // HP: builder characters are re-derived (an ASI to Con counts); others just add the gain.
+        const hpDelta = after && before ? after.hpMax - before.hpMax : gain;
+        return { entry, after, hpDelta };
+      });
+      const stored = LevelEntrySchema.array().safeParse(row.sheet_data.levels ?? []);
+      const history = (stored.success ? stored.data : []) as LevelEntry[];
+      const next = level + 1;
       const updated = await db.query(
         `UPDATE actors
             SET level = $3, hp_max = hp_max + $4, hp_current = GREATEST(0, hp_current + $4),

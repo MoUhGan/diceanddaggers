@@ -1,5 +1,6 @@
 import type { ClassDef, SpeciesDef } from './data';
 import type { ClassFeatureDef, SubclassDef } from './features';
+import { homebrewSpellList } from './homebrew';
 
 /**
  * ORIGINAL content written for this project (owner request 2026-11-17): a gadget-building
@@ -111,8 +112,13 @@ export const TINKERER_SPELLS = [
 ];
 
 /** Is this spell on that class's list (SRD lists plus our original classes)? */
-export const onSpellList = (spell: { id: string; classes: string[] }, list: string) =>
-  spell.classes.includes(list) || (list === 'tinkerer' && TINKERER_SPELLS.includes(spell.id));
+export const onSpellList = (spell: { id: string; classes: string[] }, list: string): boolean => {
+  const hb = homebrewSpellList(list);
+  if (hb && hb !== list) return onSpellList(spell, hb);
+  return (
+    spell.classes.includes(list) || (list === 'tinkerer' && TINKERER_SPELLS.includes(spell.id))
+  );
+};
 
 export const ORIGINAL_SUBCLASSES: SubclassDef[] = [
   {

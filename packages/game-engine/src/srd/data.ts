@@ -11,6 +11,7 @@
  * Feature `summary` texts are short summaries, not the full rules text.
  */
 
+import { homebrewClassDefs, homebrewSpeciesDefs } from './homebrew';
 import { FORGED, TINKERER } from './original';
 
 export const RULESET_ID = 'srd-5.2.1';
@@ -1477,7 +1478,12 @@ export const SPECIES: SpeciesDef[] = [
   FORGED,
 ];
 
-export const classById = (id: string) => CLASSES.find((c) => c.id === id);
+export const classById = (id: string) =>
+  CLASSES.find((c) => c.id === id) ?? homebrewClassDefs().find((c) => c.id === id);
+/** SRD + original classes, then the campaign's homebrew. */
+export const allClasses = (): ClassDef[] => [...CLASSES, ...homebrewClassDefs()];
 export const backgroundById = (id: string) => BACKGROUNDS.find((b) => b.id === id);
-export const speciesById = (id: string) => SPECIES.find((s) => s.id === id);
+export const speciesById = (id: string) =>
+  SPECIES.find((s) => s.id === id) ?? homebrewSpeciesDefs().find((s) => s.id === id);
+export const allSpecies = (): SpeciesDef[] => [...SPECIES, ...homebrewSpeciesDefs()];
 export const skillById = (id: string) => SKILLS.find((s) => s.id === id);

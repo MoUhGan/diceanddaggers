@@ -1,9 +1,12 @@
-import { applyAsis, proficiencyBonusAt, SPELL_PROGRESSION, type LevelEntry } from './leveling';
-import { CLASS_FEATURES as SRD_FEATURES, SUBCLASSES as SRD_SUBCLASSES } from './features';
-import { onSpellList, ORIGINAL_FEATURES, ORIGINAL_SUBCLASSES } from './original';
-
-const CLASS_FEATURES = [...SRD_FEATURES, ...ORIGINAL_FEATURES];
-const SUBCLASSES = [...SRD_SUBCLASSES, ...ORIGINAL_SUBCLASSES];
+import {
+  allClassFeatures,
+  allSubclasses,
+  applyAsis,
+  proficiencyBonusAt,
+  progressionFor,
+  type LevelEntry,
+} from './leveling';
+import { onSpellList } from './original';
 import {
   ABILITIES,
   ARMOR,
@@ -450,7 +453,7 @@ export function deriveSheet(b: CharacterBuild, history: LevelEntry[] = []): Deri
   >;
   const pb = level > 1 ? proficiencyBonusAt(level) : PROFICIENCY_BONUS;
   const subclassId = history.find((h) => h.subclass)?.subclass;
-  const prog = SPELL_PROGRESSION[cls.id];
+  const prog = progressionFor(cls.id);
 
   const saves = ABILITIES.map((a) => {
     const proficient = cls.saves.includes(a);
@@ -570,7 +573,7 @@ export function deriveSheet(b: CharacterBuild, history: LevelEntry[] = []): Deri
     classLabel: cls.name,
     speciesLabel: spOption ? `${sp.name} (${spOption.name})` : sp.name,
     backgroundLabel: bg.name,
-    subclassLabel: SUBCLASSES.find((x) => x.id === subclassId)?.name ?? null,
+    subclassLabel: allSubclasses().find((x) => x.id === subclassId)?.name ?? null,
     level,
     scores,
     modifiers: m,
@@ -644,21 +647,23 @@ export function deriveSheet(b: CharacterBuild, history: LevelEntry[] = []): Deri
           ]
         : []),
       ...featNames,
-      ...CLASS_FEATURES.filter(
-        (f) =>
-          f.classId === cls.id &&
-          f.level >= 2 &&
-          f.level <= level &&
-          (f.subclass === null || f.subclass === subclassId) &&
-          !/ Subclass$/.test(f.name) &&
-          f.name !== 'Ability Score Improvement',
-      ).map((f) => ({
-        name: `${f.name} (level ${f.level})`,
-        summary: f.text,
-        source: f.subclass
-          ? (SUBCLASSES.find((x) => x.id === f.subclass)?.name ?? cls.name)
-          : cls.name,
-      })),
+      ...allClassFeatures()
+        .filter(
+          (f) =>
+            f.classId === cls.id &&
+            f.level >= 2 &&
+            f.level <= level &&
+            (f.subclass === null || f.subclass === subclassId) &&
+            !/ Subclass$/.test(f.name) &&
+            f.name !== 'Ability Score Improvement',
+        )
+        .map((f) => ({
+          name: `${f.name} (level ${f.level})`,
+          summary: f.text,
+          source: f.subclass
+            ? (allSubclasses().find((x) => x.id === f.subclass)?.name ?? cls.name)
+            : cls.name,
+        })),
     ],
     equipment,
     gold,

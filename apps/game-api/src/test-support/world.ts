@@ -52,7 +52,7 @@ export type World = {
   as(
     app: FastifyInstance,
     who: IdentityName,
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     url: string,
     opts?: { body?: unknown; headers?: Record<string, string> },
   ): Promise<LightMyRequestResponse>;
@@ -300,6 +300,7 @@ function handle(
       );
       for (const table of [
         'campaign_stories',
+        'campaign_homebrew',
         'combatants',
         'combat_encounters',
         'dice_rolls',

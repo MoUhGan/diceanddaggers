@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { HomebrewGate } from '../../../../../features/homebrew/homebrew-gate';
 import { requireSession } from '../../../../../lib/session';
 import { CharacterView } from './character-view';
 
@@ -16,7 +17,9 @@ export default async function CharacterPage({
   );
   return (
     <main className="wide">
-      <CharacterView campaignId={id} actorId={actorId} />
+      <HomebrewGate campaignId={id}>
+        <CharacterView campaignId={id} actorId={actorId} />
+      </HomebrewGate>
     </main>
   );
 }

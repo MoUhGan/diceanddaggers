@@ -1,4 +1,5 @@
-import { checkBuild, deriveSheet, type CharacterBuild } from '@vtt/game-engine';
+import { checkBuild, deriveSheet, withHomebrew, type CharacterBuild } from '@vtt/game-engine';
+import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import {
   ActorSummary,
   ApplyBuildRequest,
@@ -297,7 +298,8 @@ export function registerActorRoutes(
       const parsed = ApplyBuildRequest.safeParse(req.body);
       if (!parsed.success) throw invalidBody(parsed.error.issues);
       const build = parsed.data.build as CharacterBuild;
-      const problems = checkBuild(build);
+      const hb = asEngineHomebrew((await loadHomebrew(db, campaignId)).homebrew);
+      const problems = withHomebrew(hb, () => checkBuild(build));
       if (problems.length > 0) refuse({ kind: 'invalid', details: problems });
       {
         const leveled = await db.query(
@@ -313,7 +315,7 @@ export function registerActorRoutes(
           );
         }
       }
-      const d = deriveSheet(build);
+      const d = withHomebrew(hb, () => deriveSheet(build));
       const r = await characters.update(
         campaignId,
         requirePrincipal(req.principal).profileId,

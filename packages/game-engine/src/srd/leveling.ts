@@ -5,6 +5,7 @@ import {
   type ClassFeatureDef,
   type SubclassDef,
 } from './features';
+import { homebrewFeatures, homebrewProgression, homebrewSubclasses } from './homebrew';
 import { onSpellList, ORIGINAL_FEATURES, ORIGINAL_SUBCLASSES } from './original';
 import { SPELLS } from './spells';
 
@@ -19,13 +20,22 @@ import { SPELLS } from './spells';
 export const MAX_SUPPORTED_LEVEL = 5;
 
 /** SRD class features plus our original classes' (Tinkerer). */
-export const ALL_CLASS_FEATURES: ClassFeatureDef[] = [...SRD_FEATURES, ...ORIGINAL_FEATURES];
-export const ALL_SUBCLASSES: SubclassDef[] = [...SRD_SUBCLASSES, ...ORIGINAL_SUBCLASSES];
-const CLASS_FEATURES = ALL_CLASS_FEATURES;
-const SUBCLASSES = ALL_SUBCLASSES;
+export const allClassFeatures = (): ClassFeatureDef[] => [
+  ...SRD_FEATURES,
+  ...ORIGINAL_FEATURES,
+  ...homebrewFeatures(),
+];
+export const allSubclasses = (): SubclassDef[] => [
+  ...SRD_SUBCLASSES,
+  ...ORIGINAL_SUBCLASSES,
+  ...homebrewSubclasses(),
+];
+/** Spell progression of a class for levels 1..5, if it casts. */
+export const progressionFor = (classId: string): Progression | undefined =>
+  SPELL_PROGRESSION[classId] ?? homebrewProgression(classId);
 
 /** Spell progression for levels 1..5 (index 0 = level 1). */
-type Progression = {
+export type Progression = {
   cantrips: number[];
   prepared: number[];
   /** Spell slots by spell level for each character level. */
@@ -110,9 +120,9 @@ export function levelNeeds(
 ): LevelNeeds {
   const cls = classById(build.classId);
   const sub = history.find((h) => h.subclass)?.subclass;
-  const prog = SPELL_PROGRESSION[build.classId];
+  const prog = progressionFor(build.classId);
   const i = toLevel - 1;
-  const features = CLASS_FEATURES.filter(
+  const features = allClassFeatures().filter(
     (f) =>
       f.classId === build.classId &&
       f.level === toLevel &&
@@ -123,7 +133,7 @@ export function levelNeeds(
     toLevel,
     features,
     subclassOptions:
-      toLevel === 3 && !sub ? SUBCLASSES.filter((s) => s.classId === build.classId) : [],
+      toLevel === 3 && !sub ? allSubclasses().filter((s) => s.classId === build.classId) : [],
     asi: toLevel === 4,
     newCantrips:
       prog && i >= 1 ? Math.max(0, (prog.cantrips[i] ?? 0) - (prog.cantrips[i - 1] ?? 0)) : 0,
@@ -136,7 +146,7 @@ export function levelNeeds(
 
 /** Subclass features gained on choosing the subclass (level 3) — shown with that level. */
 export const subclassFeaturesAt = (classId: string, subclass: string, level: number) =>
-  CLASS_FEATURES.filter(
+  allClassFeatures().filter(
     (f) => f.classId === classId && f.subclass === subclass && f.level === level,
   );
 

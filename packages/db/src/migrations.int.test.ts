@@ -85,6 +85,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0011_invite_code_ciphertext',
       '0012_campaign_stories',
       '0013_milestone_level',
+      '0014_campaign_homebrew',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -101,6 +102,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       'asset_upload_intents',
       'assets',
       'audit_log',
+      'campaign_homebrew',
       'campaign_invites',
       'campaign_members',
       'campaign_state',
@@ -254,6 +256,7 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
       '0011_invite_code_ciphertext',
       '0012_campaign_stories',
       '0013_milestone_level',
+      '0014_campaign_homebrew',
     ]);
 
     await withClient(async (c) => {
@@ -331,6 +334,7 @@ describe('upgrade of a populated Phase 2a database to Phase 2b (T2.29)', () => {
       '0011_invite_code_ciphertext',
       '0012_campaign_stories',
       '0013_milestone_level',
+      '0014_campaign_homebrew',
     ]);
 
     await withClient(async (c) => {
