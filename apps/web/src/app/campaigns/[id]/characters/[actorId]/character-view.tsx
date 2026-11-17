@@ -146,7 +146,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
       )}
       <BuildSummary
         sheet={e.sheet}
-        builderHref={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/build`}
+        builderHref={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
         canBuild={
           lockReason(e.sheet, state.me, state.campaign) === null &&
           e.sheet.status !== 'retired' &&
