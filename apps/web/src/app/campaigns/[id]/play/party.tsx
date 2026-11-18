@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from 'react';
 import type { Presence } from '../../../../features/live/use-campaign-live';
 import { CharacterPortrait } from '../../../../features/characters/character-portrait';
+import { CharacterCard, type CardCharacter } from '../../../../features/characters/character-card';
 import { callGameApi } from '../../../../lib/game-api';
 
 /**
@@ -33,9 +34,7 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
   const [loads, setLoads] = useState(0);
   // Each player's class (owner decision 2026-11-18: class is shared with the table), from the
   // character they chose to play, else their first one.
-  const [classes, setClasses] = useState<
-    Map<string, { name: string; classLabel: string | null; portraitAssetId: string | null }>
-  >(new Map());
+  const [classes, setClasses] = useState<Map<string, Omit<CardCharacter, 'playedBy'>>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
@@ -47,15 +46,7 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
     callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/actors?kind=pc`)
       .then(({ json }) => {
         if (cancelled) return;
-        const byOwner = new Map<
-          string,
-          {
-            name: string;
-            classLabel: string | null;
-            portraitAssetId: string | null;
-            picked: boolean;
-          }
-        >();
+        const byOwner = new Map<string, Omit<CardCharacter, 'playedBy'> & { picked: boolean }>();
         for (const e of CharacterListResponse.parse(json).data) {
           const c =
             e.view === 'full'
@@ -65,6 +56,20 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                   classLabel: e.sheet.classLabel,
                   portraitAssetId: e.sheet.portraitAssetId,
                   picked: e.sheet.isSelected,
+                  healthBand: (e.sheet.hpCurrent <= 0
+                    ? 'down'
+                    : e.sheet.hpCurrent < e.sheet.hpMax / 2
+                      ? 'wounded'
+                      : 'healthy') as CardCharacter['healthBand'],
+                  stats: {
+                    level: e.sheet.level,
+                    speciesLabel: e.sheet.speciesLabel,
+                    armorClass: e.sheet.armorClass,
+                    speed: e.sheet.speed,
+                    abilityScores: e.sheet.abilityScores,
+                    build: e.sheet.build,
+                    levels: e.sheet.levels,
+                  },
                 }
               : {
                   owner: e.summary.ownerProfileId,
@@ -72,6 +77,8 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                   classLabel: e.summary.classLabel,
                   portraitAssetId: e.summary.portraitAssetId,
                   picked: e.summary.isSelected,
+                  healthBand: e.summary.healthBand,
+                  stats: e.summary.stats,
                 };
           const had = byOwner.get(c.owner);
           if (!had || (c.picked && !had.picked)) byOwner.set(c.owner, c);
@@ -144,16 +151,15 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                       if (!pc) return m.displayName;
                       return (
                         <span
-                          className="chat-who"
+                          className="party-who"
                           tabIndex={0}
-                          title={`Played by ${m.displayName}`}
                           aria-label={`${pc.name}, played by ${m.displayName}`}
                         >
                           <strong>{pc.name}</strong>
-                          <span className="chat-who-tip" role="tooltip">
-                            Played by <strong>{m.displayName}</strong>
-                            {pc.classLabel ? <> · {pc.classLabel}</> : null}
-                          </span>
+                          <CharacterCard
+                            campaignId={campaignId}
+                            c={{ ...pc, playedBy: m.displayName }}
+                          />
                         </span>
                       );
                     })()}

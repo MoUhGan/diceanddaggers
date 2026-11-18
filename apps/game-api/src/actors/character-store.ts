@@ -274,6 +274,15 @@ function project(r: Row, viewer: CampaignAccess): CharacterListEntry | null {
       healthBand: healthBand(r.hp_current, r.hp_max),
       classLabel: strOrNull(obj(obj(r.sheet_data).identity).classLabel),
       isSelected: r.is_selected,
+      stats: (({ level, speciesLabel, armorClass, speed, abilityScores, build, levels }) => ({
+        level,
+        speciesLabel,
+        armorClass,
+        speed,
+        abilityScores,
+        build,
+        levels,
+      }))(toSheet(r, viewer)),
     },
   };
 }

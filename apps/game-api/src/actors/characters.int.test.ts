@@ -242,8 +242,12 @@ describe('who sees what (T2.05, D-4)', () => {
           // Owner decision 2026-11-18: the class is shared with the table.
           classLabel: 'Ranger',
           isSelected: false,
+          // Owner decision 2026-11-18: the party hover card (scores, AC, speed, build).
+          stats: expect.objectContaining({ armorClass: s.armorClass }),
         },
       });
+      // Never HP numbers: only the health band.
+      expect(r.body, who).not.toMatch(/hpCurrent|hpMax|backstory|appearance/);
       expect(r.body, who).not.toContain(SECRET);
     }
     await grantCoDm('actor.manage_all');

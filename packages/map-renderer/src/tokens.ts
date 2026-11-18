@@ -25,6 +25,10 @@ export type RenderToken = {
   badges?: string | undefined;
   /** Its turn in combat: drawn with a gold ring. */
   active?: boolean | undefined;
+  /** A picture to show inside the token (character portrait), loaded once and cached. */
+  imageUrl?: string | undefined;
+  /** Part of the DM's group selection: drawn with a blue ring. */
+  grouped?: boolean | undefined;
 };
 
 /** Axis-aligned footprint rectangle in grid units: [x0, x1) × [y0, y1). */

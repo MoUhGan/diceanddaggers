@@ -33,6 +33,8 @@ export type MapBoardTokens = {
   /** Fog lite (MVP-4); null = none. */
   fog?: RenderFog | null;
   onSelect: (id: string | null) => void;
+  /** DM: Shift/Ctrl-click adds or removes a token from the group selection. */
+  onGroupToggle?: ((id: string) => void) | undefined;
   onDrag: (id: string, target: Point | null) => void;
   onDrop: (id: string, target: Point) => void;
   /** A click on the map while a tool is active: the cell clicked (fog, ruler, ping). */
@@ -95,10 +97,14 @@ export function MapBoard({
       .then(({ createMapRenderer }) =>
         createMapRenderer(host, {
           onCamera: (c) => setCamera(c),
-          onTokenSelect: (id) => {
+          onTokenSelect: (id, additive) => {
             const live = liveRef.current;
             if (live?.toolActive && cellRef.current) {
               live.onCellClick?.(cellRef.current);
+              return;
+            }
+            if (additive && id && live?.onGroupToggle) {
+              live.onGroupToggle(id);
               return;
             }
             live?.onSelect(id);

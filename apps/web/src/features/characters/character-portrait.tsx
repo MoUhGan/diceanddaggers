@@ -14,7 +14,7 @@ import { ClassPortrait, type PortraitSize } from './class-portraits/ClassPortrai
 
 const cache = new Map<string, { url: string; until: number }>();
 
-async function portraitUrl(campaignId: string, assetId: string): Promise<string> {
+export async function portraitUrl(campaignId: string, assetId: string): Promise<string> {
   const hit = cache.get(assetId);
   if (hit && hit.until > Date.now()) return hit.url;
   const { json } = await callGameApi(

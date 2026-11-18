@@ -180,6 +180,21 @@ export const CharacterSummary = z
     /** Shared with the table (owner decision 2026-11-18): class, and whether this is the one they play. */
     classLabel: z.string().nullable(),
     isSelected: z.boolean(),
+    /**
+     * The table card (owner decision 2026-11-18): level, AC, speed, scores and the builder's
+     * rules choices, so others can see saves and skills. Never HP numbers, notes or backstory.
+     */
+    stats: z
+      .object({
+        level: z.number().int().nullable(),
+        speciesLabel: z.string().nullable(),
+        armorClass: z.number().int().nullable(),
+        speed: z.record(z.enum(SPEED_MODES), z.number().int().nullable()),
+        abilityScores: z.record(z.enum(ABILITIES), z.number().int().nullable()),
+        build: z.lazy(() => CharacterBuildSchema).nullable(),
+        levels: z.array(z.lazy(() => LevelEntrySchema)),
+      })
+      .strict(),
   })
   .strict();
 export type CharacterSummary = z.infer<typeof CharacterSummary>;

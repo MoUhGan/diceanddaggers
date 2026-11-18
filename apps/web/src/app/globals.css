@@ -3258,3 +3258,116 @@ ul[data-testid='missing-fields'] li {
 .encounter-difficulty.diff-beyond-high {
   border-left-color: var(--fail);
 }
+/* DM group selection bar. */
+.group-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid #4fc3f7;
+  background: color-mix(in srgb, #4fc3f7 10%, transparent);
+}
+.group-bar button {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.82rem;
+}
+
+/* Party hover card: a read-only cheat sheet of another character (character-card.tsx). */
+.party-who {
+  position: relative;
+  border-bottom: 1px dotted color-mix(in srgb, var(--focus) 60%, transparent);
+  cursor: help;
+}
+.char-card {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -2.5rem;
+  z-index: 30;
+  width: min(20rem, 86vw);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.6rem;
+  font-weight: 400;
+  white-space: normal;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease,
+    visibility 0.14s;
+}
+.party-who:hover .char-card,
+.party-who:focus-visible .char-card,
+.party-who:focus-within .char-card {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.char-card-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.55rem;
+  align-items: center;
+}
+.health-band {
+  align-self: start;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.band-healthy {
+  color: var(--ok);
+  border: 1px solid var(--ok);
+}
+.band-wounded {
+  color: var(--focus);
+  border: 1px solid var(--focus);
+}
+.band-down {
+  color: var(--fail);
+  border: 1px solid var(--fail);
+}
+.char-card-vitals,
+.char-card-abilities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr));
+  gap: 0.3rem;
+}
+.char-card-abilities {
+  grid-template-columns: repeat(6, 1fr);
+}
+.char-card-vitals span,
+.char-card-abilities span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.1rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  line-height: 1.15;
+}
+.char-card-vitals b,
+.char-card-abilities b {
+  font-size: 1rem;
+}
+.char-card small {
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+}
+.char-card-line {
+  margin: 0;
+}
+.char-card-line .prof {
+  color: var(--focus);
+  font-weight: 600;
+}

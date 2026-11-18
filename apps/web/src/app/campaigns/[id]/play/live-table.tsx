@@ -44,6 +44,7 @@ import { FogControls } from './fog';
 import { Party } from './party';
 import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
+import { useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
 
@@ -141,6 +142,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const objects: AnyObject[] = useMemo(() => snapshot?.objects ?? [], [snapshot]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // DM group selection (Shift/Ctrl-click or the list checkboxes): hide/show/remove together.
+  const [group, setGroup] = useState<ReadonlySet<string>>(new Set());
+  const toggleGroup = useCallback((id: string) => {
+    setGroup((g) => {
+      const next = new Set(g);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
   const [pending, setPending] = useState<ReadonlyMap<string, Point>>(new Map());
   const [notice, setNotice] = useState<string | null>(null);
   const selected = tokens.find((t) => t.id === selectedId) ?? null;
@@ -211,6 +222,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     return m;
   }, [combat]);
   const activeCombatant = combat?.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
+  const tokenPortraits = useTokenPortraits(campaignId, tokens.length);
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
@@ -225,11 +237,22 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           'visibility' in t ? t.visibility !== 'party' || dmLayerIds.has(t.layerId) : false,
         inFog: canManage && inFog(pending.get(t.id) ?? t.position),
         badges: conditionBadges.get(t.id) ?? conditionBadges.get(`name:${t.label}`),
+        imageUrl: t.actorId ? tokenPortraits.get(t.actorId) : undefined,
+        grouped: group.has(t.id),
         active:
           !!activeCombatant &&
           (activeCombatant.tokenId === t.id || activeCombatant.name === t.label),
       })),
-    [tokens, pending, canManage, dmLayerIds, inFog, conditionBadges, activeCombatant],
+    [
+      tokens,
+      pending,
+      canManage,
+      dmLayerIds,
+      inFog,
+      conditionBadges,
+      activeCombatant,
+      tokenPortraits,
+    ],
   );
 
   // DM: tokens already on the scene (by label), and dropping a combatant onto the map.
@@ -427,6 +450,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       measure: measureLine,
       template: aoeTemplate,
       pings: scenePings,
+      onGroupToggle: canManage ? toggleGroup : undefined,
       onSelect: (id) => {
         setSelectedId(id);
         if (id) openTab('map');
@@ -453,6 +477,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       preview,
       move,
       dropCombatant,
+      canManage,
+      toggleGroup,
     ],
   );
 
@@ -774,6 +800,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               hidden={tab !== 'map'}
               className="side-panel"
             >
+              {canManage && group.size > 0 && (
+                <GroupBar
+                  tokens={tokens.filter((t) => group.has(t.id))}
+                  command={command}
+                  onClear={() => setGroup(new Set())}
+                  onDone={(m) => m && setNotice(m)}
+                />
+              )}
               {selected && (
                 <TokenPanel
                   key={selected.id}
@@ -854,6 +888,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         onSelect={setSelectedId}
                         dmLayerIds={dmLayerIds}
                         inFog={inFog}
+                        group={canManage ? group : null}
+                        onGroupToggle={toggleGroup}
                       />
                     </div>
                   </details>
@@ -888,6 +924,8 @@ function TokenList({
   onSelect,
   dmLayerIds,
   inFog,
+  group,
+  onGroupToggle,
 }: {
   tokens: AnyToken[];
   canManage: boolean;
@@ -895,6 +933,8 @@ function TokenList({
   onSelect: (id: string) => void;
   dmLayerIds: ReadonlySet<string>;
   inFog: (p: Point) => boolean;
+  group: ReadonlySet<string> | null;
+  onGroupToggle: (id: string) => void;
 }) {
   return (
     <section aria-labelledby="token-list-heading">
@@ -904,6 +944,14 @@ function TokenList({
       <ul className="plain" data-testid="token-list">
         {tokens.map((t) => (
           <li key={t.id} data-token-id={t.id}>
+            {group && (
+              <input
+                type="checkbox"
+                aria-label={`Add ${t.label || 'token'} to the group`}
+                checked={group.has(t.id)}
+                onChange={() => onGroupToggle(t.id)}
+              />
+            )}{' '}
             <button
               type="button"
               className="link-button"
@@ -929,6 +977,59 @@ function TokenList({
         ))}
       </ul>
     </section>
+  );
+}
+
+/** DM: act on several tokens at once (each change is its own versioned command). */
+function GroupBar({
+  tokens,
+  command,
+  onClear,
+  onDone,
+}: {
+  tokens: AnyToken[];
+  command: Command;
+  onClear: () => void;
+  onDone: (msg: string | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: (t: AnyToken) => Promise<{ ok: boolean; message?: string }>) => {
+    setBusy(true);
+    const results = await Promise.all(tokens.map(fn));
+    setBusy(false);
+    const failed = results.filter((r) => !r.ok).length;
+    onDone(failed ? `${failed} of ${tokens.length} tokens could not be changed.` : null);
+  };
+  const vis = (v: 'dm' | 'party') =>
+    run(async (t) =>
+      'visibility' in t
+        ? command('token.update', { tokenId: t.id, changes: { visibility: v } }, t.version)
+        : { ok: false },
+    );
+  return (
+    <div className="group-bar" role="group" aria-label="Group of tokens">
+      <strong className="small">{tokens.length} selected</strong>
+      <button type="button" disabled={busy} onClick={() => void vis('dm')}>
+        🙈 Hide
+      </button>
+      <button type="button" disabled={busy} onClick={() => void vis('party')}>
+        👁 Show
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          if (!window.confirm(`Remove ${tokens.length} tokens from the map?`)) return;
+          void run((t) => command('token.delete', { tokenId: t.id }, t.version)).then(onClear);
+        }}
+      >
+        🗑 Remove
+      </button>
+      <button type="button" className="link-button small" onClick={onClear}>
+        Clear
+      </button>
+      <span className="muted small">Shift-click tokens on the map to add more.</span>
+    </div>
   );
 }
 

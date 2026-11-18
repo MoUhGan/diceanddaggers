@@ -65,7 +65,8 @@ export type MapRendererCallbacks = {
   /** Background failed to load, or the GPU context was lost. */
   onProblem?: (problem: 'background' | 'context-lost') => void;
   /** A click (not a drag) on a token, or on empty map (null). */
-  onTokenSelect?: (tokenId: string | null) => void;
+  /** additive: Shift/Ctrl/Cmd held (add to / remove from a group selection). */
+  onTokenSelect?: (tokenId: string | null, additive?: boolean) => void;
   /** While dragging a token: its snapped target (grid units); null when the drag ends/cancels. */
   onTokenDrag?: (tokenId: string, target: Point | null) => void;
   /** A drag finished on a new snapped spot. The renderer never moves tokens itself. */
@@ -153,6 +154,22 @@ export async function createMapRenderer(
   let camera: Camera = { centerX: 0, centerY: 0, zoom: 1 };
   let limits: ZoomLimits = { min: 1, max: 8 };
   let backgroundTexture: Texture | null = null;
+  // Token pictures: url → texture once loaded ('loading' / 'failed' while not usable).
+  const tokenTextures = new Map<string, Texture | 'loading' | 'failed'>();
+  const tokenTexture = (url: string): Texture | null => {
+    const hit = tokenTextures.get(url);
+    if (hit instanceof Texture) return hit;
+    if (hit) return null;
+    tokenTextures.set(url, 'loading');
+    loadImage(url)
+      .then((img) => {
+        if (destroyed) return;
+        tokenTextures.set(url, Texture.from(img, true));
+        drawTokens();
+      })
+      .catch(() => tokenTextures.set(url, 'failed'));
+    return null;
+  };
   let sceneToken = 0; // guards against an older scene's image arriving late
   let destroyed = false;
   let tokens: readonly RenderToken[] = [];
@@ -294,7 +311,10 @@ export async function createMapRenderer(
       const px = gridToPixel(at, grid);
       const r = (Math.min(t.size.width, t.size.height) * cell * 0.85) / 2;
       const g = new Graphics();
-      g.circle(0, 0, r).fill({ color: t.mine ? MINE_COLOR : TOKEN_COLOR, alpha: 0.92 });
+      g.circle(0, 0, r).fill({
+        color: t.mine ? MINE_COLOR : TOKEN_COLOR,
+        alpha: t.imageUrl && tokenTextures.get(t.imageUrl) instanceof Texture ? 0 : 0.92,
+      });
       g.circle(0, 0, r).stroke({
         width: t.id === selectedId ? cell * 0.08 : cell * 0.03,
         color: t.id === selectedId ? SELECTED_COLOR : 0x111111,
@@ -306,6 +326,24 @@ export async function createMapRenderer(
         .stroke({ width: cell * 0.05, color: 0xffffff, alpha: 0.9 });
       const c = new Container({ label: `token:${t.id}` });
       c.position.set(px.x, px.y);
+      if (t.grouped) {
+        c.addChild(
+          new Graphics()
+            .circle(0, 0, r + cell * 0.1)
+            .stroke({ width: cell * 0.06, color: 0x4fc3f7 }),
+        );
+      }
+      const tex = t.imageUrl ? tokenTexture(t.imageUrl) : null;
+      if (tex) {
+        // The picture fills the token circle; the ring and facing tick stay on top.
+        const pic = new Sprite(tex);
+        pic.anchor.set(0.5);
+        const scale = (r * 2) / Math.min(tex.width || 1, tex.height || 1);
+        pic.scale.set(scale);
+        const mask = new Graphics().circle(0, 0, r * 0.97).fill({ color: 0xffffff });
+        pic.mask = mask;
+        c.addChild(pic, mask);
+      }
       // DM view: make tokens players cannot see unmistakable (dashed ring + tag).
       const concealed = t.hiddenFromPlayers ? 'HIDDEN' : t.inFog ? 'IN FOG' : null;
       if (concealed) {
@@ -507,7 +545,7 @@ export async function createMapRenderer(
     const was = press;
     press = null;
     if (!was.moved) {
-      callbacks.onTokenSelect?.(was.token?.id ?? null);
+      callbacks.onTokenSelect?.(was.token?.id ?? null, e.shiftKey || e.ctrlKey || e.metaKey);
       return;
     }
     endDrag(e.type === 'pointerup');

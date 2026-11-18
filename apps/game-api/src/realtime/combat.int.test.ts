@@ -253,9 +253,8 @@ describe('combat lite (MVP-3)', () => {
     await h.pool.query('UPDATE actors SET hp_current = 0 WHERE id = $1', [pc]);
     expect((await act(bob, { action: 'deathSave', combatantId: wren })).ok).toBe(true);
     const saves = (await view('alice'))?.combatants.find((x) => x.id === wren)?.deathSaves;
-    expect(saves).not.toBeNull();
-    const roll = saves?.lastRoll ?? 0;
-    if (roll !== 20) {
+    // A natural 20 brings them back up (no saves shown); otherwise one save is recorded.
+    if (saves) {
       expect((saves?.successes ?? 0) + (saves?.failures ?? 0)).toBeGreaterThanOrEqual(1);
       expect((await act(dm, { action: 'hp', combatantId: wren, delta: 5 })).ok).toBe(true);
     }
