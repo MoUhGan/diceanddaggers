@@ -723,6 +723,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         use: choice.use,
         edge,
         secret: choice.secret,
+        cover: choice.cover,
       });
       if (!r.ok) setNotice(r.message);
       choose(null);

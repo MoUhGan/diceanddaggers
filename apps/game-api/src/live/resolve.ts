@@ -7,6 +7,7 @@ import {
   monsterForCombatant,
   rollDice,
   spellEffect,
+  weaponTargeting,
   withHomebrew,
   type CharacterBuild,
   type DerivedSheet,
@@ -52,6 +53,45 @@ const ABILITY_KEY: Record<string, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>
 const mod = (score: unknown) =>
   typeof score === 'number' && Number.isFinite(score) ? Math.floor((score - 10) / 2) : 0;
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const has = (c: CanonicalCombatant, cond: string) =>
+  c.conditions.some((x) => x.toLowerCase() === cond);
+
+/**
+ * Advantage / Disadvantage on an attack roll from the SRD 5.2.1 conditions (and the player's
+ * own choice): any of each cancels out. `why` explains it for the DM's log.
+ */
+export function attackEdge(
+  chosen: 'normal' | 'adv' | 'dis',
+  attacker: CanonicalCombatant,
+  target: CanonicalCombatant,
+  close: boolean,
+  melee: boolean,
+): { edge: 'normal' | 'adv' | 'dis'; why: string } {
+  const adv: string[] = [];
+  const dis: string[] = [];
+  if (chosen === 'adv') adv.push('chosen');
+  if (chosen === 'dis') dis.push('chosen');
+  for (const c of ['blinded', 'frightened', 'poisoned', 'prone', 'restrained']) {
+    if (has(attacker, c)) dis.push(`${attacker.name} is ${c}`);
+  }
+  if (has(attacker, 'invisible')) adv.push(`${attacker.name} is invisible`);
+  for (const c of ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious']) {
+    if (has(target, c)) adv.push(`${target.name} is ${c}`);
+  }
+  if (has(target, 'invisible')) dis.push(`${target.name} is invisible`);
+  if (has(target, 'dodging')) dis.push(`${target.name} is dodging`);
+  if (has(target, 'prone')) (close ? adv : dis).push(`${target.name} is prone`);
+  if (!melee && close) dis.push('ranged attack within 5 ft');
+  const edge =
+    adv.length && dis.length ? 'normal' : adv.length ? 'adv' : dis.length ? 'dis' : 'normal';
+  const why = [
+    adv.length ? `advantage: ${adv.join(', ')}` : '',
+    dis.length ? `disadvantage: ${dis.join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  return { edge, why: why ? `; ${why}${adv.length && dis.length ? ' (they cancel)' : ''}` : '' };
+}
 
 // ---- Shared with the combat commands -----------------------------------------------------
 
@@ -247,6 +287,8 @@ export async function resolveAction(args: {
     save: { ability: string; dc: number; half: boolean } | null;
     heal: string | null;
     slotLevel: number;
+    /** How it reaches: melee, ranged, or either (thrown weapons, "Melee or Ranged"). */
+    reach: 'melee' | 'ranged' | 'either';
   };
   let plan: Plan;
   if (p.use.kind === 'monster') {
@@ -275,6 +317,7 @@ export async function resolveAction(args: {
         : null,
       heal: null,
       slotLevel: 0,
+      reach: a.kind === 'melee' ? 'melee' : a.kind === 'ranged' ? 'ranged' : 'either',
     };
   } else {
     const d = me?.d;
@@ -295,6 +338,11 @@ export async function resolveAction(args: {
         save: null,
         heal: null,
         slotLevel: 0,
+        reach: (() => {
+          const t = weaponTargeting(w.name);
+          if (!t || t.longFt === undefined) return 'melee';
+          return t.reachFt ? 'either' : 'ranged';
+        })(),
       };
     } else {
       const use = p.use;
@@ -317,6 +365,7 @@ export async function resolveAction(args: {
           ? `${fx.heal.dice}${fx.heal.addModifier && abilityMod ? signed(abilityMod) : ''}`
           : null,
         slotLevel: s.level,
+        reach: fx.attack ?? 'ranged',
       };
       // The spell slot (one per spell; the SRD's one-slot-per-turn rule is the DM's call).
       if (s.level > 0 && me) {
@@ -377,7 +426,33 @@ export async function resolveAction(args: {
     }
     return mod(monsterForCombatant(t.statBlock ?? t.name)?.abilities[key]);
   };
-  const d20 = p.edge === 'adv' ? '2d20kh1' : p.edge === 'dis' ? '2d20kl1' : '1d20';
+  const coverBonus = p.cover === 'half' ? 2 : p.cover === 'three-quarters' ? 5 : 0;
+  // Where everyone stands (for "within 5 feet").
+  const where = new Map<string, { x: number; y: number; size: number; upc: number }>();
+  for (const row of (
+    await tx.query<{ id: string; x: string; y: string; w: string; h: string; upc: string }>(
+      `SELECT c.id, t.position_x::text AS x, t.position_y::text AS y, t.width_cells::text AS w,
+              t.height_cells::text AS h, s.grid_units_per_cell::text AS upc
+         FROM combatants c JOIN tokens t ON t.id = c.token_id JOIN scenes s ON s.id = t.scene_id
+        WHERE c.id = ANY($1::uuid[])`,
+      [[attacker.id, ...ts.map((t) => t.id)]],
+    )
+  ).rows) {
+    where.set(row.id, {
+      x: Number(row.x),
+      y: Number(row.y),
+      size: Math.max(Number(row.w), Number(row.h)) || 1,
+      upc: Number(row.upc) || 5,
+    });
+  }
+  /** Feet between two creatures' edges (grid squares, diagonals count 1), or null if unknown. */
+  const gapFt = (a: CanonicalCombatant, b: CanonicalCombatant): number | null => {
+    const pa = where.get(a.id);
+    const pb = where.get(b.id);
+    if (!pa || !pb) return null;
+    const cells = Math.max(Math.abs(pa.x - pb.x), Math.abs(pa.y - pb.y));
+    return Math.max(0, Math.round(cells - (pa.size - 1) / 2 - (pb.size - 1) / 2)) * pa.upc;
+  };
   /** Roll the damage (doubled dice on a crit), with the target's resistances. */
   const damage = async (t: CanonicalCombatant, crit: boolean, factor: number) => {
     let total = 0;
@@ -421,37 +496,49 @@ export async function resolveAction(args: {
       await applyHp(tx, t, r.total);
       await log(t, `${attacker.name}'s ${plan.name} heals ${t.name} for ${r.total}.`, hpNote(t));
     } else if (plan.toHit !== null) {
-      const ac = acOf(t);
-      // Dodging (SRD): attacks against it have Disadvantage (cancels Advantage).
-      const dodging = t.conditions.some((c) => c.toLowerCase() === 'dodging');
-      const edge = dodging ? (p.edge === 'adv' ? 'normal' : 'dis') : p.edge;
-      const die = edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : d20;
+      const ac = acOf(t) + coverBonus;
+      const gap = gapFt(attacker, t);
+      const close = gap !== null ? gap <= 5 : plan.reach === 'melee';
+      const melee = plan.reach === 'melee' || (plan.reach === 'either' && close);
+      const { edge, why } = attackEdge(p.edge, attacker, t, close, melee);
+      const die = edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : '1d20';
       const r = await roll(
         `${die}${signed(plan.toHit)}`,
-        `${attacker.name} attacks ${t.name} with ${plan.name} (AC ${ac}${dodging ? ', dodging' : ''})`,
+        `${attacker.name} attacks ${t.name} with ${plan.name} (AC ${ac}${edge === 'adv' ? ', advantage' : edge === 'dis' ? ', disadvantage' : ''})`,
       );
       const hit = r.nat === 20 || (r.nat !== 1 && r.total >= ac);
-      const rolled = ` (rolled ${r.total} vs AC ${ac})`;
+      // Paralyzed / Unconscious (SRD): a hit from within 5 feet is a Critical Hit.
+      const autoCrit = hit && close && (has(t, 'paralyzed') || has(t, 'unconscious'));
+      const crit = r.nat === 20 || autoCrit;
+      const rolled = ` (rolled ${r.total} vs AC ${ac}${why})`;
       if (!hit) {
         await log(t, `${attacker.name} attacks ${t.name} with ${plan.name} and misses.`, rolled);
       } else if (plan.damage.length) {
-        const dealt = await damage(t, r.nat === 20, 1);
+        const dealt = await damage(t, crit, 1);
         await log(
           t,
-          `${attacker.name} ${r.nat === 20 ? 'lands a critical hit on' : 'hits'} ${t.name} with ${plan.name} for ${dealt}.${status(t)}`,
+          `${attacker.name} ${crit ? 'lands a critical hit on' : 'hits'} ${t.name} with ${plan.name} for ${dealt}.${status(t)}`,
           `${rolled}${hpNote(t)}`,
         );
       } else {
         await log(t, `${attacker.name} hits ${t.name} with ${plan.name}.`, rolled);
       }
     } else if (plan.save) {
-      const bonus = saveOf(t, plan.save.ability);
+      const ability = plan.save.ability;
+      const dex = ability === 'Dexterity';
+      const autoFail =
+        (ability === 'Strength' || dex) &&
+        ['paralyzed', 'stunned', 'unconscious', 'petrified'].find((c) => has(t, c));
+      const bonus = saveOf(t, ability) + (dex ? coverBonus : 0);
+      const adv = dex && has(t, 'dodging');
+      const dis = dex && has(t, 'restrained');
+      const die = adv && !dis ? '2d20kh1' : dis && !adv ? '2d20kl1' : '1d20';
       const r = await roll(
-        `1d20${bonus ? signed(bonus) : ''}`,
-        `${t.name}: ${plan.save.ability} save vs DC ${plan.save.dc} (${plan.name})`,
+        `${die}${bonus ? signed(bonus) : ''}`,
+        `${t.name}: ${ability} save vs DC ${plan.save.dc} (${plan.name})${autoFail ? ` - fails: ${autoFail}` : ''}`,
       );
-      const saved = r.total >= plan.save.dc;
-      const rolled = ` (${plan.save.ability} save ${r.total} vs DC ${plan.save.dc})`;
+      const saved = !autoFail && r.total >= plan.save.dc;
+      const rolled = ` (${ability} save ${r.total} vs DC ${plan.save.dc}${autoFail ? `, automatic failure: ${autoFail}` : adv && !dis ? ', advantage: Dodging' : dis && !adv ? ', disadvantage: Restrained' : ''})`;
       if (plan.damage.length && (!saved || plan.save.half)) {
         const dealt = await damage(t, false, saved ? 0.5 : 1);
         await log(

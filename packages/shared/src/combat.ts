@@ -192,6 +192,8 @@ export const CombatAction = z.discriminatedUnion('action', [
       edge: z.enum(['normal', 'adv', 'dis']).default('normal'),
       /** An opportunity attack: costs the reaction (works off-turn). */
       asReaction: z.boolean().default(false),
+      /** The targets' cover (SRD): +2 / +5 to AC and Dexterity saves. */
+      cover: z.enum(['none', 'half', 'three-quarters']).default('none'),
       /** DM: keep the rolls between the DM and the roller. */
       secret: z.boolean().default(false),
     })

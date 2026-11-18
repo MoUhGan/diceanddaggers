@@ -35,6 +35,7 @@ export type MenuUse =
   | { kind: 'spell'; id: string }
   | { kind: 'monster'; name: string };
 export type Edge = 'normal' | 'adv' | 'dis';
+export type Cover = 'none' | 'half' | 'three-quarters';
 /** An action picked in the panel, waiting for its target. */
 export type Choice = {
   use: MenuUse;
@@ -42,6 +43,8 @@ export type Choice = {
   targeting: Targeting;
   edge: Edge;
   secret: boolean;
+  /** The target's cover (SRD): +2 / +5 to AC and Dexterity saves. */
+  cover: Cover;
   /** Healing: aim at allies. */
   heal: boolean;
 };
@@ -100,7 +103,7 @@ type Chip = {
   name: string;
   detail: string;
   cost: EconomyKind | null;
-  choice: Omit<Choice, 'edge' | 'secret'>;
+  choice: Omit<Choice, 'edge' | 'secret' | 'cover'>;
   disabledWhy?: string | undefined;
 };
 
@@ -145,6 +148,7 @@ export function TurnPanel({
   const { sheet, d } = useMyCharacter(campaignId, refreshKey, actor.kind === 'pc');
   const [edge, setEdge] = useState<Edge>('normal');
   const [secret, setSecret] = useState(false);
+  const [cover, setCover] = useState<Cover>('none');
   const [tab, setTab] = useState<'attacks' | 'spells' | 'actions'>('attacks');
   // Where the panel sits (owner feedback 2026-11-18: it must not cover the table). Docked
   // bottom-right by default; dragged anywhere by its handle; remembered in this browser.
@@ -337,6 +341,17 @@ export function TurnPanel({
             </button>
           ))}
         </span>
+        <select
+          className="cover-pick"
+          value={cover}
+          aria-label="Target's cover"
+          title="The target's cover: +2 / +5 to its AC and Dexterity saves"
+          onChange={(e) => setCover(e.target.value as Cover)}
+        >
+          <option value="none">No cover</option>
+          <option value="half">½ cover +2</option>
+          <option value="three-quarters">¾ cover +5</option>
+        </select>
         {actor.kind === 'monster' && (
           <label className={`crit-toggle${secret ? ' on' : ''}`} title="Only the DM sees the rolls">
             <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />{' '}
@@ -420,7 +435,7 @@ export function TurnPanel({
                     className="action-chip"
                     disabled={!!blocked}
                     title={blocked ?? `${c.name}: choose, then click a target`}
-                    onClick={() => onChoose({ ...c.choice, edge, secret })}
+                    onClick={() => onChoose({ ...c.choice, edge, secret, cover })}
                   >
                     <span className="chip-icon" aria-hidden="true">
                       {c.icon}

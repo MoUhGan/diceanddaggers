@@ -68,7 +68,8 @@ describe('profile display names (ADR-033)', () => {
     expect(profileDisplayName('', 'alice@example.test')).toBe('alice');
     expect(profileDisplayName(null, 'bob@example.test')).toBe('bob');
     expect([...profileDisplayName('é'.repeat(100), 'x@example.test')]).toHaveLength(80);
-  });
+    // The first import of ./profile loads the auth stack: slow when every package tests at once.
+  }, 30_000);
 });
 
 describe('mail settings (T1.03)', () => {

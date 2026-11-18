@@ -4987,3 +4987,8 @@ button.eco-pip.used:hover {
 .char-tile button.primary {
   align-self: flex-start;
 }
+.cover-pick {
+  padding: 0.15rem 0.35rem;
+  font-size: 0.78rem;
+  border-radius: 999px;
+}

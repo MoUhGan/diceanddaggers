@@ -567,7 +567,7 @@ describe('combat lite (MVP-3)', () => {
       ).rows[0],
     );
     expect(r.expression).toContain('2d20kl1');
-    expect(r.reason).toContain('dodging');
+    expect(r.reason).toContain('disadvantage');
   });
   it('battle log: plain sentences, numbers for the DM only, hidden creatures stay hidden', async () => {
     const dm = await clients.connect('alice');
@@ -663,5 +663,38 @@ describe('combat lite (MVP-3)', () => {
       ).ok,
     ).toBe(true);
     expect(must(await view('bob')).combatants.find((x) => x.id === id)?.statBlock).toBeNull();
+  });
+  it('conditions change the roll: a Restrained target is attacked with advantage; cover adds to AC', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await act({ action: 'update', combatantId: wren, conditions: ['Restrained'] });
+    expect(
+      (
+        await act({
+          action: 'resolve',
+          attackerId: gob,
+          targetIds: [wren],
+          use: { kind: 'monster', name: 'Scimitar' },
+          cover: 'half',
+        })
+      ).ok,
+    ).toBe(true);
+    const r = must(
+      (
+        await h.pool.query<{ expression: string; reason: string }>(
+          "SELECT expression, reason FROM dice_rolls WHERE campaign_id = $1 AND reason LIKE '%attacks Wren%' ORDER BY created_at DESC LIMIT 1",
+          [A()],
+        )
+      ).rows[0],
+    );
+    expect(r.expression).toContain('2d20kh1');
+    expect(r.reason).toContain('AC 12');
+    expect(must(await view('alice')).log[0]?.text).toMatch(/advantage: Wren is restrained/);
   });
 });
