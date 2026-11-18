@@ -35,6 +35,7 @@ import { DicePanel } from './dice';
 import { FogControls } from './fog';
 import { Party } from './party';
 import { StoryTab } from './story-tab';
+import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { MilestoneControl } from '../../../../features/story/milestone';
 
 /**
@@ -615,6 +616,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 command={command}
                 canPost={!isSpectator}
               />
+              {snapshot.viewer.role === 'player' && (
+                <CheatSheet campaignId={campaignId} refreshKey={combat?.version} />
+              )}
             </div>
 
             {isDmSide && (

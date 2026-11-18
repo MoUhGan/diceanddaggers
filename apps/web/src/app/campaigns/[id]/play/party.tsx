@@ -44,7 +44,7 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
         if (!cancelled) setMembers(MemberListResponse.parse(json).data);
       })
       .catch(() => undefined); // the list simply stays as it was
-    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/actors`)
+    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/actors?kind=pc`)
       .then(({ json }) => {
         if (cancelled) return;
         const byOwner = new Map<

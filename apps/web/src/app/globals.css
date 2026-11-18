@@ -2622,3 +2622,180 @@ ul[data-testid='missing-fields'] li {
   border-color: color-mix(in srgb, var(--dm) 60%, transparent);
   background: color-mix(in srgb, var(--dm) 7%, var(--surface));
 }
+
+/* Character cheat sheet on the table, under the chat (features/characters/cheat-sheet.tsx). */
+.cheat-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding: 0.8rem;
+  border-radius: 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--focus) 7%, transparent), transparent 40%),
+    var(--surface);
+}
+.cheat-sheet.empty {
+  border-style: dashed;
+}
+.cheat-sheet.empty p {
+  margin: 0;
+}
+.cheat-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.cheat-id {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cheat-id strong {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.cheat-open {
+  align-self: flex-start;
+  text-decoration: none;
+}
+.cheat-hp-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.cheat-hp-row strong {
+  font-size: 1.25rem;
+}
+.cheat-hp-bar {
+  display: block;
+  height: 0.4rem;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
+  overflow: hidden;
+}
+.cheat-hp-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  transition: width 0.3s ease;
+}
+.cheat-hp-bar > span.mid {
+  background: var(--focus);
+}
+.cheat-hp-bar > span.low {
+  background: var(--fail);
+}
+.cheat-stats,
+.cheat-abilities {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+.cheat-abilities {
+  grid-template-columns: repeat(6, 1fr);
+}
+.cheat-stats > div,
+.cheat-abilities > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.35rem 0.1rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 15%, transparent);
+}
+.cheat-stats strong,
+.cheat-abilities strong {
+  font-size: 1.1rem;
+  line-height: 1.15;
+}
+@media (max-width: 26rem) {
+  .cheat-abilities {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.cheat-attacks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cheat-attacks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--muted) 22%, transparent);
+  font-size: 0.9rem;
+}
+.cheat-spell {
+  margin: 0;
+}
+.cheat-toggle {
+  align-self: stretch;
+  padding: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--focus);
+  border-color: color-mix(in srgb, var(--focus) 40%, transparent);
+}
+.cheat-more {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  animation: choice-detail-fade 0.3s ease both;
+}
+.cheat-more h4 {
+  margin: 0.4rem 0 0.1rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--focus);
+}
+.cheat-more p {
+  margin: 0;
+}
+.cheat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cheat-grid li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.12rem 0.3rem;
+  border-radius: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.cheat-grid li.prof {
+  color: var(--text);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+}
+.cheat-grid li.prof strong {
+  color: var(--focus);
+}
+.cheat-grid li.exp::after {
+  content: '★';
+  color: var(--focus);
+}
+.cheat-features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cheat-features summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.cheat-features p {
+  margin: 0.2rem 0 0.4rem;
+}
