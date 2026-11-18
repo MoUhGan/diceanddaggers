@@ -176,6 +176,21 @@ export async function loadCombat(
       WHERE c.encounter_id = $1`,
     [e.id],
   );
+  // Monsters without HP (pulled from the map before they got SRD numbers) are filled in from
+  // their stat block, so their HP shows and damage lands (owner report 2026-11-18).
+  for (const r of rows.rows) {
+    if (r.actor_id !== null || r.c_hp_max !== null) continue;
+    const m = monsterForCombatant(r.stat_block ?? r.name);
+    if (!m) continue;
+    await db.query(
+      `UPDATE combatants SET hp_max = $2, hp_current = $2, stat_block = COALESCE(stat_block, $3)
+        WHERE id = $1 AND hp_max IS NULL`,
+      [r.id, m.hp, m.name],
+    );
+    r.c_hp_max = m.hp;
+    r.c_hp_current = m.hp;
+    r.stat_block = r.stat_block ?? m.name;
+  }
   const combatants = rows.rows.map((r): CanonicalCombatant => {
     const pc = r.pc_owner !== null;
     return {

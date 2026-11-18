@@ -717,4 +717,28 @@ describe('combat lite (MVP-3)', () => {
     expect(w?.deathSaves).toBeNull();
     expect(must(await view('bob')).log[0]?.text).toBe('The DM revives Wren with 1 HP.');
   });
+  it('a monster without HP gets its SRD HP, so it shows and damage lands', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    expect(
+      (await command(dm, A(), 'combat.act', { action: 'start', addSceneTokens: false })).ok,
+    ).toBe(true);
+    // As older fights stored it: a Bandit with no HP and no stat block.
+    await h.pool.query(
+      `INSERT INTO combatants (encounter_id, campaign_id, name)
+       SELECT id, campaign_id, 'Bandit 2' FROM combat_encounters WHERE campaign_id = $1`,
+      [A()],
+    );
+    const bandit = must(await view('alice')).combatants.find((x) => x.name === 'Bandit 2');
+    expect(bandit?.hp?.max).toBeGreaterThan(0);
+    expect(bandit?.statBlock).toBe('Bandit');
+    const max = bandit?.hp?.max ?? 0;
+    expect(
+      (await command(dm, A(), 'combat.act', { action: 'hp', combatantId: bandit?.id, delta: -3 }))
+        .ok,
+    ).toBe(true);
+    expect(must(await view('alice')).combatants.find((x) => x.id === bandit?.id)?.hp?.current).toBe(
+      max - 3,
+    );
+  });
 });
