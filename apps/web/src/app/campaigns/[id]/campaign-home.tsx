@@ -107,18 +107,7 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
           {STATUS_TEXT[c.status]}
         </span>
       </p>
-      {/* Role-aware campaign navigation: only implemented sections are listed. */}
-      <nav aria-label="Campaign" className="campaign-nav">
-        <span aria-current="page">Overview</span>
-        <Link href={`/campaigns/${c.id}/lobby`}>Lobby</Link>
-        <Link href={`/campaigns/${c.id}/characters`}>Characters</Link>
-        <Link href={`/campaigns/${c.id}/play`}>Table</Link>
-        {c.canManageScenes && <Link href={`/campaigns/${c.id}/scenes`}>Scenes</Link>}
-        {(c.myRole === 'dm' || c.myRole === 'co_dm') && (
-          <Link href={`/campaigns/${c.id}/story`}>Story</Link>
-        )}
-        <Link href={`/campaigns/${c.id}/homebrew`}>Homebrew</Link>
-      </nav>
+      {/* The campaign's tabs come from the campaign layout (campaign-tabs.tsx). */}
 
       {c.myRole === 'player' && <YourCharacterCard campaignId={c.id} />}
 
