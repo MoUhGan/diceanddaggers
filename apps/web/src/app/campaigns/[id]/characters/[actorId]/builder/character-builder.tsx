@@ -27,6 +27,7 @@ import {
   type CharacterBuild,
   type SkillId,
 } from '@vtt/game-engine';
+import { OptionArt } from '../../../../../../features/characters/option-art';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse } from '@vtt/shared';
 import Link from 'next/link';
@@ -219,6 +220,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         })
                       }
                     />
+                    <OptionArt id={c.id} name={c.name} />
                     <strong>{c.name}</strong>
                     <span className="small muted">
                       {c.primary} · d{c.hitDie} hit die
@@ -312,6 +314,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         })
                       }
                     />
+                    <OptionArt id={g.id} name={g.name} />
                     <strong>{g.name}</strong>
                     <span className="small muted">
                       {g.feat.label} · {g.skills.map(skillName).join(', ')}
@@ -422,6 +425,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         })
                       }
                     />
+                    <OptionArt id={s.id} name={s.name} />
                     <strong>{s.name}</strong>
                     <span className="small muted">
                       Speed {s.speed} ft{s.darkvision ? ` · Darkvision ${s.darkvision} ft` : ''}
