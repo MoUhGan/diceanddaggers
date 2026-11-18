@@ -290,6 +290,17 @@ export function TurnPanel({
       aria-label={`${actor.name}'s turn`}
       style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}
     >
+      {onClose && (
+        <button
+          type="button"
+          className="panel-close"
+          aria-label="Close the turn panel"
+          title="Close (click the name in the turn order to bring it back)"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+      )}
       <div className="turn-panel-top">
         <button
           type="button"
@@ -401,17 +412,6 @@ export function TurnPanel({
           </label>
         )}
         <span className="turn-panel-end">
-          {onClose && (
-            <button
-              type="button"
-              className="panel-close"
-              aria-label="Close the turn panel"
-              title="Close (click the name in the turn order to bring it back)"
-              onClick={onClose}
-            >
-              ✕
-            </button>
-          )}
           {onUndo && (
             <button type="button" onClick={onUndo} title="Put back the HP from the last action">
               ↶ Undo

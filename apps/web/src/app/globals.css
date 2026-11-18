@@ -5049,3 +5049,13 @@ button.eco-pip.used:hover {
   box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
   animation: toast-pop 0.25s ease-out;
 }
+/* The close button sits in the panel's top-right corner. */
+.turn-panel .panel-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.4rem;
+  z-index: 1;
+}
+.turn-panel .turn-panel-top {
+  padding-right: 1.8rem;
+}
