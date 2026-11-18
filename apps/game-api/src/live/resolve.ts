@@ -250,7 +250,7 @@ export async function resolveAction(args: {
   };
   let plan: Plan;
   if (p.use.kind === 'monster') {
-    const m = monsterForCombatant(attacker.name);
+    const m = monsterForCombatant(attacker.statBlock ?? attacker.name);
     const use = p.use;
     const a = m ? monsterActions(m).find((x) => x.name === use.name) : undefined;
     if (!a)
@@ -367,7 +367,7 @@ export async function resolveAction(args: {
       const a = actors.get(t.actorId);
       return a?.d?.armorClass ?? a?.armor_class ?? 10;
     }
-    return monsterForCombatant(t.name)?.ac ?? 10;
+    return monsterForCombatant(t.statBlock ?? t.name)?.ac ?? 10;
   };
   const saveOf = (t: CanonicalCombatant, ability: string): number => {
     const key = ABILITY_KEY[ability] ?? 'dex';
@@ -375,7 +375,7 @@ export async function resolveAction(args: {
       const a = actors.get(t.actorId);
       return a?.d?.saves.find((s) => s.ability === key)?.bonus ?? mod(a?.ability_scores[key]);
     }
-    return mod(monsterForCombatant(t.name)?.abilities[key]);
+    return mod(monsterForCombatant(t.statBlock ?? t.name)?.abilities[key]);
   };
   const d20 = p.edge === 'adv' ? '2d20kh1' : p.edge === 'dis' ? '2d20kl1' : '1d20';
   /** Roll the damage (doubled dice on a crit), with the target's resistances. */
@@ -388,7 +388,7 @@ export async function resolveAction(args: {
         `${attacker.name}'s ${plan.name}${crit ? ' (critical)' : ''}: ${dmg.type} to ${t.name}`,
       );
       let amount = Math.floor(r.total * factor);
-      const monster = t.pcOwnerProfileId ? null : monsterForCombatant(t.name);
+      const monster = t.pcOwnerProfileId ? null : monsterForCombatant(t.statBlock ?? t.name);
       if (monster) amount = adjustDamage(amount, dmg.type, monster).amount;
       total += amount;
       parts.push(`${amount} ${dmg.type}`.trim());

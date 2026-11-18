@@ -53,7 +53,7 @@ export function gapFt(a: Tok, at: Point, b: Tok, upc: number): number {
 /** A monster's melee reach (its longest "reach N ft." attack), else 5 ft. */
 function reachOf(c: Combatant): number {
   if (isPc(c)) return 5;
-  const m = monsterForCombatant(c.name);
+  const m = monsterForCombatant(c.statBlock ?? c.name);
   if (!m) return 5;
   const reaches = monsterActions(m)
     .filter((a) => a.kind?.includes('melee'))
@@ -92,7 +92,7 @@ export function RulePrompts({
 
   /** A monster's opportunity attack: its first melee attack, resolved by the server with its reaction. */
   const opportunityAttack = async (attacker: Combatant, target: Combatant) => {
-    const m = monsterForCombatant(attacker.name);
+    const m = monsterForCombatant(attacker.statBlock ?? attacker.name);
     const a = m
       ? monsterActions(m).find((x) => x.kind?.includes('melee') && x.toHit !== null)
       : undefined;
@@ -116,7 +116,7 @@ export function RulePrompts({
       setEvents((e) => e.filter((p) => !p.id.startsWith('oa:')));
       const ended = before.combatants.find((c) => c.id === before.activeCombatantId);
       for (const c of combat.combatants) {
-        const m = !isPc(c) && alive(c) ? monsterForCombatant(c.name) : null;
+        const m = !isPc(c) && alive(c) ? monsterForCombatant(c.statBlock ?? c.name) : null;
         if (!m || !m.legendaryActions.length || c.id === ended?.id || !ended) continue;
         const names = m.legendaryActions
           .filter((l) => !l.startsWith('Legendary Action Uses'))
@@ -138,7 +138,7 @@ export function RulePrompts({
       const dmg = was.hp.current + was.hp.temp - (c.hp.current + c.hp.temp);
       if (dmg > 0 && c.hp.current > 0 && has(c, 'concentrating')) {
         const dc = concentrationDc(dmg);
-        const m = isPc(c) ? null : monsterForCombatant(c.name);
+        const m = isPc(c) ? null : monsterForCombatant(c.statBlock ?? c.name);
         add({
           id: `conc:${c.id}:${combat.version}`,
           tone: 'rule',

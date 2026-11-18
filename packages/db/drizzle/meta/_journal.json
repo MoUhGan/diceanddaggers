@@ -169,6 +169,13 @@
       "when": 1795033747240,
       "tag": "0023_combat_log",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795038697422,
+      "tag": "0024_balance",
+      "breakpoints": true
     }
   ]
 }

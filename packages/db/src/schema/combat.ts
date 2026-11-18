@@ -32,6 +32,9 @@ export const combatEncounters = pgTable(
     activeCombatantId: uuid('active_combatant_id'),
     /** HP before the last resolved action, for the DM's Undo. */
     lastUndo: jsonb('last_undo'),
+    /** Auto-balance target ('low' | 'moderate' | 'high'; null = off) and what it last did. */
+    balance: text('balance'),
+    balanceNote: text('balance_note'),
     version: bigint('version', { mode: 'number' }).notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -68,6 +71,10 @@ export const combatants = pgTable(
     attacksLeft: integer('attacks_left').notNull().default(0),
     bonusUsed: boolean('bonus_used').notNull().default(false),
     reactionUsed: boolean('reaction_used').notNull().default(false),
+    /** The SRD stat block it uses (kept when the DM renames it). */
+    statBlock: text('stat_block'),
+    /** Max HP before auto-balance scaled it. */
+    hpBase: integer('hp_base'),
     /** Rolls its player may make off-turn (a DM request, or a reaction's attack + damage). */
     freeRolls: integer('free_rolls').notNull().default(0),
     /** The DM asked its player for a roll: { label }. */

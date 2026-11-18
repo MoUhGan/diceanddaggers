@@ -625,4 +625,43 @@ describe('combat lite (MVP-3)', () => {
     expect(e).toMatchObject({ reactionUsed: true, actionUsed: false });
     expect(await oa()).toMatchObject({ ok: false });
   });
+  it('auto-balance scales monster HP to the party; a renamed monster keeps its stat block', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    await h.pool.query("UPDATE tokens SET label = 'Ghoul' WHERE label = 'Lurking ghoul'");
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    // A monster from the map gets its SRD stat block and HP.
+    const ghoul = must(await view('alice')).combatants.find((x) => x.name === 'Ghoul');
+    expect(ghoul?.statBlock).toBe('Ghoul');
+    expect(ghoul?.hp?.max).toBeGreaterThan(0);
+    await act({ action: 'remove', combatantId: ghoul?.id });
+    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const gob = async () =>
+      must(await view('alice')).combatants.find((x) => x.statBlock === 'Goblin Warrior');
+    // Wren is level 1: Moderate budget 75 XP vs the goblin's 50 XP → HP ×1.5.
+    expect((await act({ action: 'balance', target: 'moderate' })).ok).toBe(true);
+    expect((await gob())?.hp?.max).toBe(15);
+    expect(must(await view('alice')).balance?.note).toMatch(/1 player/);
+    expect(must(await view('bob')).balance).toBeNull();
+    expect((await act({ action: 'balance', target: 'off' })).ok).toBe(true);
+    expect((await gob())?.hp?.max).toBe(10);
+    // Renamed, it still fights like a goblin.
+    const id = (await gob())?.id ?? '';
+    expect((await act({ action: 'update', combatantId: id, name: 'Grak the Cruel' })).ok).toBe(
+      true,
+    );
+    const wren = must(await view('alice')).combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    expect(
+      (
+        await act({
+          action: 'resolve',
+          attackerId: id,
+          targetIds: [wren],
+          use: { kind: 'monster', name: 'Scimitar' },
+        })
+      ).ok,
+    ).toBe(true);
+    expect(must(await view('bob')).combatants.find((x) => x.id === id)?.statBlock).toBeNull();
+  });
 });

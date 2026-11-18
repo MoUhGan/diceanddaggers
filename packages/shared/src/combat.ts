@@ -204,6 +204,13 @@ export const CombatAction = z.discriminatedUnion('action', [
       kind: z.enum(['dodge', 'disengage', 'help']),
     })
     .strict(),
+  /**
+   * DM: balance the monsters' HP for the party in the fight (SRD XP budget per character):
+   * 'low' | 'moderate' | 'high', or 'off' to put their HP back. Re-applied as creatures join.
+   */
+  z
+    .object({ action: z.literal('balance'), target: z.enum(['off', 'low', 'moderate', 'high']) })
+    .strict(),
   /** DM: undo the HP changes of the last resolved action. */
   z.object({ action: z.literal('undo') }).strict(),
   /** DM: give back a spent action, bonus action or reaction. */
@@ -274,6 +281,8 @@ export const CombatantView = z
         log: z.array(z.object({ kind: z.string(), note: z.string() }).strict()),
       })
       .strict(),
+    /** DM: the SRD stat block it uses (it may have been renamed). */
+    statBlock: z.string().nullable(),
     /** DM and the owner: a roll the DM asked for, still to be made. */
     rollRequest: z.object({ label: z.string() }).strict().nullable(),
     /** DM and the owner: a player character's class and level (for rule prompts). */
@@ -311,6 +320,11 @@ export const CombatView = z
     canManage: z.boolean(),
     /** DM: the last resolved action can be undone. */
     canUndo: z.boolean(),
+    /** DM: auto-balance setting and what it did. */
+    balance: z
+      .object({ target: z.enum(['low', 'moderate', 'high']), note: z.string() })
+      .strict()
+      .nullable(),
     /** The battle log, newest first, as this viewer may read it. */
     log: z.array(
       z

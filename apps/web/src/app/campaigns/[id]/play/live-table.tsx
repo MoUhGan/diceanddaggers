@@ -649,7 +649,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     if (acting.isMine)
       return { kind: 'pc', name: acting.name, actorId: actorToken?.actorId ?? null };
     if (!canManage || acting.movement) return null;
-    const monster = monsterForCombatant(acting.name);
+    const monster = monsterForCombatant(acting.statBlock ?? acting.name);
     return monster
       ? { kind: 'monster', name: acting.name, monster, tokenId: acting.tokenId }
       : null;

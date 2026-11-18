@@ -231,6 +231,24 @@ export function CombatPanel({
         )}
       </div>
       {manage && campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
+      {manage && (
+        <div className="balance-row small">
+          <label>
+            ⚖ Auto-balance{' '}
+            <select
+              value={combat.balance?.target ?? 'off'}
+              onChange={(e) => void act({ action: 'balance', target: e.target.value })}
+              title="Scale the monsters' HP to the party in this fight (SRD XP budget)"
+            >
+              <option value="off">Off</option>
+              <option value="low">Low</option>
+              <option value="moderate">Moderate</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+          {combat.balance?.note && <span className="muted">{combat.balance.note}</span>}
+        </div>
+      )}
       {error && (
         <p role="alert" className="alert">
           {error}
@@ -326,7 +344,8 @@ function Row({
   };
   const pct = c.hp ? Math.max(0, Math.min(100, Math.round((c.hp.current / c.hp.max) * 100))) : 0;
   // DM side only: the SRD creature behind this combatant (by name), for AC and attacks.
-  const monster = manage && !c.isMine ? monsterForCombatant(c.name) : null;
+  const monster = manage && !c.isMine ? monsterForCombatant(c.statBlock ?? c.name) : null;
+  const [renaming, setRenaming] = useState<string | null>(null);
   // DM: a combatant without a token on the scene can be dragged onto the map.
   const isOnMap = !!onMap?.has(c.name);
   const placeable = manage && !!onMap && !c.isMine && !isOnMap;
@@ -362,8 +381,11 @@ function Row({
           {c.initiative ?? '–'}
         </span>
         <span className="combatant-main">
-          <span className="combatant-name" title={c.name}>
-            {c.name}
+          <span
+            className="combatant-name"
+            title={c.statBlock && c.statBlock !== c.name ? `${c.name} (${c.statBlock})` : c.name}
+          >
+            <span className="name-text">{c.name}</span>
             {c.hp && (
               <span
                 className={`name-hp${c.hp.current <= 0 ? ' down' : c.hp.current <= c.hp.max / 2 ? ' low' : ''}`}
@@ -469,6 +491,46 @@ function Row({
             >
               💨 Dash
             </button>
+          )}
+        </div>
+      )}
+      {manage && !c.movement && (
+        <div className="rename-row small">
+          {renaming === null ? (
+            <button
+              type="button"
+              className="link-button small"
+              onClick={() => setRenaming(c.name)}
+              title="Give this creature a name (its stat block stays the same)"
+            >
+              ✎ Rename{c.statBlock && c.statBlock !== c.name ? ` (${c.statBlock})` : ''}
+            </button>
+          ) : (
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = renaming.trim();
+                if (name && name !== c.name) {
+                  void act({ action: 'update', combatantId: c.id, name }).then(
+                    (ok) => ok && setRenaming(null),
+                  );
+                } else setRenaming(null);
+              }}
+            >
+              <input
+                autoFocus
+                value={renaming}
+                maxLength={120}
+                aria-label={`New name for ${c.name}`}
+                onChange={(e) => setRenaming(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
+              />
+              <button type="submit">Save</button>
+              <button type="button" className="link-button small" onClick={() => setRenaming(null)}>
+                Cancel
+              </button>
+            </form>
           )}
         </div>
       )}

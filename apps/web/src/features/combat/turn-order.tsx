@@ -24,9 +24,9 @@ export function TurnOrder({ combat, onOpen }: { combat: CombatView; onOpen: () =
             >
               <button type="button" onClick={onOpen} title={`${c.name} — open the combat tracker`}>
                 <span className="to-init">{c.initiative ?? '–'}</span>
-                <span className="to-name">
+                <span className="to-name" title={c.name}>
                   {zero ? (c.deathSaves && c.deathSaves.failures < 3 ? '✖ ' : '💀 ') : ''}
-                  {c.name}
+                  <span className="name-text">{c.name}</span>
                   {c.hp && (
                     <span className="to-hpnum">
                       {' '}

@@ -39,7 +39,7 @@ export function EncounterDifficulty({
   const partyNames = new Set(party.map((p) => p.name));
   const xp = combat.combatants
     .filter((c) => !partyNames.has(c.name))
-    .reduce((t, c) => t + (monsterForCombatant(c.name)?.xp ?? 0), 0);
+    .reduce((t, c) => t + (monsterForCombatant(c.statBlock ?? c.name)?.xp ?? 0), 0);
   if (xp === 0) return null;
   const d = encounterDifficulty(
     party.map((p) => p.level),

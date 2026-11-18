@@ -4837,3 +4837,50 @@ button.eco-pip.used:hover {
   font-weight: 800;
   color: var(--muted);
 }
+
+/* Long names shorten so the HP always shows; rename; auto-balance. */
+.combatant-line .combatant-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: visible;
+}
+.combatant-line .combatant-name .name-text,
+.turn-order .to-name .name-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.combatant-line .name-hp {
+  flex: none;
+}
+.turn-order .to-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  max-width: 11rem;
+  min-width: 0;
+}
+.turn-order .to-name .name-text {
+  max-width: 7rem;
+}
+.turn-order .to-hpnum {
+  flex: none;
+}
+.rename-row {
+  margin: 0.2rem 0.25rem 0;
+}
+.rename-row input {
+  width: 12rem;
+}
+.balance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--focus) 8%, transparent);
+}

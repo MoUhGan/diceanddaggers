@@ -18,6 +18,7 @@ import { CharacterBuildSchema, LevelEntrySchema, type RollEntry } from '@vtt/sha
 import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
+import { rebalance } from './balance.js';
 import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
 import { applyHp, recordRoll, resolveAction, spendEconomy, undoLast, writeLog } from './resolve.js';
 
@@ -57,6 +58,8 @@ export type CanonicalCombatant = {
   };
   pcClass: { classId: string | null; level: number } | null;
   rollRequest: { label: string } | null;
+  /** The SRD stat block (kept when renamed). */
+  statBlock: string | null;
   /** Walking speed in feet (player characters: from the sheet). */
   speed: number | null;
   conditions: string[];
@@ -73,6 +76,7 @@ export type CanonicalCombat = {
   version: number;
   /** The last resolved action can be undone (DM). */
   canUndo: boolean;
+  balance: { target: 'low' | 'moderate' | 'high'; note: string } | null;
   /** Rolls a resolved action just made (sent out with the combat). */
   newRolls?: RollEntry[];
   /** The battle log, newest first (both texts; projected per viewer). */
@@ -109,8 +113,11 @@ export async function loadCombat(
       active_combatant_id: string | null;
       version: string;
       can_undo: boolean;
+      balance: string | null;
+      balance_note: string | null;
     }>(
-      `SELECT id, round, active_combatant_id, version::text, last_undo IS NOT NULL AS can_undo
+      `SELECT id, round, active_combatant_id, version::text, last_undo IS NOT NULL AS can_undo,
+              balance, balance_note
          FROM combat_encounters WHERE campaign_id = $1`,
       [campaignId],
     )
@@ -142,6 +149,7 @@ export async function loadCombat(
     a_class: string | null;
     turn_log: { kind: string; note: string }[] | null;
     roll_request: { label: string } | null;
+    stat_block: string | null;
     a_speed: string | null;
     a_temp: number | null;
     conditions: string[];
@@ -158,7 +166,7 @@ export async function loadCombat(
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.death_successes, c.death_failures, c.death_last_roll,
             c.movement_used, c.dashed, a.speed->>'walk' AS a_speed,
-            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log, c.roll_request,
+            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log, c.roll_request, c.stat_block,
             a.level AS a_level, a.sheet_data->'build'->>'classId' AS a_class,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
@@ -194,7 +202,7 @@ export async function loadCombat(
         attacksPerAction: pc
           ? attacksPerAction(r.a_class, r.a_level ?? 1)
           : (() => {
-              const m = monsterForCombatant(r.name);
+              const m = monsterForCombatant(r.stat_block ?? r.name);
               return m ? monsterAttacksPerAction(m) : 1;
             })(),
         bonusUsed: r.bonus_used,
@@ -203,6 +211,7 @@ export async function loadCombat(
       },
       pcClass: pc ? { classId: r.a_class, level: r.a_level ?? 1 } : null,
       rollRequest: r.roll_request,
+      statBlock: r.stat_block,
       speed: pc ? Number(r.a_speed) || 30 : null,
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
@@ -237,6 +246,10 @@ export async function loadCombat(
     activeCombatantId: e.active_combatant_id,
     version: Number(e.version),
     canUndo: e.can_undo,
+    balance:
+      e.balance === 'low' || e.balance === 'moderate' || e.balance === 'high'
+        ? { target: e.balance, note: e.balance_note ?? '' }
+        : null,
     combatants: inOrder(combatants),
   };
 }
@@ -263,6 +276,7 @@ export function projectCombat(
       economy: x.economy,
       pc: x.pcClass && (manage || mine) ? x.pcClass : null,
       rollRequest: manage || mine ? x.rollRequest : null,
+      statBlock: manage ? x.statBlock : null,
       movement:
         x.pcOwnerProfileId && x.speed !== null
           ? { usedFt: x.movementUsed, speedFt: x.speed, dashed: x.dashed }
@@ -291,6 +305,7 @@ export function projectCombat(
     version: c.version,
     canManage: manage,
     canUndo: manage && c.canUndo,
+    balance: manage ? c.balance : null,
     log: c.log
       .filter((l) => manage || !l.dmOnly)
       .slice(0, 40)
@@ -393,6 +408,21 @@ async function act(
           WHERE c.id = d.id AND d.n > 1 AND d.rn <= 26`,
         [id],
       );
+      // Monsters from the map: their SRD stat block and HP.
+      const joined = await tx.query<{ id: string; name: string }>(
+        `SELECT id, name FROM combatants WHERE encounter_id = $1 AND actor_id IS NULL`,
+        [id],
+      );
+      for (const j of joined.rows) {
+        const m = monsterForCombatant(j.name);
+        if (!m) continue;
+        await tx.query(
+          `UPDATE combatants SET stat_block = $2,
+                  hp_max = COALESCE(hp_max, $3), hp_current = COALESCE(hp_current, $3)
+            WHERE id = $1`,
+          [j.id, m.name, m.hp],
+        );
+      }
     }
     return { ok: true };
   }
@@ -443,6 +473,15 @@ async function act(
       }
       break;
     }
+    case 'balance': {
+      if (!manage) return DM_ONLY;
+      await tx.query(`UPDATE combat_encounters SET balance = $2 WHERE id = $1`, [
+        enc.id,
+        p.target === 'off' ? null : p.target,
+      ]);
+      await rebalance(tx, campaignId, enc.id, p.target === 'off');
+      break;
+    }
     case 'undo': {
       if (!manage) return DM_ONLY;
       const no = await undoLast(tx, enc.id);
@@ -489,10 +528,11 @@ async function act(
           name = `${base.slice(0, 117)} ${letter}`;
         }
       }
+      const stat = actorId ? null : (monsterForCombatant(p.name)?.name ?? null);
       await tx.query(
-        `INSERT INTO combatants (encounter_id, campaign_id, token_id, actor_id, name, initiative, hp_current, hp_max, is_hidden)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8)`,
-        [enc.id, campaignId, p.tokenId, actorId, name, p.initiative, p.hpMax, p.isHidden],
+        `INSERT INTO combatants (encounter_id, campaign_id, token_id, actor_id, name, initiative, hp_current, hp_max, is_hidden, stat_block)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9)`,
+        [enc.id, campaignId, p.tokenId, actorId, name, p.initiative, p.hpMax, p.isHidden, stat],
       );
       break;
     }
@@ -523,6 +563,8 @@ async function act(
       }
       if (p.isHidden !== undefined) put('is_hidden', p.isHidden);
       if (p.notes !== undefined) put('notes', p.notes);
+      // A max HP set by hand is the new base for auto-balance.
+      if (p.hpMax !== undefined) put('hp_base', null);
       if (p.hpMax !== undefined) {
         if (x.pcOwnerProfileId) {
           return reject('VALIDATION_FAILED', 'A player character’s max HP is set on their sheet.');
@@ -791,6 +833,8 @@ async function act(
       return { ok: true };
     }
   }
+  // Anyone joining or leaving re-balances the monsters (when the DM turned it on).
+  if (p.action === 'add' || p.action === 'remove') await rebalance(tx, campaignId, enc.id, false);
   await bump(tx, enc.id);
   return { ok: true, rolls: newRolls };
 }
@@ -849,7 +893,7 @@ async function initiativeBonuses(
       }
       out.set(x.id, bonus);
     } else {
-      out.set(x.id, mod(monsterForCombatant(x.name)?.abilities.dex));
+      out.set(x.id, mod(monsterForCombatant(x.statBlock ?? x.name)?.abilities.dex));
     }
   }
   return out;
