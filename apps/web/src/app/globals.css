@@ -4884,3 +4884,106 @@ button.eco-pip.used:hover {
   border-radius: 0.4rem;
   background: color-mix(in srgb, var(--focus) 8%, transparent);
 }
+
+/* Campaign home: join the table, then the ready check (lobby merged in). */
+.home-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0.4rem 0 1rem;
+}
+.join-table {
+  padding: 0.7rem 1.4rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  border-radius: 0.7rem;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--focus) 35%, transparent);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
+}
+.join-table:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--focus) 45%, transparent);
+}
+.home-ready .home-section-title {
+  margin-top: 0;
+}
+.home-ready > .card,
+.home-ready section.card {
+  box-shadow: none;
+  border: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Campaign Characters page: a grid of character cards. */
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.8rem;
+  margin: 0.6rem 0 1rem;
+}
+.char-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem;
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--muted) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.char-tile:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--focus) 55%, transparent);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.3);
+}
+.char-tile.playing {
+  border-color: #e0b022;
+  box-shadow: 0 0 0 1px #e0b022 inset;
+}
+.char-tile-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+.char-tile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.char-tile-text strong {
+  font-size: 1.05rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.char-tile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.char-tile .chip.status-ready,
+.char-tile .chip.status-approved {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+}
+.char-tile .chip.status-pending_review {
+  color: var(--focus);
+  border-color: color-mix(in srgb, var(--focus) 55%, transparent);
+}
+.char-tile .chip.status-rejected,
+.char-tile .chip.status-retired {
+  color: var(--fail);
+  border-color: color-mix(in srgb, var(--fail) 55%, transparent);
+}
+.char-tile button.primary {
+  align-self: flex-start;
+}

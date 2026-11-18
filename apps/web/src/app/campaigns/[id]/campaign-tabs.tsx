@@ -36,7 +36,6 @@ export function CampaignTabs({ campaignId }: { campaignId: string }) {
   const dmSide = c.myRole === 'dm' || c.myRole === 'co_dm';
   const tabs: Tab[] = [
     { href: base, label: 'Overview', exact: true },
-    { href: `${base}/lobby`, label: 'Lobby' },
     { href: `${base}/characters`, label: 'Characters' },
     { href: `${base}/play`, label: 'Table' },
     ...(c.canManageScenes ? [{ href: `${base}/scenes`, label: 'Scenes' }] : []),

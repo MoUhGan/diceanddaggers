@@ -79,7 +79,7 @@ export function CharactersHome({
                 : 'You have no characters of your own here. As the DM you do not need one.'}
             </p>
           ) : (
-            <ul className="plain stack" data-testid="my-characters">
+            <ul className="plain char-grid" data-testid="my-characters">
               {d.mine.map((x) => (
                 <CharacterCard
                   key={x.id}
@@ -144,28 +144,33 @@ function CharacterCard({
     }
   };
   return (
-    <li data-character-id={sheet.id} data-status={sheet.status}>
-      <Link href={`/campaigns/${campaignId}/characters/${sheet.id}`} className="with-icon">
+    <li
+      data-character-id={sheet.id}
+      data-status={sheet.status}
+      className={`char-tile${sheet.isSelected ? ' playing' : ''}`}
+    >
+      <Link href={`/campaigns/${campaignId}/characters/${sheet.id}`} className="char-tile-link">
         <CharacterPortrait
           campaignId={campaignId}
           portraitAssetId={sheet.portraitAssetId}
           classLabel={sheet.classLabel}
-          size={32}
+          size={64}
+          name={sheet.name}
         />
-        <strong>{sheet.name}</strong>
+        <span className="char-tile-text">
+          <strong>{sheet.name}</strong>
+          <span className="muted small">{details || 'No class yet'}</span>
+        </span>
       </Link>
-      {details && <span className="muted"> — {details}</span>}{' '}
-      <span className="chip">{STATUS_TEXT[sheet.status]}</span>
-      {sheet.isSelected && <span className="chip chip-accent">Playing</span>}
-      <br />
+      <span className="char-tile-badges">
+        <span className={`chip status-${sheet.status}`}>{STATUS_TEXT[sheet.status]}</span>
+        {sheet.isSelected && <span className="chip chip-accent">★ Playing</span>}
+      </span>
       <span className="small muted">{nextStep(sheet.status)}</span>
       {pickable && (
-        <>
-          {' '}
-          <button type="button" disabled={busy} onClick={() => void pick()}>
-            {busy ? 'Choosing…' : `Play ${sheet.name}`}
-          </button>
-        </>
+        <button type="button" className="primary" disabled={busy} onClick={() => void pick()}>
+          {busy ? 'Choosing…' : `▶ Play ${sheet.name}`}
+        </button>
       )}
       {error && (
         <p role="alert" className="alert">
@@ -265,20 +270,56 @@ function Party({ data }: { data: CampaignCharacters }) {
   return (
     <section className="card" aria-labelledby="party-heading">
       <h2 id="party-heading">Player characters</h2>
-      <ul className="plain stack" data-testid="party-characters">
+      <ul className="plain char-grid" data-testid="party-characters">
         {data.others.map((e) =>
           e.view === 'full' ? (
-            <li key={e.sheet.id} data-character-id={e.sheet.id}>
-              <Link href={`/campaigns/${c.id}/characters/${e.sheet.id}`}>
-                <strong>{e.sheet.name}</strong>
-              </Link>{' '}
-              <span className="muted">({e.sheet.ownerDisplayName})</span>{' '}
-              <span className="chip">{STATUS_TEXT[e.sheet.status]}</span>
+            <li key={e.sheet.id} data-character-id={e.sheet.id} className="char-tile">
+              <Link href={`/campaigns/${c.id}/characters/${e.sheet.id}`} className="char-tile-link">
+                <CharacterPortrait
+                  campaignId={c.id}
+                  portraitAssetId={e.sheet.portraitAssetId}
+                  classLabel={e.sheet.classLabel}
+                  size={64}
+                  name={e.sheet.name}
+                />
+                <span className="char-tile-text">
+                  <strong>{e.sheet.name}</strong>
+                  <span className="muted small">
+                    {[e.sheet.classLabel, e.sheet.level ? `level ${e.sheet.level}` : null]
+                      .filter(Boolean)
+                      .join(', ') || 'No class yet'}
+                  </span>
+                  <span className="muted small">Played by {e.sheet.ownerDisplayName}</span>
+                </span>
+              </Link>
+              <span className="char-tile-badges">
+                <span className={`chip status-${e.sheet.status}`}>
+                  {STATUS_TEXT[e.sheet.status]}
+                </span>
+                {e.sheet.isSelected && <span className="chip chip-accent">★ Playing</span>}
+              </span>
             </li>
           ) : (
-            <li key={e.summary.id} data-character-id={e.summary.id}>
-              <strong>{e.summary.name}</strong>{' '}
-              <span className="muted">({e.summary.ownerDisplayName})</span>
+            <li key={e.summary.id} data-character-id={e.summary.id} className="char-tile">
+              <span className="char-tile-link">
+                <CharacterPortrait
+                  campaignId={c.id}
+                  portraitAssetId={e.summary.portraitAssetId}
+                  classLabel={e.summary.classLabel}
+                  size={64}
+                  name={e.summary.name}
+                />
+                <span className="char-tile-text">
+                  <strong>{e.summary.name}</strong>
+                  <span className="muted small">{e.summary.classLabel ?? 'Adventurer'}</span>
+                  <span className="muted small">Played by {e.summary.ownerDisplayName}</span>
+                </span>
+              </span>
+              {e.summary.isSelected && (
+                <span className="char-tile-badges">
+                  <span className="chip chip-accent">★ Playing</span>
+                </span>
+              )}
             </li>
           ),
         )}

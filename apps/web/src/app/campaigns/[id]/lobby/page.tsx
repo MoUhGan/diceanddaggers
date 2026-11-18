@@ -1,16 +1,7 @@
-import type { Metadata } from 'next';
-import { requireSession } from '../../../../lib/session';
-import { Lobby } from './lobby';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Lobby · Tabletop' };
-export const dynamic = 'force-dynamic';
-
+/** The lobby is part of the campaign home now (owner request 2026-11-18). */
 export default async function LobbyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireSession(`/campaigns/${encodeURIComponent(id)}/lobby`);
-  return (
-    <main className="wide">
-      <Lobby campaignId={id} />
-    </main>
-  );
+  redirect(`/campaigns/${encodeURIComponent(id)}`);
 }

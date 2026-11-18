@@ -856,10 +856,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           You can join the table once your character is ready
           {' — '}or the DM lets you play with it before it is finished.
         </p>
-        <Link
-          href={`/campaigns/${encodeURIComponent(campaignId)}/lobby`}
-          className="button-link primary"
-        >
+        <Link href={`/campaigns/${encodeURIComponent(campaignId)}`} className="button-link primary">
           See what is missing
         </Link>
       </div>

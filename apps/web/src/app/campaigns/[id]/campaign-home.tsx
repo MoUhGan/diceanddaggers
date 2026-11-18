@@ -1,4 +1,5 @@
 'use client';
+import { Lobby } from './lobby/lobby';
 
 import {
   CHARACTER_TOGGLES,
@@ -108,6 +109,22 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
         </span>
       </p>
       {/* The campaign's tabs come from the campaign layout (campaign-tabs.tsx). */}
+      <div className="home-join">
+        <Link
+          href={`/campaigns/${encodeURIComponent(c.id)}/play`}
+          className="button-link primary join-table"
+        >
+          ▶ Join the table
+        </Link>
+        <span className="muted small">
+          {c.myRole === 'dm' || c.myRole === 'co_dm'
+            ? 'Open the table to run the session.'
+            : 'The map, your character, dice and chat.'}
+        </span>
+      </div>
+      <section className="card home-ready" aria-label="Ready check">
+        <Lobby campaignId={c.id} embedded />
+      </section>
 
       {c.myRole === 'player' && <YourCharacterCard campaignId={c.id} />}
 

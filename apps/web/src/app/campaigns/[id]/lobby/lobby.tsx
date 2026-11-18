@@ -24,7 +24,17 @@ type State =
   | { kind: 'error' }
   | { kind: 'ready'; campaign: CampaignDetail; readiness: CharacterReadiness };
 
-export function Lobby({ campaignId }: { campaignId: string }) {
+/**
+ * The ready check. Since 2026-11-18 (owner: one campaign home) it sits inside the campaign's
+ * Overview page (`embedded`); /lobby redirects there.
+ */
+export function Lobby({
+  campaignId,
+  embedded = false,
+}: {
+  campaignId: string;
+  embedded?: boolean;
+}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
 
@@ -79,11 +89,17 @@ export function Lobby({ campaignId }: { campaignId: string }) {
   const root = `/campaigns/${encodeURIComponent(c.id)}`;
   return (
     <>
-      <nav aria-label="Breadcrumb" className="breadcrumbs">
-        <Link href="/campaigns">Campaigns</Link> / <Link href={root}>{c.name}</Link> /{' '}
-        <span aria-current="page">Lobby</span>
-      </nav>
-      <h1>Lobby</h1>
+      {embedded ? (
+        <h2 className="home-section-title">Ready check</h2>
+      ) : (
+        <>
+          <nav aria-label="Breadcrumb" className="breadcrumbs">
+            <Link href="/campaigns">Campaigns</Link> / <Link href={root}>{c.name}</Link> /{' '}
+            <span aria-current="page">Lobby</span>
+          </nav>
+          <h1>Lobby</h1>
+        </>
+      )}
       <p className="muted">
         {r.requiredBeforePlay
           ? r.approvalRequired
