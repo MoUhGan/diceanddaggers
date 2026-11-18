@@ -8,11 +8,12 @@ import {
   type CharacterFields,
   type CharacterSheet,
 } from '@vtt/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { callGameApi, GameApiError } from '../../lib/game-api';
 import { registerPendingSave } from '../../lib/pending-saves';
 import { FIELD_TEXT, STATUS_TEXT, nextStep } from './character-labels';
 import { FIELD_KEYS, type FieldKey, type FormValues } from './sheet-form';
+import { ClassPortrait } from './class-portraits/ClassPortrait';
 import { SheetSaver, type SaveResult, type SaverState } from './sheet-saver';
 
 /**
@@ -109,7 +110,10 @@ export function SheetEditor({
   submitAs,
   profile,
   canReview = false,
+  tools,
 }: {
+  /** Character tools shown under the header (level-up, builder, PDF). */
+  tools?: ReactNode;
   /** The character's API path. */
   url: string;
   sheet: CharacterSheet;
@@ -188,22 +192,40 @@ export function SheetEditor({
   };
 
   return (
-    <div data-testid="character-sheet">
-      <h1 data-testid="character-name">{state.values.name.trim() || s.name}</h1>
-      <p className="chips">
-        <span className="chip" data-testid="character-status" data-status={s.status}>
-          {STATUS_TEXT[s.status]}
-        </span>
-        {s.isSelected && (
-          <span className="chip chip-accent" data-testid="character-playing">
-            Playing
-          </span>
-        )}
-        <span className="muted small">Played by {s.ownerDisplayName}</span>
-      </p>
-      <p className="save-status" role="status" data-testid="save-status" data-status={state.status}>
-        {SAVE_TEXT[state.status]}
-      </p>
+    <div data-testid="character-sheet" className="character-page">
+      <header className="character-hero">
+        <ClassPortrait className={state.values.classLabel || s.classLabel} size={128} priority />
+        <div className="character-hero-body">
+          <h1 data-testid="character-name">{state.values.name.trim() || s.name}</h1>
+          <p className="character-hero-line">
+            {[
+              state.values.classLabel || s.classLabel,
+              state.values.level.trim() ? `Level ${state.values.level.trim()}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'No class yet'}
+          </p>
+          <p className="chips">
+            <span className="chip" data-testid="character-status" data-status={s.status}>
+              {STATUS_TEXT[s.status]}
+            </span>
+            {s.isSelected && (
+              <span className="chip chip-accent" data-testid="character-playing">
+                Playing
+              </span>
+            )}
+            <span className="muted small">Played by {s.ownerDisplayName}</span>
+          </p>
+          <p
+            className="save-status"
+            role="status"
+            data-testid="save-status"
+            data-status={state.status}
+          >
+            {SAVE_TEXT[state.status]}
+          </p>
+        </div>
+      </header>
       {state.notice && (
         <p
           className={state.noticeTone === 'info' ? 'notice' : 'alert'}
@@ -213,12 +235,14 @@ export function SheetEditor({
           {state.notice}
         </p>
       )}
-      <p>{nextStep(s.status)}</p>
+      <p className="next-step">{nextStep(s.status)}</p>
       {s.latestReview?.note && (
         <p className="notice" data-testid="review-note">
           DM note: {s.latestReview.note}
         </p>
       )}
+
+      {tools && <div className="sheet-tools">{tools}</div>}
 
       {canReview && s.status === 'pending_review' && saverRef.current && (
         <ReviewPanel url={url} saver={saverRef.current} lockFor={lockFor} />

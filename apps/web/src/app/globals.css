@@ -2470,3 +2470,93 @@ ul.bring-grid {
 .combatant.placeable .combatant-line {
   grid-template-columns: 0.9rem 2.2rem minmax(0, 1fr) auto;
 }
+
+/* Character page (sheet-editor.tsx + character-view.tsx): header first, then tools. */
+.character-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin: 0.5rem 0 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 25%, transparent);
+  background:
+    radial-gradient(
+      circle at 0% 50%,
+      color-mix(in srgb, var(--focus) 14%, transparent),
+      transparent 55%
+    ),
+    var(--surface);
+}
+.character-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.character-hero h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.character-hero-line {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--focus);
+  font-weight: 600;
+}
+.character-hero .chips,
+.character-hero .save-status {
+  margin: 0;
+}
+.character-hero .save-status {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+@media (max-width: 34rem) {
+  .character-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+  .character-hero .chips {
+    justify-content: center;
+  }
+}
+.next-step {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-left: 3px solid var(--focus);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--focus) 7%, transparent);
+}
+.sheet-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin-bottom: 1rem;
+}
+.sheet-tools > .card {
+  margin: 0;
+  height: 100%;
+}
+/* A built character's summary and the level-up step take the full width. */
+.sheet-tools > [data-testid='build-summary'],
+.sheet-tools > [data-testid='level-up'] {
+  grid-column: 1 / -1;
+}
+/* Ready check: missing fields as compact chips. */
+ul[data-testid='missing-fields'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+ul[data-testid='missing-fields'] li {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  border: 1px dashed color-mix(in srgb, var(--focus) 55%, transparent);
+  color: var(--text);
+}

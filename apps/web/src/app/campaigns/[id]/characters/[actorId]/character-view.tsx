@@ -146,38 +146,6 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
           allowed={state.campaign.settings.characters.allowTemporaryIncompleteOverride}
         />
       )}
-      <LevelUpPanel
-        campaignId={campaignId}
-        sheet={e.sheet}
-        canLevel={
-          state.campaign.status !== 'archived' &&
-          (e.sheet.ownerProfileId === state.me || state.campaign.isOwner)
-        }
-        onDone={() => void load()}
-      />
-      <BuildSummary
-        sheet={e.sheet}
-        builderHref={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
-        canBuild={
-          lockReason(e.sheet, state.me, state.campaign) === null &&
-          e.sheet.status !== 'retired' &&
-          e.sheet.status !== 'rejected'
-        }
-      />
-      <SheetPdfPanel
-        campaignId={campaignId}
-        actorId={e.sheet.id}
-        initial={e.sheet.sheetPdf}
-        canChange={
-          state.campaign.status !== 'archived' &&
-          (e.sheet.ownerProfileId === state.me
-            ? e.sheet.status !== 'retired' && e.sheet.status !== 'rejected'
-            : state.campaign.isOwner)
-        }
-        version={e.sheet.version}
-        canFill={lockReason(e.sheet, state.me, state.campaign) === null}
-        onFilled={() => void load()}
-      />
       <SheetEditor
         key={e.sheet.version}
         url={url}
@@ -194,6 +162,42 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
             : state.campaign.settings.characters.approvalRequired
               ? 'review'
               : 'ready'
+        }
+        tools={
+          <>
+            <LevelUpPanel
+              campaignId={campaignId}
+              sheet={e.sheet}
+              canLevel={
+                state.campaign.status !== 'archived' &&
+                (e.sheet.ownerProfileId === state.me || state.campaign.isOwner)
+              }
+              onDone={() => void load()}
+            />
+            <BuildSummary
+              sheet={e.sheet}
+              builderHref={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
+              canBuild={
+                lockReason(e.sheet, state.me, state.campaign) === null &&
+                e.sheet.status !== 'retired' &&
+                e.sheet.status !== 'rejected'
+              }
+            />
+            <SheetPdfPanel
+              campaignId={campaignId}
+              actorId={e.sheet.id}
+              initial={e.sheet.sheetPdf}
+              canChange={
+                state.campaign.status !== 'archived' &&
+                (e.sheet.ownerProfileId === state.me
+                  ? e.sheet.status !== 'retired' && e.sheet.status !== 'rejected'
+                  : state.campaign.isOwner)
+              }
+              version={e.sheet.version}
+              canFill={lockReason(e.sheet, state.me, state.campaign) === null}
+              onFilled={() => void load()}
+            />
+          </>
         }
       />
       {state.campaign.status !== 'archived' &&
