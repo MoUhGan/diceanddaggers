@@ -2,7 +2,7 @@
 
 import type { RollEntry } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
-import type { DiceStage } from './dice3d/stage';
+import type { DiceStage, ThrownDie } from './dice3d/stage';
 import { RollCard, type Roll } from './roll-card';
 
 /**
@@ -20,6 +20,12 @@ export function diceAnimationOn(): boolean {
     return true;
   }
 }
+/** Throw a handful of dice on this screen only, to see them (no roll is made). */
+export function previewDice(): void {
+  window.dispatchEvent(new Event(PREVIEW_EVENT));
+}
+const PREVIEW_EVENT = 'vtt:dice-preview';
+
 export function setDiceAnimation(on: boolean): void {
   try {
     localStorage.setItem(KEY, on ? 'on' : 'off');
@@ -65,6 +71,33 @@ export function DiceOverlay({
     },
     [],
   );
+
+  useEffect(() => {
+    const show = () => {
+      const pick = (sides: number) => 1 + Math.floor(Math.random() * sides);
+      const dice: ThrownDie[] = [
+        { kind: 'd20', value: pick(20) },
+        { kind: 'd12', value: pick(12) },
+        { kind: 'd10', value: pick(10) },
+        { kind: 'd8', value: pick(8) },
+        { kind: 'd6', value: pick(6) },
+        { kind: 'd4', value: pick(4) },
+      ];
+      queue.current = queue.current.then(async () => {
+        try {
+          if (!stage.current && canvas.current) {
+            const { DiceStage } = await import('./dice3d/stage');
+            if (canvas.current) stage.current = new DiceStage(canvas.current);
+          }
+          await stage.current?.throw(dice);
+        } catch {
+          // no WebGL: nothing to show
+        }
+      });
+    };
+    window.addEventListener(PREVIEW_EVENT, show);
+    return () => window.removeEventListener(PREVIEW_EVENT, show);
+  }, []);
 
   useEffect(() => {
     // The first list is history: remember it without animating.

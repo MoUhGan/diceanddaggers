@@ -1,9 +1,9 @@
 import {
   ACESFilmicToneMapping,
   AmbientLight,
+  Color,
   CanvasTexture,
   DirectionalLight,
-  DoubleSide,
   EdgesGeometry,
   Group,
   HemisphereLight,
@@ -12,7 +12,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
+  MeshPhysicalMaterial,
   PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -108,6 +108,7 @@ type Live = {
   spin: number;
   delay: number;
   die: ThrownDie;
+  greyed?: boolean;
 };
 
 export class DiceStage {
@@ -132,9 +133,9 @@ export class DiceStage {
     this.camera.position.set(0, 15, 9);
     this.camera.lookAt(0, 0, 0.6);
 
-    this.scene.add(new AmbientLight(0xffffff, 0.35));
+    this.scene.add(new AmbientLight(0xffffff, 0.25));
     this.scene.add(new HemisphereLight(0xfff4e0, 0x202040, 0.9));
-    const sun = new DirectionalLight(0xffffff, 2.4);
+    const sun = new DirectionalLight(0xfff1dc, 2.8);
     sun.position.set(-6, 14, 7);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -173,12 +174,15 @@ export class DiceStage {
 
   private buildDie(d: ThrownDie): { group: Group; materials: Material[] } {
     const shape = dieShape(d.kind);
-    const body = new MeshStandardMaterial({
+    // Solid, glossy resin: a clear coat over a coloured body. Opaque until it fades out.
+    const body = new MeshPhysicalMaterial({
       color: COLORS[d.kind],
-      roughness: 0.3,
-      metalness: 0.12,
+      roughness: 0.38,
+      metalness: 0.0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.12,
+      sheen: 0.3,
       flatShading: true,
-      transparent: true,
     });
     const mesh = new Mesh(shape.geometry, body);
     mesh.castShadow = true;
@@ -192,7 +196,6 @@ export class DiceStage {
         map: numberTexture(f.label),
         transparent: true,
         depthWrite: false,
-        side: DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -2,
       });
@@ -203,6 +206,7 @@ export class DiceStage {
       const x = new Vector3().crossVectors(y, z).normalize();
       plane.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
       plane.position.copy(f.center).addScaledVector(z, 0.004);
+      plane.renderOrder = 1; // numbers after the body, so the body hides the far side
       group.add(plane);
     }
     return { group, materials };
@@ -316,8 +320,13 @@ export class DiceStage {
 
       // After landing: dropped dice dim, natural 20 / 1 glow.
       if (t > last) {
-        const body = d.materials[0] as MeshStandardMaterial;
-        if (d.die.dropped) body.opacity = 0.45;
+        const body = d.materials[0] as MeshPhysicalMaterial;
+        if (d.die.dropped && !d.greyed) {
+          // The die that does not count turns a dull stone grey.
+          body.color.lerp(new Color(0x5b5f66), 0.75);
+          body.clearcoat = 0.2;
+          d.greyed = true;
+        }
         if (d.die.highlight) {
           const pulse = 0.5 + 0.5 * Math.sin((t - last) * 7);
           body.emissive.setHex(d.die.highlight === 'gold' ? 0xffc23a : 0xff2a2a);
@@ -334,8 +343,11 @@ export class DiceStage {
     if (fade > 0) {
       for (const d of this.dice) {
         for (const m of d.materials) {
-          const base =
-            m === d.materials[0] && d.die.dropped ? 0.45 : m === d.materials[1] ? 0.45 : 1;
+          if (!m.transparent) {
+            m.transparent = true;
+            m.needsUpdate = true;
+          }
+          const base = m === d.materials[1] ? 0.45 : 1;
           m.opacity = Math.max(0, base * (1 - fade));
         }
         d.group.position.y += 0.01;

@@ -2,7 +2,11 @@
 
 import type { RollEntry, RollMode } from '@vtt/shared';
 import { useState } from 'react';
-import { diceAnimationOn, setDiceAnimation } from '../../../../features/dice/dice-overlay';
+import {
+  diceAnimationOn,
+  previewDice,
+  setDiceAnimation,
+} from '../../../../features/dice/dice-overlay';
 import { DieFace, MODE_TEXT, RollCard } from '../../../../features/dice/roll-card';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 
@@ -231,6 +235,9 @@ export function DicePanel({
             />{' '}
             Show dice rolling on screen
           </label>
+          <button type="button" className="link-button small" onClick={previewDice}>
+            🎲 Preview the 3D dice (only you see it, no roll is made)
+          </button>
           {error && (
             <p role="alert" className="alert" data-testid="dice-error">
               {error}

@@ -683,6 +683,19 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
 
   return (
     <section aria-labelledby="table-title" className="table-page">
+      {/* Rolls show as 3D dice whether or not a map is up. */}
+      <DiceOverlay
+        rolls={rolls}
+        viewerProfileId={null}
+        onRoll={
+          isSpectator
+            ? undefined
+            : async (expression, reason, rollMode) => {
+                const r = await command('roll.request', { expression, reason, rollMode });
+                if (!r.ok) setNotice(r.message);
+              }
+        }
+      />
       <header className="table-header">
         <Link href={`/campaigns/${encodeURIComponent(campaignId)}`} className="small">
           ← Campaign
@@ -713,18 +726,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 <TurnOrder combat={combat} onOpen={() => openTab('combat')} />
               )}
               <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
-              <DiceOverlay
-                rolls={rolls}
-                viewerProfileId={null}
-                onRoll={
-                  isSpectator
-                    ? undefined
-                    : async (expression, reason, rollMode) => {
-                        const r = await command('roll.request', { expression, reason, rollMode });
-                        if (!r.ok) setNotice(r.message);
-                      }
-                }
-              />
             </>
           ) : (
             snapshot && (
