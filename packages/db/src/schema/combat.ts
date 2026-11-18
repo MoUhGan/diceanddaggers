@@ -99,3 +99,24 @@ export const combatants = pgTable(
     index('combatants_encounter_idx').on(t.encounterId),
   ],
 );
+
+/**
+ * The battle log (owner request 2026-11-18, combat Phase D): one plain sentence per thing that
+ * happened. `text` is what the table may read; `dm_text` adds numbers only the DM sees;
+ * `dm_only` hides the whole line (a hidden creature). Ending the combat deletes it.
+ */
+export const combatLog = pgTable(
+  'combat_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    encounterId: uuid('encounter_id')
+      .notNull()
+      .references(() => combatEncounters.id, { onDelete: 'cascade' }),
+    round: integer('round').notNull(),
+    text: text('text').notNull(),
+    dmText: text('dm_text'),
+    dmOnly: boolean('dm_only').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('combat_log_encounter_idx').on(t.encounterId, t.createdAt)],
+);

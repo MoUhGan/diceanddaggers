@@ -4453,3 +4453,32 @@ button.eco-pip.used:hover {
   border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.4);
 }
+
+/* Battle log (combat Phase D). */
+.battle-log {
+  margin-top: 0.6rem;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+  padding-top: 0.4rem;
+}
+.battle-log ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+}
+.battle-log li {
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--muted) 7%, transparent);
+  animation: card-in 0.2s ease-out;
+}
+.log-round {
+  display: inline-block;
+  min-width: 1.8rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--muted);
+}

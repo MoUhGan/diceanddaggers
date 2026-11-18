@@ -19,7 +19,7 @@ import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
 import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
-import { applyHp, resolveAction, spendEconomy, undoLast } from './resolve.js';
+import { applyHp, resolveAction, spendEconomy, undoLast, writeLog } from './resolve.js';
 
 /**
  * Combat lite (`combat.act` → `combat.updated`) — MVP-3.
@@ -75,6 +75,15 @@ export type CanonicalCombat = {
   canUndo: boolean;
   /** Rolls a resolved action just made (sent out with the combat). */
   newRolls?: RollEntry[];
+  /** The battle log, newest first (both texts; projected per viewer). */
+  log: {
+    id: string;
+    round: number;
+    text: string;
+    dmText: string | null;
+    dmOnly: boolean;
+    at: string;
+  }[];
   combatants: CanonicalCombatant[];
 };
 
@@ -202,7 +211,27 @@ export async function loadCombat(
       createdAt: r.created_at.toISOString(),
     };
   });
+  const log = await db.query<{
+    id: string;
+    round: number;
+    text: string;
+    dm_text: string | null;
+    dm_only: boolean;
+    created_at: Date;
+  }>(
+    `SELECT id, round, text, dm_text, dm_only, created_at FROM combat_log
+      WHERE encounter_id = $1 ORDER BY created_at DESC, id DESC LIMIT 60`,
+    [e.id],
+  );
   return {
+    log: log.rows.map((r) => ({
+      id: r.id,
+      round: r.round,
+      text: r.text,
+      dmText: r.dm_text,
+      dmOnly: r.dm_only,
+      at: r.created_at.toISOString(),
+    })),
     id: e.id,
     round: e.round,
     activeCombatantId: e.active_combatant_id,
@@ -262,6 +291,15 @@ export function projectCombat(
     version: c.version,
     canManage: manage,
     canUndo: manage && c.canUndo,
+    log: c.log
+      .filter((l) => manage || !l.dmOnly)
+      .slice(0, 40)
+      .map((l) => ({
+        id: l.id,
+        round: l.round,
+        text: manage ? (l.dmText ?? l.text) : l.text,
+        at: l.at,
+      })),
     combatants: view,
   };
 }
@@ -391,6 +429,10 @@ async function act(
       if (no) return no;
       // Dodging / Disengaged last until the start of its next turn (the round counter drops
       // the condition then).
+      await writeLog(tx, enc.id, enc.round, {
+        text: `${x.name} takes the ${p.kind === 'dodge' ? 'Dodge' : p.kind === 'disengage' ? 'Disengage' : 'Help'} action.`,
+        dmOnly: x.isHidden,
+      });
       const mark = p.kind === 'dodge' ? 'Dodging' : p.kind === 'disengage' ? 'Disengaged' : null;
       if (mark && !x.conditions.includes(mark)) {
         await tx.query(
@@ -405,6 +447,10 @@ async function act(
       if (!manage) return DM_ONLY;
       const no = await undoLast(tx, enc.id);
       if (no) return no;
+      await writeLog(tx, enc.id, enc.round, {
+        text: 'The DM undid the last action.',
+        dmOnly: true,
+      });
       break;
     }
     case 'add': {
@@ -539,6 +585,7 @@ async function act(
         return reject('FORBIDDEN', 'You can Dash on your own turn.');
       }
       await tx.query(`UPDATE combatants SET dashed = true WHERE id = $1`, [x.id]);
+      await writeLog(tx, enc.id, enc.round, { text: `${x.name} dashes.`, dmOnly: x.isHidden });
       break;
     }
     case 'deathSave': {
@@ -660,6 +707,12 @@ async function act(
         `UPDATE combat_encounters SET active_combatant_id = $2, round = $3 WHERE id = $1`,
         [enc.id, order[i]?.id ?? null, round],
       );
+      if (order[i]) {
+        await writeLog(tx, enc.id, round, {
+          text: `${round !== enc.round ? `Round ${round}. ` : ''}${order[i]?.name}'s turn.`,
+          dmOnly: !!order[i]?.isHidden,
+        });
+      }
       // A new turn: full movement again.
       if (order[i]) {
         await tx.query(

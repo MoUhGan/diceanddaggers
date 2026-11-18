@@ -311,6 +311,12 @@ export const CombatView = z
     canManage: z.boolean(),
     /** DM: the last resolved action can be undone. */
     canUndo: z.boolean(),
+    /** The battle log, newest first, as this viewer may read it. */
+    log: z.array(
+      z
+        .object({ id: z.uuid(), round: z.number().int(), text: z.string(), at: z.string() })
+        .strict(),
+    ),
     /** In turn order (initiative high → low). */
     combatants: z.array(CombatantView),
   })

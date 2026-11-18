@@ -563,4 +563,34 @@ describe('combat lite (MVP-3)', () => {
     expect(r.expression).toContain('2d20kl1');
     expect(r.reason).toContain('dodging');
   });
+  it('battle log: plain sentences, numbers for the DM only, hidden creatures stay hidden', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    const swing = () =>
+      act({
+        action: 'resolve',
+        attackerId: gob,
+        targetIds: [wren],
+        use: { kind: 'monster', name: 'Scimitar' },
+      });
+    expect((await swing()).ok).toBe(true);
+    const dmLine = must(await view('alice')).log[0]?.text ?? '';
+    const bobLine = must(await view('bob')).log[0]?.text ?? '';
+    expect(bobLine).toMatch(/Goblin Warrior (attacks|hits|lands a critical hit on) Wren/);
+    expect(bobLine).not.toMatch(/AC|HP\]/);
+    expect(dmLine).toMatch(/vs AC/);
+    // A hidden goblin's attack is the DM's secret.
+    await h.pool.query('UPDATE combatants SET is_hidden = true WHERE id = $1', [gob]);
+    await act({ action: 'restore', combatantId: gob, kind: 'action' });
+    const before = must(await view('bob')).log.length;
+    expect((await swing()).ok).toBe(true);
+    expect(must(await view('bob')).log.length).toBe(before);
+    expect(must(await view('alice')).log.length).toBeGreaterThan(before);
+  });
 });

@@ -412,7 +412,7 @@ export async function resolveAction(args: {
   };
   const d20 = p.edge === 'adv' ? '2d20kh1' : p.edge === 'dis' ? '2d20kl1' : '1d20';
   /** Roll the damage (doubled dice on a crit), with the target's resistances. */
-  const damage = async (t: CanonicalCombatant, crit: boolean, factor: number, why: string) => {
+  const damage = async (t: CanonicalCombatant, crit: boolean, factor: number) => {
     let total = 0;
     const parts: string[] = [];
     for (const dmg of plan.damage) {
@@ -427,22 +427,32 @@ export async function resolveAction(args: {
       parts.push(`${amount} ${dmg.type}`.trim());
     }
     if (total > 0) await applyHp(tx, t, -total);
-    await tx.query(`UPDATE combatants SET turn_log = turn_log || $2::jsonb WHERE id = $1`, [
-      attacker.id,
-      JSON.stringify([
-        {
-          kind: 'result',
-          note: `${why}: ${t.name} takes ${parts.join(' + ') || '0'}`.slice(0, 120),
-        },
-      ]),
-    ]);
+    return `${total} ${plan.damage.length === 1 ? (plan.damage[0]?.type ?? '').toLowerCase() : ''} damage`
+      .replace(/\s+/g, ' ')
+      .replace(/^(\d+) damage$/, '$1 damage');
   };
+  /** "Goblin A falls!" / "Wren is down!" / "… is bloodied." (no numbers for the table). */
+  const status = (t: CanonicalCombatant) => {
+    if (t.hpMax === null || t.hpCurrent === null) return '';
+    if (t.hpCurrent <= 0) return t.pcOwnerProfileId ? ` ${t.name} is down!` : ` ${t.name} falls!`;
+    if (t.hpCurrent <= t.hpMax / 2) return ` ${t.name} is bloodied.`;
+    return '';
+  };
+  const hpNote = (t: CanonicalCombatant) =>
+    t.hpMax !== null && t.hpCurrent !== null ? ` [${t.name} ${t.hpCurrent}/${t.hpMax} HP]` : '';
+  const log = (t: CanonicalCombatant, text: string, dmExtra: string) =>
+    writeLog(tx, encounterId, combat.round, {
+      text,
+      dmText: `${text}${dmExtra}`,
+      dmOnly: attacker.isHidden || t.isHidden || secret,
+    });
 
   // Save spells and area effects roll damage once for everyone (SRD); attacks roll per target.
   for (const t of ts) {
     if (plan.heal) {
       const r = await roll(plan.heal, `${attacker.name}'s ${plan.name} heals ${t.name}`);
       await applyHp(tx, t, r.total);
+      await log(t, `${attacker.name}'s ${plan.name} heals ${t.name} for ${r.total}.`, hpNote(t));
     } else if (plan.toHit !== null) {
       const ac = acOf(t);
       // Dodging (SRD): attacks against it have Disadvantage (cancels Advantage).
@@ -454,8 +464,19 @@ export async function resolveAction(args: {
         `${attacker.name} attacks ${t.name} with ${plan.name} (AC ${ac}${dodging ? ', dodging' : ''})`,
       );
       const hit = r.nat === 20 || (r.nat !== 1 && r.total >= ac);
-      if (hit && plan.damage.length)
-        await damage(t, r.nat === 20, 1, r.nat === 20 ? 'Critical hit' : 'Hit');
+      const rolled = ` (rolled ${r.total} vs AC ${ac})`;
+      if (!hit) {
+        await log(t, `${attacker.name} attacks ${t.name} with ${plan.name} and misses.`, rolled);
+      } else if (plan.damage.length) {
+        const dealt = await damage(t, r.nat === 20, 1);
+        await log(
+          t,
+          `${attacker.name} ${r.nat === 20 ? 'lands a critical hit on' : 'hits'} ${t.name} with ${plan.name} for ${dealt}.${status(t)}`,
+          `${rolled}${hpNote(t)}`,
+        );
+      } else {
+        await log(t, `${attacker.name} hits ${t.name} with ${plan.name}.`, rolled);
+      }
     } else if (plan.save) {
       const bonus = saveOf(t, plan.save.ability);
       const r = await roll(
@@ -463,11 +484,30 @@ export async function resolveAction(args: {
         `${t.name}: ${plan.save.ability} save vs DC ${plan.save.dc} (${plan.name})`,
       );
       const saved = r.total >= plan.save.dc;
+      const rolled = ` (${plan.save.ability} save ${r.total} vs DC ${plan.save.dc})`;
       if (plan.damage.length && (!saved || plan.save.half)) {
-        await damage(t, false, saved ? 0.5 : 1, saved ? 'Saved' : 'Failed save');
+        const dealt = await damage(t, false, saved ? 0.5 : 1);
+        await log(
+          t,
+          `${t.name} ${saved ? 'partly resists' : 'is caught by'} ${attacker.name}'s ${plan.name} and takes ${dealt}.${status(t)}`,
+          `${rolled}${hpNote(t)}`,
+        );
+      } else {
+        await log(
+          t,
+          `${t.name} ${saved ? 'resists' : 'fails to resist'} ${attacker.name}'s ${plan.name}.`,
+          rolled,
+        );
       }
     } else if (plan.damage.length) {
-      await damage(t, false, 1, 'Hit');
+      const dealt = await damage(t, false, 1);
+      await log(
+        t,
+        `${attacker.name}'s ${plan.name} deals ${dealt} to ${t.name}.${status(t)}`,
+        hpNote(t),
+      );
+    } else {
+      await log(t, `${attacker.name} uses ${plan.name} on ${t.name}.`, '');
     }
   }
   return { rolls };
@@ -512,4 +552,23 @@ export async function undoLast(tx: Queryable, encounterId: string): Promise<Reje
   }
   await tx.query(`UPDATE combat_encounters SET last_undo = NULL WHERE id = $1`, [encounterId]);
   return null;
+}
+
+/** One line of the battle log (combat Phase D). */
+export async function writeLog(
+  tx: Queryable,
+  encounterId: string,
+  round: number,
+  e: { text: string; dmText?: string | undefined; dmOnly?: boolean | undefined },
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO combat_log (encounter_id, round, text, dm_text, dm_only) VALUES ($1, $2, $3, $4, $5)`,
+    [
+      encounterId,
+      round,
+      e.text.slice(0, 400),
+      e.dmText && e.dmText !== e.text ? e.dmText.slice(0, 500) : null,
+      !!e.dmOnly,
+    ],
+  );
 }
