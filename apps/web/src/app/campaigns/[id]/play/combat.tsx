@@ -336,7 +336,6 @@ function Row({
       (ok) => ok && setAmount(''),
     );
   };
-  const pct = c.hp ? Math.max(0, Math.min(100, Math.round((c.hp.current / c.hp.max) * 100))) : 0;
   // DM side only: the SRD creature behind this combatant (by name), for AC and attacks.
   const monster = manage && !c.isMine ? monsterForCombatant(c.statBlock ?? c.name) : null;
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -423,13 +422,7 @@ function Row({
             </span>
           )}
           <span className="combatant-hp small">
-            {c.hp ? (
-              <>
-                <span className="hp-bar" aria-hidden="true">
-                  <span style={{ width: `${pct}%` }} />
-                </span>
-              </>
-            ) : c.health ? (
+            {c.hp ? null : c.health ? (
               <span className={`health health-${c.health}`}>{BAND_TEXT[c.health]}</span>
             ) : null}
           </span>

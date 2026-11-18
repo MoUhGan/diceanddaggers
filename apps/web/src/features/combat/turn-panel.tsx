@@ -360,13 +360,6 @@ export function TurnPanel({
           >
             ❤ {hp.current}/{hp.max}
             {hp.temp > 0 && <span className="temp-hp">+{hp.temp}</span>}
-            <span className="panel-hp-bar" aria-hidden="true">
-              <span
-                style={{
-                  width: `${Math.max(0, Math.min(100, (hp.current / Math.max(1, hp.max)) * 100))}%`,
-                }}
-              />
-            </span>
           </span>
         )}
         <button

@@ -5087,3 +5087,10 @@ button.eco-pip.used:hover {
 .chat2-battle .log-num {
   font-variant-numeric: tabular-nums;
 }
+/* HP as numbers only (no bars): coloured by how hurt. */
+.turn-order .to-hpnum.mid {
+  color: var(--focus);
+}
+.turn-order .to-hpnum.low {
+  color: var(--fail);
+}

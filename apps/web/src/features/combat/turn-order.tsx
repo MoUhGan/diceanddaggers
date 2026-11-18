@@ -41,7 +41,9 @@ export function TurnOrder({
                   {zero ? (c.deathSaves && c.deathSaves.failures < 3 ? '✖ ' : '💀 ') : ''}
                   <span className="name-text">{c.name}</span>
                   {c.hp && (
-                    <span className="to-hpnum">
+                    <span
+                      className={`to-hpnum${pct !== null && pct <= 25 ? ' low' : pct !== null && pct <= 50 ? ' mid' : ''}`}
+                    >
                       {' '}
                       {c.hp.current}/{c.hp.max}
                     </span>
@@ -55,14 +57,7 @@ export function TurnOrder({
                       .join('')}
                   </span>
                 )}
-                {pct !== null ? (
-                  <span className="to-hp" aria-hidden="true">
-                    <span
-                      style={{ width: `${pct}%` }}
-                      className={pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}
-                    />
-                  </span>
-                ) : c.health ? (
+                {pct !== null ? null : c.health ? (
                   <span className={`to-band health-${c.health}`} aria-label={c.health} />
                 ) : null}
               </button>
