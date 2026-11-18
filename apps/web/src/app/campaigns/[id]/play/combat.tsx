@@ -555,7 +555,23 @@ function Row({
             ))}
           </span>
           {c.deathSaves.successes >= 3 ? (
-            <strong className="death-stable">Stable</strong>
+            <>
+              <strong
+                className="death-stable"
+                title="SRD: stays at 0 HP and regains 1 HP after 1d4 hours"
+              >
+                Stable (0 HP)
+              </strong>
+              {manage && (
+                <button
+                  type="button"
+                  className="roll-btn heal"
+                  onClick={() => void act({ action: 'revive', combatantId: c.id })}
+                >
+                  ⚕ Wake with 1 HP
+                </button>
+              )}
+            </>
           ) : c.deathSaves.failures >= 3 ? (
             <strong className="death-dead">Dead</strong>
           ) : (

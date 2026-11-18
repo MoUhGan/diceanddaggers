@@ -683,6 +683,27 @@ async function act(
       }
       break;
     }
+    case 'revive': {
+      if (!manage) return DM_ONLY;
+      const x = find(p.combatantId);
+      if (!x?.pcOwnerProfileId || !x.actorId) return NOT_FOUND;
+      if (x.hpCurrent !== 0) return reject('VALIDATION_FAILED', `${x.name} is not at 0 HP.`);
+      if (x.death.failures >= 3) return reject('VALIDATION_FAILED', `${x.name} has died.`);
+      await tx.query(
+        `UPDATE actors SET hp_current = 1, version = version + 1, updated_at = now() WHERE id = $1`,
+        [x.actorId],
+      );
+      await tx.query(
+        `UPDATE combatants SET death_successes = 0, death_failures = 0, death_last_roll = NULL,
+                conditions = (SELECT COALESCE(jsonb_agg(v), '[]'::jsonb)
+                                FROM jsonb_array_elements(conditions) v
+                               WHERE lower(v #>> '{}') <> 'unconscious')
+          WHERE id = $1`,
+        [x.id],
+      );
+      await writeLog(tx, enc.id, enc.round, { text: `The DM revives ${x.name} with 1 HP.` });
+      break;
+    }
     case 'tempHp': {
       const x = find(p.combatantId);
       if (!x || (!manage && x.isHidden)) return NOT_FOUND;

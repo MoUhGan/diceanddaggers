@@ -697,4 +697,24 @@ describe('combat lite (MVP-3)', () => {
     expect(r.reason).toContain('AC 12');
     expect(must(await view('alice')).log[0]?.text).toMatch(/advantage: Wren is restrained/);
   });
+  it('a stable character stays at 0 HP until the DM revives them with 1 HP', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    expect(
+      (await command(dm, A(), 'combat.act', { action: 'start', addSceneTokens: true })).ok,
+    ).toBe(true);
+    const wren = must(await view('alice')).combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await h.pool.query('UPDATE actors SET hp_current = 0 WHERE id = $1', [pc]);
+    await h.pool.query('UPDATE combatants SET death_successes = 3 WHERE id = $1', [wren]);
+    const revive = (sock: typeof dm) =>
+      command(sock, A(), 'combat.act', { action: 'revive', combatantId: wren });
+    expect(await revive(bob)).toMatchObject({ ok: false });
+    expect((await revive(dm)).ok).toBe(true);
+    const w = must(await view('bob')).combatants.find((x) => x.id === wren);
+    expect(w?.hp?.current).toBe(1);
+    expect(w?.deathSaves).toBeNull();
+    expect(must(await view('bob')).log[0]?.text).toBe('The DM revives Wren with 1 HP.');
+  });
 });

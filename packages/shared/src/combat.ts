@@ -213,6 +213,8 @@ export const CombatAction = z.discriminatedUnion('action', [
   z
     .object({ action: z.literal('balance'), target: z.enum(['off', 'low', 'moderate', 'high']) })
     .strict(),
+  /** DM: bring a character at 0 HP (e.g. stable after three successes) back with 1 HP. */
+  z.object({ action: z.literal('revive'), combatantId: z.uuid() }).strict(),
   /** DM: undo the HP changes of the last resolved action. */
   z.object({ action: z.literal('undo') }).strict(),
   /** DM: give back a spent action, bonus action or reaction. */

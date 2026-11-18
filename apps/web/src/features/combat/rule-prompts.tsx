@@ -134,6 +134,20 @@ export function RulePrompts({
     }
     for (const c of combat.combatants) {
       const was = before.combatants.find((x) => x.id === c.id);
+      if ((was?.deathSaves?.successes ?? 0) < 3 && (c.deathSaves?.successes ?? 0) >= 3) {
+        add({
+          id: `stable:${c.id}:${combat.version}`,
+          tone: 'rule',
+          title: `${c.name} is stable`,
+          text: `Three successful death saves: ${c.name} stops dying but stays at 0 HP, unconscious, and regains 1 HP after 1d4 hours (SRD). Healing wakes them sooner.`,
+          actions: [
+            {
+              label: '⚕ Wake with 1 HP now',
+              run: () => act({ action: 'revive', combatantId: c.id }),
+            },
+          ],
+        });
+      }
       if (!was?.hp || !c.hp) continue;
       const dmg = was.hp.current + was.hp.temp - (c.hp.current + c.hp.temp);
       if (dmg > 0 && c.hp.current > 0 && has(c, 'concentrating')) {
