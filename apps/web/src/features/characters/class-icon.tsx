@@ -1,6 +1,5 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element -- small static icons; next/image adds nothing here */
 import { useState } from 'react';
 
 /**

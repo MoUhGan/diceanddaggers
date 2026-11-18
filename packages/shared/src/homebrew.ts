@@ -13,7 +13,7 @@ const Text = z.string().trim().max(1500);
 const HbId = z.string().regex(/^hb-[a-z0-9-]{1,36}$/);
 const Feature = z.object({ name: Name, summary: Text }).strict();
 const LevelFeature = z
-  .object({ level: z.number().int().min(2).max(5), name: Name, text: Text })
+  .object({ level: z.number().int().min(2).max(20), name: Name, text: Text })
   .strict();
 
 export const HomebrewClass = z
@@ -41,7 +41,7 @@ export const HomebrewClass = z
       })
       .strict()
       .nullable(),
-    levelFeatures: z.array(LevelFeature).max(20),
+    levelFeatures: z.array(LevelFeature).max(60),
     subclasses: z
       .array(
         z
@@ -49,7 +49,7 @@ export const HomebrewClass = z
             id: HbId.optional(),
             name: Name,
             summary: Text,
-            features: z.array(LevelFeature).max(10),
+            features: z.array(LevelFeature).max(20),
           })
           .strict(),
       )

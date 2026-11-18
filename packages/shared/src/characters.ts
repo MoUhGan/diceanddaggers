@@ -423,6 +423,7 @@ export const LevelChoicesSchema = z
     cantrips: SpellIds.optional(),
     spells: SpellIds.optional(),
     spellbook: SpellIds.optional(),
+    arcanum: z.string().min(1).max(40).optional(),
   })
   .strict();
 export const LevelEntrySchema = LevelChoicesSchema.extend({

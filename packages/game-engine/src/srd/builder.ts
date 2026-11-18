@@ -389,6 +389,8 @@ export type DerivedSheet = {
     cantrips: SpellDef[];
     prepared: SpellDef[];
     spellbook: SpellDef[];
+    /** Warlock Mystic Arcanum spells (one cast each per Long Rest, no slot). */
+    arcanum: SpellDef[];
     magicInitiate: null | {
       list: MagicInitiateList;
       ability: Ability;
@@ -602,6 +604,7 @@ export function deriveSheet(b: CharacterBuild, history: LevelEntry[] = []): Deri
       spellbook: [...(b.spellbook ?? []), ...history.flatMap((h) => h.spellbook ?? [])].flatMap(
         (id) => spellById(id) ?? [],
       ),
+      arcanum: history.flatMap((h) => (h.arcanum ? (spellById(h.arcanum) ?? []) : [])),
       magicInitiate: b.magicInitiate
         ? {
             list: b.magicInitiate.list,

@@ -705,9 +705,11 @@ export function CharacterArt({
   const uid = `${useId()}-${speciesId ?? 'x'}-${outfitId ?? 'x'}`.replace(/[^a-zA-Z0-9-]/g, '');
   const look = lookFor(speciesId, name);
   const dressed = outfitFor(outfitId, name);
-  const o: Outfit = bareHead
-    ? (({ head: _h, ...rest }) => ({ ...rest, mask: false }))(dressed)
-    : dressed;
+  const o: Outfit = { ...dressed };
+  if (bareHead) {
+    delete o.head;
+    o.mask = false;
+  }
   const hand = o.raise ? RAISED : LOWERED;
   const sleeve = o.bareArms ? look.skin : o.body;
   const x = look.extra ?? [];

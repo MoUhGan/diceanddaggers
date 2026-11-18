@@ -141,7 +141,7 @@ export function HomebrewEditor({ campaignId }: { campaignId: string }) {
       <h1>Homebrew</h1>
       <p className="muted small">
         Your own classes and species for this campaign. They appear in the character builder (marked
-        “Homebrew”) and the level-up wizard (levels 2–5). {canEdit ? '' : 'Only the DM can edit.'}
+        “Homebrew”) and the level-up wizard (levels 2–20). {canEdit ? '' : 'Only the DM can edit.'}
       </p>
       <fieldset disabled={!canEdit || busy} className="plain-fieldset stack">
         <section className="card stack" aria-labelledby="hb-classes">
@@ -357,7 +357,7 @@ function LevelFeatureList({
   minLevel?: number;
 }) {
   const set = (i: number, f: LevelFeature) => onChange(value.map((x, j) => (j === i ? f : x)));
-  const levels = [2, 3, 4, 5].filter((l) => l >= minLevel);
+  const levels = Array.from({ length: 19 }, (_, i) => i + 2).filter((l) => l >= minLevel);
   return (
     <fieldset className="plain-fieldset stack">
       <legend>{legend}</legend>
@@ -606,7 +606,7 @@ function ClassForm({
         </div>
       </fieldset>
       <LevelFeatureList
-        legend="Features at levels 2–5 (everyone gets an Ability Score Improvement at 4)"
+        legend="Features at levels 2–20 (Ability Score Improvements at 4, 8, 12, 16 and 19 are automatic)"
         value={c.levelFeatures}
         onChange={(levelFeatures) => set({ levelFeatures })}
       />

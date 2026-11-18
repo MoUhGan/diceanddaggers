@@ -45,6 +45,7 @@ export function BuildSummary({
         ...d.spells.spellbook
           .filter((s) => !d.spells.prepared.some((p) => p.id === s.id))
           .map((s) => ({ s, tag: 'In spellbook' })),
+        ...d.spells.arcanum.map((s) => ({ s, tag: 'Mystic Arcanum (1/Long Rest)' })),
         ...(d.spells.magicInitiate?.cantrips ?? []).map((s) => ({ s, tag: 'Magic Initiate' })),
         ...(d.spells.magicInitiate?.spell
           ? [{ s: d.spells.magicInitiate.spell, tag: 'Magic Initiate (1/Long Rest)' }]
@@ -126,8 +127,12 @@ export function BuildSummary({
           <strong>Spellcasting</strong> ({ABILITY_NAMES[d.spellcasting.ability]}): save DC{' '}
           {d.spellcasting.saveDc}, attack {signed(d.spellcasting.attackBonus)}
           {d.spellcasting.cantrips ? `, ${d.spellcasting.cantrips} cantrips` : ''},{' '}
-          {d.spellcasting.prepared} prepared spells, {d.spellcasting.slots} level 1{' '}
-          {d.spellcasting.pact ? 'Pact slot' : 'slots'}.
+          {d.spellcasting.prepared} prepared spells. {d.spellcasting.pact ? 'Pact Magic' : 'Slots'}:{' '}
+          {d.spellcasting.slotsByLevel
+            .map((n, i) => (n > 0 ? `${n} × level ${i + 1}` : null))
+            .filter(Boolean)
+            .join(', ')}
+          .
         </p>
       )}
       {spellsMissing && (

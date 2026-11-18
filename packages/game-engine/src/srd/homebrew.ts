@@ -1,5 +1,6 @@
 import type { Ability, ClassDef, SkillId, SpeciesDef } from './data';
 import type { ClassFeatureDef, SubclassDef } from './features';
+import { FULL_SLOTS, HALF_SLOTS, PREP_FULL, PREP_HALF } from './spell-tables';
 
 /**
  * Campaign homebrew (owner request 2026-11-17): classes and species the DM writes for one
@@ -29,7 +30,7 @@ export type HomebrewClassData = {
     progression: 'full' | 'half';
     cantrips: number;
   };
-  /** Features gained at levels 2–5. */
+  /** Features gained at levels 2–20. */
   levelFeatures: HomebrewFeature[];
   /** Chosen at level 3. */
   subclasses: { id: string; name: string; summary: string; features: HomebrewFeature[] }[];
@@ -128,13 +129,16 @@ export const homebrewSubclasses = (): SubclassDef[] =>
 export const homebrewSpellList = (classId: string) =>
   active.classes.find((c) => c.id === classId)?.spellcasting?.list;
 
-/** Spell progression (levels 1..5) of a homebrew caster. */
+/** Spell progression (levels 1..20) of a homebrew caster. */
 export function homebrewProgression(classId: string) {
   const sc = active.classes.find((c) => c.id === classId)?.spellcasting;
   if (!sc) return undefined;
   const c = sc.cantrips;
-  const cantrips = c > 0 ? [c, c, c, c + 1, c + 1] : [0, 0, 0, 0, 0];
+  // Like the SRD casters: one more cantrip at levels 4 and 10.
+  const cantrips = Array.from({ length: 20 }, (_, i) =>
+    c > 0 ? c + (i >= 3 ? 1 : 0) + (i >= 9 ? 1 : 0) : 0,
+  );
   return sc.progression === 'full'
-    ? { cantrips, prepared: [4, 5, 6, 7, 9], slots: [[2], [3], [4, 2], [4, 3], [4, 3, 2]] }
-    : { cantrips, prepared: [2, 3, 4, 5, 6], slots: [[2], [2], [3], [3], [4, 2]] };
+    ? { cantrips, prepared: PREP_FULL, slots: FULL_SLOTS }
+    : { cantrips, prepared: PREP_HALF, slots: HALF_SLOTS };
 }

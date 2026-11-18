@@ -69,6 +69,7 @@ export function LevelUpPanel({
   const [asiB, setAsiB] = useState<Ability | ''>('');
   const [cantrips, setCantrips] = useState<string[]>([]);
   const [book, setBook] = useState<string[]>([]);
+  const [arcanum, setArcanum] = useState('');
   const [prepared, setPrepared] = useState<string[]>(
     () => before?.spells.prepared.map((s) => s.id) ?? [],
   );
@@ -96,6 +97,7 @@ export function LevelUpPanel({
         ...(need.newCantrips ? { cantrips } : {}),
         ...(need.spellbookAdd ? { spellbook: book } : {}),
         ...(need.prepared ? { spells: prepared } : {}),
+        ...(need.arcanumLevel ? { arcanum } : {}),
       }
     : {};
   const problems =
@@ -229,7 +231,11 @@ export function LevelUpPanel({
 
               {need.asi && before && (
                 <fieldset className="plain-fieldset">
-                  <legend>Ability Score Improvement</legend>
+                  <legend>
+                    {next === 19
+                      ? 'Epic Boon (taken as an Ability Score Improvement)'
+                      : 'Ability Score Improvement'}
+                  </legend>
                   <label className="block">
                     <input
                       type="radio"
@@ -296,6 +302,15 @@ export function LevelUpPanel({
                     setBook(ids);
                     setPrepared((p) => p.filter((x) => knownBook.includes(x) || ids.includes(x)));
                   }}
+                />
+              )}
+              {need.arcanumLevel > 0 && build && (
+                <SpellPicker
+                  label={`Mystic Arcanum (one level ${need.arcanumLevel} spell, once per Long Rest without a slot)`}
+                  options={spellsFor(build.classId, need.arcanumLevel)}
+                  selected={arcanum ? [arcanum] : []}
+                  max={1}
+                  onChange={(ids) => setArcanum(ids[0] ?? '')}
                 />
               )}
               {need.prepared > 0 && (
