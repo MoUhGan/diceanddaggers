@@ -55,6 +55,7 @@ export type CanonicalCombatant = {
     log: { kind: string; note: string }[];
   };
   pcClass: { classId: string | null; level: number } | null;
+  rollRequest: { label: string } | null;
   /** Walking speed in feet (player characters: from the sheet). */
   speed: number | null;
   conditions: string[];
@@ -124,6 +125,7 @@ export async function loadCombat(
     a_level: number | null;
     a_class: string | null;
     turn_log: { kind: string; note: string }[] | null;
+    roll_request: { label: string } | null;
     a_speed: string | null;
     a_temp: number | null;
     conditions: string[];
@@ -140,7 +142,7 @@ export async function loadCombat(
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.death_successes, c.death_failures, c.death_last_roll,
             c.movement_used, c.dashed, a.speed->>'walk' AS a_speed,
-            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log,
+            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log, c.roll_request,
             a.level AS a_level, a.sheet_data->'build'->>'classId' AS a_class,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
@@ -184,6 +186,7 @@ export async function loadCombat(
         log: Array.isArray(r.turn_log) ? r.turn_log : [],
       },
       pcClass: pc ? { classId: r.a_class, level: r.a_level ?? 1 } : null,
+      rollRequest: r.roll_request,
       speed: pc ? Number(r.a_speed) || 30 : null,
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
@@ -222,6 +225,7 @@ export function projectCombat(
       conditions: x.conditions,
       economy: x.economy,
       pc: x.pcClass && (manage || mine) ? x.pcClass : null,
+      rollRequest: manage || mine ? x.rollRequest : null,
       movement:
         x.pcOwnerProfileId && x.speed !== null
           ? { usedFt: x.movementUsed, speedFt: x.speed, dashed: x.dashed }
@@ -511,8 +515,23 @@ async function act(
         await tx.query(`UPDATE combatants SET bonus_used = true WHERE id = $1`, [x.id]);
       } else {
         if (e.reactionUsed) return used('its reaction');
-        await tx.query(`UPDATE combatants SET reaction_used = true WHERE id = $1`, [x.id]);
+        await tx.query(
+          `UPDATE combatants SET reaction_used = true,
+                  free_rolls = free_rolls + CASE WHEN $2 THEN 2 ELSE 0 END WHERE id = $1`,
+          [x.id, x.pcOwnerProfileId !== null],
+        );
       }
+      break;
+    }
+    case 'requestRoll': {
+      if (!manage) return DM_ONLY;
+      const x = find(p.combatantId);
+      if (!x?.pcOwnerProfileId)
+        return reject('VALIDATION_FAILED', 'Only a player character can be asked to roll.');
+      await tx.query(
+        `UPDATE combatants SET free_rolls = free_rolls + 1, roll_request = $2::jsonb WHERE id = $1`,
+        [x.id, JSON.stringify({ label: p.label })],
+      );
       break;
     }
     case 'restore': {
@@ -630,6 +649,24 @@ async function act(
         if (i < 0) {
           i = order.length - 1;
           round = Math.max(1, round - 1);
+        }
+      }
+      // A monster at 0 HP is dead: its turn is skipped (player characters still roll death saves).
+      const dead = (c: CanonicalCombatant | undefined) =>
+        !!c && !c.pcOwnerProfileId && c.hpMax !== null && c.hpCurrent === 0;
+      for (let k = 0; k < order.length && dead(order[i]); k++) {
+        if (p.direction === 'next') {
+          i += 1;
+          if (i >= order.length) {
+            i = 0;
+            round += 1;
+          }
+        } else {
+          i -= 1;
+          if (i < 0) {
+            i = order.length - 1;
+            round = Math.max(1, round - 1);
+          }
         }
       }
       await tx.query(

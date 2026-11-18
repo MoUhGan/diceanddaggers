@@ -394,4 +394,61 @@ describe('combat lite (MVP-3)', () => {
     expect(mine?.pc).toMatchObject({ level: 1 });
     expect(must(await view('drew')).combatants.find((x) => x.id === wren)?.pc).toBeNull();
   });
+  it('turn-based rolling: players roll on their turn, when asked, or for a reaction', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    const rollAs = (sock: typeof dm) =>
+      command(sock, A(), 'roll.request', {
+        expression: '1d20',
+        reason: 'test',
+        rollMode: 'public',
+      });
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    // Turns not started yet: anyone may roll (initiative and the like).
+    expect((await rollAs(bob)).ok).toBe(true);
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), gob],
+    );
+    // The goblin's turn: Bob waits; the DM always may.
+    expect(await rollAs(bob)).toMatchObject({ ok: false });
+    expect((await rollAs(dm)).ok).toBe(true);
+    // The DM asks Bob for a save: one roll, then waiting again.
+    expect(
+      (await act({ action: 'requestRoll', combatantId: wren, label: 'Dexterity save' })).ok,
+    ).toBe(true);
+    expect(must(await view('bob')).combatants.find((x) => x.id === wren)?.rollRequest).toEqual({
+      label: 'Dexterity save',
+    });
+    expect((await rollAs(bob)).ok).toBe(true);
+    expect(await rollAs(bob)).toMatchObject({ ok: false });
+    expect(must(await view('bob')).combatants.find((x) => x.id === wren)?.rollRequest).toBeNull();
+    // A reaction: attack and damage.
+    expect(
+      (
+        await command(bob, A(), 'combat.act', {
+          action: 'spend',
+          combatantId: wren,
+          kind: 'reaction',
+        })
+      ).ok,
+    ).toBe(true);
+    expect((await rollAs(bob)).ok).toBe(true);
+    expect((await rollAs(bob)).ok).toBe(true);
+    expect(await rollAs(bob)).toMatchObject({ ok: false });
+    // Wren's turn: free to roll.
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), wren],
+    );
+    expect((await rollAs(bob)).ok).toBe(true);
+    expect((await rollAs(bob)).ok).toBe(true);
+  });
 });

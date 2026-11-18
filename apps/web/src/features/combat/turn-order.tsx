@@ -15,15 +15,19 @@ export function TurnOrder({ combat, onOpen }: { combat: CombatView; onOpen: () =
         {combat.combatants.map((c) => {
           const active = c.id === combat.activeCombatantId;
           const pct = c.hp ? Math.max(0, Math.min(100, (c.hp.current / c.hp.max) * 100)) : null;
+          const zero = c.hp ? c.hp.current <= 0 : c.health === 'down';
           return (
             <li
               key={c.id}
-              className={`${active ? 'active' : ''}${c.isMine ? ' mine' : ''}${c.isHidden ? ' hidden' : ''}`}
+              className={`${active ? 'active' : ''}${c.isMine ? ' mine' : ''}${c.isHidden ? ' hidden' : ''}${zero ? ' down' : ''}`}
               aria-current={active ? 'true' : undefined}
             >
               <button type="button" onClick={onOpen} title={`${c.name} — open the combat tracker`}>
                 <span className="to-init">{c.initiative ?? '–'}</span>
-                <span className="to-name">{c.name}</span>
+                <span className="to-name">
+                  {zero ? (c.deathSaves && c.deathSaves.failures < 3 ? '✖ ' : '💀 ') : ''}
+                  {c.name}
+                </span>
                 {c.conditions.length > 0 && (
                   <span className="to-cond" aria-label={c.conditions.join(', ')}>
                     {c.conditions

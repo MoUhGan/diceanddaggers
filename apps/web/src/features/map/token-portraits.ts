@@ -1,16 +1,36 @@
 'use client';
 
-import { CharacterListResponse } from '@vtt/shared';
+import { CharacterListResponse, TOKEN_COLORS, type TokenColor } from '@vtt/shared';
 import { useEffect, useState } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { portraitUrl } from '../characters/character-portrait';
 
 /**
- * Character portraits for map tokens (actorId → image URL). Each picture is fetched once;
- * the renderer keeps the loaded texture, so the short-lived link expiring later is fine.
+ * What map tokens need from the characters (owner request 2026-11-18): each player
+ * character's portrait (actorId → image URL) and token colour (actorId → hex), and which
+ * actors are player characters at all (everything else is the DM's: red). Portraits load
+ * once; the renderer keeps the texture, so the short-lived link expiring later is fine.
+ * Fires again on the window event \`vtt:characters-changed\` (e.g. a new colour).
  */
-export function useTokenPortraits(campaignId: string, refreshKey: unknown): Map<string, string> {
+export const CHARACTERS_CHANGED = 'vtt:characters-changed';
+export const DM_TOKEN_COLOR = 0xdc2626;
+
+export type TokenLooks = {
+  urls: ReadonlyMap<string, string>;
+  colors: ReadonlyMap<string, number>;
+  pcs: ReadonlySet<string>;
+};
+
+export function useTokenPortraits(campaignId: string, refreshKey: unknown): TokenLooks {
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
+  const [colors, setColors] = useState<Map<string, number>>(new Map());
+  const [pcs, setPcs] = useState<Set<string>>(new Set());
+  const [bump, setBump] = useState(0);
+  useEffect(() => {
+    const again = () => setBump((n) => n + 1);
+    window.addEventListener(CHARACTERS_CHANGED, again);
+    return () => window.removeEventListener(CHARACTERS_CHANGED, again);
+  }, []);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -18,17 +38,36 @@ export function useTokenPortraits(campaignId: string, refreshKey: unknown): Map<
         const { json } = await callGameApi(
           `/api/campaigns/${encodeURIComponent(campaignId)}/actors?kind=pc`,
         );
-        const sheets = CharacterListResponse.parse(json).data.flatMap((e) =>
-          'sheet' in e && e.sheet.portraitAssetId ? [e.sheet] : [],
+        const all = CharacterListResponse.parse(json).data.map((e) =>
+          e.view === 'full'
+            ? { id: e.sheet.id, portrait: e.sheet.portraitAssetId, color: e.sheet.tokenColor }
+            : {
+                id: e.summary.id,
+                portrait: e.summary.portraitAssetId,
+                color: e.summary.tokenColor,
+              },
+        );
+        if (!live) return;
+        setPcs(new Set(all.map((c) => c.id)));
+        setColors(
+          new Map(
+            all.flatMap((c) =>
+              c.color && c.color in TOKEN_COLORS
+                ? [[c.id, TOKEN_COLORS[c.color as TokenColor]] as const]
+                : [],
+            ),
+          ),
         );
         const found = await Promise.all(
-          sheets.map(async (s) => {
-            try {
-              return [s.id, await portraitUrl(campaignId, s.portraitAssetId ?? '')] as const;
-            } catch {
-              return null;
-            }
-          }),
+          all
+            .filter((c) => c.portrait)
+            .map(async (c) => {
+              try {
+                return [c.id, await portraitUrl(campaignId, c.portrait ?? '')] as const;
+              } catch {
+                return null;
+              }
+            }),
         );
         if (!live) return;
         setUrls((prev) => {
@@ -37,12 +76,12 @@ export function useTokenPortraits(campaignId: string, refreshKey: unknown): Map<
           return next;
         });
       } catch {
-        // no pictures; tokens stay plain
+        // no pictures or colours; tokens stay plain
       }
     })();
     return () => {
       live = false;
     };
-  }, [campaignId, refreshKey]);
-  return urls;
+  }, [campaignId, refreshKey, bump]);
+  return { urls, colors, pcs };
 }

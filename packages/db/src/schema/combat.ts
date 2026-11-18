@@ -66,6 +66,10 @@ export const combatants = pgTable(
     attacksLeft: integer('attacks_left').notNull().default(0),
     bonusUsed: boolean('bonus_used').notNull().default(false),
     reactionUsed: boolean('reaction_used').notNull().default(false),
+    /** Rolls its player may make off-turn (a DM request, or a reaction's attack + damage). */
+    freeRolls: integer('free_rolls').notNull().default(0),
+    /** The DM asked its player for a roll: { label }. */
+    rollRequest: jsonb('roll_request').$type<{ label: string }>(),
     /** What it spent this turn and on what, e.g. [{ kind: 'bonus', note: 'spell:1:Healing Word' }]. */
     turnLog: jsonb('turn_log')
       .$type<{ kind: string; note: string }[]>()

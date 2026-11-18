@@ -22,6 +22,7 @@ import type { CommandResult } from '../../../../features/live/use-campaign-live'
 import { EncounterDifficulty } from '../../../../features/combat/encounter-difficulty';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
 import { EconomyPips } from '../../../../features/combat/economy';
+import { ASKABLE } from '../../../../features/combat/roll-request';
 import type { OnAim } from '../../../../features/map/aim';
 import { MAP_DROP_TYPE } from '../../../../features/map/map-board';
 import { DmNote } from '../../../../features/story/dm-note';
@@ -400,6 +401,26 @@ function Row({
                 : undefined
             }
           />
+        </div>
+      )}
+      {manage && c.movement && (
+        <div className="ask-roll small">
+          <select
+            aria-label={`Ask ${c.name} for a roll`}
+            value=""
+            onChange={(e) => {
+              if (e.target.value)
+                void act({ action: 'requestRoll', combatantId: c.id, label: e.target.value });
+            }}
+          >
+            <option value="">🎲 Ask for a roll…</option>
+            {ASKABLE.map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </select>
+          {c.rollRequest && <span className="muted">Waiting for: {c.rollRequest.label}</span>}
         </div>
       )}
       {c.movement && active && (

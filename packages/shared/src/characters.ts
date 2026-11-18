@@ -141,6 +141,8 @@ export const CharacterSheet = z
     appearance: z.string(),
     backstory: z.string(),
     portraitAssetId: z.uuid().nullable(),
+    /** The player's pick for its token ring, turn-order chip and chat name. */
+    tokenColor: z.string().nullable(),
     /** Milestone leveling: the DM has let this character level up to here (null = not now). */
     levelUpTo: z.number().int().nullable(),
     /** Choices made in the character builder, or null for a hand-filled sheet. */
@@ -177,6 +179,7 @@ export const CharacterSummary = z
     name: z.string(),
     portraitAssetId: z.uuid().nullable(),
     healthBand: z.enum(HEALTH_BANDS),
+    tokenColor: z.string().nullable(),
     /** Shared with the table (owner decision 2026-11-18): class, and whether this is the one they play. */
     classLabel: z.string().nullable(),
     isSelected: z.boolean(),
@@ -539,4 +542,20 @@ export const ResourceResponse = z
     data: z.object({ sheet: z.lazy(() => CharacterSheet), message: z.string() }).strict(),
     meta: z.object({ requestId: z.string() }).strict(),
   })
+  .strict();
+
+/** Token colours a player can pick for their character (owner request 2026-11-18). */
+export const TOKEN_COLORS = {
+  blue: 0x3b82f6,
+  green: 0x22c55e,
+  purple: 0xa855f7,
+  teal: 0x14b8a6,
+  gold: 0xeab308,
+  orange: 0xf97316,
+  pink: 0xec4899,
+  white: 0xe5e7eb,
+} as const;
+export type TokenColor = keyof typeof TOKEN_COLORS;
+export const TokenColorRequest = z
+  .object({ color: z.enum(Object.keys(TOKEN_COLORS) as [TokenColor, ...TokenColor[]]) })
   .strict();

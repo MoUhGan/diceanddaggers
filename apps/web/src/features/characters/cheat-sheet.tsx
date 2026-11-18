@@ -17,6 +17,8 @@ import {
 import {
   CharacterListResponse,
   HomebrewResponse,
+  TOKEN_COLORS,
+  type TokenColor,
   type CharacterSheet,
   type RollEntry,
   type RollMode,
@@ -28,6 +30,7 @@ import { CharacterPortrait } from './character-portrait';
 import { ResourcesPanel } from './resources-panel';
 import { registerFollowUp } from '../dice/follow-ups';
 import type { OnAim } from '../map/aim';
+import { CHARACTERS_CHANGED } from '../map/token-portraits';
 
 /**
  * The player's character cheat sheet on the table (owner request 2026-11-18): the numbers
@@ -162,6 +165,35 @@ export function CheatSheet({
           <strong id="cheat-name">{sheet.name}</strong>
           <span className="muted small">{classLine}</span>
         </div>
+        <span className="color-pick" role="radiogroup" aria-label="Token colour">
+          {(Object.keys(TOKEN_COLORS) as TokenColor[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={sheet.tokenColor === k}
+              aria-label={`${k} token`}
+              title={`Token colour: ${k}`}
+              className={`swatch${sheet.tokenColor === k ? ' on' : ''}`}
+              style={{ background: `#${TOKEN_COLORS[k].toString(16).padStart(6, '0')}` }}
+              onClick={() =>
+                void callGameApi(
+                  `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(sheet.id)}/color`,
+                  {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ color: k }),
+                  },
+                )
+                  .then(() => {
+                    setSheet({ ...sheet, tokenColor: k });
+                    window.dispatchEvent(new Event(CHARACTERS_CHANGED));
+                  })
+                  .catch(() => undefined)
+              }
+            />
+          ))}
+        </span>
         <Link
           className="cheat-open small"
           href={`/campaigns/${campaignId}/characters/${sheet.id}`}

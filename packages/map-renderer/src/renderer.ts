@@ -343,12 +343,13 @@ export async function createMapRenderer(
       const r = (Math.min(t.size.width, t.size.height) * cell * 0.85) / 2;
       const g = new Graphics();
       g.circle(0, 0, r).fill({
-        color: t.mine ? MINE_COLOR : TOKEN_COLOR,
+        color: t.state ? 0x6b7280 : (t.color ?? (t.mine ? MINE_COLOR : TOKEN_COLOR)),
         alpha: t.imageUrl && tokenTextures.get(t.imageUrl) instanceof Texture ? 0 : 0.92,
       });
       g.circle(0, 0, r).stroke({
-        width: t.id === selectedId ? cell * 0.08 : cell * 0.03,
-        color: t.id === selectedId ? SELECTED_COLOR : 0x111111,
+        width:
+          t.id === selectedId ? cell * 0.08 : t.color !== undefined ? cell * 0.07 : cell * 0.03,
+        color: t.id === selectedId ? SELECTED_COLOR : t.state ? 0x4b5563 : (t.color ?? 0x111111),
       });
       // Facing: a tick from the centre; 0° points up (north), clockwise.
       const a = ((t.rotation - 90) * Math.PI) / 180;
@@ -411,6 +412,27 @@ export async function createMapRenderer(
         tag.anchor.set(0.5, 1);
         tag.position.set(0, -r - cell * 0.12);
         c.addChild(tag);
+      }
+      if (t.state) {
+        // Down or dead: the whole token fades to grey, with a mark in the middle.
+        for (const child of c.children) {
+          if (child instanceof Sprite) {
+            child.tint = 0x777777;
+            child.alpha = 0.55;
+          }
+        }
+        g.alpha = 0.7;
+        const mark = new Text({
+          text: t.state === 'dead' ? '💀' : '✖',
+          style: {
+            fontFamily: 'system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif',
+            fontSize: Math.max(12, r * 1.1),
+            fill: 0xef4444,
+            stroke: { color: 0x000000, width: Math.max(2, cell * 0.05) },
+          },
+        });
+        mark.anchor.set(0.5);
+        c.addChild(mark);
       }
       if (t.badges) {
         const badge = new Text({

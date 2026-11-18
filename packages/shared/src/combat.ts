@@ -166,6 +166,14 @@ export const CombatAction = z.discriminatedUnion('action', [
       note: z.string().trim().max(80).default(''),
     })
     .strict(),
+  /** DM: ask a player for a roll off their turn ("Dexterity save"); one roll is allowed. */
+  z
+    .object({
+      action: z.literal('requestRoll'),
+      combatantId: z.uuid(),
+      label: z.string().trim().min(1).max(60),
+    })
+    .strict(),
   /** DM: give back a spent action, bonus action or reaction. */
   z
     .object({
@@ -234,6 +242,8 @@ export const CombatantView = z
         log: z.array(z.object({ kind: z.string(), note: z.string() }).strict()),
       })
       .strict(),
+    /** DM and the owner: a roll the DM asked for, still to be made. */
+    rollRequest: z.object({ label: z.string() }).strict().nullable(),
     /** DM and the owner: a player character's class and level (for rule prompts). */
     pc: z.object({ classId: z.string().nullable(), level: z.number().int() }).strict().nullable(),
     /** Player characters: movement this turn in feet (speed doubles with Dash). */

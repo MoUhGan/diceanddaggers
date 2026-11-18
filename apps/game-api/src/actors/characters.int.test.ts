@@ -239,6 +239,7 @@ describe('who sees what (T2.05, D-4)', () => {
           name: 'Wren',
           portraitAssetId: null,
           healthBand: 'healthy',
+          tokenColor: null,
           // Owner decision 2026-11-18: the class is shared with the table.
           classLabel: 'Ranger',
           isSelected: false,

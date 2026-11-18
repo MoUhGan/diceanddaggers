@@ -37,7 +37,10 @@ export function DicePanel({
   canRoll,
   viewerProfileId = null,
   onApply,
+  waitingFor = null,
 }: {
+  /** In combat, not this player's turn: whose it is. */
+  waitingFor?: string | null;
   onApply?: ApplyRoll | undefined;
   rolls: RollEntry[];
   command: Command;
@@ -74,6 +77,12 @@ export function DicePanel({
       <h2 id="dice-heading" className="small">
         Dice
       </h2>
+      {waitingFor && (
+        <p className="turn-wait small" role="status">
+          ⏳ It is <strong>{waitingFor}</strong>&rsquo;s turn. You can roll on your turn, for a
+          reaction, or when the DM asks.
+        </p>
+      )}
       {canRoll && (
         <div className="dice-tray">
           <div className="tray-dice" role="group" aria-label="Add dice (right-click removes)">

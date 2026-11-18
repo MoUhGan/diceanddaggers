@@ -70,7 +70,7 @@ function rangeNote(t: Targeting | null, dist: number | null): { text: string; ok
   return { text: `out of range (${t.rangeFt} ft)`, ok: false };
 }
 
-function useMyCharacter(campaignId: string, refreshKey: unknown, enabled: boolean) {
+export function useMyCharacter(campaignId: string, refreshKey: unknown, enabled: boolean) {
   const [sheet, setSheet] = useState<CharacterSheet | null>(null);
   useEffect(() => {
     if (!enabled) return;

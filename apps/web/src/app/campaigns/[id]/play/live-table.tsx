@@ -47,12 +47,14 @@ import { FogControls } from './fog';
 import { Party } from './party';
 import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
-import { useTokenPortraits } from '../../../../features/map/token-portraits';
+import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { DiceOverlay } from '../../../../features/dice/dice-overlay';
 import type { AimRequest } from '../../../../features/map/aim';
 import { EconomyPips } from '../../../../features/combat/economy';
 import { RulePrompts } from '../../../../features/combat/rule-prompts';
+import { RollRequestCard } from '../../../../features/combat/roll-request';
+import { TurnBanner } from '../../../../features/combat/turn-banner';
 import {
   ActionMenu,
   type MenuActor,
@@ -246,6 +248,19 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       ),
     [combat],
   );
+  // Down / dead by token, from the combat (monsters at 0 HP are dead; characters at 0 are
+  // down until three failed death saves).
+  const tokenStates = useMemo(() => {
+    const m = new Map<string, 'down' | 'dead'>();
+    for (const c of combat?.combatants ?? []) {
+      if (!c.tokenId) continue;
+      const zero = c.hp ? c.hp.current <= 0 : c.health === 'down';
+      if (!zero) continue;
+      const pc = c.movement !== null || c.pc !== null || c.deathSaves !== null;
+      m.set(c.tokenId, !pc || (c.deathSaves?.failures ?? 0) >= 3 ? 'dead' : 'down');
+    }
+    return m;
+  }, [combat]);
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
@@ -260,7 +275,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           'visibility' in t ? t.visibility !== 'party' || dmLayerIds.has(t.layerId) : false,
         inFog: canManage && inFog(pending.get(t.id) ?? t.position),
         badges: conditionBadges.get(t.id) ?? conditionBadges.get(`name:${t.label}`),
-        imageUrl: t.actorId ? tokenPortraits.get(t.actorId) : undefined,
+        imageUrl: t.actorId ? tokenPortraits.urls.get(t.actorId) : undefined,
+        // Players' picks; everything the DM controls is red.
+        color:
+          t.actorId && tokenPortraits.pcs.has(t.actorId)
+            ? tokenPortraits.colors.get(t.actorId)
+            : DM_TOKEN_COLOR,
+        state: tokenStates.get(t.id),
         grouped: group.has(t.id),
         active:
           !!activeCombatant &&
@@ -275,6 +296,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       conditionBadges,
       activeCombatant,
       tokenPortraits,
+      tokenStates,
       group,
       combatNames,
     ],
@@ -736,6 +758,23 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
 
   return (
     <section aria-labelledby="table-title" className="table-page">
+      {combat && (
+        <RollRequestCard
+          campaignId={campaignId}
+          refreshKey={combat.version}
+          requests={combat.combatants.flatMap((c) =>
+            c.isMine && c.rollRequest
+              ? [{ combatantId: c.id, name: c.name, label: c.rollRequest.label }]
+              : [],
+          )}
+          roll={async (expression, reason, rollMode) => {
+            const r = await command('roll.request', { expression, reason, rollMode });
+            if (!r.ok) setNotice(r.message);
+            return r.ok;
+          }}
+        />
+      )}
+      <TurnBanner combat={combat} />
       {/* Rolls show as 3D dice whether or not a map is up. */}
       <DiceOverlay
         rolls={rolls}
@@ -1096,6 +1135,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 command={command}
                 canRoll={!isSpectator}
                 onApply={canManage && combat ? applyRoll : undefined}
+                waitingFor={
+                  !canManage &&
+                  acting &&
+                  !acting.isMine &&
+                  combat?.combatants.some((c) => c.isMine) &&
+                  !combat.combatants.some((c) => c.isMine && c.rollRequest)
+                    ? acting.name
+                    : null
+                }
               />
             </div>
 

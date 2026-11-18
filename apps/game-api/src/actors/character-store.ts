@@ -217,6 +217,7 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
     appearance: strOrNull(profile.appearance) ?? '',
     backstory: strOrNull(profile.backstory) ?? '',
     portraitAssetId: r.portrait_asset_id,
+    tokenColor: typeof sd.tokenColor === 'string' ? sd.tokenColor : null,
     levelUpTo: r.level_up_to !== null && r.level_up_to > (r.level ?? 1) ? r.level_up_to : null,
     build: (() => {
       const p = CharacterBuildSchema.safeParse(sd.build);
@@ -272,6 +273,10 @@ function project(r: Row, viewer: CampaignAccess): CharacterListEntry | null {
       name: r.name,
       portraitAssetId: r.portrait_asset_id,
       healthBand: healthBand(r.hp_current, r.hp_max),
+      tokenColor: (() => {
+        const c = obj(r.sheet_data).tokenColor;
+        return typeof c === 'string' ? c : null;
+      })(),
       classLabel: strOrNull(obj(obj(r.sheet_data).identity).classLabel),
       isSelected: r.is_selected,
       stats: (({ level, speciesLabel, armorClass, speed, abilityScores, build, levels }) => ({

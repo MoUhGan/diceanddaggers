@@ -13,6 +13,7 @@ import {
   ERROR_CODES,
   LevelEntrySchema,
   ResourceRequest,
+  TokenColorRequest,
   type CharacterResources as Resources,
 } from '@vtt/shared';
 import type { FastifyInstance } from 'fastify';
@@ -41,6 +42,40 @@ export function registerResourceRoutes(
   db: Queryable,
   characters: CharacterStore,
 ): void {
+  /** A character's token colour (owner request 2026-11-18): its owner or the DM. */
+  app.post(
+    '/api/campaigns/:campaignId/actors/:actorId/color',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const actorId = uuidParam(req, 'actorId');
+      const a = await loadCampaignAccess(db, campaignId, requirePrincipal(req.principal).profileId);
+      if (!a) throw notFound();
+      const parsed = TokenColorRequest.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ApiError(422, ERROR_CODES.VALIDATION_FAILED, 'Pick one of the colours.');
+      }
+      const row = (
+        await db.query<{ owner_profile_id: string | null }>(
+          `SELECT owner_profile_id FROM actors WHERE id = $1 AND campaign_id = $2 AND kind = 'pc'`,
+          [actorId, campaignId],
+        )
+      ).rows[0];
+      if (!row) throw notFound();
+      if (row.owner_profile_id !== a.profileId && !can(a, 'characters.manage_all')) {
+        throw forbidden('You can only colour your own character.');
+      }
+      await db.query(
+        `UPDATE actors SET sheet_data = jsonb_set(sheet_data, '{tokenColor}', to_jsonb($3::text)),
+                version = version + 1, updated_at = now()
+          WHERE id = $1 AND campaign_id = $2`,
+        [actorId, campaignId, parsed.data.color],
+      );
+      reply.header('cache-control', 'private, no-store');
+      return { data: { color: parsed.data.color }, meta: { requestId: req.id } };
+    },
+  );
+
   app.post(
     '/api/campaigns/:campaignId/actors/:actorId/resources',
     { config: { access: { campaign: 'campaign.read' } } },

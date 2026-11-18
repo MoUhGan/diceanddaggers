@@ -27,6 +27,10 @@ export type RenderToken = {
   active?: boolean | undefined;
   /** A picture to show inside the token (character portrait), loaded once and cached. */
   imageUrl?: string | undefined;
+  /** Token colour (player's pick, or red for creatures the DM controls). */
+  color?: number | undefined;
+  /** At 0 HP ('down') or dead: drawn grey with a mark. */
+  state?: 'down' | 'dead' | undefined;
   /** Part of the DM's group selection: drawn with a blue ring. */
   grouped?: boolean | undefined;
 };
