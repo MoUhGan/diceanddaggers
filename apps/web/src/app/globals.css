@@ -2245,3 +2245,155 @@ ul.spell-grid {
 .campaign-bar + main {
   padding-top: 1.5rem;
 }
+
+/* Combat tracker: DM monster panel (features/combat/monster-rolls.tsx). */
+.ac-chip {
+  border-color: color-mix(in srgb, var(--focus) 55%, transparent);
+  color: var(--focus);
+  font-weight: 700;
+}
+.monster-rolls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.7rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus) 25%, transparent);
+}
+.monster-rolls-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.monster-rolls-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-right: auto;
+}
+.seg {
+  display: inline-flex;
+  padding: 0.15rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.seg label {
+  position: relative;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.seg label:has(input:checked) {
+  background: var(--focus);
+  color: var(--bg);
+}
+.seg label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.attack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+}
+.attack-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+}
+.attack-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.attack-name .small {
+  text-transform: capitalize;
+}
+.attack-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.roll-btn {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 0.4rem;
+  white-space: nowrap;
+}
+.roll-btn.hit {
+  border-color: var(--focus);
+  color: var(--focus);
+}
+.roll-btn.hit:hover {
+  background: var(--focus);
+  color: var(--bg);
+}
+.roll-btn.dmg {
+  border-color: color-mix(in srgb, var(--fail) 70%, transparent);
+  color: var(--fail);
+}
+.roll-btn.dmg:hover {
+  background: var(--fail);
+  color: var(--bg);
+}
+.save-chip {
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px dashed color-mix(in srgb, var(--muted) 60%, transparent);
+  color: var(--text);
+}
+.last-roll {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  border-left: 3px solid var(--focus);
+  background: color-mix(in srgb, var(--focus) 8%, transparent);
+  animation: choice-detail-fade 0.3s ease both;
+}
+.last-roll-total {
+  min-width: 2.2rem;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.last-roll.crit {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.last-roll.crit .last-roll-total {
+  color: var(--ok);
+}
+.last-roll.fumble {
+  border-left-color: var(--fail);
+  background: color-mix(in srgb, var(--fail) 12%, transparent);
+}
+.last-roll.fumble .last-roll-total {
+  color: var(--fail);
+}
+.monster-statblock summary {
+  cursor: pointer;
+  color: var(--muted);
+}

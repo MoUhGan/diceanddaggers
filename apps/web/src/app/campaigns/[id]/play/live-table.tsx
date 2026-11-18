@@ -554,6 +554,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 command={command}
                 canStart={snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm'}
                 canAct={!isSpectator}
+                rolls={rolls}
               />
               {!combat && !canManage && <p className="muted small">No combat right now.</p>}
             </div>

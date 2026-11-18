@@ -1,9 +1,10 @@
 'use client';
 
-import { findMonster, MONSTERS } from '@vtt/game-engine';
-import type { CombatView, CombatantView, HealthBand } from '@vtt/shared';
+import { findMonster, monsterForCombatant, MONSTERS } from '@vtt/game-engine';
+import type { CombatView, CombatantView, HealthBand, RollEntry, RollMode } from '@vtt/shared';
 import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
+import { MonsterRolls } from '../../../../features/combat/monster-rolls';
 import { StatBlock } from '../../../../features/story/stat-block';
 
 /**
@@ -24,9 +25,12 @@ export function CombatPanel({
   command,
   canStart,
   canAct,
+  rolls = [],
 }: {
   combat: CombatView | null;
   command: Command;
+  /** The live roll log (for each monster's latest roll). */
+  rolls?: readonly RollEntry[];
   /** DM / co-DM with combat.manage. */
   canStart: boolean;
   /** Not a spectator. */
@@ -35,6 +39,12 @@ export function CombatPanel({
   const [error, setError] = useState<string | null>(null);
   const [addScene, setAddScene] = useState(true);
 
+  const roll = async (expression: string, reason: string, rollMode: RollMode) => {
+    setError(null);
+    const r = await command('roll.request', { expression, reason, rollMode });
+    if (!r.ok) setError(r.message);
+    return r.ok;
+  };
   const act = async (payload: unknown, expectedVersion?: number) => {
     setError(null);
     const r = await command('combat.act', payload, expectedVersion);
@@ -147,6 +157,8 @@ export function CombatPanel({
             manage={manage}
             canAct={canAct}
             act={act}
+            roll={roll}
+            lastRoll={[...rolls].reverse().find((x) => x.reason.startsWith(`${c.name}: `)) ?? null}
           />
         ))}
       </ol>
@@ -168,7 +180,11 @@ function Row({
   manage,
   canAct,
   act,
+  roll,
+  lastRoll,
 }: {
+  roll: (expression: string, reason: string, mode: RollMode) => Promise<boolean>;
+  lastRoll: RollEntry | null;
   c: CombatantView;
   active: boolean;
   manage: boolean;
@@ -188,6 +204,8 @@ function Row({
     );
   };
   const pct = c.hp ? Math.max(0, Math.min(100, Math.round((c.hp.current / c.hp.max) * 100))) : 0;
+  // DM side only: the SRD creature behind this combatant (by name), for AC and attacks.
+  const monster = manage && !c.isMine ? monsterForCombatant(c.name) : null;
 
   return (
     <li className={`combatant${active ? ' active' : ''}${c.isHidden ? ' hidden-combatant' : ''}`}>
@@ -206,6 +224,7 @@ function Row({
           {c.name}
           {c.isMine && <span className="chip chip-accent">You</span>}
           {c.isHidden && <span className="chip chip-muted">Hidden</span>}
+          {monster && <span className="chip ac-chip">AC {monster.ac}</span>}
           {c.conditions.map((x) => (
             <span key={x} className="chip condition-chip">
               {x}
@@ -262,6 +281,14 @@ function Row({
                 Heal
               </button>
             </div>
+          )}
+          {monster && (
+            <MonsterRolls
+              combatantName={c.name}
+              monster={monster}
+              roll={roll}
+              lastRoll={lastRoll}
+            />
           )}
           {manage && <EditCombatant c={c} act={act} />}
         </div>
