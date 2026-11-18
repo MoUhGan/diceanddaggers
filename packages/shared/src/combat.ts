@@ -162,6 +162,8 @@ export const CombatAction = z.discriminatedUnion('action', [
       action: z.literal('spend'),
       combatantId: z.uuid(),
       kind: z.enum(['attack', 'action', 'bonus', 'reaction']),
+      /** What it was spent on, for the DM's rule prompts (e.g. "spell:1:Healing Word"). */
+      note: z.string().trim().max(80).default(''),
     })
     .strict(),
   /** DM: give back a spent action, bonus action or reaction. */
@@ -228,8 +230,12 @@ export const CombatantView = z
         attacksPerAction: z.number().int(),
         bonusUsed: z.boolean(),
         reactionUsed: z.boolean(),
+        /** What was spent this turn, in order. */
+        log: z.array(z.object({ kind: z.string(), note: z.string() }).strict()),
       })
       .strict(),
+    /** DM and the owner: a player character's class and level (for rule prompts). */
+    pc: z.object({ classId: z.string().nullable(), level: z.number().int() }).strict().nullable(),
     /** Player characters: movement this turn in feet (speed doubles with Dash). */
     movement: z
       .object({ usedFt: z.number().int(), speedFt: z.number().int(), dashed: z.boolean() })

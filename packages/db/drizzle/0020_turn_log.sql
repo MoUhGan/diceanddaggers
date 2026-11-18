@@ -1,0 +1,1 @@
+ALTER TABLE "combatants" ADD COLUMN "turn_log" jsonb DEFAULT '[]'::jsonb NOT NULL;

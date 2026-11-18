@@ -52,6 +52,7 @@ import { TabIcon } from '../../../../features/live/tab-icons';
 import { DiceOverlay } from '../../../../features/dice/dice-overlay';
 import type { AimRequest } from '../../../../features/map/aim';
 import { EconomyPips } from '../../../../features/combat/economy';
+import { RulePrompts } from '../../../../features/combat/rule-prompts';
 import {
   ActionMenu,
   type MenuActor,
@@ -780,6 +781,19 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               )}
               <div className="map-wrap">
                 <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+                {canManage && combat && (
+                  <RulePrompts
+                    combat={combat}
+                    tokens={tokens}
+                    upc={upc}
+                    act={(payload, v) => command('combat.act', payload, v)}
+                    roll={async (expression, reason, rollMode) => {
+                      const r = await command('roll.request', { expression, reason, rollMode });
+                      if (!r.ok) setNotice(r.message);
+                      return r.ok;
+                    }}
+                  />
+                )}
                 {menuActor && menuTarget && menuKey !== menuClosed && (
                   <ActionMenu
                     key={menuKey}
@@ -824,14 +838,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         attacksPerAction: 1,
                         bonusUsed: false,
                         reactionUsed: false,
+                        log: [],
                       }
                     }
-                    spend={async (kind) => {
+                    spend={async (kind, note) => {
                       if (!acting) return 'No one is acting.';
                       const r = await command('combat.act', {
                         action: 'spend',
                         combatantId: acting.id,
                         kind,
+                        note: note ?? '',
                       });
                       return r.ok ? null : r.message;
                     }}

@@ -369,4 +369,29 @@ describe('combat lite (MVP-3)', () => {
     const e = must(await view('bob')).combatants.find((x) => x.id === gob)?.economy;
     expect(e).toMatchObject({ actionUsed: false, bonusUsed: true, attacksPerAction: 1 });
   });
+  it('the turn log records what was spent (rule prompts), class shows to the DM and owner only', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    expect(
+      (await command(dm, A(), 'combat.act', { action: 'start', addSceneTokens: true })).ok,
+    ).toBe(true);
+    const wren = must(await view('alice')).combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), wren],
+    );
+    const spend = (kind: string, note: string) =>
+      command(bob, A(), 'combat.act', { action: 'spend', combatantId: wren, kind, note });
+    expect((await spend('bonus', 'spell:1:Healing Word')).ok).toBe(true);
+    expect((await spend('action', 'spell:1:Cure Wounds')).ok).toBe(true);
+    const mine = must(await view('bob')).combatants.find((x) => x.id === wren);
+    expect(mine?.economy.log.map((x) => x.note)).toEqual([
+      'spell:1:Healing Word',
+      'spell:1:Cure Wounds',
+    ]);
+    expect(mine?.pc).toMatchObject({ level: 1 });
+    expect(must(await view('drew')).combatants.find((x) => x.id === wren)?.pc).toBeNull();
+  });
 });

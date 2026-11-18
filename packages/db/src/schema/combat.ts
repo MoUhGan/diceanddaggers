@@ -66,6 +66,11 @@ export const combatants = pgTable(
     attacksLeft: integer('attacks_left').notNull().default(0),
     bonusUsed: boolean('bonus_used').notNull().default(false),
     reactionUsed: boolean('reaction_used').notNull().default(false),
+    /** What it spent this turn and on what, e.g. [{ kind: 'bonus', note: 'spell:1:Healing Word' }]. */
+    turnLog: jsonb('turn_log')
+      .$type<{ kind: string; note: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     conditions: jsonb('conditions')
       .notNull()
       .default(sql`'[]'::jsonb`),

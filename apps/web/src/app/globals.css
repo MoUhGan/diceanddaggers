@@ -4111,3 +4111,46 @@ button.eco-pip.used:hover {
 .eco-row {
   margin: 0.25rem 0.25rem 0;
 }
+
+/* DM rule prompts over the map (rule-prompts.tsx). */
+.rule-prompts {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: min(21rem, calc(100% - 1.2rem));
+  pointer-events: none;
+}
+.rule-card {
+  pointer-events: auto;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.6rem;
+  border-left: 4px solid var(--focus);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(6px);
+  animation: toast-pop 0.25s ease-out;
+}
+.rule-card.tone-warn {
+  border-left-color: var(--fail);
+}
+.rule-card.tone-info {
+  border-left-color: #4fc3f7;
+}
+.rule-card p {
+  margin: 0.25rem 0 0.35rem;
+}
+.rule-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.rule-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}

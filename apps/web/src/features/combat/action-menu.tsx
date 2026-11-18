@@ -130,7 +130,7 @@ export function ActionMenu({
   /** What is left of the acting creature's turn. */
   economy: Economy;
   /** Spend part of the turn on the server; resolves to an error message or null. */
-  spend: (kind: EconomyKind) => Promise<string | null>;
+  spend: (kind: EconomyKind, note?: string) => Promise<string | null>;
   onRestore?: ((kind: 'action' | 'bonus' | 'reaction') => void) | undefined;
   campaignId: string;
   refreshKey: unknown;
@@ -160,9 +160,9 @@ export function ActionMenu({
     return ok;
   };
   /** Spend part of the turn first; a refusal stops the action. */
-  const pay = async (kind: EconomyKind | null) => {
+  const pay = async (kind: EconomyKind | null, note = '') => {
     if (!kind) return true;
-    const why = await spend(kind);
+    const why = await spend(kind, note);
     if (why) setError(why);
     return !why;
   };
@@ -200,7 +200,7 @@ export function ActionMenu({
   };
   const cast = async (s: SpellDef) => {
     if (!d?.spellcasting) return;
-    if (!(await pay(spellCost(s)))) return;
+    if (!(await pay(spellCost(s), `spell:${s.level}:${s.name}`.slice(0, 80)))) return;
     if (!(await spendSlot(s.level))) return;
     const fx = spellEffect(s, d.level);
     const sc = d.spellcasting;

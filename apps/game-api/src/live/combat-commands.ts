@@ -52,7 +52,9 @@ export type CanonicalCombatant = {
     attacksPerAction: number;
     bonusUsed: boolean;
     reactionUsed: boolean;
+    log: { kind: string; note: string }[];
   };
+  pcClass: { classId: string | null; level: number } | null;
   /** Walking speed in feet (player characters: from the sheet). */
   speed: number | null;
   conditions: string[];
@@ -121,6 +123,7 @@ export async function loadCombat(
     reaction_used: boolean;
     a_level: number | null;
     a_class: string | null;
+    turn_log: { kind: string; note: string }[] | null;
     a_speed: string | null;
     a_temp: number | null;
     conditions: string[];
@@ -137,7 +140,7 @@ export async function loadCombat(
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.death_successes, c.death_failures, c.death_last_roll,
             c.movement_used, c.dashed, a.speed->>'walk' AS a_speed,
-            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used,
+            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log,
             a.level AS a_level, a.sheet_data->'build'->>'classId' AS a_class,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
@@ -178,7 +181,9 @@ export async function loadCombat(
             })(),
         bonusUsed: r.bonus_used,
         reactionUsed: r.reaction_used,
+        log: Array.isArray(r.turn_log) ? r.turn_log : [],
       },
+      pcClass: pc ? { classId: r.a_class, level: r.a_level ?? 1 } : null,
       speed: pc ? Number(r.a_speed) || 30 : null,
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
@@ -216,6 +221,7 @@ export function projectCombat(
       health: tracked && !exact ? healthBand(x.hpCurrent ?? 0, x.hpMax ?? 1) : null,
       conditions: x.conditions,
       economy: x.economy,
+      pc: x.pcClass && (manage || mine) ? x.pcClass : null,
       movement:
         x.pcOwnerProfileId && x.speed !== null
           ? { usedFt: x.movementUsed, speedFt: x.speed, dashed: x.dashed }
@@ -476,6 +482,10 @@ async function act(
         }
       }
       const e = x.economy;
+      await tx.query(`UPDATE combatants SET turn_log = turn_log || $2::jsonb WHERE id = $1`, [
+        x.id,
+        JSON.stringify([{ kind: p.kind, note: p.note }]),
+      ]);
       const used = (what: string) =>
         reject('VALIDATION_FAILED', `${x.name} has already used ${what} this turn.`);
       if (p.kind === 'attack') {
@@ -630,7 +640,7 @@ async function act(
       if (order[i]) {
         await tx.query(
           `UPDATE combatants SET movement_used = 0, dashed = false, action_used = false, attacks_left = 0,
-                  bonus_used = false, reaction_used = false WHERE id = $1`,
+                  bonus_used = false, reaction_used = false, turn_log = '[]'::jsonb WHERE id = $1`,
           [order[i]?.id],
         );
       }
