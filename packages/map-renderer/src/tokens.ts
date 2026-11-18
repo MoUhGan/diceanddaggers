@@ -29,6 +29,8 @@ export type RenderToken = {
   imageUrl?: string | undefined;
   /** Token colour (player's pick, or red for creatures the DM controls). */
   color?: number | undefined;
+  /** The chosen action can target it: drawn with a gold target ring. */
+  targetable?: boolean | undefined;
   /** At 0 HP ('down') or dead: drawn grey with a mark. */
   state?: 'down' | 'dead' | undefined;
   /** Part of the DM's group selection: drawn with a blue ring. */

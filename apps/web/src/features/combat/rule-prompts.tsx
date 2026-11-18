@@ -193,7 +193,8 @@ export function RulePrompts({
       const from = before.get(t.id);
       if (!from || (from.x === t.position.x && from.y === t.position.y)) continue;
       const mover = byToken.get(t.id);
-      if (!mover || !alive(mover)) continue;
+      // Disengage (SRD): its movement does not provoke opportunity attacks this turn.
+      if (!mover || !alive(mover) || has(mover, 'disengaged')) continue;
       for (const other of combat.combatants) {
         if (other.id === mover.id || isPc(other) === isPc(mover) || !alive(other)) continue;
         if (other.economy.reactionUsed || INCAPACITATING.some((x) => has(other, x))) continue;

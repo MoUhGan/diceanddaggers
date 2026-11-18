@@ -3,7 +3,7 @@
 import { ABILITY_NAMES } from '@vtt/game-engine';
 import type { RollMode } from '@vtt/shared';
 import { useState } from 'react';
-import { useMyCharacter } from './action-menu';
+import { useMyCharacter } from './turn-panel';
 
 /**
  * The DM asked this player for a roll (owner request 2026-11-18: turn-based rolling). It shows

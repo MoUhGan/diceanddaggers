@@ -515,4 +515,52 @@ describe('combat lite (MVP-3)', () => {
       }),
     ).toMatchObject({ ok: false });
   });
+  it('Dodge: spends the action, and attacks against a dodging creature roll at disadvantage', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act(dm, { action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    const setActive = (id: string) =>
+      h.pool.query('UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1', [
+        A(),
+        id,
+      ]);
+    await setActive(wren);
+    expect((await act(bob, { action: 'standard', combatantId: wren, kind: 'dodge' })).ok).toBe(
+      true,
+    );
+    expect(await act(bob, { action: 'standard', combatantId: wren, kind: 'help' })).toMatchObject({
+      ok: false,
+    });
+    const w = must(await view('bob')).combatants.find((x) => x.id === wren);
+    expect(w?.conditions).toContain('Dodging');
+    expect(w?.economy.actionUsed).toBe(true);
+    await setActive(gob);
+    expect(
+      (
+        await act(dm, {
+          action: 'resolve',
+          attackerId: gob,
+          targetIds: [wren],
+          use: { kind: 'monster', name: 'Scimitar' },
+        })
+      ).ok,
+    ).toBe(true);
+    const r = must(
+      (
+        await h.pool.query<{ expression: string; reason: string }>(
+          "SELECT expression, reason FROM dice_rolls WHERE campaign_id = $1 AND reason LIKE '%attacks Wren%' ORDER BY created_at DESC LIMIT 1",
+          [A()],
+        )
+      ).rows[0],
+    );
+    expect(r.expression).toContain('2d20kl1');
+    expect(r.reason).toContain('dodging');
+  });
 });

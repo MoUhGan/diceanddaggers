@@ -55,11 +55,7 @@ import { EconomyPips } from '../../../../features/combat/economy';
 import { RulePrompts } from '../../../../features/combat/rule-prompts';
 import { RollRequestCard } from '../../../../features/combat/roll-request';
 import { TurnBanner } from '../../../../features/combat/turn-banner';
-import {
-  ActionMenu,
-  type MenuActor,
-  type MenuTarget,
-} from '../../../../features/combat/action-menu';
+import { TurnPanel, type Choice, type MenuActor } from '../../../../features/combat/turn-panel';
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
 
@@ -570,8 +566,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         : [];
     return { rings, template, measureLine, verdict, caught };
   }, [aim, aimSource, aimPoint, upc, renderTokens]);
+  const choicePick = useRef<((c: { col: number; row: number }) => boolean) | null>(null);
   const pickCell = useCallback(
     (c: { col: number; row: number }) => {
+      // Choosing a target for the turn panel: the click is the target.
+      if (choicePick.current?.(c)) return;
       // Aiming: a click pins the aim where it is (click again to follow the mouse).
       if (aim) {
         setAimLocked((p) => (p ? null : center(c)));
@@ -609,7 +608,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   }, [actingToken, acting, canManage, moveLeftFt, upc]);
 
   // ---- The turn action menu (owner request 2026-11-18) ----------------------------------
-  const [menuClosed, setMenuClosed] = useState<string | null>(null);
   const actorToken = acting
     ? (tokens.find((t) => t.id === acting.tokenId) ??
       (acting.isMine ? tokens.find((t) => t.controlledByViewer && t.actorId) : undefined) ??
@@ -625,20 +623,132 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       ? { kind: 'monster', name: acting.name, monster, tokenId: acting.tokenId }
       : null;
   }, [acting, canManage, actorToken]);
-  const menuTarget = useMemo<MenuTarget | null>(() => {
-    if (!menuActor || !selected || selected.id === actorToken?.id) return null;
-    const c = combat?.combatants.find((x) => x.tokenId === selected.id);
-    const name = c?.name ?? combatNames.get(selected.id) ?? selected.label ?? 'Target';
-    return {
-      combatantId: c?.id ?? null,
-      name,
-      ac: monsterForCombatant(name)?.ac ?? null,
-      distanceFt: actorToken
-        ? gridDistanceCells(actorToken.position, selected.position) * upc
-        : null,
-    };
-  }, [menuActor, selected, actorToken, combat, combatNames, upc]);
-  const menuKey = acting && selected ? `${acting.id}:${selected.id}` : null;
+  // ---- Action first, then the target (combat Phase C) -----------------------------------
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const choose = useCallback(
+    (c: Choice | null) => {
+      setChoice(c);
+      if (!c) {
+        setAim(null);
+        return;
+      }
+      setAim({
+        label: c.label,
+        tokenId: acting?.tokenId ?? null,
+        actorId: actorToken?.actorId ?? null,
+        targeting: c.targeting,
+      });
+      setAimLocked(null);
+      setTool('none');
+    },
+    [acting, actorToken],
+  );
+  // Esc / Done on the aim bar also cancels the choice; a new turn clears it.
+  useEffect(() => {
+    if (!aim) setChoice(null);
+  }, [aim]);
+  useEffect(() => {
+    setChoice(null);
+    setAim(null);
+  }, [combat?.activeCombatantId]);
+  const combatantAtToken = useCallback(
+    (tokenId: string) => combat?.combatants.find((x) => x.tokenId === tokenId) ?? null,
+    [combat],
+  );
+  /** Feet from the acting token to this token (null when either is not on the map). */
+  const distTo = useCallback(
+    (t: { position: Point }) =>
+      actorToken ? gridDistanceCells(actorToken.position, t.position) * upc : null,
+    [actorToken, upc],
+  );
+  // Which tokens the chosen action can target now (lit up on the map).
+  const targetable = useMemo(() => {
+    const out = new Set<string>();
+    if (!choice || choice.targeting.area) return out;
+    const reachFt = Math.max(
+      choice.targeting.longFt ?? choice.targeting.rangeFt ?? 0,
+      choice.targeting.reachFt ?? 0,
+      5,
+    );
+    for (const t of tokens) {
+      const c = combatantAtToken(t.id);
+      if (!c) continue;
+      const self = t.id === actorToken?.id;
+      if (self && !choice.heal) continue;
+      const zero = c.hp ? c.hp.current <= 0 : c.health === 'down';
+      if (zero && !choice.heal) continue;
+      const d = distTo(t);
+      if (d === null || d <= reachFt) out.add(t.id);
+    }
+    return out;
+  }, [choice, tokens, combatantAtToken, actorToken, distTo]);
+  const resolveOn = useCallback(
+    async (targetIds: string[], edge: Choice['edge']) => {
+      if (!choice || !acting) return;
+      const r = await command('combat.act', {
+        action: 'resolve',
+        attackerId: acting.id,
+        targetIds,
+        use: choice.use,
+        edge,
+        secret: choice.secret,
+      });
+      if (!r.ok) setNotice(r.message);
+      choose(null);
+    },
+    [choice, acting, command, choose],
+  );
+  choicePick.current = !choice
+    ? null
+    : (cell) => {
+        const at = center(cell);
+        if (choice.targeting.area) {
+          // Everyone caught in the template (as drawn on the map).
+          const tpl = aimInfo?.template;
+          if (!tpl) return true;
+          const ids = tokens
+            .filter((t) => templateContains(tpl, t.position))
+            .flatMap((t) => {
+              const c = combatantAtToken(t.id);
+              return c && t.id !== actorToken?.id ? [c.id] : [];
+            });
+          if (tpl.blocked) setNotice('That spot is out of range.');
+          else if (!ids.length) setNotice('No one is inside the area.');
+          else void resolveOn(ids, choice.edge);
+          return true;
+        }
+        const hit = tokens.find((t) => {
+          const half = Math.max(t.size.width, t.size.height) / 2;
+          return Math.abs(t.position.x - at.x) < half && Math.abs(t.position.y - at.y) < half;
+        });
+        if (!hit) return true;
+        const c = combatantAtToken(hit.id);
+        if (!c) {
+          setNotice(`${hit.label || 'That token'} is not in the combat.`);
+          return true;
+        }
+        if (!targetable.has(hit.id)) {
+          setNotice(`${c.name} is out of range for ${choice.label}.`);
+          return true;
+        }
+        // Long range: disadvantage (SRD).
+        const d = distTo(hit);
+        const long =
+          d !== null &&
+          choice.targeting.rangeFt !== null &&
+          d > choice.targeting.rangeFt &&
+          !(choice.targeting.reachFt !== undefined && d <= choice.targeting.reachFt);
+        void resolveOn([c.id], long ? (choice.edge === 'adv' ? 'normal' : 'dis') : choice.edge);
+        return true;
+      };
+  // Tokens as the map draws them: the chosen action's targets light up.
+  const boardTokens = useMemo(
+    () =>
+      targetable.size
+        ? renderTokens.map((t) => (targetable.has(t.id) ? { ...t, targetable: true } : t))
+        : renderTokens,
+    [renderTokens, targetable],
+  );
   /** DM: apply a damage / healing roll to the creature it names. */
   const applyRoll = useCallback(
     async (target: string, delta: number) => {
@@ -656,7 +766,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
 
   const board = useMemo<MapBoardTokens>(
     () => ({
-      tokens: renderTokens,
+      tokens: boardTokens,
       selectedId,
       objects: renderObjects,
       selectedObjectId,
@@ -684,7 +794,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       },
     }),
     [
-      renderTokens,
+      boardTokens,
       selectedId,
       renderObjects,
       selectedObjectId,
@@ -834,26 +944,41 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     }}
                   />
                 )}
-                {menuActor && menuTarget && menuKey !== menuClosed && (
-                  <ActionMenu
-                    key={menuKey}
+                {menuActor && acting && (
+                  <TurnPanel
+                    key={acting.id}
                     campaignId={campaignId}
                     refreshKey={combat?.version}
                     actor={menuActor}
-                    target={menuTarget}
+                    economy={acting.economy}
                     rolls={rolls}
-                    resolve={async (use, edge, secret) => {
-                      if (!acting || !menuTarget.combatantId) return 'Pick a target in the combat.';
-                      const r = await command('combat.act', {
-                        action: 'resolve',
-                        attackerId: acting.id,
-                        targetIds: [menuTarget.combatantId],
-                        use,
-                        edge,
-                        secret,
-                      });
-                      return r.ok ? null : r.message;
-                    }}
+                    choosing={choice}
+                    movementLeftFt={acting.movement ? moveLeftFt : null}
+                    onChoose={choose}
+                    onStandard={(kind) =>
+                      void command('combat.act', {
+                        action: 'standard',
+                        combatantId: acting.id,
+                        kind,
+                      }).then((r) => !r.ok && setNotice(r.message))
+                    }
+                    onDash={
+                      acting.movement && !acting.movement.dashed
+                        ? () =>
+                            void command('combat.act', {
+                              action: 'dash',
+                              combatantId: acting.id,
+                            }).then((r) => !r.ok && setNotice(r.message))
+                        : undefined
+                    }
+                    onEndTurn={() =>
+                      combat &&
+                      void command(
+                        'combat.act',
+                        { action: 'turn', direction: 'next' },
+                        combat.version,
+                      ).then((r) => !r.ok && setNotice(r.message))
+                    }
                     onUndo={
                       canManage && combat?.canUndo
                         ? () =>
@@ -862,42 +987,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                             )
                         : undefined
                     }
-                    onAim={startAim}
-                    onDash={
-                      acting?.movement && !acting.movement.dashed
-                        ? () =>
-                            void command('combat.act', {
-                              action: 'dash',
-                              combatantId: acting.id,
-                            }).then((r) => !r.ok && setNotice(r.message))
-                        : undefined
-                    }
-                    onEndTurn={
-                      combat
-                        ? () =>
-                            void command(
-                              'combat.act',
-                              { action: 'turn', direction: 'next' },
-                              combat.version,
-                            ).then((r) => {
-                              if (!r.ok) setNotice(r.message);
-                              else setSelectedId(null);
-                            })
-                        : undefined
-                    }
-                    onClose={() => setMenuClosed(menuKey)}
-                    economy={
-                      acting?.economy ?? {
-                        actionUsed: false,
-                        attacksLeft: 0,
-                        attacksPerAction: 1,
-                        bonusUsed: false,
-                        reactionUsed: false,
-                        log: [],
-                      }
-                    }
                     onRestore={
-                      canManage && acting
+                      canManage
                         ? (kind) =>
                             void command('combat.act', {
                               action: 'restore',
@@ -907,6 +998,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         : undefined
                     }
                   />
+                )}
+                {!menuActor && acting && combat?.combatants.some((c) => c.isMine) && (
+                  <div className="turn-waiting" role="status">
+                    ⏳ Waiting for <strong>{acting.name}</strong>
+                  </div>
                 )}
               </div>
             </>

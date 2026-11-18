@@ -196,6 +196,14 @@ export const CombatAction = z.discriminatedUnion('action', [
       secret: z.boolean().default(false),
     })
     .strict(),
+  /** Dodge, Disengage or Help (SRD 5.2.1 actions): spends the action, marks it until its next turn. */
+  z
+    .object({
+      action: z.literal('standard'),
+      combatantId: z.uuid(),
+      kind: z.enum(['dodge', 'disengage', 'help']),
+    })
+    .strict(),
   /** DM: undo the HP changes of the last resolved action. */
   z.object({ action: z.literal('undo') }).strict(),
   /** DM: give back a spent action, bonus action or reaction. */

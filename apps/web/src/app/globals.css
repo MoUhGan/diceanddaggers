@@ -4307,3 +4307,149 @@ button.eco-pip.used:hover {
   justify-content: space-between;
   gap: 0.5rem;
 }
+
+/* Turn panel along the bottom of the map (turn-panel.tsx, combat Phase C). */
+.turn-panel {
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--surface) 93%, transparent);
+  border: 1px solid color-mix(in srgb, #e0b022 55%, transparent);
+  box-shadow: 0 16px 36px rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(8px);
+  animation: toast-pop 0.25s ease-out;
+}
+.turn-panel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+}
+.turn-panel-name {
+  font-size: 1.05rem;
+  color: #f2c94c;
+}
+.turn-panel-end {
+  display: inline-flex;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+.turn-panel-tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+.turn-panel-tabs button {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.turn-panel-tabs button.on {
+  color: var(--bg);
+  background: var(--focus);
+  border-color: var(--focus);
+}
+.turn-panel-chips {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  scrollbar-width: thin;
+}
+.action-chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 9.5rem;
+  max-width: 14rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.6rem;
+  text-align: left;
+  background: color-mix(in srgb, var(--muted) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  transition:
+    transform 0.12s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.action-chip:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 14%, var(--surface));
+}
+.action-chip:disabled {
+  opacity: 0.45;
+}
+.chip-icon {
+  font-size: 1.2rem;
+}
+.chip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.chip-text strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip-text small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.turn-panel-choosing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.55rem;
+  border: 1px dashed #ffd54a;
+  background: color-mix(in srgb, #ffd54a 10%, transparent);
+  animation: card-in 0.2s ease-out;
+}
+.turn-panel-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.turn-panel-results li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.turn-panel-results strong {
+  color: var(--text);
+}
+.turn-waiting {
+  position: absolute;
+  left: 50%;
+  bottom: 0.8rem;
+  z-index: 26;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.4);
+}

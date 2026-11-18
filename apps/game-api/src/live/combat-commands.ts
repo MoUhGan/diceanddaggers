@@ -381,6 +381,26 @@ async function act(
       newRolls = r.rolls;
       break;
     }
+    case 'standard': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      if (!manage && !(mine(x) && combat.activeCombatantId === x.id)) {
+        return reject('FORBIDDEN', 'You can do that on your turn.');
+      }
+      const no = await spendEconomy(tx, x, 'action', p.kind);
+      if (no) return no;
+      // Dodging / Disengaged last until the start of its next turn (the round counter drops
+      // the condition then).
+      const mark = p.kind === 'dodge' ? 'Dodging' : p.kind === 'disengage' ? 'Disengaged' : null;
+      if (mark && !x.conditions.includes(mark)) {
+        await tx.query(
+          `UPDATE combatants SET conditions = conditions || $2::jsonb,
+                  condition_rounds = condition_rounds || $3::jsonb WHERE id = $1`,
+          [x.id, JSON.stringify([mark]), JSON.stringify({ [mark]: 1 })],
+        );
+      }
+      break;
+    }
     case 'undo': {
       if (!manage) return DM_ONLY;
       const no = await undoLast(tx, enc.id);

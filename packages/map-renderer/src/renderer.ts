@@ -358,6 +358,16 @@ export async function createMapRenderer(
         .stroke({ width: cell * 0.05, color: 0xffffff, alpha: 0.9 });
       const c = new Container({ label: `token:${t.id}` });
       c.position.set(px.x, px.y);
+      if (t.targetable) {
+        const ring = new Graphics();
+        ring
+          .circle(0, 0, r + cell * 0.14)
+          .stroke({ width: cell * 0.07, color: 0xffd54a, alpha: 0.95 });
+        ring
+          .circle(0, 0, r + cell * 0.26)
+          .stroke({ width: cell * 0.03, color: 0xffd54a, alpha: 0.5 });
+        c.addChild(ring);
+      }
       if (t.grouped) {
         c.addChild(
           new Graphics()

@@ -445,9 +445,13 @@ export async function resolveAction(args: {
       await applyHp(tx, t, r.total);
     } else if (plan.toHit !== null) {
       const ac = acOf(t);
+      // Dodging (SRD): attacks against it have Disadvantage (cancels Advantage).
+      const dodging = t.conditions.some((c) => c.toLowerCase() === 'dodging');
+      const edge = dodging ? (p.edge === 'adv' ? 'normal' : 'dis') : p.edge;
+      const die = edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : d20;
       const r = await roll(
-        `${d20}${signed(plan.toHit)}`,
-        `${attacker.name} attacks ${t.name} with ${plan.name} (AC ${ac})`,
+        `${die}${signed(plan.toHit)}`,
+        `${attacker.name} attacks ${t.name} with ${plan.name} (AC ${ac}${dodging ? ', dodging' : ''})`,
       );
       const hit = r.nat === 20 || (r.nat !== 1 && r.total >= ac);
       if (hit && plan.damage.length)
