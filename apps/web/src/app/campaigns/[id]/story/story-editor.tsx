@@ -528,7 +528,10 @@ function Text({
   onChange,
   multiline,
   max,
+  dm = false,
 }: {
+  /** A DM-only field: shown in the red DM-note style. */
+  dm?: boolean;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -536,8 +539,11 @@ function Text({
   max?: number;
 }) {
   return (
-    <label className="field">
-      <span>{label}</span>
+    <label className={`field${dm ? ' dm-field' : ''}`}>
+      <span>
+        {dm && <span className="dm-field-tag">DM only</span>}
+        {label}
+      </span>
       {multiline ? (
         <textarea
           value={value}
@@ -602,7 +608,8 @@ function StoryBody({
           <Text label="Tone" value={story.tone} onChange={(v) => set({ tone: v })} max={400} />
         </div>
         <Text
-          label="Premise (DM only)"
+          label="Premise"
+          dm
           value={story.premise}
           onChange={(v) => set({ premise: v })}
           multiline
@@ -701,7 +708,13 @@ function StoryBody({
         <NpcList list={story.npcs} onChange={(npcs) => set({ npcs })} />
       </section>
       <section className="card stack">
-        <Text label="DM notes" value={story.notes} onChange={(v) => set({ notes: v })} multiline />
+        <Text
+          label="DM notes"
+          dm
+          value={story.notes}
+          onChange={(v) => set({ notes: v })}
+          multiline
+        />
       </section>
       <p className="small muted">The whole story is visible to the DM only.</p>
     </>
@@ -815,6 +828,7 @@ function ChapterEditor({
             />
             <Text
               label="DM notes"
+              dm
               value={l.dmNotes}
               onChange={(v) => put({ ...l, dmNotes: v })}
               multiline
@@ -857,6 +871,7 @@ function ChapterEditor({
                   />
                   <Text
                     label="Notes"
+                    dm
                     value={e.notes}
                     onChange={(v) => putE({ ...e, notes: v })}
                     multiline
@@ -909,6 +924,7 @@ function ChapterEditor({
             />
             <Text
               label="Purpose"
+              dm
               value={it.purpose}
               onChange={(v) => put({ ...it, purpose: v })}
               max={1000}
@@ -927,12 +943,14 @@ function ChapterEditor({
           <>
             <Text
               label="Secret"
+              dm
               value={s.text}
               onChange={(v) => put({ ...s, text: v })}
               multiline
             />
             <Text
               label="How players can find it"
+              dm
               value={s.howToFind}
               onChange={(v) => put({ ...s, howToFind: v })}
               max={1000}
@@ -985,6 +1003,7 @@ function NpcList({
             />
             <Text
               label="Secret"
+              dm
               value={n.secret}
               onChange={(v) => put({ ...n, secret: v })}
               max={1000}

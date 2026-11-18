@@ -2560,3 +2560,65 @@ ul[data-testid='missing-fields'] li {
   border: 1px dashed color-mix(in srgb, var(--focus) 55%, transparent);
   color: var(--text);
 }
+
+/* DM-only notes (features/story/dm-note.tsx) and DM-only editor fields. */
+:root {
+  --dm: #e5534b;
+}
+.dm-note {
+  margin: 0.45rem 0;
+  padding: 0.55rem 0.8rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--dm) 65%, transparent);
+  border-left: 4px solid var(--dm);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--dm) 11%, var(--surface));
+}
+.dm-note-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dm);
+}
+.dm-note-body {
+  color: var(--text);
+}
+.dm-note-body > p {
+  margin: 0.2rem 0 0;
+}
+.dm-note-body > p:first-child {
+  margin-top: 0;
+}
+.combatant-note {
+  padding: 0 0.25rem;
+}
+.combatant-note .dm-note {
+  margin: 0.3rem 0 0.1rem;
+  font-size: 0.85rem;
+}
+.dm-field > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--dm);
+  font-weight: 600;
+}
+.dm-field-tag {
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.3rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: var(--dm);
+}
+.dm-field input,
+.dm-field textarea {
+  border-color: color-mix(in srgb, var(--dm) 60%, transparent);
+  background: color-mix(in srgb, var(--dm) 7%, var(--surface));
+}

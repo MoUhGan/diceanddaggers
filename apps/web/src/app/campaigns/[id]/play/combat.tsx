@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
 import { MAP_DROP_TYPE } from '../../../../features/map/map-board';
+import { DmNote } from '../../../../features/story/dm-note';
 import { StatBlock } from '../../../../features/story/stat-block';
 
 /**
@@ -281,6 +282,11 @@ function Row({
           ) : null}
         </span>
       </button>
+      {manage && c.notes && (
+        <div className="combatant-note">
+          <DmNote>{c.notes}</DmNote>
+        </div>
+      )}
       {open && hasControls && (
         <div className="combatant-controls stack small">
           {editInit && (

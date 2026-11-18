@@ -1,5 +1,6 @@
 import type { StoryChapter, StoryDoc } from '@vtt/shared';
 import type { ReactNode } from 'react';
+import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
 import { EncounterMonsters } from './stat-block';
 
@@ -75,7 +76,7 @@ export function ChapterView({
                 <strong>{l.name}</strong>
                 {l.description && <p>{l.description}</p>}
                 {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
-                {l.dmNotes && <p className="muted">DM: {l.dmNotes}</p>}
+                {l.dmNotes && <DmNote>{l.dmNotes}</DmNote>}
                 {l.encounters.map((e) => (
                   <div key={e.id ?? e.name} className="story-encounter">
                     <p>
@@ -84,7 +85,7 @@ export function ChapterView({
                     </p>
                     {e.monsters && <EncounterMonsters text={e.monsters} />}
                     {e.monsters && encounterAction?.(e.monsters)}
-                    {e.notes && <p className="muted">{e.notes}</p>}
+                    {e.notes && <DmNote label="Tactics">{e.notes}</DmNote>}
                   </div>
                 ))}
               </li>
@@ -103,7 +104,7 @@ export function ChapterView({
                 {n.role ? ` — ${n.role}` : ''}
                 {n.description && <p>{n.description}</p>}
                 {n.motive && <p className="muted">Wants: {n.motive}</p>}
-                {n.secret && <p className="muted">Secret: {n.secret}</p>}
+                {n.secret && <DmNote label="Secret">{n.secret}</DmNote>}
               </li>
             ))}
           </ul>
@@ -119,7 +120,7 @@ export function ChapterView({
                 <strong>{it.name}</strong>
                 {it.required && <span className="chip chip-accent">needed</span>}
                 {it.description && <p>{it.description}</p>}
-                {it.purpose && <p className="muted">{it.purpose}</p>}
+                {it.purpose && <DmNote label="Purpose">{it.purpose}</DmNote>}
               </li>
             ))}
           </ul>
@@ -132,8 +133,10 @@ export function ChapterView({
           <ul className="plain story-list">
             {c.secrets.map((s) => (
               <li key={s.id ?? s.text}>
-                {s.text}
-                {s.howToFind && <p className="muted">Found by: {s.howToFind}</p>}
+                <DmNote label="Secret">
+                  <p>{s.text}</p>
+                  {s.howToFind && <p className="muted">Found by: {s.howToFind}</p>}
+                </DmNote>
               </li>
             ))}
           </ul>
