@@ -5,6 +5,7 @@ import {
   gridDistanceCells,
   sceneGridBounds,
   snapCenter,
+  type Cell,
   type Point,
 } from '@vtt/game-engine';
 import type { MapSceneView, RenderObject, RenderToken } from '@vtt/map-renderer';
@@ -202,6 +203,35 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [tokens, pending, canManage, dmLayerIds, inFog],
   );
 
+  // DM: tokens already on the scene (by label), and dropping a combatant onto the map.
+  const onMapNames = useMemo(() => new Set(tokens.map((t) => t.label)), [tokens]);
+  const dropCombatant = useCallback(
+    async (payload: string, cell: Cell) => {
+      if (!scene || !canManage) return;
+      let d: { name?: unknown; hidden?: unknown; size?: unknown };
+      try {
+        d = JSON.parse(payload) as typeof d;
+      } catch {
+        return;
+      }
+      if (typeof d.name !== 'string' || !d.name) return;
+      const size = [1, 2, 3, 4].includes(Number(d.size)) ? Number(d.size) : 1;
+      const position = snapCenter(
+        { x: cell.col + size / 2, y: cell.row + size / 2 },
+        { width: size, height: size },
+      );
+      const r = await command('token.create', {
+        sceneId: scene.id,
+        label: d.name.slice(0, 120),
+        position,
+        size: { width: size, height: size },
+        visibility: d.hidden === true ? 'dm' : 'party',
+      });
+      setNotice(r.ok ? null : r.message);
+    },
+    [scene, canManage, command],
+  );
+
   const renderObjects = useMemo<RenderObject[]>(
     () => objects.map((o) => toRenderObject(o, dmLayerIds)),
     [objects, dmLayerIds],
@@ -332,6 +362,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       ghosts,
       fog: fogView,
       onCellClick: fogPick,
+      onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
       toolActive: tool !== 'none',
       measure: measureLine,
       pings: scenePings,
@@ -360,6 +391,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       openTab,
       preview,
       move,
+      dropCombatant,
     ],
   );
 
@@ -555,6 +587,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 canStart={snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm'}
                 canAct={!isSpectator}
                 rolls={rolls}
+                onMap={canManage && scene ? onMapNames : undefined}
               />
               {!combat && !canManage && <p className="muted small">No combat right now.</p>}
             </div>

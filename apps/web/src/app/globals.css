@@ -2446,3 +2446,27 @@ ul.bring-grid {
   flex: none;
   white-space: nowrap;
 }
+
+/* DM: drag a combatant onto the map (combat.tsx → map-board.tsx). */
+.combatant.placeable {
+  cursor: grab;
+}
+.combatant.placeable:active {
+  cursor: grabbing;
+}
+.drag-grip {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 0.15rem;
+}
+.combatant.placeable:hover .drag-grip {
+  color: var(--focus);
+}
+.map-canvas-host.drop-target {
+  outline: 3px dashed var(--focus);
+  outline-offset: -3px;
+}
+.combatant.placeable .combatant-line {
+  grid-template-columns: 0.9rem 2.2rem minmax(0, 1fr) auto;
+}

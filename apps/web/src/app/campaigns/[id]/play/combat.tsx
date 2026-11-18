@@ -5,6 +5,7 @@ import type { CombatView, CombatantView, HealthBand, RollEntry, RollMode } from 
 import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
+import { MAP_DROP_TYPE } from '../../../../features/map/map-board';
 import { StatBlock } from '../../../../features/story/stat-block';
 
 /**
@@ -13,6 +14,15 @@ import { StatBlock } from '../../../../features/story/stat-block';
  */
 
 type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
+
+/** SRD size → token footprint in squares. */
+function monsterSize(size: string | undefined): number {
+  const s = (size ?? '').toLowerCase();
+  if (s.startsWith('large')) return 2;
+  if (s.startsWith('huge')) return 3;
+  if (s.startsWith('gargantuan')) return 4;
+  return 1;
+}
 
 const BAND_TEXT: Record<HealthBand, string> = {
   healthy: 'Healthy',
@@ -26,7 +36,10 @@ export function CombatPanel({
   canStart,
   canAct,
   rolls = [],
+  onMap,
 }: {
+  /** DM, a scene in play: names of tokens already on it (combatants can be dragged onto the map). */
+  onMap?: ReadonlySet<string> | undefined;
   combat: CombatView | null;
   command: Command;
   /** The live roll log (for each monster's latest roll). */
@@ -158,6 +171,7 @@ export function CombatPanel({
             canAct={canAct}
             act={act}
             roll={roll}
+            onMap={onMap}
             lastRoll={[...rolls].reverse().find((x) => x.reason.startsWith(`${c.name}: `)) ?? null}
           />
         ))}
@@ -182,7 +196,9 @@ function Row({
   act,
   roll,
   lastRoll,
+  onMap,
 }: {
+  onMap?: ReadonlySet<string> | undefined;
   roll: (expression: string, reason: string, mode: RollMode) => Promise<boolean>;
   lastRoll: RollEntry | null;
   c: CombatantView;
@@ -206,9 +222,24 @@ function Row({
   const pct = c.hp ? Math.max(0, Math.min(100, Math.round((c.hp.current / c.hp.max) * 100))) : 0;
   // DM side only: the SRD creature behind this combatant (by name), for AC and attacks.
   const monster = manage && !c.isMine ? monsterForCombatant(c.name) : null;
+  // DM: a combatant without a token on the scene can be dragged onto the map.
+  const isOnMap = !!onMap?.has(c.name);
+  const placeable = manage && !!onMap && !c.isMine && !isOnMap;
 
   return (
-    <li className={`combatant${active ? ' active' : ''}${c.isHidden ? ' hidden-combatant' : ''}`}>
+    <li
+      className={`combatant${active ? ' active' : ''}${c.isHidden ? ' hidden-combatant' : ''}${placeable ? ' placeable' : ''}`}
+      draggable={placeable}
+      onDragStart={(e) => {
+        if (!placeable) return;
+        e.dataTransfer.setData(
+          MAP_DROP_TYPE,
+          JSON.stringify({ name: c.name, hidden: !!c.isHidden, size: monsterSize(monster?.size) }),
+        );
+        e.dataTransfer.effectAllowed = 'copy';
+      }}
+      title={placeable ? `Drag ${c.name} onto the map` : undefined}
+    >
       <button
         type="button"
         className="combatant-line"
@@ -217,6 +248,11 @@ function Row({
         disabled={!hasControls}
         onClick={() => setOpen((o) => !o)}
       >
+        {placeable && (
+          <span className="drag-grip" aria-hidden="true">
+            ⠿
+          </span>
+        )}
         <span className="init-badge" title="Initiative">
           {c.initiative ?? '–'}
         </span>
@@ -225,6 +261,7 @@ function Row({
           {c.isMine && <span className="chip chip-accent">You</span>}
           {c.isHidden && <span className="chip chip-muted">Hidden</span>}
           {monster && <span className="chip ac-chip">AC {monster.ac}</span>}
+          {manage && onMap && isOnMap && <span className="chip chip-muted">On map</span>}
           {c.conditions.map((x) => (
             <span key={x} className="chip condition-chip">
               {x}

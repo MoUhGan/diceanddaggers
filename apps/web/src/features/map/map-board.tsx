@@ -44,7 +44,15 @@ export type MapBoardTokens = {
   pings?: readonly Point[];
   /** Move the selected token by whole cells (keyboard). */
   onNudge: (id: string, dx: number, dy: number) => void;
+  /**
+   * Something dragged in from outside the map (a combatant, owner request 2026-11-18),
+   * dropped on a cell. The payload is the MAP_DROP_TYPE data string.
+   */
+  onExternalDrop?: ((payload: string, cell: Cell) => void) | undefined;
 };
+
+/** Drag-and-drop data type for things that can be dropped onto the map. */
+export const MAP_DROP_TYPE = 'application/x-vtt-combatant';
 
 const ZOOM_STEP = 1.25;
 const KEY_PAN_PX = 80;
@@ -263,6 +271,27 @@ export function MapBoard({
         role="application"
         aria-label={`Map: ${title}. Drag to pan, scroll to zoom. Keys: plus and minus zoom, 0 fits, F full screen, arrows pan, or move your selected token one square. Escape clears the selection.`}
         onKeyDown={onKeyDown}
+        onDragOver={(e) => {
+          if (!liveRef.current?.onExternalDrop) return;
+          if (!e.dataTransfer.types.includes(MAP_DROP_TYPE)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          e.currentTarget.classList.add('drop-target');
+        }}
+        onDragLeave={(e) => e.currentTarget.classList.remove('drop-target')}
+        onDrop={(e) => {
+          e.currentTarget.classList.remove('drop-target');
+          const payload = e.dataTransfer.getData(MAP_DROP_TYPE);
+          const handler = liveRef.current?.onExternalDrop;
+          if (!payload || !handler || !rendererRef.current) return;
+          e.preventDefault();
+          const box = e.currentTarget.getBoundingClientRect();
+          const cell = rendererRef.current.cellAtViewportPoint({
+            x: e.clientX - box.left,
+            y: e.clientY - box.top,
+          });
+          if (cell) handler(payload, cell);
+        }}
       />
       {status === 'starting' && <p className="muted small map-overlay-note">Loading map…</p>}
       {status === 'unsupported' && (
