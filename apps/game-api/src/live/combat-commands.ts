@@ -40,6 +40,7 @@ export type CanonicalCombatant = {
   actorId: string | null;
   hpCurrent: number | null;
   hpMax: number | null;
+  tempHp: number;
   conditions: string[];
   /** Rounds left per timed condition. */
   conditionRounds: Record<string, number>;
@@ -94,6 +95,8 @@ export async function loadCombat(
     c_hp_max: number | null;
     a_hp_current: number | null;
     a_hp_max: number | null;
+    c_temp: number;
+    a_temp: number | null;
     conditions: string[];
     condition_rounds: Record<string, number>;
     is_hidden: boolean;
@@ -105,6 +108,7 @@ export async function loadCombat(
             c.actor_id, CASE WHEN a.kind = 'pc' THEN a.owner_profile_id END AS pc_owner,
             c.hp_current AS c_hp_current, c.hp_max AS c_hp_max,
             a.hp_current AS a_hp_current, a.hp_max AS a_hp_max,
+            c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
        LEFT JOIN tokens t ON t.id = c.token_id
@@ -125,6 +129,7 @@ export async function loadCombat(
       actorId: r.actor_id,
       hpCurrent: pc ? r.a_hp_current : r.c_hp_current,
       hpMax: pc ? r.a_hp_max : r.c_hp_max,
+      tempHp: (pc ? r.a_temp : r.c_temp) ?? 0,
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
       isHidden: r.is_hidden,
@@ -157,7 +162,7 @@ export function projectCombat(
       initiative: x.initiative,
       tokenId: manage || x.tokenPartyVisible ? x.tokenId : null,
       isMine: mine,
-      hp: exact ? { current: x.hpCurrent ?? 0, max: x.hpMax ?? 1 } : null,
+      hp: exact ? { current: x.hpCurrent ?? 0, max: x.hpMax ?? 1, temp: x.tempHp } : null,
       health: tracked && !exact ? healthBand(x.hpCurrent ?? 0, x.hpMax ?? 1) : null,
       conditions: x.conditions,
       conditionRounds: x.conditionRounds,
@@ -331,18 +336,37 @@ async function act(
       if (!x || (!manage && x.isHidden)) return NOT_FOUND;
       if (!manage && !mine(x)) return reject('FORBIDDEN', 'You can only change your own HP.');
       if (x.hpMax === null) return reject('VALIDATION_FAILED', 'Set a max HP for them first.');
+      // Damage comes off temporary HP first; healing never adds temporary HP.
+      const absorbed = p.delta < 0 ? Math.min(x.tempHp, -p.delta) : 0;
+      const delta = p.delta + absorbed;
+      const temp = x.tempHp - absorbed;
       if (x.pcOwnerProfileId && x.actorId) {
         await tx.query(
-          `UPDATE actors SET hp_current = GREATEST(0, LEAST(hp_max, hp_current + $2)),
+          `UPDATE actors SET hp_current = GREATEST(0, LEAST(hp_max, hp_current + $2)), temp_hp = $3,
                   version = version + 1, updated_at = now() WHERE id = $1`,
-          [x.actorId, p.delta],
+          [x.actorId, delta, temp],
         );
       } else {
         await tx.query(
-          `UPDATE combatants SET hp_current = GREATEST(0, LEAST(hp_max, COALESCE(hp_current, hp_max) + $2))
+          `UPDATE combatants SET hp_current = GREATEST(0, LEAST(hp_max, COALESCE(hp_current, hp_max) + $2)),
+                  temp_hp = $3
             WHERE id = $1`,
-          [x.id, p.delta],
+          [x.id, delta, temp],
         );
+      }
+      break;
+    }
+    case 'tempHp': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      if (!manage && !mine(x)) return reject('FORBIDDEN', 'You can only change your own HP.');
+      if (x.pcOwnerProfileId && x.actorId) {
+        await tx.query(
+          `UPDATE actors SET temp_hp = $2, version = version + 1, updated_at = now() WHERE id = $1`,
+          [x.actorId, p.value],
+        );
+      } else {
+        await tx.query(`UPDATE combatants SET temp_hp = $2 WHERE id = $1`, [x.id, p.value]);
       }
       break;
     }

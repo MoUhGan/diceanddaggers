@@ -3000,3 +3000,96 @@ ul[data-testid='missing-fields'] li {
   font-size: 0.75rem;
   background: transparent;
 }
+
+/* Temporary HP and the turn-order strip above the map (turn-order.tsx). */
+.temp-hp {
+  margin-left: 0.25rem;
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--bg);
+  background: #7fb5ff;
+}
+.turn-order {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.6rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+  overflow-x: auto;
+}
+.turn-round {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--focus);
+}
+.turn-order ol {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.turn-order li button {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  position: relative;
+  padding: 0.25rem 0.55rem 0.4rem;
+  border-radius: 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.turn-order li.active button {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 18%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 35%, transparent);
+  font-weight: 700;
+}
+.turn-order li.mine .to-name {
+  color: var(--ok);
+}
+.turn-order li.hidden {
+  opacity: 0.55;
+}
+.to-init {
+  min-width: 1.3rem;
+  font-weight: 800;
+  color: var(--focus);
+  text-align: center;
+}
+.to-hp,
+.to-band {
+  position: absolute;
+  left: 0.4rem;
+  right: 0.4rem;
+  bottom: 0.15rem;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
+  overflow: hidden;
+}
+.to-hp > span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.to-hp > span.mid {
+  background: var(--focus);
+}
+.to-hp > span.low,
+.to-band.health-down {
+  background: var(--fail);
+}
+.to-band.health-healthy {
+  background: var(--ok);
+}
+.to-band.health-wounded {
+  background: var(--focus);
+}

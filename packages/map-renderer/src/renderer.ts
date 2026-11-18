@@ -295,6 +295,13 @@ export async function createMapRenderer(
         }
         g.stroke({ width: Math.max(2, cell * 0.06), color, alpha: 0.95 });
       }
+      if (t.active) {
+        g.circle(0, 0, r + cell * 0.16).stroke({
+          width: Math.max(3, cell * 0.08),
+          color: 0xf0c674,
+          alpha: 0.95,
+        });
+      }
       c.alpha = t.hiddenFromPlayers ? 0.7 : t.inFog ? 0.8 : 1;
       c.addChild(g);
       if (concealed) {

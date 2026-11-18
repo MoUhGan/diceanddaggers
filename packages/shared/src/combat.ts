@@ -141,6 +141,14 @@ export const CombatAction = z.discriminatedUnion('action', [
       delta: z.number().int().min(-9999).max(9999),
     })
     .strict(),
+  /** Set temporary HP (they don't stack: the new value replaces the old). DM, or a player for their own. */
+  z
+    .object({
+      action: z.literal('tempHp'),
+      combatantId: z.uuid(),
+      value: z.number().int().min(0).max(9999),
+    })
+    .strict(),
   z.object({ action: z.literal('remove'), combatantId: z.uuid() }).strict(),
   /** DM; or the player whose character is acting may end their own turn (`next`). */
   z.object({ action: z.literal('turn'), direction: z.enum(['next', 'prev']) }).strict(),
@@ -183,7 +191,10 @@ export const CombatantView = z
     /** This viewer's own character. */
     isMine: z.boolean(),
     /** Exact HP: managers, and the owner of the character. */
-    hp: z.object({ current: z.number().int(), max: z.number().int() }).strict().nullable(),
+    hp: z
+      .object({ current: z.number().int(), max: z.number().int(), temp: z.number().int() })
+      .strict()
+      .nullable(),
     /** Everyone else gets a band (null when HP is not tracked). */
     health: z.enum(HEALTH_BANDS).nullable(),
     conditions: z.array(z.string()),

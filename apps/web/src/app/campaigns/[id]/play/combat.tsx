@@ -329,6 +329,7 @@ function Row({
           {c.hp ? (
             <>
               {c.hp.current}/{c.hp.max}
+              {c.hp.temp > 0 && <span className="temp-hp">+{c.hp.temp}</span>}
               <span className="hp-bar" aria-hidden="true">
                 <span style={{ width: `${pct}%` }} />
               </span>
@@ -378,6 +379,18 @@ function Row({
               </button>
               <button type="button" onClick={() => hp(1)}>
                 Heal
+              </button>
+              <button
+                type="button"
+                title="Set temporary HP (replaces the current temporary HP)"
+                onClick={() => {
+                  const n = Math.abs(Math.trunc(Number(amount)));
+                  void act({ action: 'tempHp', combatantId: c.id, value: n }).then(
+                    (ok) => ok && setAmount(''),
+                  );
+                }}
+              >
+                Set temp HP
               </button>
             </div>
           )}

@@ -1,0 +1,52 @@
+'use client';
+
+import { conditionInfo, type CombatView } from '@vtt/shared';
+
+/**
+ * The initiative order across the top of the map (owner request 2026-11-18): everyone this
+ * viewer may see, in turn order, with the creature acting now highlighted. Click to open the
+ * Combat tab. Shows only what the server already sent this viewer.
+ */
+export function TurnOrder({ combat, onOpen }: { combat: CombatView; onOpen: () => void }) {
+  return (
+    <nav className="turn-order" aria-label={`Turn order, round ${combat.round}`}>
+      <span className="turn-round">R{combat.round}</span>
+      <ol>
+        {combat.combatants.map((c) => {
+          const active = c.id === combat.activeCombatantId;
+          const pct = c.hp ? Math.max(0, Math.min(100, (c.hp.current / c.hp.max) * 100)) : null;
+          return (
+            <li
+              key={c.id}
+              className={`${active ? 'active' : ''}${c.isMine ? ' mine' : ''}${c.isHidden ? ' hidden' : ''}`}
+              aria-current={active ? 'true' : undefined}
+            >
+              <button type="button" onClick={onOpen} title={`${c.name} — open the combat tracker`}>
+                <span className="to-init">{c.initiative ?? '–'}</span>
+                <span className="to-name">{c.name}</span>
+                {c.conditions.length > 0 && (
+                  <span className="to-cond" aria-label={c.conditions.join(', ')}>
+                    {c.conditions
+                      .slice(0, 3)
+                      .map((x) => conditionInfo(x).icon)
+                      .join('')}
+                  </span>
+                )}
+                {pct !== null ? (
+                  <span className="to-hp" aria-hidden="true">
+                    <span
+                      style={{ width: `${pct}%` }}
+                      className={pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}
+                    />
+                  </span>
+                ) : c.health ? (
+                  <span className={`to-band health-${c.health}`} aria-label={c.health} />
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}

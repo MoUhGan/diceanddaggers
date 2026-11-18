@@ -23,6 +23,8 @@ export type RenderToken = {
   mine?: boolean;
   /** Condition icons shown on the token (e.g. "🤢😵"), from the combat tracker. */
   badges?: string | undefined;
+  /** Its turn in combat: drawn with a gold ring. */
+  active?: boolean | undefined;
 };
 
 /** Axis-aligned footprint rectangle in grid units: [x0, x1) × [y0, y1). */

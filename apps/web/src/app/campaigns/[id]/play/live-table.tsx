@@ -37,6 +37,7 @@ import { FogControls } from './fog';
 import { Party } from './party';
 import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
+import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
 
 /**
@@ -202,6 +203,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     }
     return m;
   }, [combat]);
+  const activeCombatant = combat?.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
@@ -216,8 +218,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           'visibility' in t ? t.visibility !== 'party' || dmLayerIds.has(t.layerId) : false,
         inFog: canManage && inFog(pending.get(t.id) ?? t.position),
         badges: conditionBadges.get(t.id) ?? conditionBadges.get(`name:${t.label}`),
+        active:
+          !!activeCombatant &&
+          (activeCombatant.tokenId === t.id || activeCombatant.name === t.label),
       })),
-    [tokens, pending, canManage, dmLayerIds, inFog, conditionBadges],
+    [tokens, pending, canManage, dmLayerIds, inFog, conditionBadges, activeCombatant],
   );
 
   // DM: tokens already on the scene (by label), and dropping a combatant onto the map.
@@ -489,7 +494,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       <div className="table-layout">
         <div className="table-main">
           {view && scene ? (
-            <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+            <>
+              {combat && combat.combatants.length > 0 && (
+                <TurnOrder combat={combat} onOpen={() => openTab('combat')} />
+              )}
+              <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+            </>
           ) : (
             snapshot && (
               <div className="table-empty card" data-testid="live-empty">

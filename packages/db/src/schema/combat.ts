@@ -52,6 +52,8 @@ export const combatants = pgTable(
     initiative: integer('initiative'),
     hpCurrent: integer('hp_current'),
     hpMax: integer('hp_max'),
+    /** Temporary HP of a non-character combatant (characters keep theirs on the sheet). */
+    tempHp: integer('temp_hp').notNull().default(0),
     conditions: jsonb('conditions')
       .notNull()
       .default(sql`'[]'::jsonb`),

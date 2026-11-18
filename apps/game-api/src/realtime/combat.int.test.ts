@@ -228,4 +228,16 @@ describe('combat lite (MVP-3)', () => {
       conditionRounds: {},
     });
   });
+
+  it('temporary HP soaks damage first', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    expect((await act({ action: 'start', addSceneTokens: false })).ok).toBe(true);
+    expect((await act({ action: 'add', name: 'Bandit 1', hpMax: 11 })).ok).toBe(true);
+    const id = (await view('alice'))?.combatants[0]?.id ?? '';
+    expect((await act({ action: 'tempHp', combatantId: id, value: 5 })).ok).toBe(true);
+    expect((await act({ action: 'hp', combatantId: id, delta: -7 })).ok).toBe(true);
+    expect((await view('alice'))?.combatants[0]?.hp).toEqual({ current: 9, max: 11, temp: 0 });
+  });
 });
