@@ -656,6 +656,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   }, [acting, canManage, actorToken]);
   // ---- Action first, then the target (combat Phase C) -----------------------------------
   const [choice, setChoice] = useState<Choice | null>(null);
+  // The turn panel can be closed; a click on the acting creature's name (or a new turn)
+  // brings it back.
+  const [panelOpen, setPanelOpen] = useState(true);
+  useEffect(() => setPanelOpen(true), [combat?.activeCombatantId]);
+  const pickCombatant = useCallback(
+    (id: string) => {
+      if (id === combat?.activeCombatantId) setPanelOpen(true);
+    },
+    [combat?.activeCombatantId],
+  );
   const choose = useCallback(
     (c: Choice | null) => {
       setChoice(c);
@@ -983,7 +993,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           {view && scene ? (
             <>
               {combat && combat.combatants.length > 0 && (
-                <TurnOrder combat={combat} onOpen={() => openTab('combat')} />
+                <TurnOrder
+                  combat={combat}
+                  onOpen={(id) => {
+                    if (id === combat.activeCombatantId && menuActor) pickCombatant(id);
+                    else openTab('combat');
+                  }}
+                />
               )}
               <div className="map-wrap">
                 <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
@@ -1000,8 +1016,22 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     }}
                   />
                 )}
-                {menuActor && acting && (
+                {menuActor && acting && !panelOpen && (
+                  <button
+                    type="button"
+                    className="turn-reopen"
+                    onClick={() => setPanelOpen(true)}
+                    title="Open the turn panel"
+                  >
+                    ⚔ {acting.isMine ? 'Your turn' : `${acting.name}'s turn`}
+                  </button>
+                )}
+                {menuActor && acting && panelOpen && (
                   <TurnPanel
+                    onClose={() => {
+                      setPanelOpen(false);
+                      choose(null);
+                    }}
                     key={acting.id}
                     campaignId={campaignId}
                     refreshKey={combat?.version}
@@ -1277,6 +1307,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               className="side-panel"
             >
               <CombatPanel
+                onPick={pickCombatant}
                 onAim={scene ? startAim : undefined}
                 campaignId={campaignId}
                 combat={combat}

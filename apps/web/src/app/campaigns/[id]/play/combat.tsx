@@ -59,7 +59,10 @@ export function CombatPanel({
   onMap,
   campaignId,
   onAim,
+  onPick,
 }: {
+  /** A combatant's name was clicked (the table reopens its turn panel when it is acting). */
+  onPick?: ((combatantId: string) => void) | undefined;
   /** Aim a monster's action on the map. */
   onAim?: OnAim | undefined;
   /** For the DM's encounter difficulty. */
@@ -266,6 +269,7 @@ export function CombatPanel({
             roll={roll}
             onMap={onMap}
             onAim={onAim}
+            onPick={onPick}
             lastRoll={rolls.find((x) => x.reason.startsWith(`${c.name}: `)) ?? null}
           />
         ))}
@@ -304,7 +308,9 @@ function Row({
   lastRoll,
   onMap,
   onAim,
+  onPick,
 }: {
+  onPick?: ((combatantId: string) => void) | undefined;
   onAim?: OnAim | undefined;
   onMap?: ReadonlySet<string> | undefined;
   roll: (expression: string, reason: string, mode: RollMode) => Promise<boolean>;
@@ -370,7 +376,10 @@ function Row({
         aria-expanded={hasControls ? open : undefined}
         aria-label={`${c.name}${active ? ', acting now' : ''}`}
         disabled={!hasControls}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setOpen((o) => !o);
+          onPick?.(c.id);
+        }}
       >
         {placeable && (
           <span className="drag-grip" aria-hidden="true">

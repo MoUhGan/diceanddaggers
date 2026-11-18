@@ -5020,3 +5020,32 @@ button.eco-pip.used:hover {
 .turn-panel .party-who {
   border-bottom-color: color-mix(in srgb, #e0b022 60%, transparent);
 }
+
+/* Turn panel close, and the pill that brings it back. */
+.panel-close {
+  padding: 0.1rem 0.45rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+.panel-close:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--fail) 18%, transparent);
+}
+.turn-reopen {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 56;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  font-weight: 800;
+  color: #1a1306;
+  background: #f2c94c;
+  border: 0;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+  animation: toast-pop 0.25s ease-out;
+}

@@ -7,7 +7,14 @@ import { conditionInfo, type CombatView } from '@vtt/shared';
  * viewer may see, in turn order, with the creature acting now highlighted. Click to open the
  * Combat tab. Shows only what the server already sent this viewer.
  */
-export function TurnOrder({ combat, onOpen }: { combat: CombatView; onOpen: () => void }) {
+export function TurnOrder({
+  combat,
+  onOpen,
+}: {
+  combat: CombatView;
+  /** A name was clicked (opens the combat tracker; the acting one also its turn panel). */
+  onOpen: (combatantId: string) => void;
+}) {
   return (
     <nav className="turn-order" aria-label={`Turn order, round ${combat.round}`}>
       <span className="turn-round">R{combat.round}</span>
@@ -22,7 +29,13 @@ export function TurnOrder({ combat, onOpen }: { combat: CombatView; onOpen: () =
               className={`${active ? 'active' : ''}${c.isMine ? ' mine' : ''}${c.isHidden ? ' hidden' : ''}${zero ? ' down' : ''}`}
               aria-current={active ? 'true' : undefined}
             >
-              <button type="button" onClick={onOpen} title={`${c.name} — open the combat tracker`}>
+              <button
+                type="button"
+                onClick={() => onOpen(c.id)}
+                title={
+                  active ? `${c.name}: open the turn panel` : `${c.name}: open the combat tracker`
+                }
+              >
                 <span className="to-init">{c.initiative ?? '–'}</span>
                 <span className="to-name" title={c.name}>
                   {zero ? (c.deathSaves && c.deathSaves.failures < 3 ? '✖ ' : '💀 ') : ''}

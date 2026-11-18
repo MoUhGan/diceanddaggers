@@ -126,7 +126,10 @@ export function TurnPanel({
   hp,
   deathSaves,
   onDeathSave,
+  onClose,
 }: {
+  /** Close the panel (clicking the creature's name in the turn order brings it back). */
+  onClose?: (() => void) | undefined;
   /** Its HP (numbers for its owner and the DM). */
   hp: { current: number; max: number; temp: number } | null;
   /** At 0 HP: its death saves, and the button to roll one. */
@@ -398,6 +401,17 @@ export function TurnPanel({
           </label>
         )}
         <span className="turn-panel-end">
+          {onClose && (
+            <button
+              type="button"
+              className="panel-close"
+              aria-label="Close the turn panel"
+              title="Close (click the name in the turn order to bring it back)"
+              onClick={onClose}
+            >
+              ✕
+            </button>
+          )}
           {onUndo && (
             <button type="button" onClick={onUndo} title="Put back the HP from the last action">
               ↶ Undo
