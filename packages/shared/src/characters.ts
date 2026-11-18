@@ -466,3 +466,6 @@ export const MyCharactersResponse = z
   .object({ data: z.array(MyCharacter), meta: z.object({ requestId: z.string() }).strict() })
   .strict();
 export type MyCharactersResponse = z.infer<typeof MyCharactersResponse>;
+
+/** `POST …/actors/import` (owner request 2026-11-18): copy one of my characters into this campaign. */
+export const ImportCharacterRequest = z.object({ sourceActorId: z.uuid() }).strict();

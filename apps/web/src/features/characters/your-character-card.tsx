@@ -2,6 +2,7 @@
 
 import { CharacterListResponse, Me, type CharacterSheet } from '@vtt/shared';
 import Link from 'next/link';
+import { BringCharacter } from './bring-character';
 import { useEffect, useState } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { STATUS_TEXT, nextStep, primaryCharacter } from './character-labels';
@@ -42,8 +43,9 @@ export function YourCharacterCard({ campaignId }: { campaignId: string }) {
         <>
           <p>You need a character before you can join the game.</p>
           <Link href={`${base}/characters`} className="button-link primary">
-            Create your character
+            Create a new character
           </Link>
+          <BringCharacter campaignId={campaignId} heading="…or use one you already have" />
         </>
       ) : (
         <>

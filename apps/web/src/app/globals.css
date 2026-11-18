@@ -2397,3 +2397,52 @@ ul.spell-grid {
   cursor: pointer;
   color: var(--muted);
 }
+
+/* "Use one of your existing characters" (features/characters/bring-character.tsx). */
+.bring-character {
+  margin: 1.25rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.bring-character h3 {
+  margin: 0;
+}
+.bring-character p {
+  margin: 0;
+}
+ul.bring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.6rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+.bring-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+  background: color-mix(in srgb, var(--surface) 85%, var(--text) 3%);
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.bring-card:hover {
+  border-color: color-mix(in srgb, var(--focus) 50%, transparent);
+  transform: translateY(-1px);
+}
+.bring-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.bring-body strong {
+  overflow-wrap: anywhere;
+}
+.bring-card button {
+  flex: none;
+  white-space: nowrap;
+}

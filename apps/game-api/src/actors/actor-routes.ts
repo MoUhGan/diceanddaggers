@@ -3,6 +3,7 @@ import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import {
   ActorSummary,
   ApplyBuildRequest,
+  ImportCharacterRequest,
   CharacterSheet,
   CreateCharacterRequest,
   ERROR_CODES,
@@ -401,6 +402,28 @@ export function registerActorRoutes(
       revocations.playChanged(campaignId, [me]);
       reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
       return { data: r.entry, meta: { requestId: req.id } };
+    },
+  );
+
+  // Bring a copy of one of my characters from another campaign (owner request 2026-11-18).
+  app.post(
+    '/api/campaigns/:campaignId/actors/import',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply): Promise<CharacterResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const me = requirePrincipal(req.principal).profileId;
+      const parsed = ImportCharacterRequest.safeParse(req.body);
+      if (!parsed.success) throw invalidBody(parsed.error.issues);
+      const r = await characters.importFrom(campaignId, me, parsed.data.sourceActorId, req.id);
+      if (r.kind !== 'ok') refuse(r);
+      const a = await accessOf(req, campaignId);
+      const got = await characters.get(campaignId, a, r.actorId);
+      if (got.kind !== 'ok') refuse(got);
+      reply
+        .code(201)
+        .header('etag', `"${got.version}"`)
+        .header('cache-control', 'private, no-store');
+      return { data: got.entry, meta: { requestId: req.id } };
     },
   );
 

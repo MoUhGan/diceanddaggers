@@ -78,6 +78,18 @@ export interface CharacterStore {
     extraSheetData?: Record<string, unknown>,
   ): Promise<CharacterResult>;
   /**
+   * Bring a copy of one of MY characters from another campaign into this one (owner request
+   * 2026-11-18). Same rules as creating a character; the copy starts as a draft, not
+   * chosen, with no uploaded files, map tokens or pending level-up, and records where it
+   * came from. The original is untouched.
+   */
+  importFrom(
+    campaignId: string,
+    profileId: string,
+    sourceActorId: string,
+    requestId: string,
+  ): Promise<{ kind: 'ok'; actorId: string } | CharacterFail>;
+  /**
    * Delete a character for good (owner request 2026-11-18): its owner, or the DM side with
    * characters.manage_all. Its tokens stay on the map unlinked; a player who had chosen it
    * has no character chosen; reviews and waivers for it go with it; its sheet PDF is retired.
@@ -744,6 +756,93 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           entry: { view: 'full', sheet: toSheet(row, a) },
           version: Number(row.version),
         };
+      });
+    },
+
+    async importFrom(campaignId, profileId, sourceActorId, requestId) {
+      return inTransaction(pool, async (c) => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' as const };
+        if (a.status === 'archived') {
+          return {
+            kind: 'invalid_state' as const,
+            message: 'Unarchive the campaign before adding characters.',
+          };
+        }
+        const settings = sanitizeCampaignSettings(
+          (
+            await c.query<{ settings: unknown }>(`SELECT settings FROM campaigns WHERE id = $1`, [
+              campaignId,
+            ])
+          ).rows[0]?.settings,
+        ).characters;
+        const dm = can(a, 'characters.manage_all');
+        if (a.role === 'spectator' || (!dm && a.role === 'player' && !settings.creationAllowed)) {
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.import',
+            target: sourceActorId,
+            requestId,
+            outcome: 'denied',
+          });
+          return {
+            kind: 'forbidden' as const,
+            message: 'You cannot add characters in this campaign.',
+          };
+        }
+        // Only MY OWN player character, from a different, not-deleted campaign.
+        const src = (
+          await c.query<{
+            name: string;
+            level: number | null;
+            ability_scores: unknown;
+            hp_max: number;
+            temp_hp: number;
+            armor_class: number | null;
+            speed: unknown;
+            sheet_data: Record<string, unknown>;
+            campaign_name: string;
+          }>(
+            `SELECT a.name, a.level, a.ability_scores, a.hp_max, a.temp_hp, a.armor_class, a.speed,
+                    a.sheet_data, c.name AS campaign_name
+               FROM actors a JOIN campaigns c ON c.id = a.campaign_id AND c.deleted_at IS NULL
+              WHERE a.id = $1 AND a.owner_profile_id = $2 AND a.kind = 'pc' AND a.campaign_id <> $3`,
+            [sourceActorId, profileId, campaignId],
+          )
+        ).rows[0];
+        if (!src) return { kind: 'not_found' as const };
+        const sheetData = {
+          ...src.sheet_data,
+          importedFrom: { campaignName: src.campaign_name, at: new Date().toISOString() },
+        };
+        const ins = await c.query<{ id: string }>(
+          `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, level, ability_scores, hp_max, hp_current,
+                               temp_hp, armor_class, speed, sheet_data, creation_status, creation_profile)
+           VALUES ($1, $2, 'pc', $3, $4, $5, $6, $6, 0, $7, $8, $9, 'draft', $10) RETURNING id`,
+          [
+            campaignId,
+            profileId,
+            src.name,
+            src.level,
+            JSON.stringify(src.ability_scores),
+            src.hp_max,
+            src.armor_class,
+            JSON.stringify(src.speed),
+            JSON.stringify(sheetData),
+            settings.completenessProfile,
+          ],
+        );
+        const actorId = ins.rows[0]?.id;
+        if (!actorId) throw new Error('import insert returned nothing');
+        await audit(c, {
+          actor: profileId,
+          campaignId,
+          action: 'character.import',
+          target: actorId,
+          requestId,
+        });
+        return { kind: 'ok' as const, actorId };
       });
     },
 

@@ -11,6 +11,7 @@ import {
   type CampaignCharacters,
 } from '../../../../features/characters/use-campaign-characters';
 import { callGameApi, describeFailure } from '../../../../lib/game-api';
+import { BringCharacter } from '../../../../features/characters/bring-character';
 import { ClassPortrait } from '../../../../features/characters/class-portraits/ClassPortrait';
 
 /**
@@ -91,7 +92,10 @@ export function CharactersHome({
             </ul>
           )}
           {mayCreate && !(oneOnly && hasLive && role === 'player') && (
-            <CreateCharacter campaignId={c.id} first={d.mine.length === 0} />
+            <>
+              <BringCharacter campaignId={c.id} />
+              <CreateCharacter campaignId={c.id} first={d.mine.length === 0} />
+            </>
           )}
           {role === 'player' && !c.settings.characters.creationAllowed && (
             <p className="muted">The DM creates characters in this campaign.</p>
