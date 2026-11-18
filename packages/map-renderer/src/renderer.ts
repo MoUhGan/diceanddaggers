@@ -7,6 +7,7 @@
  * selections and drop REQUESTS (callbacks), never game state. Tokens (T2.34) sit above the
  * grid; other people's drags show as ghosts. Objects and fog arrive in later tasks.
  */
+import { templatePolygon, type AoeTemplate } from './templates';
 import {
   cellAt,
   gridToPixel,
@@ -94,6 +95,8 @@ export type MapRenderer = {
   setMeasure(line: { from: Point; to: Point } | null): void;
   /** Pings to show right now (grid units). */
   setPings(points: readonly Point[]): void;
+  /** An area-of-effect template to draw, or null. */
+  setTemplate(t: AoeTemplate | null): void;
   destroy(): void;
 };
 
@@ -159,6 +162,7 @@ export async function createMapRenderer(
   let selectedObjectId: string | null = null;
   let fog: RenderFog | null = null;
   let measure: { from: Point; to: Point } | null = null;
+  let template: AoeTemplate | null = null;
   let pings: readonly Point[] = [];
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
@@ -233,6 +237,26 @@ export async function createMapRenderer(
         .stroke({ width: Math.max(2, cell * 0.08), color: 0xffd54a, alpha: 0.95 });
       overlayLayer.circle(a.x, a.y, cell * 0.12).fill({ color: 0xffd54a });
       overlayLayer.circle(b.x, b.y, cell * 0.12).fill({ color: 0xffd54a });
+    }
+    if (template) {
+      const style = { color: 0xff7043, alpha: 0.28 };
+      const edge = { width: Math.max(2, cell * 0.06), color: 0xff7043, alpha: 0.95 };
+      const poly = templatePolygon(template);
+      if (poly) {
+        const pts = poly.map((p) => gridToPixel(p, grid));
+        overlayLayer
+          .poly(pts.flatMap((p) => [p.x, p.y]))
+          .fill(style)
+          .stroke(edge);
+      } else {
+        const c = gridToPixel(template.origin, grid);
+        overlayLayer
+          .circle(c.x, c.y, template.size * cell)
+          .fill(style)
+          .stroke(edge);
+      }
+      const o = gridToPixel(template.origin, grid);
+      overlayLayer.circle(o.x, o.y, cell * 0.1).fill({ color: 0xff7043 });
     }
     for (const p of pings) {
       const c = gridToPixel(p, grid);
@@ -571,6 +595,10 @@ export async function createMapRenderer(
     },
     setMeasure(next) {
       measure = next;
+      drawOverlay();
+    },
+    setTemplate(next) {
+      template = next;
       drawOverlay();
     },
     setPings(next) {

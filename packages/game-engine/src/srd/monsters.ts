@@ -29,6 +29,10 @@ export type MonsterDef = {
   bonusActions: string[];
   reactions: string[];
   legendaryActions: string[];
+  /** Damage types it takes half / no / double damage from. */
+  resistances: string[];
+  immunities: string[];
+  vulnerabilities: string[];
 };
 
 export const MONSTERS: MonsterDef[] = [
@@ -72,6 +76,9 @@ export const MONSTERS: MonsterDef[] = [
       'Lash. The aboleth makes one Tentacle attack.',
       'Psychic Drain. If the aboleth has at least one creature Charmed or Grappled, it uses Consume Memories and regains 5 (1d10) Hit Points. Air Elemental',
     ],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'air-elemental',
@@ -104,6 +111,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Lightning', 'Piercing', 'Slashing'],
+    immunities: ['Poison', 'Thunder'],
+    vulnerabilities: [],
   },
   {
     id: 'animated-armor',
@@ -133,6 +143,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison', 'Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'animated-flying-sword',
@@ -159,6 +172,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison', 'Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'animated-rug-of-smothering',
@@ -187,6 +203,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison', 'Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'ankheg',
@@ -218,6 +237,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'assassin',
@@ -252,6 +274,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Poison'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'awakened-shrub',
@@ -278,6 +303,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Piercing'],
+    immunities: [],
+    vulnerabilities: ['Fire'],
   },
   {
     id: 'awakened-tree',
@@ -306,6 +334,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing'],
+    immunities: [],
+    vulnerabilities: ['Fire'],
   },
   {
     id: 'axe-beak',
@@ -332,6 +363,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'azer-sentinel',
@@ -363,6 +397,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'balor',
@@ -400,6 +437,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Lightning'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'bandit',
@@ -429,6 +469,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'bandit-captain',
@@ -461,6 +504,9 @@ export const MONSTERS: MonsterDef[] = [
       'Parry. Trigger: The bandit is hit by a melee attack roll while holding a weapon. Response: The bandit adds 2 to its AC against that attack, possibly causing it to miss. Barbed Devil',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'barbed-devil',
@@ -496,6 +542,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'basilisk',
@@ -526,6 +575,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'bearded-devil',
@@ -558,6 +610,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'behir',
@@ -591,6 +646,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'berserker',
@@ -621,6 +679,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'black-dragon-wyrmling',
@@ -651,6 +712,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'young-black-dragon',
@@ -681,6 +745,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-black-dragon',
@@ -720,6 +787,9 @@ export const MONSTERS: MonsterDef[] = [
       "Frightful Presence. The dragon uses Spellcasting to cast Fear. The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-black-dragon',
@@ -759,6 +829,9 @@ export const MONSTERS: MonsterDef[] = [
       "Frightful Presence. The dragon uses Spellcasting to cast Fear. The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack. Black Pudding',
     ],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'black-pudding',
@@ -793,6 +866,9 @@ export const MONSTERS: MonsterDef[] = [
       "Split. Trigger: While the pudding is Large or Medium and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage. Response: The pudding splits into two new Black Puddings. Each new pudding is one size smaller than the original pudding and acts on its Initiative. The original pudding's Hit Points are divided evenly between the new puddings (round down). Blink Dog",
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Acid', 'Cold', 'Lightning', 'Slashing'],
+    vulnerabilities: [],
   },
   {
     id: 'blink-dog',
@@ -821,6 +897,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'blue-dragon-wyrmling',
@@ -851,6 +930,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'young-blue-dragon',
@@ -881,6 +963,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-blue-dragon',
@@ -919,6 +1004,9 @@ export const MONSTERS: MonsterDef[] = [
       "Sonic Boom. The dragon uses Spellcasting to cast Shatter. The dragon can't take this action again until the start of its next turn.",
       'Tail Swipe. The dragon makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-blue-dragon',
@@ -957,6 +1045,9 @@ export const MONSTERS: MonsterDef[] = [
       "Sonic Boom. The dragon uses Spellcasting to cast Shatter (level 3 version). The dragon can't take this action again until the start of its next turn.",
       'Tail Swipe. The dragon makes one Rend attack. Bone Devil',
     ],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'bone-devil',
@@ -990,6 +1081,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'brass-dragon-wyrmling',
@@ -1020,6 +1114,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'young-brass-dragon',
@@ -1051,6 +1148,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-brass-dragon',
@@ -1090,6 +1190,9 @@ export const MONSTERS: MonsterDef[] = [
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
       "Scorching Sands. Dexterity Saving Throw: DC 16, one creature the dragon can see within 120 feet. Failure: 27 (6d8) Fire damage, and the target's Speed is halved until the end of its next turn. Failure or Success: The dragon can't take this action again until the start of its next turn.",
     ],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-brass-dragon',
@@ -1129,6 +1232,9 @@ export const MONSTERS: MonsterDef[] = [
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
       "Scorching Sands. Dexterity Saving Throw: DC 20, one creature the dragon can see within 120 feet. Failure: 36 (8d8) Fire damage, and the target's Speed is halved until the end of its next turn. Failure or Success: The dragon can't take this action again until the start of its next turn. Bronze Dragons",
     ],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'bronze-dragon-wyrmling',
@@ -1160,6 +1266,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'young-bronze-dragon',
@@ -1191,6 +1300,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-bronze-dragon',
@@ -1231,6 +1343,9 @@ export const MONSTERS: MonsterDef[] = [
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
       'Thunderclap. Constitution Saving Throw: DC 17, each creature in a 20-foot-radius Sphere centered on a point the dragon can see within 90 feet. Failure: 10 (3d6) Thunder damage, and the target has the Deafened condition until the end of its next turn.',
     ],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-bronze-dragon',
@@ -1271,6 +1386,9 @@ export const MONSTERS: MonsterDef[] = [
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
       'Thunderclap. Constitution Saving Throw: DC 22, each creature in a 20-foot-radius Sphere centered on a point the dragon can see within 120 feet. Failure: 13 (3d8) Thunder damage, and the target has the Deafened condition until the end of its next turn. Bugbears',
     ],
+    resistances: [],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'bugbear-stalker',
@@ -1305,6 +1423,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'bugbear-warrior',
@@ -1336,6 +1457,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'bulette',
@@ -1368,6 +1492,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'centaur-trooper',
@@ -1400,6 +1527,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'chain-devil',
@@ -1435,6 +1565,9 @@ export const MONSTERS: MonsterDef[] = [
       "Unnerving Gaze. Trigger: A creature the devil can see starts its turn within 30 feet of the devil and can see the devil. Response--Wisdom Saving Throw: DC 15, the triggering creature. Failure: The target has the Frightened condition until the end of its turn. Success: The target is immune to this devil's Unnerving Gaze for 24 hours. Chimera",
     ],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Cold', 'Piercing', 'Slashing'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'chimera',
@@ -1467,6 +1600,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'chuul',
@@ -1500,6 +1636,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'clay-golem',
@@ -1536,6 +1675,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: ['Acid', 'Poison', 'Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'cloaker',
@@ -1571,6 +1713,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'cloud-giant',
@@ -1604,6 +1749,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'cockatrice',
@@ -1632,6 +1780,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'commoner',
@@ -1662,6 +1813,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'copper-dragon-wyrmling',
@@ -1692,6 +1846,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'young-copper-dragon',
@@ -1723,6 +1880,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-copper-dragon',
@@ -1762,6 +1922,9 @@ export const MONSTERS: MonsterDef[] = [
       "Mind Jolt. The dragon uses Spellcasting to cast Mind Spike (level 4 version). The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-copper-dragon',
@@ -1801,6 +1964,9 @@ export const MONSTERS: MonsterDef[] = [
       "Mind Jolt. The dragon uses Spellcasting to cast Mind Spike (level 5 version). The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack. Couatl',
     ],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'couatl',
@@ -1835,6 +2001,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: ['Psychic', 'Radiant'],
+    vulnerabilities: [],
   },
   {
     id: 'swarm-of-crawling-claws',
@@ -1865,6 +2034,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'cultist',
@@ -1893,6 +2065,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'cultist-fanatic',
@@ -1924,6 +2099,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'darkmantle',
@@ -1953,6 +2131,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'death-dog',
@@ -1982,6 +2163,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'deva',
@@ -2017,6 +2201,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Radiant'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'djinni',
@@ -2053,6 +2240,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Lightning', 'Thunder'],
+    vulnerabilities: [],
   },
   {
     id: 'doppelganger',
@@ -2086,6 +2276,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'dragon-turtle',
@@ -2117,6 +2310,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Fire'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'dretch',
@@ -2146,6 +2342,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Lightning'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'drider',
@@ -2182,6 +2381,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'druid',
@@ -2213,6 +2415,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'dryad',
@@ -2249,6 +2454,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'earth-elemental',
@@ -2282,6 +2490,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: ['Thunder'],
   },
   {
     id: 'efreeti',
@@ -2317,6 +2528,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'erinyes',
@@ -2353,6 +2567,9 @@ export const MONSTERS: MonsterDef[] = [
       'Parry. Trigger: The erinyes is hit by a melee attack roll while holding a weapon. Response: The erinyes adds 4 to its AC against that attack, possibly causing it to miss. Ettercap',
     ],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'ettercap',
@@ -2389,6 +2606,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'ettin',
@@ -2419,6 +2639,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'fire-elemental',
@@ -2453,6 +2676,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'fire-giant',
@@ -2483,6 +2709,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'flesh-golem',
@@ -2518,6 +2747,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Lightning', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'frost-giant',
@@ -2550,6 +2782,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Cold'],
+    vulnerabilities: [],
   },
   {
     id: 'shrieker-fungus',
@@ -2578,6 +2813,9 @@ export const MONSTERS: MonsterDef[] = [
       'Shriek. Trigger: A creature or a source of Bright Light moves within 30 feet of the shrieker. Response: The shrieker emits a shriek audible within 300 feet of itself for 1 minute or until the shrieker dies.',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'violet-fungus',
@@ -2607,6 +2845,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'gargoyle',
@@ -2638,6 +2879,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'gelatinous-cube',
@@ -2670,6 +2914,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'ghast',
@@ -2701,6 +2948,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'ghost',
@@ -2736,6 +2986,18 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [
+      'Acid',
+      'Bludgeoning',
+      'Cold',
+      'Fire',
+      'Lightning',
+      'Piercing',
+      'Slashing',
+      'Thunder',
+    ],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'ghoul',
@@ -2766,6 +3028,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'gibbering-mouther',
@@ -2798,6 +3063,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'glabrezu',
@@ -2832,6 +3100,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Lightning'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'gladiator',
@@ -2864,6 +3135,9 @@ export const MONSTERS: MonsterDef[] = [
       'Parry. Trigger: The gladiator is hit by a melee attack roll while holding a weapon. Response: The gladiator adds 3 to its AC against that attack, possibly causing it to miss. Gnoll',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'gnoll-warrior',
@@ -2895,6 +3169,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'goblin-minion',
@@ -2923,6 +3200,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Nimble Escape. The goblin takes the Disengage or Hide action.'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'goblin-warrior',
@@ -2952,6 +3232,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Nimble Escape. The goblin takes the Disengage or Hide action.'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'goblin-boss',
@@ -2984,6 +3267,9 @@ export const MONSTERS: MonsterDef[] = [
       'Redirect Attack. Trigger: A creature the goblin can see makes an attack roll against it. Response: The goblin chooses a Small or Medium ally within 5 feet of itself. The goblin and that ally swap places, and the ally becomes the target of the attack instead. Gold Dragons',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'young-gold-dragon',
@@ -3015,6 +3301,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-gold-dragon',
@@ -3055,6 +3344,9 @@ export const MONSTERS: MonsterDef[] = [
       'Guiding Light. The dragon uses Spellcasting to cast Guiding Bolt (level 2 version).',
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-gold-dragon',
@@ -3095,6 +3387,9 @@ export const MONSTERS: MonsterDef[] = [
       'Guiding Light. The dragon uses Spellcasting to cast Guiding Bolt (level 4 version).',
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack. Gorgon',
     ],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'gorgon',
@@ -3126,6 +3421,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'gray-ooze',
@@ -3157,6 +3455,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Acid', 'Cold', 'Fire'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'green-dragon-wyrmling',
@@ -3187,6 +3488,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'young-green-dragon',
@@ -3217,6 +3521,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-green-dragon',
@@ -3256,6 +3563,9 @@ export const MONSTERS: MonsterDef[] = [
       "Noxious Miasma. Constitution Saving Throw: DC 17, each creature in a 20-foot-radius Sphere centered on a point the dragon can see within 90 feet. Failure: 7 (2d6) Poison damage, and the target takes a -2 penalty to AC until the end of its next turn. Failure or Success: The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-green-dragon',
@@ -3295,6 +3605,9 @@ export const MONSTERS: MonsterDef[] = [
       "Noxious Miasma. Constitution Saving Throw: DC 21, each creature in a 30-foot-radius Sphere centered on a point the dragon can see within 90 feet. Failure: 17 (5d6) Poison damage, and the target takes a -2 penalty to AC until the end of its next turn. Failure or Success: The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack. Green Hag',
     ],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'green-hag',
@@ -3329,6 +3642,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'grick',
@@ -3359,6 +3675,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'griffon',
@@ -3388,6 +3707,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'grimlock',
@@ -3416,6 +3738,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'guardian-naga',
@@ -3449,6 +3774,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'guard',
@@ -3477,6 +3805,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'guard-captain',
@@ -3507,6 +3838,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'half-dragon',
@@ -3541,6 +3875,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'harpy',
@@ -3570,6 +3907,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hell-hound',
@@ -3602,6 +3942,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'hezrou',
@@ -3637,6 +3980,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Lightning'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'hill-giant',
@@ -3667,6 +4013,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hippogriff',
@@ -3698,6 +4047,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hobgoblin-warrior',
@@ -3729,6 +4081,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hobgoblin-captain',
@@ -3761,6 +4116,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'homunculus',
@@ -3791,6 +4149,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'horned-devil',
@@ -3825,6 +4186,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'hydra',
@@ -3858,6 +4222,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'ice-devil',
@@ -3892,6 +4259,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Cold', 'Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'imp',
@@ -3924,6 +4294,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'incubus',
@@ -3958,6 +4331,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Poison', 'Psychic'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'invisible-stalker',
@@ -3991,6 +4367,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'iron-golem',
@@ -4026,6 +4405,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire', 'Poison', 'Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'knight',
@@ -4058,6 +4440,9 @@ export const MONSTERS: MonsterDef[] = [
       'Parry. Trigger: The knight is hit by a melee attack roll while holding a weapon. Response: The knight adds 2 to its AC against that attack, possibly causing it to miss. Kobold',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'kobold-warrior',
@@ -4089,6 +4474,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'kraken',
@@ -4129,6 +4517,9 @@ export const MONSTERS: MonsterDef[] = [
       'Storm Bolt. The kraken uses Lightning Strike.',
       "Toxic Ink. Constitution Saving Throw: DC 23, each creature in a 15-foot Emanation originating from the kraken while it is underwater. Failure: The target has the Blinded and Poisoned conditions until the end of the kraken's next turn. The kraken then moves up to its Speed. Failure or Success: The kraken can't take this action again until the start of its next turn. Lamia",
     ],
+    resistances: [],
+    immunities: ['Cold', 'Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'lamia',
@@ -4160,6 +4551,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Leap. The lamia jumps up to 30 feet by spending 10 feet of movement. Lemure'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'lemure',
@@ -4188,6 +4582,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'lich',
@@ -4229,6 +4626,9 @@ export const MONSTERS: MonsterDef[] = [
       "Disrupt Life. Constitution Saving Throw: DC 20, each creature that isn't an Undead in a 20-foot Emanation originating from the lich. Failure: 31 (9d6) Necrotic damage. Success: Half damage. Failure or Success: The lich can't take this action again until the start of its next turn.",
       "Frightening Gaze. The lich casts Fear, using the same spellcasting ability as Spellcasting. The lich can't take this action again until the start of its next turn. Mages",
     ],
+    resistances: ['Cold', 'Lightning'],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'mage',
@@ -4263,6 +4663,9 @@ export const MONSTERS: MonsterDef[] = [
       "Protective Magic (3/Day). The mage casts Counterspell or Shield in response to the spell's trigger, using the same spellcasting ability as Spellcasting.",
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'archmage',
@@ -4299,6 +4702,9 @@ export const MONSTERS: MonsterDef[] = [
       "Protective Magic (3/Day). The archmage casts Counterspell or Shield in response to the spell's trigger, using the same spellcasting ability as Spellcasting. Magmin",
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'magmin',
@@ -4331,6 +4737,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'manticore',
@@ -4361,6 +4770,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'marilith',
@@ -4399,6 +4811,9 @@ export const MONSTERS: MonsterDef[] = [
       'Parry. Trigger: The marilith is hit by a melee attack roll while holding a weapon. Response: The marilith adds 5 to its AC against that attack, possibly causing it to miss. Medusa',
     ],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Lightning'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'medusa',
@@ -4432,6 +4847,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'dust-mephit',
@@ -4464,6 +4882,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: ['Fire'],
   },
   {
     id: 'ice-mephit',
@@ -4496,6 +4917,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Cold', 'Poison'],
+    vulnerabilities: ['Fire'],
   },
   {
     id: 'magma-mephit',
@@ -4527,6 +4951,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: ['Cold'],
   },
   {
     id: 'steam-mephit',
@@ -4559,6 +4986,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'merfolk-skirmisher',
@@ -4587,6 +5017,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'merrow',
@@ -4618,6 +5051,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'mimic',
@@ -4651,6 +5087,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Acid'],
+    vulnerabilities: [],
   },
   {
     id: 'minotaur-of-baphomet',
@@ -4680,6 +5119,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'mummy',
@@ -4710,6 +5152,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: ['Fire'],
   },
   {
     id: 'mummy-lord',
@@ -4753,6 +5198,9 @@ export const MONSTERS: MonsterDef[] = [
       "Glare. The mummy uses Dreadful Glare. The mummy can't take this action again until the start of its next turn.",
       'Necrotic Strike. The mummy makes one Rotting Fist or Channel Negative Energy attack. Nalfeshnee',
     ],
+    resistances: [],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: ['Fire'],
   },
   {
     id: 'nalfeshnee',
@@ -4790,6 +5238,9 @@ export const MONSTERS: MonsterDef[] = [
       'Pursuit. Trigger: Another creature the nalfeshnee can see ends its move within 120 feet of the nalfeshnee. Response: The nalfeshnee uses Teleport, but its destination space must be within 10 feet of the triggering creature. Night Hag',
     ],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Lightning'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'night-hag',
@@ -4827,6 +5278,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'nightmare',
@@ -4859,6 +5313,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'noble',
@@ -4887,6 +5344,9 @@ export const MONSTERS: MonsterDef[] = [
       'Parry. Trigger: The noble is hit by a melee attack roll while holding a weapon. Response: The noble adds 2 to its AC against that attack, possibly causing it to miss. Ochre Jelly',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'ochre-jelly',
@@ -4918,6 +5378,9 @@ export const MONSTERS: MonsterDef[] = [
       "Split. Trigger: While the jelly is Large or Medium and has 10+ Hit Points, it becomes Bloodied or is subjected to Lightning or Slashing damage. Response: The jelly splits into two new Ochre Jellies. Each new jelly is one size smaller than the original jelly and acts on its Initiative. The original jelly's Hit Points are divided evenly between the new jellies (round down). Ogre",
     ],
     legendaryActions: [],
+    resistances: ['Acid'],
+    immunities: ['Lightning', 'Slashing'],
+    vulnerabilities: [],
   },
   {
     id: 'ogre',
@@ -4947,6 +5410,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'oni',
@@ -4983,6 +5449,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'otyugh',
@@ -5014,6 +5483,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'owlbear',
@@ -5043,6 +5515,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'pegasus',
@@ -5071,6 +5546,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'phase-spider',
@@ -5106,6 +5584,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'pirate',
@@ -5136,6 +5617,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'pirate-captain',
@@ -5170,6 +5654,9 @@ export const MONSTERS: MonsterDef[] = [
       'Riposte. Trigger: The pirate is hit by a melee attack roll while holding a weapon. Response: The pirate adds 3 to its AC against that attack, possibly causing it to miss. On a miss, the pirate makes one Rapier attack against the triggering creature if within range. Pit Fiend',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'pit-fiend',
@@ -5207,6 +5694,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'planetar',
@@ -5244,6 +5734,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Radiant'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'priest-acolyte',
@@ -5276,6 +5769,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'priest',
@@ -5309,6 +5805,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'pseudodragon',
@@ -5341,6 +5840,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'purple-worm',
@@ -5375,6 +5877,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'quasit',
@@ -5408,6 +5913,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Lightning'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'rakshasa',
@@ -5442,6 +5950,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: ['Piercing'],
   },
   {
     id: 'red-dragon-wyrmling',
@@ -5472,6 +5983,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'young-red-dragon',
@@ -5502,6 +6016,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-red-dragon',
@@ -5540,6 +6057,9 @@ export const MONSTERS: MonsterDef[] = [
       "Fiery Rays. The dragon uses Spellcasting to cast Scorching Ray. The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-red-dragon',
@@ -5578,6 +6098,9 @@ export const MONSTERS: MonsterDef[] = [
       "Fiery Rays. The dragon uses Spellcasting to cast Scorching Ray (level 3 version). The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack. Remorhaz',
     ],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'remorhaz',
@@ -5610,6 +6133,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Cold', 'Fire'],
+    vulnerabilities: [],
   },
   {
     id: 'roc',
@@ -5642,6 +6168,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'roper',
@@ -5675,6 +6204,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'rust-monster',
@@ -5710,6 +6242,9 @@ export const MONSTERS: MonsterDef[] = [
       'Reflexive Antennae. Trigger: An attack roll hits the rust monster. Response: The rust monster uses Antennae. Sahuagin',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'sahuagin-warrior',
@@ -5745,6 +6280,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Acid', 'Cold'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'salamander',
@@ -5777,6 +6315,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Fire'],
+    vulnerabilities: ['Cold'],
   },
   {
     id: 'satyr',
@@ -5808,6 +6349,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'scout',
@@ -5838,6 +6382,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'sea-hag',
@@ -5872,6 +6419,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'shadow',
@@ -5905,6 +6455,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Acid', 'Cold', 'Fire', 'Lightning', 'Thunder'],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: ['Radiant'],
   },
   {
     id: 'shambling-mound',
@@ -5937,6 +6490,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire'],
+    immunities: ['Lightning'],
+    vulnerabilities: [],
   },
   {
     id: 'shield-guardian',
@@ -5972,6 +6528,9 @@ export const MONSTERS: MonsterDef[] = [
       "Protection. Trigger: An attack roll hits the wearer of the guardian's amulet while the wearer is within 5 feet of the guardian. Response: The wearer gains a +5 bonus to AC, including against the triggering attack and possibly causing it to miss, until the start of the guardian's next turn. Silver Dragons",
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'young-silver-dragon',
@@ -6003,6 +6562,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Cold'],
+    vulnerabilities: [],
   },
   {
     id: 'adult-silver-dragon',
@@ -6042,6 +6604,9 @@ export const MONSTERS: MonsterDef[] = [
       "Cold Gale. Dexterity Saving Throw: DC 19, each creature in a 60-foot-long, 10-foot-wide Line. Failure: 14 (4d6) Cold damage, and the target is pushed up to 30 feet straight away from the dragon. Success: Half damage only. Failure or Success: The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Cold'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-silver-dragon',
@@ -6081,6 +6646,9 @@ export const MONSTERS: MonsterDef[] = [
       "Cold Gale. Dexterity Saving Throw: DC 23, each creature in a 60-foot-long, 10-foot-wide Line. Failure: 14 (4d6) Cold damage, and the target is pushed up to 30 feet straight away from the dragon. Success: Half damage only. Failure or Success: The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack. Skeletons',
     ],
+    resistances: [],
+    immunities: ['Cold'],
+    vulnerabilities: [],
   },
   {
     id: 'skeleton',
@@ -6110,6 +6678,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: ['Bludgeoning'],
   },
   {
     id: 'warhorse-skeleton',
@@ -6138,6 +6709,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: ['Bludgeoning'],
   },
   {
     id: 'minotaur-skeleton',
@@ -6167,6 +6741,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: ['Bludgeoning'],
   },
   {
     id: 'solar',
@@ -6209,6 +6786,9 @@ export const MONSTERS: MonsterDef[] = [
       "Blinding Gaze. Constitution Saving Throw: DC 25, one creature the solar can see within 120 feet. Failure: The target has the Blinded condition for 1 minute. Failure or Success: The solar can't take this action again until the start of its next turn.",
       'Radiant Teleport. The solar teleports up to 60 feet to an unoccupied space it can see. Dexterity Saving Throw: DC 25, each creature in a 10-foot Emanation originating from the solar at its destination space. Failure: 11 (2d10) Radiant damage. Success: Half damage. Specter',
     ],
+    resistances: [],
+    immunities: ['Poison', 'Radiant'],
+    vulnerabilities: [],
   },
   {
     id: 'specter',
@@ -6240,6 +6820,18 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [
+      'Acid',
+      'Bludgeoning',
+      'Cold',
+      'Fire',
+      'Lightning',
+      'Piercing',
+      'Slashing',
+      'Thunder',
+    ],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'sphinx-of-wonder',
@@ -6272,6 +6864,9 @@ export const MONSTERS: MonsterDef[] = [
       'Burst of Ingenuity (2/Day). Trigger: The sphinx or another creature within 30 feet makes an ability check or a saving throw. Response: The sphinx adds 2 to the roll.',
     ],
     legendaryActions: [],
+    resistances: ['Necrotic', 'Psychic', 'Radiant'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'sphinx-of-lore',
@@ -6310,6 +6905,9 @@ export const MONSTERS: MonsterDef[] = [
       'Arcane Prowl. The sphinx can teleport up to 30 feet to an unoccupied space it can see, and it makes one Claw attack.',
       "Weight of Years. Constitution Saving Throw: DC 16, one creature the sphinx can see within 120 feet. Failure: The target gains 1 Exhaustion level. While the target has any Exhaustion levels, it appears 3d10 years older. Failure or Success: The sphinx can't take this action again until the start of its next turn.",
     ],
+    resistances: ['Necrotic', 'Radiant'],
+    immunities: ['Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'sphinx-of-valor',
@@ -6351,6 +6949,9 @@ export const MONSTERS: MonsterDef[] = [
       'Arcane Prowl. The sphinx can teleport up to 30 feet to an unoccupied space it can see, and it makes one Claw attack.',
       "Weight of Years. Constitution Saving Throw: DC 16, one creature the sphinx can see within 120 feet. Failure: The target gains 1 Exhaustion level. While the target has any Exhaustion levels, it appears 3d10 years older. Failure or Success: The sphinx can't take this action again until the start of its next turn. Spirit Naga",
     ],
+    resistances: ['Necrotic', 'Radiant'],
+    immunities: ['Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'spirit-naga',
@@ -6384,6 +6985,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'sprite',
@@ -6415,6 +7019,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'spy',
@@ -6444,6 +7051,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Cunning Action. The spy takes the Dash, Disengage, or Hide action. Stirge'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'stirge',
@@ -6472,6 +7082,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'stone-giant',
@@ -6504,6 +7117,9 @@ export const MONSTERS: MonsterDef[] = [
       "Deflect Missile (Recharge 5-6). Trigger: The giant is hit by a ranged attack roll and takes Bludgeoning, Piercing, or Slashing damage from it. Response: The giant reduces the damage it takes from the attack by 11 (1d10 + 6), and if that damage is reduced to 0, the giant can redirect some of the attack's force. Dexterity Saving Throw: DC 17, one creature the giant can see within 60 feet. Failure: 11 (1d10 + 6) Force damage. Stone Golem",
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'stone-golem',
@@ -6539,6 +7155,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison', 'Psychic'],
+    vulnerabilities: [],
   },
   {
     id: 'storm-giant',
@@ -6571,6 +7190,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: ['Lightning', 'Thunder'],
+    vulnerabilities: [],
   },
   {
     id: 'succubus',
@@ -6606,6 +7228,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Poison', 'Psychic'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'tarrasque',
@@ -6649,6 +7274,9 @@ export const MONSTERS: MonsterDef[] = [
       'Onslaught. The tarrasque moves up to half its Speed, and it makes one Claw or Tail attack.',
       "World-Shaking Movement. The tarrasque moves up to its Speed. At the end of this movement, the tarrasque creates an instantaneous shock wave in a 60-foot Emanation originating from itself. Creatures in that area lose Concentration and, if Medium or smaller, have the Prone condition. The tarrasque can't take this action again until the start of its next turn. Toughs",
     ],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: ['Fire', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'tough',
@@ -6680,6 +7308,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'tough-boss',
@@ -6712,6 +7343,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'treant',
@@ -6743,6 +7377,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing'],
+    immunities: [],
+    vulnerabilities: ['Fire'],
   },
   {
     id: 'troll',
@@ -6777,6 +7414,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'troll-limb',
@@ -6806,6 +7446,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'unicorn',
@@ -6846,6 +7489,9 @@ export const MONSTERS: MonsterDef[] = [
       'Charging Horn. The unicorn moves up to half its Speed without provoking Opportunity Attacks, and it makes one Radiant Horn attack.',
       "Shimmering Shield. The unicorn targets itself or one creature it can see within 60 feet of itself. The target gains 10 (3d6) Temporary Hit Points, and its AC increases by 2 until the end of the unicorn's next turn. The unicorn can't take this action again until the start of its next turn. Vampires",
     ],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'vampire-familiar',
@@ -6877,6 +7523,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Deathless Agility. The familiar takes the Dash or Disengage action.'],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'vampire-spawn',
@@ -6914,6 +7563,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Deathless Agility. The vampire takes the Dash or Disengage action.'],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'vampire',
@@ -6960,6 +7612,9 @@ export const MONSTERS: MonsterDef[] = [
       "Beguile. The vampire casts Command, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 17). The vampire can't take this action again until the start of its next turn.",
       'Deathless Strike. The vampire moves up to half its Speed, and it makes one Grave Strike attack. Vrock',
     ],
+    resistances: ['Necrotic'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'vrock',
@@ -6994,6 +7649,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold', 'Fire', 'Lightning'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'warrior-infantry',
@@ -7024,6 +7682,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'warrior-veteran',
@@ -7056,6 +7717,9 @@ export const MONSTERS: MonsterDef[] = [
       'Parry. Trigger: The warrior is hit by a melee attack roll while holding a weapon. Response: The warrior adds 2 to its AC against that attack, possibly causing it to miss. Water Elemental',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'water-elemental',
@@ -7089,6 +7753,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Acid', 'Fire'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'werebear',
@@ -7122,6 +7789,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'wereboar',
@@ -7155,6 +7825,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'wererat',
@@ -7188,6 +7861,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'weretiger',
@@ -7222,6 +7898,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'werewolf',
@@ -7257,6 +7936,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'adult-white-dragon',
@@ -7295,6 +7977,9 @@ export const MONSTERS: MonsterDef[] = [
       "Frightful Presence. The dragon casts Fear, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 14). The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.',
     ],
+    resistances: [],
+    immunities: ['Cold'],
+    vulnerabilities: [],
   },
   {
     id: 'ancient-white-dragon',
@@ -7333,6 +8018,9 @@ export const MONSTERS: MonsterDef[] = [
       "Frightful Presence. The dragon casts Fear, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 18). The dragon can't take this action again until the start of its next turn.",
       'Pounce. The dragon moves up to half its Speed, and it makes one Rend attack. Wight',
     ],
+    resistances: [],
+    immunities: ['Cold'],
+    vulnerabilities: [],
   },
   {
     id: 'wight',
@@ -7366,6 +8054,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic'],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'will-o-wisp',
@@ -7399,6 +8090,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Necrotic', 'Piercing', 'Slashing'],
+    immunities: ['Lightning', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'winter-wolf',
@@ -7430,6 +8124,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Cold'],
+    vulnerabilities: [],
   },
   {
     id: 'worg',
@@ -7458,6 +8155,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'wraith',
@@ -7490,6 +8190,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Piercing', 'Slashing'],
+    immunities: ['Necrotic', 'Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'wyvern',
@@ -7520,6 +8223,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'xorn',
@@ -7555,6 +8261,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'zombie',
@@ -7583,6 +8292,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'ogre-zombie',
@@ -7613,6 +8325,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: ['Poison'],
+    vulnerabilities: [],
   },
   {
     id: 'allosaurus',
@@ -7642,6 +8357,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'ankylosaurus',
@@ -7671,6 +8389,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'ape',
@@ -7701,6 +8422,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'archelon',
@@ -7729,6 +8453,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'baboon',
@@ -7757,6 +8484,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'badger',
@@ -7783,6 +8513,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Poison'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'bat',
@@ -7809,6 +8542,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'black-bear',
@@ -7838,6 +8574,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'blood-hawk',
@@ -7868,6 +8607,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'boar',
@@ -7896,6 +8638,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'brown-bear',
@@ -7926,6 +8671,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'camel',
@@ -7952,6 +8700,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'cat',
@@ -7980,6 +8731,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'constrictor-snake',
@@ -8009,6 +8763,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'crab',
@@ -8035,6 +8792,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'crocodile',
@@ -8063,6 +8823,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'deer',
@@ -8091,6 +8854,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'dire-wolf',
@@ -8121,6 +8887,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'draft-horse',
@@ -8147,6 +8916,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'eagle',
@@ -8173,6 +8945,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'elephant',
@@ -8204,6 +8979,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'elk',
@@ -8232,6 +9010,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'flying-snake',
@@ -8262,6 +9043,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'frog',
@@ -8291,6 +9075,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-ape',
@@ -8321,6 +9108,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Leap. The ape jumps up to 30 feet by spending 10 feet of movement.'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-badger',
@@ -8347,6 +9137,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Poison'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-bat',
@@ -8373,6 +9166,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-boar',
@@ -8401,6 +9197,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-centipede',
@@ -8429,6 +9228,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-constrictor-snake',
@@ -8459,6 +9261,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-crab',
@@ -8487,6 +9292,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-crocodile',
@@ -8517,6 +9325,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-eagle',
@@ -8546,6 +9357,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic', 'Radiant'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-elk',
@@ -8574,6 +9388,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic', 'Radiant'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-fire-beetle',
@@ -8602,6 +9419,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Fire'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-frog',
@@ -8634,6 +9454,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-goat',
@@ -8662,6 +9485,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-hyena',
@@ -8690,6 +9516,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-lizard',
@@ -8718,6 +9547,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-octopus',
@@ -8750,6 +9582,9 @@ export const MONSTERS: MonsterDef[] = [
       'Ink Cloud (1/Day). Trigger: The octopus takes damage while underwater. Response: The octopus releases ink that fills a 10-foot Cube centered on itself, and the octopus moves up to its Swim Speed. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink.',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-owl',
@@ -8781,6 +9616,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic', 'Radiant'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-rat',
@@ -8809,6 +9647,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-scorpion',
@@ -8839,6 +9680,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-seahorse',
@@ -8869,6 +9713,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-shark',
@@ -8898,6 +9745,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-spider',
@@ -8930,6 +9780,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-toad',
@@ -8962,6 +9815,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-venomous-snake',
@@ -8990,6 +9846,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-vulture',
@@ -9020,6 +9879,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Necrotic'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-wasp',
@@ -9050,6 +9912,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-weasel',
@@ -9076,6 +9941,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'giant-wolf-spider',
@@ -9106,6 +9974,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'goat',
@@ -9134,6 +10005,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hawk',
@@ -9160,6 +10034,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hippopotamus',
@@ -9189,6 +10066,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hunter-shark',
@@ -9217,6 +10097,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'hyena',
@@ -9245,6 +10128,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'jackal',
@@ -9271,6 +10157,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'killer-whale',
@@ -9297,6 +10186,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'lion',
@@ -9330,6 +10222,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'lizard',
@@ -9358,6 +10253,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'mammoth',
@@ -9389,6 +10287,9 @@ export const MONSTERS: MonsterDef[] = [
     ],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'mastiff',
@@ -9417,6 +10318,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'mule',
@@ -9445,6 +10349,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'octopus',
@@ -9476,6 +10383,9 @@ export const MONSTERS: MonsterDef[] = [
       'Ink Cloud (1/Day). Trigger: A creature ends its turn within 5 feet of the octopus while underwater. Response: The octopus releases ink that fills a 5-foot Cube centered on itself, and the octopus moves up to its Swim Speed. The Cube is Heavily Obscured for 1 minute or until a strong current or similar effect disperses the ink.',
     ],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'owl',
@@ -9504,6 +10414,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'panther',
@@ -9530,6 +10443,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Nimble Escape. The panther takes the Disengage or Hide action.'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'piranha',
@@ -9558,6 +10474,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'plesiosaurus',
@@ -9584,6 +10503,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'polar-bear',
@@ -9613,6 +10535,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Cold'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'pony',
@@ -9639,6 +10564,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'pteranodon',
@@ -9667,6 +10595,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'rat',
@@ -9695,6 +10626,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'raven',
@@ -9723,6 +10657,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'reef-shark',
@@ -9752,6 +10689,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'rhinoceros',
@@ -9780,6 +10720,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'riding-horse',
@@ -9806,6 +10749,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'saber-toothed-tiger',
@@ -9835,6 +10781,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Nimble Escape. The tiger takes the Disengage or Hide action.'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'scorpion',
@@ -9863,6 +10812,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'seahorse',
@@ -9891,6 +10843,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'spider',
@@ -9922,6 +10877,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'swarm-of-bats',
@@ -9952,6 +10910,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'swarm-of-insects',
@@ -9983,6 +10944,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'swarm-of-piranhas',
@@ -10014,6 +10978,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'swarm-of-rats',
@@ -10044,6 +11011,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'swarm-of-ravens',
@@ -10075,6 +11045,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'swarm-of-venomous-snakes',
@@ -10105,6 +11078,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: ['Bludgeoning', 'Piercing', 'Slashing'],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'tiger',
@@ -10133,6 +11109,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: ['Nimble Escape. The tiger takes the Disengage or Hide action.'],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'triceratops',
@@ -10162,6 +11141,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'tyrannosaurus-rex',
@@ -10192,6 +11174,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'venomous-snake',
@@ -10220,6 +11205,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'vulture',
@@ -10248,6 +11236,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'warhorse',
@@ -10276,6 +11267,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'weasel',
@@ -10302,6 +11296,9 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
   {
     id: 'wolf',
@@ -10332,5 +11329,8 @@ export const MONSTERS: MonsterDef[] = [
     bonusActions: [],
     reactions: [],
     legendaryActions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
   },
 ];

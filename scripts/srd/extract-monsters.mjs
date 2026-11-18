@@ -38,6 +38,21 @@ for (let i = 1; i < lines.length; i++) {
 const SECTION = /^(Traits|Actions|Bonus Actions|Reactions|Legendary Actions)$/;
 const ENTRY = /^[A-Z][A-Za-z'’ ()/-]{1,60}(?: \([^)]*\))?\. /;
 
+const DAMAGE_TYPES = [
+  'Acid',
+  'Bludgeoning',
+  'Cold',
+  'Fire',
+  'Force',
+  'Lightning',
+  'Necrotic',
+  'Piercing',
+  'Poison',
+  'Psychic',
+  'Radiant',
+  'Slashing',
+  'Thunder',
+];
 const monsters = [];
 for (let h = 0; h < heads.length; h++) {
   const { at, line } = heads[h];
@@ -72,6 +87,18 @@ for (let h = 0; h < heads.length; h++) {
     else list[list.length - 1] += ` ${l}`;
   }
   const clip = (s) => (s.length > 600 ? `${s.slice(0, 597)}…` : s);
+  // Damage resistances / immunities / vulnerabilities from the stat block's top part.
+  const firstSection = block.findIndex((l) => SECTION.test(l));
+  const head = (firstSection < 0 ? block : block.slice(0, firstSection)).join(' ');
+  const damageList = (word) => {
+    const m = new RegExp(
+      `\\b${word} ([^;]+?)(?= Immunities| Resistances| Vulnerabilities| Senses| Languages| CR |;|$)`,
+    ).exec(head);
+    if (!m) return [];
+    return [...m[1].matchAll(/[A-Z][a-z]+/g)]
+      .map((x) => x[0])
+      .filter((t) => DAMAGE_TYPES.includes(t));
+  };
   const typeAlign = line.replace(new RegExp(`^(${SIZES})(?: or (?:${SIZES}))? `), '');
   const [type, alignment] = typeAlign.split(/, (?=[^,]*$)/);
   monsters.push({
@@ -97,6 +124,9 @@ for (let h = 0; h < heads.length; h++) {
     bonusActions: (sections['Bonus Actions'] ?? []).map(clip),
     reactions: (sections.Reactions ?? []).map(clip),
     legendaryActions: (sections['Legendary Actions'] ?? []).map(clip),
+    resistances: damageList('Resistances'),
+    immunities: damageList('Immunities'),
+    vulnerabilities: damageList('Vulnerabilities'),
   });
 }
 
@@ -135,6 +165,10 @@ export type MonsterDef = {
   bonusActions: string[];
   reactions: string[];
   legendaryActions: string[];
+  /** Damage types it takes half / no / double damage from. */
+  resistances: string[];
+  immunities: string[];
+  vulnerabilities: string[];
 };
 
 export const MONSTERS: MonsterDef[] = ${JSON.stringify(unique, null, 2)};

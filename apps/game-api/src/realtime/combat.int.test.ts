@@ -240,4 +240,26 @@ describe('combat lite (MVP-3)', () => {
     expect((await act({ action: 'hp', combatantId: id, delta: -7 })).ok).toBe(true);
     expect((await view('alice'))?.combatants[0]?.hp).toEqual({ current: 9, max: 11, temp: 0 });
   });
+
+  it('death saves: only at 0 HP, only the owner or DM, healing clears them', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    const wren = (await view('alice'))?.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    expect(await act(bob, { action: 'deathSave', combatantId: wren })).toMatchObject({ ok: false });
+    await h.pool.query('UPDATE actors SET hp_current = 0 WHERE id = $1', [pc]);
+    expect((await act(bob, { action: 'deathSave', combatantId: wren })).ok).toBe(true);
+    const saves = (await view('alice'))?.combatants.find((x) => x.id === wren)?.deathSaves;
+    expect(saves).not.toBeNull();
+    const roll = saves?.lastRoll ?? 0;
+    if (roll !== 20) {
+      expect((saves?.successes ?? 0) + (saves?.failures ?? 0)).toBeGreaterThanOrEqual(1);
+      expect((await act(dm, { action: 'hp', combatantId: wren, delta: 5 })).ok).toBe(true);
+    }
+    // Healed (or a natural 20): back up, no saves shown.
+    expect((await view('alice'))?.combatants.find((x) => x.id === wren)?.deathSaves).toBeNull();
+  });
 });

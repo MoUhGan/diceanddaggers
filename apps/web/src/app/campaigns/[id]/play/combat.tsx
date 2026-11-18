@@ -1,6 +1,13 @@
 'use client';
 
-import { findMonster, monsterForCombatant, MONSTERS } from '@vtt/game-engine';
+import {
+  adjustDamage,
+  concentrationDc,
+  DAMAGE_TYPES,
+  findMonster,
+  monsterForCombatant,
+  MONSTERS,
+} from '@vtt/game-engine';
 import {
   CONDITIONS,
   conditionInfo,
@@ -256,13 +263,28 @@ function Row({
   act: (payload: unknown) => Promise<boolean>;
 }) {
   const [amount, setAmount] = useState('');
+  const [dmgType, setDmgType] = useState('');
+  const [hpNote, setHpNote] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const editInit = manage || (c.isMine && canAct);
   const editHp = (manage || (c.isMine && canAct)) && c.hp !== null;
   const hasControls = editInit || editHp || manage;
   const hp = (sign: 1 | -1) => {
-    const n = Math.abs(Math.trunc(Number(amount)));
-    if (!n) return;
+    const raw = Math.abs(Math.trunc(Number(amount)));
+    if (!raw) return;
+    // Damage: apply the monster's immunity / resistance / vulnerability to that type.
+    const adj = sign < 0 ? adjustDamage(raw, dmgType, monster) : { amount: raw, note: null };
+    const n = adj.amount;
+    const notes: string[] = [];
+    if (adj.note) notes.push(`${raw} → ${n}: ${adj.note}`);
+    if (sign < 0 && n > 0 && c.conditions.some((x) => x.toLowerCase() === 'concentrating')) {
+      notes.push(`🧠 Concentration save: DC ${concentrationDc(n)} Constitution`);
+    }
+    setHpNote(notes.length ? notes.join(' · ') : null);
+    if (n === 0) {
+      setAmount('');
+      return;
+    }
     void act({ action: 'hp', combatantId: c.id, delta: sign * n }).then(
       (ok) => ok && setAmount(''),
     );
@@ -339,6 +361,46 @@ function Row({
           ) : null}
         </span>
       </button>
+      {c.deathSaves && (
+        <div className="death-saves small" aria-label="Death saving throws">
+          <span title="Successes">
+            ✔{' '}
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className={`pip ok${i < (c.deathSaves?.successes ?? 0) ? ' on' : ''}`}
+              />
+            ))}
+          </span>
+          <span title="Failures">
+            ✖{' '}
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className={`pip bad${i < (c.deathSaves?.failures ?? 0) ? ' on' : ''}`}
+              />
+            ))}
+          </span>
+          {c.deathSaves.successes >= 3 ? (
+            <strong className="death-stable">Stable</strong>
+          ) : c.deathSaves.failures >= 3 ? (
+            <strong className="death-dead">Dead</strong>
+          ) : (
+            (manage || c.isMine) && (
+              <button
+                type="button"
+                className="roll-btn hit"
+                onClick={() => void act({ action: 'deathSave', combatantId: c.id })}
+              >
+                🎲 Death save
+              </button>
+            )
+          )}
+          {c.deathSaves.lastRoll !== null && (
+            <span className="muted">last roll {c.deathSaves.lastRoll}</span>
+          )}
+        </div>
+      )}
       {manage && c.notes && (
         <div className="combatant-note">
           <DmNote>{c.notes}</DmNote>
@@ -374,6 +436,28 @@ function Row({
                 style={{ width: '4.5rem' }}
                 onChange={(e) => setAmount(e.target.value)}
               />
+              {manage && monster && (
+                <select
+                  aria-label="Damage type"
+                  value={dmgType}
+                  onChange={(e) => setDmgType(e.target.value)}
+                  title="Applies resistances, immunities and vulnerabilities"
+                >
+                  <option value="">Type…</option>
+                  {DAMAGE_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                      {monster.immunities.includes(t)
+                        ? ' (immune)'
+                        : monster.resistances.includes(t)
+                          ? ' (resists)'
+                          : monster.vulnerabilities.includes(t)
+                            ? ' (vulnerable)'
+                            : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button type="button" onClick={() => hp(-1)}>
                 Damage
               </button>
@@ -393,6 +477,11 @@ function Row({
                 Set temp HP
               </button>
             </div>
+          )}
+          {hpNote && (
+            <p className="hp-note small" role="status">
+              {hpNote}
+            </p>
           )}
           {monster && (
             <MonsterRolls

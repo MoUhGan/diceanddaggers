@@ -1,6 +1,6 @@
 'use client';
 
-import { monsterActions, type MonsterDef } from '@vtt/game-engine';
+import { critDamage, monsterActions, type MonsterDef } from '@vtt/game-engine';
 import type { RollEntry, RollMode } from '@vtt/shared';
 import { useState } from 'react';
 import { StatBlock } from '../story/stat-block';
@@ -32,6 +32,7 @@ export function MonsterRolls({
   lastRoll: RollEntry | null;
 }) {
   const [secret, setSecret] = useState(true);
+  const [crit, setCrit] = useState(false);
   const [edge, setEdge] = useState<'normal' | 'adv' | 'dis'>('normal');
   const [busy, setBusy] = useState(false);
   const actions = monsterActions(monster).filter(
@@ -84,6 +85,12 @@ export function MonsterRolls({
             </label>
           ))}
         </span>
+        <label
+          className={`crit-toggle${crit ? ' on' : ''}`}
+          title="Critical hit: damage dice are rolled twice"
+        >
+          <input type="checkbox" checked={crit} onChange={(e) => setCrit(e.target.checked)} /> Crit
+        </label>
         <span className="seg" role="radiogroup" aria-label="Who sees the roll">
           <label>
             <input
@@ -144,10 +151,15 @@ export function MonsterRolls({
                     type="button"
                     className="roll-btn dmg"
                     disabled={busy}
-                    title={`Roll ${d.dice} ${d.type} damage`}
-                    onClick={() => void go(d.dice, `${a.name} ${d.type} damage`)}
+                    title={`Roll ${crit ? critDamage(d.dice) : d.dice} ${d.type} damage`}
+                    onClick={() =>
+                      void go(
+                        crit ? critDamage(d.dice) : d.dice,
+                        `${a.name} ${d.type} damage${crit ? ' (critical)' : ''}`,
+                      )
+                    }
                   >
-                    {d.dice} {d.type}
+                    {crit ? critDamage(d.dice) : d.dice} {d.type}
                   </button>
                 ))}
               </div>

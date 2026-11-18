@@ -8,7 +8,14 @@ import {
   type Cell,
   type Point,
 } from '@vtt/game-engine';
-import type { MapSceneView, RenderObject, RenderToken } from '@vtt/map-renderer';
+import type {
+  MapSceneView,
+  RenderObject,
+  RenderToken,
+  AoeKind,
+  AoeTemplate,
+} from '@vtt/map-renderer';
+import { templateContains } from '@vtt/map-renderer';
 import {
   ActorListResponse,
   AssetAccess,
@@ -318,13 +325,18 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // Map tools (MVP-4/5). While one is active, clicks on the map go to it, not to selection.
   //   fog (DM): two clicks = the corners of an area to reveal;
   //   ruler: two clicks = a measured line (a third starts over); ping: one click.
-  const [tool, setTool] = useState<'none' | 'fog' | 'ruler' | 'ping'>('none');
+  const [tool, setTool] = useState<'none' | 'fog' | 'ruler' | 'ping' | 'aoe'>('none');
+  // Area-of-effect template (local to this viewer): shape, size in feet, origin and direction.
+  const [aoeKind, setAoeKind] = useState<AoeKind>('sphere');
+  const [aoeFeet, setAoeFeet] = useState(20);
+  const [aoe, setAoe] = useState<{ origin: Point; toward: Point | null } | null>(null);
   const [fogCorner, setFogCorner] = useState<{ col: number; row: number } | null>(null);
   const [measure, setMeasure] = useState<{ from: Point; to: Point | null } | null>(null);
-  const chooseTool = useCallback((t: 'none' | 'fog' | 'ruler' | 'ping') => {
+  const chooseTool = useCallback((t: 'none' | 'fog' | 'ruler' | 'ping' | 'aoe') => {
     setTool((cur) => (cur === t ? 'none' : t));
     setFogCorner(null);
     setMeasure(null);
+    setAoe(null);
   }, []);
   const center = (c: { col: number; row: number }): Point => ({ x: c.col + 0.5, y: c.row + 0.5 });
   const fogPick = useCallback(
@@ -332,6 +344,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       if (!scene) return;
       if (tool === 'ping') {
         ping(scene.id, center(c));
+        return;
+      }
+      if (tool === 'aoe') {
+        // Spheres and cubes: one click (the centre). Cones and lines: origin, then direction.
+        const p = center(c);
+        const directed = aoeKind === 'cone' || aoeKind === 'line';
+        setAoe((a) =>
+          directed && a && !a.toward
+            ? { origin: a.origin, toward: p }
+            : { origin: p, toward: null },
+        );
         return;
       }
       if (tool === 'ruler') {
@@ -361,11 +384,26 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         if (!r.ok) setNotice(r.message);
       });
     },
-    [tool, fogCorner, scene, command, ping],
+    [tool, fogCorner, scene, command, ping, aoeKind],
   );
   const scenePings = useMemo(
     () => (scene ? pings.filter((p) => p.sceneId === scene.id).map((p) => p.position) : []),
     [pings, scene],
+  );
+  const aoeTemplate = useMemo<AoeTemplate | null>(() => {
+    if (!aoe || !scene) return null;
+    const cells = aoeFeet / (scene.grid.unitsPerCell || 5);
+    return { kind: aoeKind, origin: aoe.origin, toward: aoe.toward, size: cells };
+  }, [aoe, aoeKind, aoeFeet, scene]);
+  const aoeCaught = useMemo(
+    () =>
+      aoeTemplate &&
+      (aoeTemplate.kind === 'sphere' || aoeTemplate.kind === 'cube' || aoeTemplate.toward)
+        ? tokens
+            .filter((t) => templateContains(aoeTemplate, t.position))
+            .map((t) => t.label || 'token')
+        : null,
+    [aoeTemplate, tokens],
   );
   const measureLine = useMemo(
     () => (measure?.to ? { from: measure.from, to: measure.to } : null),
@@ -387,6 +425,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
       toolActive: tool !== 'none',
       measure: measureLine,
+      template: aoeTemplate,
       pings: scenePings,
       onSelect: (id) => {
         setSelectedId(id);
@@ -520,6 +559,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               >
                 📏 Ruler
               </button>
+              <button type="button" aria-pressed={tool === 'aoe'} onClick={() => chooseTool('aoe')}>
+                🔥 Area
+              </button>
               {!isSpectator && (
                 <button
                   type="button"
@@ -536,6 +578,44 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     : measure
                       ? 'Now click where to measure to.'
                       : 'Click where to measure from.'}
+                </span>
+              )}
+              {tool === 'aoe' && (
+                <span className="aoe-controls small" role="status">
+                  <select
+                    aria-label="Shape"
+                    value={aoeKind}
+                    onChange={(e) => {
+                      setAoeKind(e.target.value as AoeKind);
+                      setAoe(null);
+                    }}
+                  >
+                    <option value="sphere">Sphere / radius</option>
+                    <option value="cube">Cube</option>
+                    <option value="cone">Cone</option>
+                    <option value="line">Line</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={5}
+                    max={300}
+                    step={5}
+                    aria-label="Size in feet"
+                    value={aoeFeet}
+                    onChange={(e) =>
+                      setAoeFeet(Math.max(5, Math.min(300, Number(e.target.value) || 5)))
+                    }
+                  />{' '}
+                  ft ·{' '}
+                  {!aoe
+                    ? aoeKind === 'cone' || aoeKind === 'line'
+                      ? 'Click where it starts.'
+                      : 'Click its centre.'
+                    : (aoeKind === 'cone' || aoeKind === 'line') && !aoe.toward
+                      ? 'Now click the direction.'
+                      : aoeCaught && aoeCaught.length
+                        ? `Caught: ${aoeCaught.join(', ')}`
+                        : 'Nobody caught.'}
                 </span>
               )}
               {tool === 'ping' && (

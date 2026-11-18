@@ -54,6 +54,10 @@ export const combatants = pgTable(
     hpMax: integer('hp_max'),
     /** Temporary HP of a non-character combatant (characters keep theirs on the sheet). */
     tempHp: integer('temp_hp').notNull().default(0),
+    /** Death saving throws of a player character at 0 HP (owner request 2026-11-18). */
+    deathSuccesses: integer('death_successes').notNull().default(0),
+    deathFailures: integer('death_failures').notNull().default(0),
+    deathLastRoll: integer('death_last_roll'),
     conditions: jsonb('conditions')
       .notNull()
       .default(sql`'[]'::jsonb`),

@@ -50,3 +50,18 @@ describe('monster actions', () => {
     expect(dice.every((d) => /^(\d+d\d+([+-]\d+)?|\d+)$/.test(d))).toBe(true);
   });
 });
+
+describe('crits, resistances, concentration', () => {
+  it('doubles dice only, applies resistances, computes the DC', async () => {
+    const { critDamage, adjustDamage, concentrationDc } = await import('./monster-actions');
+    expect(critDamage('2d6+3')).toBe('4d6+3');
+    expect(critDamage('1d8+2d6+1')).toBe('2d8+4d6+1');
+    const ghost = { resistances: ['Fire'], immunities: ['Poison'], vulnerabilities: ['Radiant'] };
+    expect(adjustDamage(9, 'Fire', ghost).amount).toBe(4);
+    expect(adjustDamage(9, 'Poison', ghost).amount).toBe(0);
+    expect(adjustDamage(9, 'Radiant', ghost).amount).toBe(18);
+    expect(adjustDamage(9, 'Cold', ghost).amount).toBe(9);
+    expect(concentrationDc(7)).toBe(10);
+    expect(concentrationDc(30)).toBe(15);
+  });
+});

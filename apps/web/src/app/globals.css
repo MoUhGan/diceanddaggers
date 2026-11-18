@@ -3093,3 +3093,76 @@ ul[data-testid='missing-fields'] li {
 .to-band.health-wounded {
   background: var(--focus);
 }
+
+/* Crit switch, damage notes, area templates. */
+.crit-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  cursor: pointer;
+}
+.crit-toggle input {
+  accent-color: var(--fail);
+}
+.crit-toggle.on {
+  color: var(--bg);
+  background: var(--fail);
+  border-color: var(--fail);
+}
+.hp-note {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-left: 3px solid var(--focus);
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+}
+.aoe-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.aoe-controls input {
+  width: 4rem;
+}
+/* Death saves on a combat row. */
+.death-saves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.25rem 0.25rem 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.4rem;
+  border: 1px dashed color-mix(in srgb, var(--fail) 55%, transparent);
+}
+.pip {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.15rem;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  vertical-align: middle;
+}
+.pip.ok {
+  color: var(--ok);
+}
+.pip.bad {
+  color: var(--fail);
+}
+.pip.on {
+  background: currentColor;
+}
+.death-stable {
+  color: var(--ok);
+}
+.death-dead {
+  color: var(--fail);
+}

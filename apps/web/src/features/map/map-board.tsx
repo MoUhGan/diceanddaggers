@@ -2,6 +2,7 @@
 
 import type { Camera, Cell, Point } from '@vtt/game-engine';
 import type {
+  AoeTemplate,
   MapRenderer,
   MapSceneView,
   RenderFog,
@@ -40,6 +41,8 @@ export type MapBoardTokens = {
   toolActive?: boolean;
   /** Ruler line (grid units), or null. */
   measure?: { from: Point; to: Point } | null;
+  /** An area-of-effect template being placed, or null. */
+  template?: AoeTemplate | null;
   /** Pings to show now (grid units). */
   pings?: readonly Point[];
   /** Move the selected token by whole cells (keyboard). */
@@ -151,6 +154,10 @@ export function MapBoard({
     if (status !== 'ready') return;
     rendererRef.current?.setMeasure(measure);
   }, [status, view, measure]);
+  const template = live?.template ?? null;
+  useEffect(() => {
+    rendererRef.current?.setTemplate(template);
+  }, [status, view, template]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setPings(pings ?? []);

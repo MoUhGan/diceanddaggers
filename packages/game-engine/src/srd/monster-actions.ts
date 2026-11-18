@@ -73,3 +73,48 @@ export function monsterActions(m: MonsterDef): MonsterAction[] {
 export function monsterForCombatant(name: string): MonsterDef | null {
   return findMonster(name.replace(/\s+\d+$/, '')) ?? findMonster(name);
 }
+
+/** A critical hit rolls the damage dice twice: "2d6+3" → "4d6+3" (modifiers are not doubled). */
+export function critDamage(expression: string): string {
+  return expression.replace(/(\d*)d(\d+)/g, (_, n: string, sides: string) => {
+    const count = n === '' ? 1 : Number(n);
+    return `${count * 2}d${sides}`;
+  });
+}
+
+/** Damage after a creature's immunity, resistance or vulnerability to that damage type. */
+export function adjustDamage(
+  amount: number,
+  type: string,
+  m: Pick<MonsterDef, 'resistances' | 'immunities' | 'vulnerabilities'> | null | undefined,
+): { amount: number; note: string | null } {
+  if (!m || !type) return { amount, note: null };
+  if (m.immunities.includes(type)) return { amount: 0, note: `immune to ${type}` };
+  if (m.resistances.includes(type)) {
+    return { amount: Math.floor(amount / 2), note: `resists ${type} (half)` };
+  }
+  if (m.vulnerabilities.includes(type)) {
+    return { amount: amount * 2, note: `vulnerable to ${type} (double)` };
+  }
+  return { amount, note: null };
+}
+
+/** Concentration check DC after taking this much damage (SRD 5.2.1: 10 or half, max 30). */
+export const concentrationDc = (damage: number) =>
+  Math.min(30, Math.max(10, Math.floor(damage / 2)));
+
+export const DAMAGE_TYPES = [
+  'Acid',
+  'Bludgeoning',
+  'Cold',
+  'Fire',
+  'Force',
+  'Lightning',
+  'Necrotic',
+  'Piercing',
+  'Poison',
+  'Psychic',
+  'Radiant',
+  'Slashing',
+  'Thunder',
+] as const;

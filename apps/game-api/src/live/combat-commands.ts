@@ -41,6 +41,7 @@ export type CanonicalCombatant = {
   hpCurrent: number | null;
   hpMax: number | null;
   tempHp: number;
+  death: { successes: number; failures: number; lastRoll: number | null };
   conditions: string[];
   /** Rounds left per timed condition. */
   conditionRounds: Record<string, number>;
@@ -96,6 +97,9 @@ export async function loadCombat(
     a_hp_current: number | null;
     a_hp_max: number | null;
     c_temp: number;
+    death_successes: number;
+    death_failures: number;
+    death_last_roll: number | null;
     a_temp: number | null;
     conditions: string[];
     condition_rounds: Record<string, number>;
@@ -109,6 +113,7 @@ export async function loadCombat(
             c.hp_current AS c_hp_current, c.hp_max AS c_hp_max,
             a.hp_current AS a_hp_current, a.hp_max AS a_hp_max,
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
+            c.death_successes, c.death_failures, c.death_last_roll,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
        LEFT JOIN tokens t ON t.id = c.token_id
@@ -130,6 +135,11 @@ export async function loadCombat(
       hpCurrent: pc ? r.a_hp_current : r.c_hp_current,
       hpMax: pc ? r.a_hp_max : r.c_hp_max,
       tempHp: (pc ? r.a_temp : r.c_temp) ?? 0,
+      death: {
+        successes: r.death_successes,
+        failures: r.death_failures,
+        lastRoll: r.death_last_roll,
+      },
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
       isHidden: r.is_hidden,
@@ -165,6 +175,10 @@ export function projectCombat(
       hp: exact ? { current: x.hpCurrent ?? 0, max: x.hpMax ?? 1, temp: x.tempHp } : null,
       health: tracked && !exact ? healthBand(x.hpCurrent ?? 0, x.hpMax ?? 1) : null,
       conditions: x.conditions,
+      deathSaves:
+        x.pcOwnerProfileId && x.hpCurrent === 0
+          ? { successes: x.death.successes, failures: x.death.failures, lastRoll: x.death.lastRoll }
+          : null,
       conditionRounds: x.conditionRounds,
       ...(manage ? { isHidden: x.isHidden, notes: x.notes } : {}),
     };
@@ -340,6 +354,18 @@ async function act(
       const absorbed = p.delta < 0 ? Math.min(x.tempHp, -p.delta) : 0;
       const delta = p.delta + absorbed;
       const temp = x.tempHp - absorbed;
+      const after = Math.max(0, Math.min(x.hpMax, (x.hpCurrent ?? x.hpMax) + delta));
+      if (after > 0) {
+        await tx.query(
+          `UPDATE combatants SET death_successes = 0, death_failures = 0, death_last_roll = NULL WHERE id = $1`,
+          [x.id],
+        );
+      } else if (x.pcOwnerProfileId && x.hpCurrent === 0 && delta < 0) {
+        await tx.query(
+          `UPDATE combatants SET death_failures = LEAST(3, death_failures + 1) WHERE id = $1`,
+          [x.id],
+        );
+      }
       if (x.pcOwnerProfileId && x.actorId) {
         await tx.query(
           `UPDATE actors SET hp_current = GREATEST(0, LEAST(hp_max, hp_current + $2)), temp_hp = $3,
@@ -352,6 +378,39 @@ async function act(
                   temp_hp = $3
             WHERE id = $1`,
           [x.id, delta, temp],
+        );
+      }
+      break;
+    }
+    case 'deathSave': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      if (!manage && !mine(x))
+        return reject('FORBIDDEN', 'You can only roll your own death saves.');
+      if (!x.pcOwnerProfileId || x.hpCurrent !== 0) {
+        return reject('VALIDATION_FAILED', 'Only a character at 0 HP makes death saves.');
+      }
+      if (x.death.successes >= 3 || x.death.failures >= 3) {
+        return reject('VALIDATION_FAILED', 'The death saves are already decided.');
+      }
+      // SRD 5.2.1: 10+ succeeds; 20 regains 1 HP; 1 counts as two failures.
+      const d20 = randomInt(1, 21);
+      if (d20 === 20 && x.actorId) {
+        await tx.query(
+          `UPDATE actors SET hp_current = 1, version = version + 1, updated_at = now() WHERE id = $1`,
+          [x.actorId],
+        );
+        await tx.query(
+          `UPDATE combatants SET death_successes = 0, death_failures = 0, death_last_roll = 20 WHERE id = $1`,
+          [x.id],
+        );
+      } else {
+        await tx.query(
+          `UPDATE combatants
+              SET death_successes = LEAST(3, death_successes + $2),
+                  death_failures = LEAST(3, death_failures + $3), death_last_roll = $4
+            WHERE id = $1`,
+          [x.id, d20 >= 10 ? 1 : 0, d20 === 1 ? 2 : d20 < 10 ? 1 : 0, d20],
         );
       }
       break;

@@ -4,3 +4,4 @@ export * from './camera';
 export * from './grid-lines';
 export type { MapRenderer, MapRendererCallbacks, MapSceneView, RenderFog } from './renderer';
 export * from './tokens';
+export * from './templates';

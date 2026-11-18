@@ -4,6 +4,7 @@ import {
   ABILITIES,
   ABILITY_NAMES,
   checkBuild,
+  critDamage,
   deriveSheet,
   setHomebrew,
   type CharacterBuild,
@@ -55,6 +56,7 @@ export function CheatSheet({
 }) {
   const [edge, setEdge] = useState<'normal' | 'adv' | 'dis'>('normal');
   const [secret, setSecret] = useState(false);
+  const [crit, setCrit] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [sheet, setSheet] = useState<CharacterSheet | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
@@ -132,7 +134,8 @@ export function CheatSheet({
   /** "2d6+3 Slashing" → roll the dice part. */
   const damage = (dmg: string, what: string) => {
     const dice = dmg.split(' ')[0] ?? '';
-    if (/^[0-9d+-]+$/.test(dice)) void go(dice, `${what} damage`);
+    if (/^[0-9d+-]+$/.test(dice))
+      void go(crit ? critDamage(dice) : dice, `${what} damage${crit ? ' (critical)' : ''}`);
   };
   const can = !!roll;
   const last = rolls.find((r) => r.reason.startsWith(prefix)) ?? null;
@@ -184,6 +187,13 @@ export function CheatSheet({
               </label>
             ))}
           </span>
+          <label
+            className={`crit-toggle${crit ? ' on' : ''}`}
+            title="Critical hit: damage dice are rolled twice"
+          >
+            <input type="checkbox" checked={crit} onChange={(e) => setCrit(e.target.checked)} />{' '}
+            Crit
+          </label>
           <span className="seg" role="radiogroup" aria-label="Who sees it">
             <label>
               <input
