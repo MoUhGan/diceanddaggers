@@ -15,7 +15,7 @@ import { CharacterListResponse, HomebrewResponse, type CharacterSheet } from '@v
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { callGameApi } from '../../lib/game-api';
-import { ClassPortrait } from './class-portraits/ClassPortrait';
+import { CharacterPortrait } from './character-portrait';
 
 /**
  * The player's character cheat sheet on the table (owner request 2026-11-18): the numbers
@@ -103,7 +103,13 @@ export function CheatSheet({
   return (
     <section className="cheat-sheet" aria-labelledby="cheat-name">
       <header className="cheat-head">
-        <ClassPortrait className={sheet.classLabel ?? d?.classLabel} size={64} />
+        <CharacterPortrait
+          campaignId={campaignId}
+          portraitAssetId={sheet.portraitAssetId}
+          classLabel={sheet.classLabel ?? d?.classLabel}
+          size={64}
+          name={sheet.name}
+        />
         <div className="cheat-id">
           <strong id="cheat-name">{sheet.name}</strong>
           <span className="muted small">{classLine}</span>

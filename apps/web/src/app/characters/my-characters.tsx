@@ -3,7 +3,7 @@
 import { MyCharactersResponse, type MyCharacter } from '@vtt/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ClassPortrait } from '../../features/characters/class-portraits/ClassPortrait';
+import { CharacterPortrait } from '../../features/characters/character-portrait';
 import { callGameApi, describeFailure } from '../../lib/game-api';
 
 /**
@@ -72,7 +72,12 @@ export function MyCharacters() {
               href={`/campaigns/${c.campaign.id}/characters/${c.id}`}
               className="character-card-link"
             >
-              <ClassPortrait className={c.classLabel} size={64} />
+              <CharacterPortrait
+                campaignId={c.campaign.id}
+                portraitAssetId={c.portraitAssetId}
+                classLabel={c.classLabel}
+                size={64}
+              />
               <span className="character-card-body">
                 <strong className="character-card-name">{c.name}</strong>
                 <span className="muted small">

@@ -13,7 +13,7 @@ import { callGameApi, GameApiError } from '../../lib/game-api';
 import { registerPendingSave } from '../../lib/pending-saves';
 import { FIELD_TEXT, STATUS_TEXT, nextStep } from './character-labels';
 import { FIELD_KEYS, type FieldKey, type FormValues } from './sheet-form';
-import { ClassPortrait } from './class-portraits/ClassPortrait';
+import { CharacterPortrait } from './character-portrait';
 import { SheetSaver, type SaveResult, type SaverState } from './sheet-saver';
 
 /**
@@ -111,7 +111,10 @@ export function SheetEditor({
   profile,
   canReview = false,
   tools,
+  portraitAction,
 }: {
+  /** Under the picture: the upload button (when this viewer may change it). */
+  portraitAction?: ReactNode;
   /** Character tools shown under the header (level-up, builder, PDF). */
   tools?: ReactNode;
   /** The character's API path. */
@@ -194,7 +197,16 @@ export function SheetEditor({
   return (
     <div data-testid="character-sheet" className="character-page">
       <header className="character-hero">
-        <ClassPortrait className={state.values.classLabel || s.classLabel} size={128} priority />
+        <div className="character-hero-photo">
+          <CharacterPortrait
+            campaignId={s.campaignId}
+            portraitAssetId={s.portraitAssetId}
+            classLabel={state.values.classLabel || s.classLabel}
+            size={128}
+            name={s.name}
+          />
+          {portraitAction}
+        </div>
         <div className="character-hero-body">
           <h1 data-testid="character-name">{state.values.name.trim() || s.name}</h1>
           <p className="character-hero-line">

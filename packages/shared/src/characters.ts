@@ -455,6 +455,7 @@ export const MyCharacter = z
     level: z.number().int().nullable(),
     status: z.enum(CREATION_STATUSES),
     isSelected: z.boolean(),
+    portraitAssetId: z.uuid().nullable(),
     campaign: z
       .object({ id: z.uuid(), name: z.string(), status: z.string(), myRole: z.string() })
       .strict(),

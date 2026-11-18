@@ -2832,3 +2832,33 @@ ul[data-testid='missing-fields'] li {
   opacity: 1;
   transform: none;
 }
+
+/* Character pictures (character-portrait.tsx). */
+.character-photo {
+  object-fit: cover;
+  border: 2px solid color-mix(in srgb, var(--focus) 55%, transparent);
+}
+.character-hero-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.portrait-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.portrait-upload.compact {
+  align-items: center;
+}
+.portrait-upload-btn {
+  position: relative;
+  cursor: pointer;
+  font-size: 0.82rem;
+  padding: 0.3rem 0.7rem;
+}
+.portrait-upload-btn:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

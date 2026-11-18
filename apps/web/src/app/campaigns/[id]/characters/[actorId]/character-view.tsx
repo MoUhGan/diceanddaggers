@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SheetEditor } from '../../../../../features/characters/sheet-editor';
 import { SheetPdfPanel } from '../../../../../features/characters/sheet-pdf-panel';
 import { BuildSummary } from '../../../../../features/characters/build-summary';
+import { PortraitUpload } from '../../../../../features/characters/character-portrait';
 import { DeleteCharacter } from '../../../../../features/characters/delete-character';
 import { LevelUpPanel } from '../../../../../features/characters/level-up-panel';
 import { WaiverPanel } from '../../../../../features/characters/waiver-panel';
@@ -162,6 +163,20 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
             : state.campaign.settings.characters.approvalRequired
               ? 'review'
               : 'ready'
+        }
+        portraitAction={
+          state.campaign.status !== 'archived' &&
+          (e.sheet.ownerProfileId === state.me || state.campaign.isOwner) &&
+          e.sheet.status !== 'retired' &&
+          e.sheet.status !== 'rejected' ? (
+            <PortraitUpload
+              campaignId={campaignId}
+              actorId={e.sheet.id}
+              hasPortrait={!!e.sheet.portraitAssetId}
+              onDone={() => void load()}
+              compact
+            />
+          ) : undefined
         }
         tools={
           <>

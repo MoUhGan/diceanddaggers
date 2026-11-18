@@ -172,7 +172,10 @@ export function createAssetService(
         ]);
         const fresh = await loadCampaignAccess(c, campaignId, access.profileId, 'share');
         if (!fresh) return { kind: 'not_found' };
-        if (body.intendedUse.type === 'characterSheet') {
+        if (
+          body.intendedUse.type === 'characterSheet' ||
+          body.intendedUse.type === 'characterPortrait'
+        ) {
           // The character's owner, or a DM/co-DM who may edit every character.
           if (!(await maySetSheetPdf(c, campaignId, fresh, body.intendedUse.actorId))) {
             return { kind: 'not_found' };
@@ -425,6 +428,25 @@ export function createAssetService(
           const old = prev.rows[0]?.sheet_pdf_asset_id;
           if (old) await c.query(`UPDATE assets SET deleted_at = now() WHERE id = $1`, [old]);
         }
+        if (it.intended_use.type === 'characterPortrait' && it.intended_use.actorId) {
+          // The character's picture, replacing (and retiring) any earlier one.
+          const fresh = await loadCampaignAccess(c, campaignId, access.profileId, 'share');
+          if (!fresh || !(await maySetSheetPdf(c, campaignId, fresh, it.intended_use.actorId))) {
+            throw new Error('character portrait target vanished');
+          }
+          const prev = await c.query<{ portrait_asset_id: string | null }>(
+            `SELECT portrait_asset_id FROM actors WHERE id = $1 AND campaign_id = $2 FOR UPDATE`,
+            [it.intended_use.actorId, campaignId],
+          );
+          await c.query(
+            `UPDATE actors SET portrait_asset_id = $3, updated_at = now() WHERE id = $1 AND campaign_id = $2`,
+            [it.intended_use.actorId, campaignId, row.id],
+          );
+          const old = prev.rows[0]?.portrait_asset_id;
+          if (old && old !== row.id) {
+            await c.query(`UPDATE assets SET deleted_at = now() WHERE id = $1`, [old]);
+          }
+        }
         await c.query(
           `UPDATE asset_upload_intents SET status = 'confirmed', confirmed_asset_id = $2, updated_at = now() WHERE id = $1`,
           [it.id, row.id],
@@ -460,7 +482,12 @@ export function createAssetService(
             AND a.mime_type <> 'application/pdf' -- character PDFs: only via the character
             AND ($3::boolean OR EXISTS (
                   SELECT 1 FROM campaign_state cs JOIN scenes s ON s.id = cs.active_scene_id
-                   WHERE cs.campaign_id = a.campaign_id AND s.background_asset_id = a.id AND NOT s.is_archived))`,
+                   WHERE cs.campaign_id = a.campaign_id AND s.background_asset_id = a.id AND NOT s.is_archived)
+                 -- A character's portrait: every member sees the party's faces.
+                 OR EXISTS (
+                  SELECT 1 FROM actors x
+                   WHERE x.portrait_asset_id = a.id AND x.campaign_id = a.campaign_id
+                     AND x.kind = 'pc' AND x.creation_status <> 'retired'))`,
         [assetId, campaignId, can(who, 'assets.manage')],
       );
       const row = r.rows[0];

@@ -29,6 +29,10 @@ import {
 } from '@vtt/game-engine';
 import { CharacterArt } from '../../../../../../features/characters/character-art';
 import { ChoiceDetail, ChoiceGrid } from '../../../../../../features/characters/choice-grid';
+import {
+  CharacterPortrait,
+  PortraitUpload,
+} from '../../../../../../features/characters/character-portrait';
 import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse } from '@vtt/shared';
@@ -105,7 +109,10 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
   const router = useRouter();
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(actorId)}`;
   const back = `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(actorId)}`;
-  const [loaded, setLoaded] = useState<{ name: string; version: number } | 'missing' | null>(null);
+  const [loaded, setLoaded] = useState<
+    { name: string; version: number; portraitAssetId: string | null } | 'missing' | null
+  >(null);
+  const [portraitTick, setPortraitTick] = useState(0);
   const [b, setB] = useState<Draft>(EMPTY);
   const [step, setStep] = useState(0);
   const [rolled, setRolled] = useState<number[]>([]);
@@ -117,7 +124,11 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
       .then(({ json }) => {
         const d = CharacterResponse.parse(json).data;
         if (d.view !== 'full') return setLoaded('missing');
-        setLoaded({ name: d.sheet.name, version: d.sheet.version });
+        setLoaded({
+          name: d.sheet.name,
+          version: d.sheet.version,
+          portraitAssetId: d.sheet.portraitAssetId,
+        });
         if (d.sheet.build) {
           const prev = d.sheet.build as CharacterBuild;
           setB({ ...EMPTY, ...prev });
@@ -125,7 +136,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
         }
       })
       .catch(() => setLoaded('missing'));
-  }, [url]);
+  }, [url, portraitTick]);
 
   const set = (patch: Partial<Draft>) => setB((cur) => ({ ...cur, ...patch }));
   const cls = b.classId ? classById(b.classId) : undefined;
@@ -1073,12 +1084,25 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
 
         <aside className="card stack small builder-summary" aria-label="Character summary">
           <div className="summary-hero">
-            <ClassPortrait className={cls?.id} size={64} />
+            <CharacterPortrait
+              campaignId={campaignId}
+              portraitAssetId={loaded.portraitAssetId}
+              classLabel={cls?.id}
+              size={64}
+              name={loaded.name}
+            />
             <div>
               <span className="eyebrow">Level 1</span>
               <h2 className="summary-name">{loaded.name}</h2>
             </div>
           </div>
+          <PortraitUpload
+            campaignId={campaignId}
+            actorId={actorId}
+            hasPortrait={!!loaded.portraitAssetId}
+            onDone={() => setPortraitTick((n) => n + 1)}
+            compact
+          />
           <dl className="summary-list">
             <dt>Class</dt>
             <dd>{cls?.name ?? <span className="muted">Not chosen</span>}</dd>

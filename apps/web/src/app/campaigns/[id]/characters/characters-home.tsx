@@ -12,7 +12,7 @@ import {
 } from '../../../../features/characters/use-campaign-characters';
 import { callGameApi, describeFailure } from '../../../../lib/game-api';
 import { BringCharacter } from '../../../../features/characters/bring-character';
-import { ClassPortrait } from '../../../../features/characters/class-portraits/ClassPortrait';
+import { CharacterPortrait } from '../../../../features/characters/character-portrait';
 
 /**
  * My Characters (UI_UX_SPEC.md §6.1) — T2.03. Players see their own characters and can start
@@ -146,7 +146,12 @@ function CharacterCard({
   return (
     <li data-character-id={sheet.id} data-status={sheet.status}>
       <Link href={`/campaigns/${campaignId}/characters/${sheet.id}`} className="with-icon">
-        <ClassPortrait className={sheet.classLabel} size={32} />
+        <CharacterPortrait
+          campaignId={campaignId}
+          portraitAssetId={sheet.portraitAssetId}
+          classLabel={sheet.classLabel}
+          size={32}
+        />
         <strong>{sheet.name}</strong>
       </Link>
       {details && <span className="muted"> — {details}</span>}{' '}

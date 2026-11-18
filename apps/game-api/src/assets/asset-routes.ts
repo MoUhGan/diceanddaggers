@@ -93,7 +93,10 @@ export function registerAssetRoutes(
       const parsed = UploadIntentRequest.safeParse(req.body);
       if (!parsed.success) throw invalid(parsed.error.issues);
       const who = await accessOf(db, req, campaignId);
-      if (parsed.data.intendedUse.type !== 'characterSheet' && !can(who, 'assets.manage')) {
+      const forCharacter =
+        parsed.data.intendedUse.type === 'characterSheet' ||
+        parsed.data.intendedUse.type === 'characterPortrait';
+      if (!forCharacter && !can(who, 'assets.manage')) {
         await db.query(
           `INSERT INTO audit_log (actor_profile_id, campaign_id, action, target_type, target_id, outcome, request_id, metadata)
            VALUES ($1, $2, 'asset.upload', 'asset', $4, 'denied', $3, '{}')`,
