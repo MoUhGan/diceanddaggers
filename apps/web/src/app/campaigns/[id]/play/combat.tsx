@@ -147,6 +147,15 @@ export function CombatPanel({
         </p>
         {manage && (
           <div className="row combat-controls">
+            {manage && combat.canUndo && (
+              <button
+                type="button"
+                title="Put back the HP from the last attack or spell"
+                onClick={() => void act({ action: 'undo' })}
+              >
+                ↶ Undo attack
+              </button>
+            )}
             <button
               type="button"
               title="Undo turn (back to the previous creature)"

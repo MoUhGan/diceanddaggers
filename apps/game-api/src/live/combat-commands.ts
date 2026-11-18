@@ -14,11 +14,12 @@ import {
   type CharacterBuild,
   type LevelEntry,
 } from '@vtt/game-engine';
-import { CharacterBuildSchema, LevelEntrySchema } from '@vtt/shared';
+import { CharacterBuildSchema, LevelEntrySchema, type RollEntry } from '@vtt/shared';
 import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
 import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
+import { applyHp, resolveAction, spendEconomy, undoLast } from './resolve.js';
 
 /**
  * Combat lite (`combat.act` → `combat.updated`) — MVP-3.
@@ -70,6 +71,10 @@ export type CanonicalCombat = {
   round: number;
   activeCombatantId: string | null;
   version: number;
+  /** The last resolved action can be undone (DM). */
+  canUndo: boolean;
+  /** Rolls a resolved action just made (sent out with the combat). */
+  newRolls?: RollEntry[];
   combatants: CanonicalCombatant[];
 };
 
@@ -94,8 +99,10 @@ export async function loadCombat(
       round: number;
       active_combatant_id: string | null;
       version: string;
+      can_undo: boolean;
     }>(
-      `SELECT id, round, active_combatant_id, version::text FROM combat_encounters WHERE campaign_id = $1`,
+      `SELECT id, round, active_combatant_id, version::text, last_undo IS NOT NULL AS can_undo
+         FROM combat_encounters WHERE campaign_id = $1`,
       [campaignId],
     )
   ).rows[0];
@@ -200,6 +207,7 @@ export async function loadCombat(
     round: e.round,
     activeCombatantId: e.active_combatant_id,
     version: Number(e.version),
+    canUndo: e.can_undo,
     combatants: inOrder(combatants),
   };
 }
@@ -253,6 +261,7 @@ export function projectCombat(
     })(),
     version: c.version,
     canManage: manage,
+    canUndo: manage && c.canUndo,
     combatants: view,
   };
 }
@@ -286,7 +295,7 @@ export const combatAct: CommandSpec<CombatActCommand, CanonicalCombat | null> = 
     const after = await loadCombat(tx, cmd.campaignId);
     return {
       event: { sceneId: null, audience: 'custom', payload: { action: cmd.payload.action } },
-      data: after,
+      data: after ? { ...after, newRolls: r.rolls ?? [] } : null,
       ...(after ? { resourceVersion: after.version } : {}),
     };
   },
@@ -297,7 +306,7 @@ async function act(
   cmd: CombatActCommand,
   access: CampaignAccess,
   activeSceneId: string | null,
-): Promise<{ ok: true } | Rejection> {
+): Promise<{ ok: true; rolls?: RollEntry[] } | Rejection> {
   const p = cmd.payload;
   const campaignId = cmd.campaignId;
   const manage = managesCombat(access);
@@ -356,7 +365,28 @@ async function act(
   const find = (id: string) => combat.combatants.find((x) => x.id === id.toLowerCase());
   const mine = (x: CanonicalCombatant) => x.pcOwnerProfileId === access.profileId;
 
+  let newRolls: RollEntry[] = [];
   switch (p.action) {
+    case 'resolve': {
+      const r = await resolveAction({
+        tx,
+        campaignId,
+        combat,
+        encounterId: enc.id,
+        profileId: access.profileId,
+        manage,
+        p,
+      });
+      if ('reject' in r) return r;
+      newRolls = r.rolls;
+      break;
+    }
+    case 'undo': {
+      if (!manage) return DM_ONLY;
+      const no = await undoLast(tx, enc.id);
+      if (no) return no;
+      break;
+    }
     case 'add': {
       if (!manage) return DM_ONLY;
       let actorId: string | null = null;
@@ -444,36 +474,7 @@ async function act(
       if (!x || (!manage && x.isHidden)) return NOT_FOUND;
       if (!manage && !mine(x)) return reject('FORBIDDEN', 'You can only change your own HP.');
       if (x.hpMax === null) return reject('VALIDATION_FAILED', 'Set a max HP for them first.');
-      // Damage comes off temporary HP first; healing never adds temporary HP.
-      const absorbed = p.delta < 0 ? Math.min(x.tempHp, -p.delta) : 0;
-      const delta = p.delta + absorbed;
-      const temp = x.tempHp - absorbed;
-      const after = Math.max(0, Math.min(x.hpMax, (x.hpCurrent ?? x.hpMax) + delta));
-      if (after > 0) {
-        await tx.query(
-          `UPDATE combatants SET death_successes = 0, death_failures = 0, death_last_roll = NULL WHERE id = $1`,
-          [x.id],
-        );
-      } else if (x.pcOwnerProfileId && x.hpCurrent === 0 && delta < 0) {
-        await tx.query(
-          `UPDATE combatants SET death_failures = LEAST(3, death_failures + 1) WHERE id = $1`,
-          [x.id],
-        );
-      }
-      if (x.pcOwnerProfileId && x.actorId) {
-        await tx.query(
-          `UPDATE actors SET hp_current = GREATEST(0, LEAST(hp_max, hp_current + $2)), temp_hp = $3,
-                  version = version + 1, updated_at = now() WHERE id = $1`,
-          [x.actorId, delta, temp],
-        );
-      } else {
-        await tx.query(
-          `UPDATE combatants SET hp_current = GREATEST(0, LEAST(hp_max, COALESCE(hp_current, hp_max) + $2)),
-                  temp_hp = $3
-            WHERE id = $1`,
-          [x.id, delta, temp],
-        );
-      }
+      await applyHp(tx, x, p.delta);
       break;
     }
     case 'spend': {
@@ -485,42 +486,8 @@ async function act(
           return reject('FORBIDDEN', 'You can use actions on your turn (reactions any time).');
         }
       }
-      const e = x.economy;
-      await tx.query(`UPDATE combatants SET turn_log = turn_log || $2::jsonb WHERE id = $1`, [
-        x.id,
-        JSON.stringify([{ kind: p.kind, note: p.note }]),
-      ]);
-      const used = (what: string) =>
-        reject('VALIDATION_FAILED', `${x.name} has already used ${what} this turn.`);
-      if (p.kind === 'attack') {
-        if (e.attacksLeft > 0) {
-          await tx.query(`UPDATE combatants SET attacks_left = attacks_left - 1 WHERE id = $1`, [
-            x.id,
-          ]);
-        } else if (!e.actionUsed) {
-          await tx.query(
-            `UPDATE combatants SET action_used = true, attacks_left = $2 WHERE id = $1`,
-            [x.id, Math.max(0, e.attacksPerAction - 1)],
-          );
-        } else {
-          return used('its action (no attacks left)');
-        }
-      } else if (p.kind === 'action') {
-        if (e.actionUsed) return used('its action');
-        await tx.query(`UPDATE combatants SET action_used = true, attacks_left = 0 WHERE id = $1`, [
-          x.id,
-        ]);
-      } else if (p.kind === 'bonus') {
-        if (e.bonusUsed) return used('its bonus action');
-        await tx.query(`UPDATE combatants SET bonus_used = true WHERE id = $1`, [x.id]);
-      } else {
-        if (e.reactionUsed) return used('its reaction');
-        await tx.query(
-          `UPDATE combatants SET reaction_used = true,
-                  free_rolls = free_rolls + CASE WHEN $2 THEN 2 ELSE 0 END WHERE id = $1`,
-          [x.id, x.pcOwnerProfileId !== null],
-        );
-      }
+      const no = await spendEconomy(tx, x, p.kind, p.note);
+      if (no) return no;
       break;
     }
     case 'requestRoll': {
@@ -732,7 +699,7 @@ async function act(
     }
   }
   await bump(tx, enc.id);
-  return { ok: true };
+  return { ok: true, rolls: newRolls };
 }
 
 /**

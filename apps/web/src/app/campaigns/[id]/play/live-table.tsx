@@ -630,6 +630,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     const c = combat?.combatants.find((x) => x.tokenId === selected.id);
     const name = c?.name ?? combatNames.get(selected.id) ?? selected.label ?? 'Target';
     return {
+      combatantId: c?.id ?? null,
       name,
       ac: monsterForCombatant(name)?.ac ?? null,
       distanceFt: actorToken
@@ -841,11 +842,26 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     actor={menuActor}
                     target={menuTarget}
                     rolls={rolls}
-                    roll={async (expression, reason, rollMode) => {
-                      const r = await command('roll.request', { expression, reason, rollMode });
-                      if (!r.ok) setNotice(r.message);
-                      return r.ok;
+                    resolve={async (use, edge, secret) => {
+                      if (!acting || !menuTarget.combatantId) return 'Pick a target in the combat.';
+                      const r = await command('combat.act', {
+                        action: 'resolve',
+                        attackerId: acting.id,
+                        targetIds: [menuTarget.combatantId],
+                        use,
+                        edge,
+                        secret,
+                      });
+                      return r.ok ? null : r.message;
                     }}
+                    onUndo={
+                      canManage && combat?.canUndo
+                        ? () =>
+                            void command('combat.act', { action: 'undo' }).then(
+                              (r) => !r.ok && setNotice(r.message),
+                            )
+                        : undefined
+                    }
                     onAim={startAim}
                     onDash={
                       acting?.movement && !acting.movement.dashed
@@ -880,16 +896,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         log: [],
                       }
                     }
-                    spend={async (kind, note) => {
-                      if (!acting) return 'No one is acting.';
-                      const r = await command('combat.act', {
-                        action: 'spend',
-                        combatantId: acting.id,
-                        kind,
-                        note: note ?? '',
-                      });
-                      return r.ok ? null : r.message;
-                    }}
                     onRestore={
                       canManage && acting
                         ? (kind) =>

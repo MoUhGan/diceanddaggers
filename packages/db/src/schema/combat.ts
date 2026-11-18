@@ -30,6 +30,8 @@ export const combatEncounters = pgTable(
       .references(() => campaigns.id, { onDelete: 'restrict' }),
     round: integer('round').notNull().default(1),
     activeCombatantId: uuid('active_combatant_id'),
+    /** HP before the last resolved action, for the DM's Undo. */
+    lastUndo: jsonb('last_undo'),
     version: bigint('version', { mode: 'number' }).notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

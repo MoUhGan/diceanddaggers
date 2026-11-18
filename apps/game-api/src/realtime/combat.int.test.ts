@@ -451,4 +451,68 @@ describe('combat lite (MVP-3)', () => {
     expect((await rollAs(bob)).ok).toBe(true);
     expect((await rollAs(bob)).ok).toBe(true);
   });
+  it('one-click attacks: the server rolls against AC, changes HP, sends the rolls; the DM can undo', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const got = inbox(bob);
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act(dm, { action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), gob],
+    );
+    const attack = (sock: typeof dm) =>
+      act(sock, {
+        action: 'resolve',
+        attackerId: gob,
+        targetIds: [wren],
+        use: { kind: 'monster', name: 'Scimitar' },
+      });
+    // Players cannot act for the DM's goblin.
+    expect(await attack(bob)).toMatchObject({ ok: false });
+    // Scimitar +4 against AC 10: attack (giving the action back) until it hits.
+    let hp = 20;
+    for (let i = 0; i < 25 && hp === 20; i++) {
+      expect((await attack(dm)).ok).toBe(true);
+      hp = must(
+        (
+          await h.pool.query<{ hp: number }>('SELECT hp_current AS hp FROM actors WHERE id = $1', [
+            pc,
+          ])
+        ).rows[0],
+      ).hp;
+      await act(dm, { action: 'restore', combatantId: gob, kind: 'action' });
+    }
+    expect(hp).toBeLessThan(20);
+    // The rolls reached the players' screens with the combat.
+    await until(() => got.some((e) => e.name === 'roll.recorded'));
+    expect(must(await view('alice')).canUndo).toBe(true);
+    expect(must(await view('bob')).canUndo).toBe(false);
+    // Undo puts the HP back; a player cannot undo.
+    expect(await act(bob, { action: 'undo' })).toMatchObject({ ok: false });
+    expect((await act(dm, { action: 'undo' })).ok).toBe(true);
+    const back = must(
+      (
+        await h.pool.query<{ hp: number }>('SELECT hp_current AS hp FROM actors WHERE id = $1', [
+          pc,
+        ])
+      ).rows[0],
+    ).hp;
+    expect(back).toBe(20);
+    // Off Wren's turn, Bob cannot attack with Wren (no build here either).
+    expect(
+      await act(bob, {
+        action: 'resolve',
+        attackerId: wren,
+        targetIds: [gob],
+        use: { kind: 'weapon', name: 'Longsword' },
+      }),
+    ).toMatchObject({ ok: false });
+  });
 });

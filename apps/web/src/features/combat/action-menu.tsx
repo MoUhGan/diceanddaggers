@@ -2,7 +2,6 @@
 
 import {
   checkBuild,
-  critDamage,
   deriveSheet,
   monsterActions,
   monsterActionTargeting,
@@ -16,26 +15,41 @@ import {
   type SpellDef,
   type Targeting,
 } from '@vtt/game-engine';
-import {
-  CharacterListResponse,
-  ResourceResponse,
-  type CharacterSheet,
-  type RollEntry,
-  type RollMode,
-} from '@vtt/shared';
+import { CharacterListResponse, type CharacterSheet, type RollEntry } from '@vtt/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { callGameApi, describeFailure } from '../../lib/game-api';
-import { registerFollowUp } from '../dice/follow-ups';
-import { natural } from '../dice/roll-card';
+import { callGameApi } from '../../lib/game-api';
 import type { OnAim } from '../map/aim';
 import { canUse, EconomyPips, type Economy, type EconomyKind } from './economy';
 
-/** What casting this spell costs (its casting time); null when it is not used in combat. */
-function spellCost(s: SpellDef): EconomyKind | null {
+/**
+ * The turn action menu (owner request 2026-11-18; one-click since Phase B): on your turn,
+ * pick a target on the map and choose what to do. The server resolves it in one go: it
+ * spends the action (and spell slot), rolls against the target's AC or saving throw, rolls
+ * damage or healing and changes HP. The menu shows what happened.
+ */
+
+export type MenuActor =
+  | { kind: 'pc'; name: string; actorId: string | null }
+  | { kind: 'monster'; name: string; monster: MonsterDef; tokenId: string | null };
+export type MenuTarget = {
+  combatantId: string | null;
+  name: string;
+  ac: number | null;
+  distanceFt: number | null;
+};
+export type MenuUse =
+  | { kind: 'weapon'; name: string }
+  | { kind: 'spell'; id: string }
+  | { kind: 'monster'; name: string };
+export type Edge = 'normal' | 'adv' | 'dis';
+
+const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+
+/** What casting this spell costs (its casting time). */
+function spellCost(s: SpellDef): EconomyKind {
   if (/^bonus action/i.test(s.castingTime)) return 'bonus';
   if (/^reaction/i.test(s.castingTime)) return 'reaction';
-  if (/^action/i.test(s.castingTime)) return 'action';
-  return null;
+  return 'action';
 }
 /** A monster action's cost by its stat-block section (legendary actions are their own budget). */
 function monsterCost(section: string, isAttack: boolean): EconomyKind | null {
@@ -44,21 +58,6 @@ function monsterCost(section: string, isAttack: boolean): EconomyKind | null {
   if (section === 'legendary') return null;
   return isAttack ? 'attack' : 'action';
 }
-
-/**
- * The turn action menu (owner request 2026-11-18): on your turn, pick a target on the map
- * and choose what to do to it. Every roll goes through the server's dice roller; the menu
- * reads the result back (hit or miss against the target's AC) and offers the next step.
- * Damage and healing are applied by the DM from the result card (one click).
- */
-
-export type MenuActor =
-  | { kind: 'pc'; name: string; actorId: string | null }
-  | { kind: 'monster'; name: string; monster: MonsterDef; tokenId: string | null };
-export type MenuTarget = { name: string; ac: number | null; distanceFt: number | null };
-type Roll = (expression: string, reason: string, mode: RollMode) => Promise<boolean>;
-
-const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
 /** "in range" / "long range" / "out of range" for this action at this distance. */
 function rangeNote(t: Targeting | null, dist: number | null): { text: string; ok: boolean } | null {
@@ -103,150 +102,67 @@ export function useMyCharacter(campaignId: string, refreshKey: unknown, enabled:
   return { sheet, d, setSheet };
 }
 
-type Pending = {
-  reason: string;
-  since: number;
-  /** After a hit: the damage to offer. */
-  damage: { dice: string; type: string } | null;
-  /** A spell with a saving throw: the line to show. */
-  saveLine?: string | undefined;
-};
-
 export function ActionMenu({
   campaignId,
   refreshKey,
   actor,
   target,
   rolls,
-  roll,
+  economy,
+  resolve,
   onAim,
   onDash,
   onEndTurn,
-  onClose,
-  economy,
-  spend,
+  onUndo,
   onRestore,
+  onClose,
 }: {
-  /** What is left of the acting creature's turn. */
-  economy: Economy;
-  /** Spend part of the turn on the server; resolves to an error message or null. */
-  spend: (kind: EconomyKind, note?: string) => Promise<string | null>;
-  onRestore?: ((kind: 'action' | 'bonus' | 'reaction') => void) | undefined;
   campaignId: string;
   refreshKey: unknown;
   actor: MenuActor;
   target: MenuTarget;
   rolls: readonly RollEntry[];
-  roll: Roll;
+  economy: Economy;
+  /** Ask the server to resolve it; resolves to an error message or null. */
+  resolve: (use: MenuUse, edge: Edge, secret: boolean) => Promise<string | null>;
   onAim?: OnAim | undefined;
   onDash?: (() => void) | undefined;
   onEndTurn?: (() => void) | undefined;
+  /** DM: undo the last resolved action's HP changes. */
+  onUndo?: (() => void) | undefined;
+  onRestore?: ((kind: 'action' | 'bonus' | 'reaction') => void) | undefined;
   onClose: () => void;
 }) {
-  const { sheet, d, setSheet } = useMyCharacter(campaignId, refreshKey, actor.kind === 'pc');
-  const [edge, setEdge] = useState<'normal' | 'adv' | 'dis'>('normal');
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { sheet, d } = useMyCharacter(campaignId, refreshKey, actor.kind === 'pc');
+  const [edge, setEdge] = useState<Edge>('normal');
+  const [secret, setSecret] = useState(false);
   const [busy, setBusy] = useState(false);
-  const mode: RollMode = actor.kind === 'monster' ? 'dm_only' : 'public';
-  const d20 = edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : '1d20';
-  const vs = ` → ${target.name}`;
+  const [error, setError] = useState<string | null>(null);
+  const [since, setSince] = useState<number | null>(null);
 
-  const send = async (expr: string, reason: string) => {
+  const go = async (use: MenuUse) => {
     setBusy(true);
     setError(null);
-    const ok = await roll(expr, reason, mode);
+    const started = Date.now();
+    const why = await resolve(use, edge, secret);
     setBusy(false);
-    return ok;
-  };
-  /** Spend part of the turn first; a refusal stops the action. */
-  const pay = async (kind: EconomyKind | null, note = '') => {
-    if (!kind) return true;
-    const why = await spend(kind, note);
     if (why) setError(why);
-    return !why;
+    else setSince(started);
   };
-  /** An attack roll; the menu then waits for the server's result. */
-  const attack = async (
-    name: string,
-    bonus: number,
-    damage: Pending['damage'],
-    cost: EconomyKind | null = 'attack',
-  ) => {
-    if (!(await pay(cost))) return;
-    const reason = `${actor.name}: ${name} to hit${vs}`;
-    if (damage) registerFollowUp(reason, damage.dice, `${actor.name}: ${name} damage${vs}`);
-    const since = Date.now();
-    if (await send(`${d20}${bonus ? signed(bonus) : ''}`, reason))
-      setPending({ reason, since, damage });
-  };
-  const spendSlot = async (level: number): Promise<boolean> => {
-    if (!sheet || level === 0) return true;
-    try {
-      const { json } = await callGameApi(
-        `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(sheet.id)}/resources`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ op: 'slot', level, delta: 1 }),
-        },
-      );
-      setSheet(ResourceResponse.parse(json).data.sheet);
-      return true;
-    } catch (err) {
-      setError(describeFailure(err));
-      return false;
-    }
-  };
-  const cast = async (s: SpellDef) => {
-    if (!d?.spellcasting) return;
-    if (!(await pay(spellCost(s), `spell:${s.level}:${s.name}`.slice(0, 80)))) return;
-    if (!(await spendSlot(s.level))) return;
-    const fx = spellEffect(s, d.level);
-    const sc = d.spellcasting;
-    if (fx.attack) return attack(s.name, sc.attackBonus, fx.damage, null);
-    if (fx.heal) {
-      const mod = fx.heal.addModifier ? sc.attackBonus - d.proficiencyBonus : 0;
-      await send(
-        `${fx.heal.dice}${mod ? signed(mod) : ''}`,
-        `${actor.name}: ${s.name} healing${vs}`,
-      );
-      return;
-    }
-    if (fx.save) {
-      setPending({
-        reason: '',
-        since: Date.now(),
-        damage: fx.damage,
-        saveLine: `${target.name} makes a DC ${sc.saveDc} ${fx.save} saving throw (${s.name}).`,
-      });
-      return;
-    }
-    if (fx.damage) {
-      await send(fx.damage.dice, `${actor.name}: ${s.name} damage${vs}`);
-      return;
-    }
-    setPending({
-      reason: '',
-      since: Date.now(),
-      damage: null,
-      saveLine: `${actor.name} casts ${s.name}.`,
-    });
-  };
-
-  // The attack's result, once the server has rolled it.
-  const result = pending?.reason
-    ? (rolls.find(
-        (r) => r.reason === pending.reason && Date.parse(r.createdAt) >= pending.since - 5000,
-      ) ?? null)
-    : null;
-  const nat = result ? natural(result) : null;
-  const hit =
-    result && (nat === 20 || (nat !== 1 && (target.ac === null || result.total >= target.ac)));
+  // What just happened: the rolls the server made for it.
+  const results =
+    since === null
+      ? []
+      : rolls
+          .filter((r) => Date.parse(r.createdAt) >= since - 3000)
+          .filter((r) => r.reason.includes(actor.name) || r.reason.startsWith(`${target.name}:`))
+          .slice(0, 6)
+          .reverse();
 
   const spells = d ? [...d.spells.cantrips, ...d.spells.prepared, ...d.spells.arcanum] : [];
   const slotsLeft = (level: number) =>
     (d?.spellcasting?.slotsByLevel[level - 1] ?? 0) - (sheet?.resources.slotsUsed[level - 1] ?? 0);
+  const noTarget = !target.combatantId;
 
   return (
     <div className="action-menu" role="dialog" aria-label={`Actions against ${target.name}`}>
@@ -264,81 +180,54 @@ export function ActionMenu({
       </header>
 
       <EconomyPips e={economy} onRestore={onRestore} />
-      <span className="seg" role="radiogroup" aria-label="Roll with">
-        {(['normal', 'adv', 'dis'] as const).map((e) => (
-          <button
-            key={e}
-            type="button"
-            role="radio"
-            aria-checked={edge === e}
-            className={edge === e ? 'on' : ''}
-            onClick={() => setEdge(e)}
-          >
-            {e === 'normal' ? 'Normal' : e === 'adv' ? 'Advantage' : 'Disadvantage'}
-          </button>
-        ))}
-      </span>
-
-      {pending && (
-        <div
-          className={`action-result${hit === true ? ' hit' : hit === false ? ' miss' : ''}`}
-          role="status"
-        >
-          {pending.saveLine ? (
-            <span>{pending.saveLine}</span>
-          ) : !result ? (
-            <span className="muted">Rolling…</span>
-          ) : (
-            <span>
-              <strong>{result.total}</strong>
-              {target.ac !== null ? ` vs AC ${target.ac}: ` : ': '}
-              <strong>
-                {nat === 20
-                  ? 'Critical hit!'
-                  : nat === 1
-                    ? 'Natural 1: miss'
-                    : hit
-                      ? 'Hit!'
-                      : 'Miss'}
-              </strong>
-            </span>
-          )}
-          {pending.damage && (pending.saveLine || hit) && (
+      <div className="action-options">
+        <span className="seg" role="radiogroup" aria-label="Roll with">
+          {(['normal', 'adv', 'dis'] as const).map((e) => (
             <button
+              key={e}
               type="button"
-              className="roll-btn dmg"
-              disabled={busy}
-              onClick={() => {
-                const dmg = pending.damage;
-                if (!dmg) return;
-                const crit = nat === 20;
-                const dice = crit ? critDamage(dmg.dice) : dmg.dice;
-                const name = pending.reason
-                  ? pending.reason.slice(actor.name.length + 2).replace(/ to hit → .*$/, '')
-                  : (pending.saveLine?.match(/\((.+)\)\.$/)?.[1] ?? 'Spell');
-                void send(
-                  dice,
-                  `${actor.name}: ${name} damage${crit ? ' (critical)' : ''}${vs}`,
-                ).then((ok) => ok && setPending(null));
-              }}
+              role="radio"
+              aria-checked={edge === e}
+              className={edge === e ? 'on' : ''}
+              onClick={() => setEdge(e)}
             >
-              🎲 Roll {nat === 20 ? 'crit ' : ''}damage ({pending.damage.dice} {pending.damage.type}
-              )
+              {e === 'normal' ? 'Normal' : e === 'adv' ? 'Advantage' : 'Disadvantage'}
             </button>
-          )}
-        </div>
+          ))}
+        </span>
+        {actor.kind === 'monster' && (
+          <label className={`crit-toggle${secret ? ' on' : ''}`} title="Only the DM sees the rolls">
+            <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />{' '}
+            Secret
+          </label>
+        )}
+      </div>
+
+      {noTarget && (
+        <p className="alert small">
+          {target.name} is not in the combat: add it to the turn order first.
+        </p>
       )}
       {error && (
         <p role="alert" className="alert small">
           {error}
         </p>
       )}
+      {results.length > 0 && (
+        <ul className="action-results" role="status" aria-label="What happened">
+          {results.map((r) => (
+            <li key={r.id}>
+              <span>{r.reason}</span> <strong>{r.total}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {actor.kind === 'pc' && !d && (
         <p className="muted small">
           {sheet === null
             ? 'Loading your character…'
-            : 'Built by hand: use the cheat sheet to roll.'}
+            : 'Built by hand: build it in the character builder for one-click attacks.'}
         </p>
       )}
 
@@ -349,7 +238,6 @@ export function ActionMenu({
             {d.attacks.map((a) => {
               const t = weaponTargeting(a.name);
               const note = rangeNote(t, target.distanceFt);
-              const dice = a.damage.split(' ')[0] ?? '';
               return (
                 <li key={a.name} className={note && !note.ok ? 'far' : ''}>
                   <span className="action-name">
@@ -375,11 +263,9 @@ export function ActionMenu({
                     <button
                       type="button"
                       className="roll-btn hit"
-                      disabled={busy || !canUse(economy, 'attack')}
+                      disabled={busy || noTarget || !canUse(economy, 'attack')}
                       title={canUse(economy, 'attack') ? undefined : 'No attacks left this turn'}
-                      onClick={() =>
-                        void attack(a.name, a.bonus, { dice, type: a.damage.split(' ')[1] ?? '' })
-                      }
+                      onClick={() => void go({ kind: 'weapon', name: a.name })}
                     >
                       ⚔ Attack
                     </button>
@@ -412,6 +298,7 @@ export function ActionMenu({
                   : fx.heal
                     ? `heals ${fx.heal.dice}${fx.heal.addModifier ? ' + mod' : ''}`
                     : 'utility';
+              const cost = spellCost(s);
               return (
                 <li key={s.id} className={note && !note.ok ? 'far' : ''}>
                   <span className="action-name">
@@ -442,16 +329,14 @@ export function ActionMenu({
                       type="button"
                       className={`roll-btn ${fx.heal ? 'heal' : 'hit'}`}
                       disabled={
-                        busy ||
-                        (left !== null && left <= 0) ||
-                        (spellCost(s) !== null && !canUse(economy, spellCost(s) ?? 'action'))
+                        busy || noTarget || (left !== null && left <= 0) || !canUse(economy, cost)
                       }
                       title={
                         left !== null && left <= 0
                           ? 'No slots of this level left'
                           : `Cast ${s.name}`
                       }
-                      onClick={() => void cast(s)}
+                      onClick={() => void go({ kind: 'spell', id: s.id })}
                     >
                       {fx.heal ? '✚ Heal' : '✦ Cast'}
                     </button>
@@ -472,12 +357,7 @@ export function ActionMenu({
               .map((a) => {
                 const t = monsterActionTargeting(a.text);
                 const note = rangeNote(t, target.distanceFt);
-                const dmg = a.damage.length
-                  ? {
-                      dice: a.damage.map((x) => x.dice).join('+'),
-                      type: a.damage.map((x) => x.type).join(' + '),
-                    }
-                  : null;
+                const cost = monsterCost(a.section, a.toHit !== null);
                 return (
                   <li key={a.name} className={note && !note.ok ? 'far' : ''}>
                     <span className="action-name">
@@ -486,9 +366,11 @@ export function ActionMenu({
                         {a.toHit !== null
                           ? `${signed(a.toHit)} to hit`
                           : a.save
-                            ? `DC ${a.save.dc} ${a.save.ability}`
+                            ? `DC ${a.save.dc} ${a.save.ability} save`
                             : ''}
-                        {dmg ? ` · ${dmg.dice} ${dmg.type}` : ''}
+                        {a.damage.length
+                          ? ` · ${a.damage.map((x) => `${x.dice} ${x.type}`).join(' + ')}`
+                          : ''}
                         {note ? ` · ${note.text}` : ''}
                       </small>
                     </span>
@@ -509,41 +391,14 @@ export function ActionMenu({
                           🎯
                         </button>
                       )}
-                      {a.toHit !== null ? (
-                        <button
-                          type="button"
-                          className="roll-btn hit"
-                          disabled={
-                            busy || !canUse(economy, monsterCost(a.section, true) ?? 'action')
-                          }
-                          onClick={() =>
-                            void attack(a.name, a.toHit ?? 0, dmg, monsterCost(a.section, true))
-                          }
-                        >
-                          ⚔ Attack
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="roll-btn hit"
-                          disabled={
-                            busy || !canUse(economy, monsterCost(a.section, false) ?? 'action')
-                          }
-                          onClick={() =>
-                            void pay(monsterCost(a.section, false)).then((ok) => {
-                              if (!ok) return;
-                              setPending({
-                                reason: '',
-                                since: Date.now(),
-                                damage: dmg,
-                                saveLine: `${target.name} makes a DC ${a.save?.dc ?? 10} ${a.save?.ability ?? ''} saving throw (${a.name}).`,
-                              });
-                            })
-                          }
-                        >
-                          ✦ Use
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="roll-btn hit"
+                        disabled={busy || noTarget || (cost !== null && !canUse(economy, cost))}
+                        onClick={() => void go({ kind: 'monster', name: a.name })}
+                      >
+                        {a.toHit !== null ? '⚔ Attack' : '✦ Use'}
+                      </button>
                     </span>
                   </li>
                 );
@@ -553,6 +408,11 @@ export function ActionMenu({
       )}
 
       <footer className="action-menu-foot">
+        {onUndo && (
+          <button type="button" onClick={onUndo} title="Put back the HP from the last action">
+            ↶ Undo
+          </button>
+        )}
         {onDash && (
           <button type="button" onClick={onDash}>
             💨 Dash

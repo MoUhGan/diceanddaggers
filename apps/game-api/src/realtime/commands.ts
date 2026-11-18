@@ -193,6 +193,22 @@ export const LIVE_COMMANDS: LiveCommand[] = [
           campaignId: cmd.campaignId,
           combat: data ? projectCombat(data, v.access) : null,
         } satisfies CombatUpdatedEvent,
+        // A resolved attack's rolls: the dice and result cards (Phase B).
+        also: (data?.newRolls ?? [])
+          .filter((roll) =>
+            canSeeRoll(v.access, {
+              rollMode: roll.rollMode,
+              rolledByProfileId: roll.rolledBy.profileId,
+            }),
+          )
+          .map((roll) => ({
+            name: ROLL_EVENTS.recorded,
+            payload: {
+              protocolVersion: 1,
+              campaignId: cmd.campaignId,
+              roll,
+            } satisfies RollRecordedEvent,
+          })),
       })),
   }),
   defineLiveCommand({

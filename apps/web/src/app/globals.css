@@ -4281,3 +4281,29 @@ button.eco-pip.used:hover {
     animation: none;
   }
 }
+
+/* One-click results in the action menu. */
+.action-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.action-results {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  border-radius: 0.5rem;
+  border-left: 4px solid var(--focus);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+  font-size: 0.82rem;
+  animation: card-in 0.2s ease-out;
+}
+.action-results li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}

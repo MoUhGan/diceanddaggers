@@ -1,0 +1,1 @@
+ALTER TABLE "combat_encounters" ADD COLUMN "last_undo" jsonb;

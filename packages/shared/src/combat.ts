@@ -174,6 +174,30 @@ export const CombatAction = z.discriminatedUnion('action', [
       label: z.string().trim().min(1).max(60),
     })
     .strict(),
+  /**
+   * Do something to targets and let the server resolve it (owner decision 2026-11-18):
+   * it spends the action (and spell slot), rolls to hit against each target's AC (or their
+   * saving throw), rolls damage or healing, and changes HP. The rolls go to the log.
+   */
+  z
+    .object({
+      action: z.literal('resolve'),
+      attackerId: z.uuid(),
+      targetIds: z.array(z.uuid()).min(1).max(20),
+      use: z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('weapon'), name: z.string().min(1).max(60) }).strict(),
+        z.object({ kind: z.literal('spell'), id: z.string().min(1).max(80) }).strict(),
+        z.object({ kind: z.literal('monster'), name: z.string().min(1).max(80) }).strict(),
+      ]),
+      edge: z.enum(['normal', 'adv', 'dis']).default('normal'),
+      /** An opportunity attack: costs the reaction (works off-turn). */
+      asReaction: z.boolean().default(false),
+      /** DM: keep the rolls between the DM and the roller. */
+      secret: z.boolean().default(false),
+    })
+    .strict(),
+  /** DM: undo the HP changes of the last resolved action. */
+  z.object({ action: z.literal('undo') }).strict(),
   /** DM: give back a spent action, bonus action or reaction. */
   z
     .object({
@@ -277,6 +301,8 @@ export const CombatView = z
     activeCombatantId: z.uuid().nullable(),
     version: z.number().int(),
     canManage: z.boolean(),
+    /** DM: the last resolved action can be undone. */
+    canUndo: z.boolean(),
     /** In turn order (initiative high → low). */
     combatants: z.array(CombatantView),
   })

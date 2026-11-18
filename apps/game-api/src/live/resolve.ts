@@ -1,0 +1,511 @@
+import { randomInt } from 'node:crypto';
+import {
+  adjustDamage,
+  critDamage,
+  deriveSheet,
+  monsterActions,
+  monsterForCombatant,
+  rollDice,
+  spellEffect,
+  withHomebrew,
+  type CharacterBuild,
+  type DerivedSheet,
+  type LevelEntry,
+  type SpellDef,
+} from '@vtt/game-engine';
+import {
+  CharacterBuildSchema,
+  CharacterResources,
+  EMPTY_RESOURCES,
+  LevelEntrySchema,
+  type CombatActCommand,
+  type RollEntry,
+} from '@vtt/shared';
+import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
+import type { Queryable } from '../security/campaign-access.js';
+import type { CanonicalCombat, CanonicalCombatant } from './combat-commands.js';
+import type { Rejection } from './command-pipeline.js';
+
+/**
+ * One-click combat (owner decision 2026-11-18, Phase B): the server resolves an attack, a
+ * spell or a monster action against its targets. It spends the action economy (and the
+ * spell slot), rolls to hit against each target's real AC or rolls each target's saving
+ * throw, rolls the damage or healing, applies resistances, and changes HP. Every roll is
+ * recorded in the roll log. The HP before is kept so the DM can undo it.
+ */
+
+type Resolve = Extract<CombatActCommand['payload'], { action: 'resolve' }>;
+type EconomyKind = 'attack' | 'action' | 'bonus' | 'reaction';
+const reject = (code: Rejection['reject'], message: string): Rejection => ({
+  reject: code,
+  message,
+});
+
+const ABILITY_KEY: Record<string, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'> = {
+  Strength: 'str',
+  Dexterity: 'dex',
+  Constitution: 'con',
+  Intelligence: 'int',
+  Wisdom: 'wis',
+  Charisma: 'cha',
+};
+const mod = (score: unknown) =>
+  typeof score === 'number' && Number.isFinite(score) ? Math.floor((score - 10) / 2) : 0;
+const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+
+// ---- Shared with the combat commands -----------------------------------------------------
+
+/** Change a combatant's HP: damage comes off temporary HP first; death saves as the SRD says. */
+export async function applyHp(tx: Queryable, x: CanonicalCombatant, change: number): Promise<void> {
+  if (x.hpMax === null) return;
+  const absorbed = change < 0 ? Math.min(x.tempHp, -change) : 0;
+  const delta = change + absorbed;
+  const temp = x.tempHp - absorbed;
+  const after = Math.max(0, Math.min(x.hpMax, (x.hpCurrent ?? x.hpMax) + delta));
+  if (after > 0) {
+    await tx.query(
+      `UPDATE combatants SET death_successes = 0, death_failures = 0, death_last_roll = NULL WHERE id = $1`,
+      [x.id],
+    );
+  } else if (x.pcOwnerProfileId && x.hpCurrent === 0 && delta < 0) {
+    await tx.query(
+      `UPDATE combatants SET death_failures = LEAST(3, death_failures + 1) WHERE id = $1`,
+      [x.id],
+    );
+  }
+  if (x.pcOwnerProfileId && x.actorId) {
+    await tx.query(
+      `UPDATE actors SET hp_current = GREATEST(0, LEAST(hp_max, hp_current + $2)), temp_hp = $3,
+              version = version + 1, updated_at = now() WHERE id = $1`,
+      [x.actorId, delta, temp],
+    );
+  } else {
+    await tx.query(
+      `UPDATE combatants SET hp_current = GREATEST(0, LEAST(hp_max, COALESCE(hp_current, hp_max) + $2)),
+              temp_hp = $3
+        WHERE id = $1`,
+      [x.id, delta, temp],
+    );
+  }
+  // Keep the in-memory copy current for a second hit in the same action.
+  x.hpCurrent = after;
+  x.tempHp = temp;
+}
+
+/** Spend part of a combatant's turn; a refusal when it is already used. */
+export async function spendEconomy(
+  tx: Queryable,
+  x: CanonicalCombatant,
+  kind: EconomyKind,
+  note: string,
+): Promise<Rejection | null> {
+  const e = x.economy;
+  const used = (what: string) =>
+    reject('VALIDATION_FAILED', `${x.name} has already used ${what} this turn.`);
+  if (kind === 'attack') {
+    if (e.attacksLeft > 0) {
+      await tx.query(`UPDATE combatants SET attacks_left = attacks_left - 1 WHERE id = $1`, [x.id]);
+      e.attacksLeft -= 1;
+    } else if (!e.actionUsed) {
+      await tx.query(`UPDATE combatants SET action_used = true, attacks_left = $2 WHERE id = $1`, [
+        x.id,
+        Math.max(0, e.attacksPerAction - 1),
+      ]);
+      e.actionUsed = true;
+      e.attacksLeft = Math.max(0, e.attacksPerAction - 1);
+    } else return used('its action (no attacks left)');
+  } else if (kind === 'action') {
+    if (e.actionUsed) return used('its action');
+    await tx.query(`UPDATE combatants SET action_used = true, attacks_left = 0 WHERE id = $1`, [
+      x.id,
+    ]);
+    e.actionUsed = true;
+  } else if (kind === 'bonus') {
+    if (e.bonusUsed) return used('its bonus action');
+    await tx.query(`UPDATE combatants SET bonus_used = true WHERE id = $1`, [x.id]);
+    e.bonusUsed = true;
+  } else {
+    if (e.reactionUsed) return used('its reaction');
+    await tx.query(
+      `UPDATE combatants SET reaction_used = true,
+              free_rolls = free_rolls + CASE WHEN $2 THEN 2 ELSE 0 END WHERE id = $1`,
+      [x.id, x.pcOwnerProfileId !== null],
+    );
+    e.reactionUsed = true;
+  }
+  await tx.query(`UPDATE combatants SET turn_log = turn_log || $2::jsonb WHERE id = $1`, [
+    x.id,
+    JSON.stringify([{ kind, note }]),
+  ]);
+  return null;
+}
+
+// ---- Who is who ---------------------------------------------------------------------------
+
+type ActorRow = {
+  id: string;
+  ability_scores: Record<string, unknown>;
+  sheet_data: Record<string, unknown>;
+  armor_class: number | null;
+};
+
+async function loadActors(tx: Queryable, campaignId: string, ids: string[]) {
+  const out = new Map<string, ActorRow & { d: DerivedSheet | null }>();
+  if (!ids.length) return out;
+  const rows = await tx.query<ActorRow>(
+    `SELECT id, ability_scores, sheet_data, armor_class FROM actors
+      WHERE campaign_id = $1 AND id = ANY($2::uuid[]) FOR UPDATE`,
+    [campaignId, ids],
+  );
+  const hb = asEngineHomebrew((await loadHomebrew(tx, campaignId)).homebrew);
+  for (const r of rows.rows) {
+    const build = CharacterBuildSchema.safeParse(r.sheet_data.build);
+    const levels = LevelEntrySchema.array().safeParse(r.sheet_data.levels ?? []);
+    let d: DerivedSheet | null = null;
+    if (build.success) {
+      try {
+        d = withHomebrew(hb, () =>
+          deriveSheet(
+            build.data as CharacterBuild,
+            (levels.success ? levels.data : []) as LevelEntry[],
+          ),
+        );
+      } catch {
+        d = null;
+      }
+    }
+    out.set(r.id, { ...r, d });
+  }
+  return out;
+}
+
+const spellCost = (s: SpellDef): EconomyKind =>
+  /^bonus action/i.test(s.castingTime)
+    ? 'bonus'
+    : /^reaction/i.test(s.castingTime)
+      ? 'reaction'
+      : 'action';
+
+/** "2d6+3 Slashing" → { dice: "2d6+3", type: "Slashing" }. */
+const splitDamage = (s: string) => ({
+  dice: s.split(' ')[0] ?? '1',
+  type: s.split(' ').slice(1).join(' '),
+});
+
+// ---- The resolution -----------------------------------------------------------------------
+
+export async function resolveAction(args: {
+  tx: Queryable;
+  campaignId: string;
+  combat: CanonicalCombat;
+  encounterId: string;
+  profileId: string;
+  manage: boolean;
+  p: Resolve;
+}): Promise<{ rolls: RollEntry[] } | Rejection> {
+  const { tx, campaignId, combat, encounterId, profileId, manage, p } = args;
+  const find = (id: string) => combat.combatants.find((x) => x.id === id.toLowerCase());
+  const attacker = find(p.attackerId);
+  if (!attacker || (!manage && attacker.isHidden))
+    return reject('NOT_FOUND', 'That combatant is not in this combat.');
+  if (!manage) {
+    if (attacker.pcOwnerProfileId !== profileId)
+      return reject('FORBIDDEN', 'You can only act for your own character.');
+    if (!p.asReaction && combat.activeCombatantId !== attacker.id) {
+      return reject(
+        'FORBIDDEN',
+        'You can act on your turn (opportunity attacks use your reaction).',
+      );
+    }
+  }
+  const targets = p.targetIds.map(find);
+  if (targets.some((t) => !t || (!manage && t.isHidden))) {
+    return reject('NOT_FOUND', 'That target is not in this combat.');
+  }
+  const ts = targets as CanonicalCombatant[];
+  const actors = await loadActors(
+    tx,
+    campaignId,
+    [attacker, ...ts].flatMap((x) => (x.actorId && x.pcOwnerProfileId ? [x.actorId] : [])),
+  );
+  const me = attacker.actorId ? actors.get(attacker.actorId) : undefined;
+  const secret = manage && p.secret;
+  const mode = secret ? 'dm_only' : 'public';
+  const who =
+    (
+      await tx.query<{ display_name: string }>(`SELECT display_name FROM profiles WHERE id = $1`, [
+        profileId,
+      ])
+    ).rows[0]?.display_name ?? 'Someone';
+  const rolls: RollEntry[] = [];
+  const roll = async (expression: string, reason: string) => {
+    const r = rollDice(expression, (sides) => randomInt(1, sides + 1));
+    const ins = await tx.query<{ id: string; created_at: Date }>(
+      `INSERT INTO dice_rolls (campaign_id, rolled_by_profile_id, expression, dice_terms, modifier_total, total, roll_mode, reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, created_at`,
+      [
+        campaignId,
+        profileId,
+        r.expression,
+        JSON.stringify(r.terms),
+        r.modifierTotal,
+        r.total,
+        mode,
+        reason.slice(0, 200),
+      ],
+    );
+    const row = ins.rows[0];
+    rolls.push({
+      id: row?.id ?? '',
+      rolledBy: { profileId, displayName: who },
+      expression: r.expression,
+      terms: r.terms,
+      modifierTotal: r.modifierTotal,
+      total: r.total,
+      rollMode: mode,
+      reason: reason.slice(0, 200),
+      createdAt: (row?.created_at ?? new Date()).toISOString(),
+    });
+    const first = r.terms.find((t) => t.kind === 'dice' && t.sides === 20);
+    const kept = first && first.kind === 'dice' ? first.kept.map((i) => first.faces[i]) : [];
+    return { total: r.total, nat: kept.includes(20) ? 20 : kept.includes(1) ? 1 : null };
+  };
+
+  // What is being used, and what it costs.
+  type Plan = {
+    name: string;
+    cost: EconomyKind | null;
+    toHit: number | null;
+    damage: { dice: string; type: string }[];
+    save: { ability: string; dc: number; half: boolean } | null;
+    heal: string | null;
+    slotLevel: number;
+  };
+  let plan: Plan;
+  if (p.use.kind === 'monster') {
+    const m = monsterForCombatant(attacker.name);
+    const use = p.use;
+    const a = m ? monsterActions(m).find((x) => x.name === use.name) : undefined;
+    if (!a)
+      return reject('VALIDATION_FAILED', `${attacker.name} has no action called ${p.use.name}.`);
+    plan = {
+      name: a.name,
+      cost: p.asReaction
+        ? 'reaction'
+        : a.section === 'bonus'
+          ? 'bonus'
+          : a.section === 'reaction'
+            ? 'reaction'
+            : a.section === 'legendary'
+              ? null
+              : a.toHit !== null
+                ? 'attack'
+                : 'action',
+      toHit: a.toHit,
+      damage: a.damage,
+      save: a.save
+        ? { ability: a.save.ability, dc: a.save.dc, half: /Success: Half damage/i.test(a.text) }
+        : null,
+      heal: null,
+      slotLevel: 0,
+    };
+  } else {
+    const d = me?.d;
+    if (!d)
+      return reject(
+        'VALIDATION_FAILED',
+        'Build this character in the character builder to use one-click attacks.',
+      );
+    if (p.use.kind === 'weapon') {
+      const use = p.use;
+      const w = d.attacks.find((x) => x.name === use.name);
+      if (!w) return reject('VALIDATION_FAILED', `${attacker.name} has no ${p.use.name}.`);
+      plan = {
+        name: w.name,
+        cost: p.asReaction ? 'reaction' : 'attack',
+        toHit: w.bonus,
+        damage: [splitDamage(w.damage)],
+        save: null,
+        heal: null,
+        slotLevel: 0,
+      };
+    } else {
+      const use = p.use;
+      const s = [...d.spells.cantrips, ...d.spells.prepared, ...d.spells.arcanum].find(
+        (x) => x.id === use.id,
+      );
+      const sc = d.spellcasting;
+      if (!s || !sc) return reject('VALIDATION_FAILED', `${attacker.name} cannot cast that spell.`);
+      const fx = spellEffect(s, d.level);
+      const abilityMod = sc.attackBonus - d.proficiencyBonus;
+      plan = {
+        name: s.name,
+        cost: spellCost(s),
+        toHit: fx.attack ? sc.attackBonus : null,
+        damage: fx.damage ? [fx.damage] : [],
+        save: fx.save
+          ? { ability: fx.save, dc: sc.saveDc, half: /half as much damage/i.test(s.description) }
+          : null,
+        heal: fx.heal
+          ? `${fx.heal.dice}${fx.heal.addModifier && abilityMod ? signed(abilityMod) : ''}`
+          : null,
+        slotLevel: s.level,
+      };
+      // The spell slot (one per spell; the SRD's one-slot-per-turn rule is the DM's call).
+      if (s.level > 0 && me) {
+        const res = CharacterResources.safeParse(me.sheet_data.resources);
+        const r = res.success ? res.data : { ...EMPTY_RESOURCES };
+        const max = sc.slotsByLevel[s.level - 1] ?? 0;
+        const used = r.slotsUsed[s.level - 1] ?? 0;
+        if (used >= max)
+          return reject('VALIDATION_FAILED', `No level ${s.level} spell slots left.`);
+        const slots = [...r.slotsUsed];
+        while (slots.length < s.level) slots.push(0);
+        slots[s.level - 1] = used + 1;
+        await tx.query(
+          `UPDATE actors SET sheet_data = jsonb_set(sheet_data, '{resources}', $2::jsonb),
+                  version = version + 1, updated_at = now() WHERE id = $1`,
+          [me.id, JSON.stringify({ ...r, slotsUsed: slots })],
+        );
+      }
+    }
+  }
+  if (plan.cost) {
+    const no = await spendEconomy(
+      tx,
+      attacker,
+      plan.cost,
+      p.use.kind === 'spell' ? `spell:${plan.slotLevel}:${plan.name}` : plan.name,
+    );
+    if (no) return no;
+  }
+
+  // HP before, for the DM's undo.
+  await tx.query(`UPDATE combat_encounters SET last_undo = $2::jsonb WHERE id = $1`, [
+    encounterId,
+    JSON.stringify(
+      ts.map((t) => ({
+        id: t.id,
+        actorId: t.pcOwnerProfileId ? t.actorId : null,
+        hp: t.hpCurrent,
+        temp: t.tempHp,
+        ds: t.death.successes,
+        df: t.death.failures,
+      })),
+    ),
+  ]);
+
+  const acOf = (t: CanonicalCombatant): number => {
+    if (t.pcOwnerProfileId && t.actorId) {
+      const a = actors.get(t.actorId);
+      return a?.d?.armorClass ?? a?.armor_class ?? 10;
+    }
+    return monsterForCombatant(t.name)?.ac ?? 10;
+  };
+  const saveOf = (t: CanonicalCombatant, ability: string): number => {
+    const key = ABILITY_KEY[ability] ?? 'dex';
+    if (t.pcOwnerProfileId && t.actorId) {
+      const a = actors.get(t.actorId);
+      return a?.d?.saves.find((s) => s.ability === key)?.bonus ?? mod(a?.ability_scores[key]);
+    }
+    return mod(monsterForCombatant(t.name)?.abilities[key]);
+  };
+  const d20 = p.edge === 'adv' ? '2d20kh1' : p.edge === 'dis' ? '2d20kl1' : '1d20';
+  /** Roll the damage (doubled dice on a crit), with the target's resistances. */
+  const damage = async (t: CanonicalCombatant, crit: boolean, factor: number, why: string) => {
+    let total = 0;
+    const parts: string[] = [];
+    for (const dmg of plan.damage) {
+      const r = await roll(
+        crit ? critDamage(dmg.dice) : dmg.dice,
+        `${attacker.name}'s ${plan.name}${crit ? ' (critical)' : ''}: ${dmg.type} to ${t.name}`,
+      );
+      let amount = Math.floor(r.total * factor);
+      const monster = t.pcOwnerProfileId ? null : monsterForCombatant(t.name);
+      if (monster) amount = adjustDamage(amount, dmg.type, monster).amount;
+      total += amount;
+      parts.push(`${amount} ${dmg.type}`.trim());
+    }
+    if (total > 0) await applyHp(tx, t, -total);
+    await tx.query(`UPDATE combatants SET turn_log = turn_log || $2::jsonb WHERE id = $1`, [
+      attacker.id,
+      JSON.stringify([
+        {
+          kind: 'result',
+          note: `${why}: ${t.name} takes ${parts.join(' + ') || '0'}`.slice(0, 120),
+        },
+      ]),
+    ]);
+  };
+
+  // Save spells and area effects roll damage once for everyone (SRD); attacks roll per target.
+  for (const t of ts) {
+    if (plan.heal) {
+      const r = await roll(plan.heal, `${attacker.name}'s ${plan.name} heals ${t.name}`);
+      await applyHp(tx, t, r.total);
+    } else if (plan.toHit !== null) {
+      const ac = acOf(t);
+      const r = await roll(
+        `${d20}${signed(plan.toHit)}`,
+        `${attacker.name} attacks ${t.name} with ${plan.name} (AC ${ac})`,
+      );
+      const hit = r.nat === 20 || (r.nat !== 1 && r.total >= ac);
+      if (hit && plan.damage.length)
+        await damage(t, r.nat === 20, 1, r.nat === 20 ? 'Critical hit' : 'Hit');
+    } else if (plan.save) {
+      const bonus = saveOf(t, plan.save.ability);
+      const r = await roll(
+        `1d20${bonus ? signed(bonus) : ''}`,
+        `${t.name}: ${plan.save.ability} save vs DC ${plan.save.dc} (${plan.name})`,
+      );
+      const saved = r.total >= plan.save.dc;
+      if (plan.damage.length && (!saved || plan.save.half)) {
+        await damage(t, false, saved ? 0.5 : 1, saved ? 'Saved' : 'Failed save');
+      }
+    } else if (plan.damage.length) {
+      await damage(t, false, 1, 'Hit');
+    }
+  }
+  return { rolls };
+}
+
+/** DM: put back the HP from before the last resolved action. */
+export async function undoLast(tx: Queryable, encounterId: string): Promise<Rejection | null> {
+  const row = (
+    await tx.query<{ last_undo: unknown }>(
+      `SELECT last_undo FROM combat_encounters WHERE id = $1`,
+      [encounterId],
+    )
+  ).rows[0];
+  const list = Array.isArray(row?.last_undo)
+    ? (row.last_undo as {
+        id: string;
+        actorId: string | null;
+        hp: number | null;
+        temp: number;
+        ds: number;
+        df: number;
+      }[])
+    : null;
+  if (!list) return reject('VALIDATION_FAILED', 'There is nothing to undo.');
+  for (const u of list) {
+    if (u.actorId) {
+      await tx.query(
+        `UPDATE actors SET hp_current = $2, temp_hp = $3, version = version + 1, updated_at = now() WHERE id = $1`,
+        [u.actorId, u.hp ?? 0, u.temp],
+      );
+    } else {
+      await tx.query(`UPDATE combatants SET hp_current = $2, temp_hp = $3 WHERE id = $1`, [
+        u.id,
+        u.hp,
+        u.temp,
+      ]);
+    }
+    await tx.query(
+      `UPDATE combatants SET death_successes = $2, death_failures = $3 WHERE id = $1`,
+      [u.id, u.ds, u.df],
+    );
+  }
+  await tx.query(`UPDATE combat_encounters SET last_undo = NULL WHERE id = $1`, [encounterId]);
+  return null;
+}
