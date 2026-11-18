@@ -116,6 +116,9 @@ export class DiceStage {
   private scene = new Scene();
   private camera = new PerspectiveCamera(32, 1, 0.1, 100);
   private dice: Live[] = [];
+  /** Dice waiting to be clicked (owner request 2026-11-18: you click the dice to roll). */
+  private waiting: { group: Group; materials: Material[]; phase: number }[] = [];
+  private waitFrame = 0;
   private start = 0;
   private frame = 0;
   private landed: (() => void) | null = null;
@@ -245,6 +248,46 @@ export class DiceStage {
     return -min;
   }
 
+  /** Show these dice floating in the middle, slowly turning, until they are thrown. */
+  ready(kinds: DieKind[]): void {
+    this.clear();
+    const n = Math.min(kinds.length, 8);
+    const gap = 2.2;
+    this.waiting = kinds.slice(0, n).map((kind, i) => {
+      const { group, materials } = this.buildDie({ kind, value: 1 });
+      group.position.set((i - (n - 1) / 2) * gap, 2.2, 0.8);
+      group.quaternion.setFromAxisAngle(
+        new Vector3(Math.random(), Math.random(), Math.random()).normalize(),
+        Math.random() * Math.PI * 2,
+      );
+      this.scene.add(group);
+      return { group, materials, phase: Math.random() * Math.PI * 2 };
+    });
+    const t0 = performance.now();
+    const spin = (now: number) => {
+      const t = (now - t0) / 1000;
+      for (const w of this.waiting) {
+        w.group.rotation.x += 0.012;
+        w.group.rotation.y += 0.018;
+        w.group.position.y = 2.2 + Math.sin(t * 2.2 + w.phase) * 0.35;
+      }
+      this.renderer.render(this.scene, this.camera);
+      if (this.waiting.length) this.waitFrame = requestAnimationFrame(spin);
+    };
+    this.waitFrame = requestAnimationFrame(spin);
+  }
+
+  /** Take the waiting dice away (thrown or cancelled). */
+  unready(): void {
+    cancelAnimationFrame(this.waitFrame);
+    for (const w of this.waiting) {
+      this.scene.remove(w.group);
+      for (const m of w.materials) m.dispose();
+    }
+    this.waiting = [];
+    this.renderer.render(this.scene, this.camera);
+  }
+
   /** Throw these dice; resolves once they have all landed. Earlier dice are cleared. */
   throw(dice: ThrownDie[]): Promise<void> {
     this.clear();
@@ -359,6 +402,7 @@ export class DiceStage {
   };
 
   private clear() {
+    this.unready();
     cancelAnimationFrame(this.frame);
     for (const d of this.dice) {
       this.scene.remove(d.group);

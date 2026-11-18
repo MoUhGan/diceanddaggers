@@ -49,7 +49,8 @@ import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
-import { DiceOverlay } from '../../../../features/dice/dice-overlay';
+import { armDice, diceKinds, DiceOverlay } from '../../../../features/dice/dice-overlay';
+import type { DieKind } from '../../../../features/dice/dice3d/shapes';
 import type { AimRequest } from '../../../../features/map/aim';
 import { EconomyPips } from '../../../../features/combat/economy';
 import { RulePrompts } from '../../../../features/combat/rule-prompts';
@@ -143,10 +144,39 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     pings,
     ping,
     activate,
-    command,
+    command: rawCommand,
     preview,
     patchToken,
   } = useCampaignLive(campaignId);
+  // Click to roll (owner request 2026-11-18): any roll of yours waits for you to click the
+  // dice before it is sent; the server then rolls it and the dice are thrown.
+  const command = useCallback(
+    async (type: string, payload: unknown, expectedVersion?: number): Promise<CommandResult> => {
+      const p = (payload ?? {}) as {
+        action?: string;
+        expression?: string;
+        reason?: string;
+        use?: { name?: string; id?: string };
+      };
+      let kinds: DieKind[] | null = null;
+      let label = '';
+      if (type === 'roll.request' && p.expression) {
+        kinds = diceKinds(p.expression);
+        label = p.reason || p.expression;
+      } else if (type === 'combat.act' && p.action === 'resolve') {
+        kinds = ['d20'];
+        label = p.use?.name ?? p.use?.id?.replace(/-/g, ' ') ?? 'Attack';
+      } else if (type === 'combat.act' && p.action === 'deathSave') {
+        kinds = ['d20'];
+        label = 'Death saving throw';
+      }
+      if (kinds && !(await armDice(label, kinds))) {
+        return { ok: false, code: 'VALIDATION_FAILED', message: 'Roll cancelled.' };
+      }
+      return rawCommand(type, payload, expectedVersion);
+    },
+    [rawCommand],
+  );
   const scene = snapshot?.scene ?? null;
   const canManage = snapshot?.viewer.canManageScenes ?? false;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;

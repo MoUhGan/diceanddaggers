@@ -4760,3 +4760,55 @@ button.eco-pip.used:hover {
 .panel-dying-pips {
   font-size: 0.85rem;
 }
+
+/* Click to roll: the waiting dice in the middle of the screen (dice-overlay.tsx). */
+.dice-armed {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.25), transparent 60%);
+  animation: card-in 0.2s ease-out;
+}
+.dice-armed-hit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(44rem, 90vw);
+  height: min(18rem, 40vh);
+  transform: translate(-50%, -62%);
+  border: 0;
+  border-radius: 2rem;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.dice-armed-hit:focus-visible {
+  outline: 2px dashed var(--focus);
+}
+.dice-armed-hint {
+  position: absolute;
+  left: 50%;
+  top: 64%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.8rem;
+  text-align: center;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus) 50%, transparent);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  animation: hint-pulse 1.6s ease-in-out infinite;
+}
+@keyframes hint-pulse {
+  50% {
+    box-shadow: 0 10px 34px color-mix(in srgb, var(--focus) 45%, transparent);
+  }
+}

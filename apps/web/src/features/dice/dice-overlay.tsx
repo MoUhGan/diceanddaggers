@@ -2,6 +2,7 @@
 
 import type { RollEntry } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
+import type { DieKind } from './dice3d/shapes';
 import type { DiceStage, ThrownDie } from './dice3d/stage';
 import { RollCard, type ApplyRoll, type Roll } from './roll-card';
 
@@ -25,6 +26,39 @@ export function previewDice(): void {
   window.dispatchEvent(new Event(PREVIEW_EVENT));
 }
 const PREVIEW_EVENT = 'vtt:dice-preview';
+
+/**
+ * Click to roll (owner request 2026-11-18): before a roll of yours is sent, the dice appear
+ * in the middle of the screen and wait. Clicking them sends the roll (the server rolls it)
+ * and they are thrown; Esc or Cancel backs out. Resolves true to roll, false to cancel.
+ * With the dice animation off (or no 3D), it rolls straight away.
+ */
+type ArmRequest = { label: string; kinds: DieKind[]; done: (go: boolean) => void };
+const ARM_EVENT = 'vtt:dice-arm';
+let overlayMounted = false;
+export function armDice(label: string, kinds: DieKind[]): Promise<boolean> {
+  if (!overlayMounted || !diceAnimationOn() || !can3d() || !kinds.length) {
+    return Promise.resolve(true);
+  }
+  return new Promise((done) => {
+    window.dispatchEvent(
+      new CustomEvent<ArmRequest>(ARM_EVENT, { detail: { label, kinds, done } }),
+    );
+  });
+}
+/** The dice in an expression: "2d20kh1+5" → two d20s; "1d100" → tens + units. */
+export function diceKinds(expression: string): DieKind[] {
+  const out: DieKind[] = [];
+  for (const m of expression.matchAll(/(\d*)d(\d+)/g)) {
+    const n = Math.min(10, m[1] ? Number(m[1]) : 1);
+    const sides = Number(m[2]);
+    for (let i = 0; i < n; i++) {
+      if (sides === 100) out.push('d10tens', 'd10units');
+      else if ([4, 6, 8, 10, 12, 20].includes(sides)) out.push(`d${sides}` as DieKind);
+    }
+  }
+  return out.slice(0, 8);
+}
 
 export function setDiceAnimation(on: boolean): void {
   try {
@@ -65,6 +99,52 @@ export function DiceOverlay({
   // Rolls wait their turn so each one gets its own throw.
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [live, setLive] = useState<Live[]>([]);
+  const [armed, setArmed] = useState<ArmRequest | null>(null);
+  const getStage = async () => {
+    if (!stage.current && canvas.current) {
+      const { DiceStage } = await import('./dice3d/stage');
+      if (canvas.current) stage.current = new DiceStage(canvas.current);
+    }
+    return stage.current;
+  };
+
+  // Click to roll: show the waiting dice; a click (or Esc) settles it.
+  useEffect(() => {
+    overlayMounted = true;
+    const arm = (e: Event) => {
+      const req = (e as CustomEvent<ArmRequest>).detail;
+      setArmed((prev) => {
+        prev?.done(false); // a newer roll replaces one still waiting
+        return req;
+      });
+      void getStage()
+        .then((st) => st?.ready(req.kinds))
+        .catch(() => req.done(true));
+    };
+    window.addEventListener(ARM_EVENT, arm);
+    return () => {
+      overlayMounted = false;
+      window.removeEventListener(ARM_EVENT, arm);
+    };
+  }, []);
+  const settle = (go: boolean) => {
+    if (!armed) return;
+    armed.done(go);
+    setArmed(null);
+    if (!go) stage.current?.unready();
+  };
+  useEffect(() => {
+    if (!armed) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') settle(false);
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        settle(true);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
 
   useEffect(
     () => () => {
@@ -143,6 +223,23 @@ export function DiceOverlay({
   return (
     <>
       <canvas ref={canvas} className="dice-stage" aria-hidden="true" />
+      {armed && (
+        <div className="dice-armed" role="dialog" aria-label={`Roll: ${armed.label}`}>
+          <button
+            type="button"
+            className="dice-armed-hit"
+            aria-label={`Roll the dice: ${armed.label}`}
+            onClick={() => settle(true)}
+          />
+          <div className="dice-armed-hint">
+            <strong>🎲 Click the dice to roll</strong>
+            <span>{armed.label}</span>
+            <button type="button" className="link-button small" onClick={() => settle(false)}>
+              Cancel (Esc)
+            </button>
+          </div>
+        </div>
+      )}
       {live.length > 0 && (
         <div className="dice-overlay" aria-live="polite">
           {live.map(({ roll, key }) => (
