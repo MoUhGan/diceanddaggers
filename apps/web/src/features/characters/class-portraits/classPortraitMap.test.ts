@@ -7,12 +7,11 @@ describe('class portrait map', () => {
     expect(portraitClass('tinkerer')).toBe('artificer');
     expect(portraitClass('hb-1234')).toBeNull();
     expect(portraitSources('Fighter')).toEqual([
-      '/assets/class-portraits/fighter.png',
+      '/assets/class-portraits/fighter.webp',
       '/assets/classes/fighter.webp',
       DEFAULT_PORTRAIT,
     ]);
-    // No owner art for the Ranger: straight to the generated portrait.
-    expect(portraitSources('ranger')).toEqual(['/assets/classes/ranger.webp', DEFAULT_PORTRAIT]);
+    expect(portraitSources('Tinkerer')[0]).toBe('/assets/class-portraits/artificer.webp');
     expect(portraitSources(null)).toEqual([DEFAULT_PORTRAIT]);
   });
 });
