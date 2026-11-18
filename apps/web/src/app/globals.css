@@ -2698,8 +2698,8 @@ ul[data-testid='missing-fields'] li {
 .cheat-abilities {
   grid-template-columns: repeat(6, 1fr);
 }
-.cheat-stats > div,
-.cheat-abilities > div {
+.cheat-stats > *,
+.cheat-abilities > * {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2871,4 +2871,53 @@ ul[data-testid='missing-fields'] li {
   width: 100%;
   padding-bottom: 0.15rem;
   border-bottom: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
+
+/* Cheat sheet: click any number to roll it. */
+.cheat-rollbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: space-between;
+}
+.cheat-hint {
+  margin: -0.2rem 0 0;
+}
+.roll-cell {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease,
+    transform 0.12s ease;
+}
+.roll-cell:hover,
+.roll-cell:focus-visible {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 14%, var(--bg));
+  transform: translateY(-1px);
+}
+.roll-cell:active {
+  transform: translateY(1px);
+}
+.roll-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cheat-grid li:has(.roll-row:hover) {
+  outline: 1px solid color-mix(in srgb, var(--focus) 60%, transparent);
+}
+.cheat-attack-rolls {
+  display: inline-flex;
+  gap: 0.3rem;
 }

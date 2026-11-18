@@ -617,7 +617,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 canPost={!isSpectator}
               />
               {snapshot.viewer.role === 'player' && (
-                <CheatSheet campaignId={campaignId} refreshKey={combat?.version} />
+                <CheatSheet
+                  campaignId={campaignId}
+                  refreshKey={combat?.version}
+                  rolls={rolls}
+                  roll={async (expression, reason, rollMode) => {
+                    const r = await command('roll.request', { expression, reason, rollMode });
+                    if (!r.ok) setNotice(r.message);
+                    return r.ok;
+                  }}
+                />
               )}
             </div>
 

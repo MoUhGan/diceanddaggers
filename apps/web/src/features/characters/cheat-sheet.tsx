@@ -11,9 +11,15 @@ import {
   type HomebrewContent,
   type LevelEntry,
 } from '@vtt/game-engine';
-import { CharacterListResponse, HomebrewResponse, type CharacterSheet } from '@vtt/shared';
+import {
+  CharacterListResponse,
+  HomebrewResponse,
+  type CharacterSheet,
+  type RollEntry,
+  type RollMode,
+} from '@vtt/shared';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { CharacterPortrait } from './character-portrait';
 
@@ -34,10 +40,19 @@ export function CheatSheet({
   campaignId,
   /** Changes whenever something might have moved the numbers (e.g. the combat version). */
   refreshKey,
+  roll,
+  rolls = [],
 }: {
   campaignId: string;
   refreshKey?: unknown;
+  /** Send a roll to the server dice roller (the table's live command). */
+  roll?: ((expression: string, reason: string, mode: RollMode) => Promise<boolean>) | undefined;
+  /** The live roll log, to show this character's latest roll. */
+  rolls?: readonly RollEntry[];
 }) {
+  const [edge, setEdge] = useState<'normal' | 'adv' | 'dis'>('normal');
+  const [secret, setSecret] = useState(false);
+  const [rolling, setRolling] = useState(false);
   const [sheet, setSheet] = useState<CharacterSheet | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
 
@@ -99,6 +114,25 @@ export function CheatSheet({
       .filter(Boolean)
       .join(' · ') || 'Character';
   const initiative = d?.initiative ?? (typeof scores.dex === 'number' ? mod(scores.dex) : null);
+  const prefix = `${sheet.name}: `;
+  const d20 = edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : '1d20';
+  const edgeText = edge === 'adv' ? ' (advantage)' : edge === 'dis' ? ' (disadvantage)' : '';
+  const go = async (expression: string, what: string) => {
+    if (!roll || rolling) return;
+    setRolling(true);
+    await roll(expression, `${prefix}${what}`, secret ? 'dm_only' : 'public');
+    setRolling(false);
+  };
+  /** A d20 test with this bonus (check, save, attack, initiative). */
+  const test = (bonus: number, what: string) =>
+    void go(`${d20}${bonus ? signed(bonus) : ''}`, `${what}${edgeText}`);
+  /** "2d6+3 Slashing" → roll the dice part. */
+  const damage = (dmg: string, what: string) => {
+    const dice = dmg.split(' ')[0] ?? '';
+    if (/^[0-9d+-]+$/.test(dice)) void go(dice, `${what} damage`);
+  };
+  const can = !!roll;
+  const last = rolls.find((r) => r.reason.startsWith(prefix)) ?? null;
 
   return (
     <section className="cheat-sheet" aria-labelledby="cheat-name">
@@ -123,6 +157,55 @@ export function CheatSheet({
         </Link>
       </header>
 
+      {can && (
+        <div className="cheat-rollbar">
+          <span className="seg" role="radiogroup" aria-label="Roll with">
+            {(
+              [
+                ['normal', 'Normal'],
+                ['adv', 'Adv'],
+                ['dis', 'Dis'],
+              ] as const
+            ).map(([v, label]) => (
+              <label
+                key={v}
+                title={v === 'adv' ? 'Advantage' : v === 'dis' ? 'Disadvantage' : 'Normal roll'}
+              >
+                <input
+                  type="radio"
+                  name="cheat-edge"
+                  checked={edge === v}
+                  onChange={() => setEdge(v)}
+                />
+                {label}
+              </label>
+            ))}
+          </span>
+          <span className="seg" role="radiogroup" aria-label="Who sees it">
+            <label>
+              <input
+                type="radio"
+                name="cheat-vis"
+                checked={!secret}
+                onChange={() => setSecret(false)}
+              />
+              Everyone
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="cheat-vis"
+                checked={secret}
+                onChange={() => setSecret(true)}
+              />
+              DM only
+            </label>
+          </span>
+        </div>
+      )}
+      {can && last && <CheatLastRoll roll={last} prefix={prefix} />}
+      {can && <p className="cheat-hint small muted">Tap any number to roll it.</p>}
+
       <div className="cheat-hp" title="Hit points">
         <div className="cheat-hp-row">
           <span className="stat-label">HP</span>
@@ -142,7 +225,11 @@ export function CheatSheet({
 
       <div className="cheat-stats">
         <Stat label="AC" value={sheet.armorClass ?? d?.armorClass ?? '—'} />
-        <Stat label="Init" value={initiative !== null ? signed(initiative) : '—'} />
+        <Stat
+          label="Init"
+          value={initiative !== null ? signed(initiative) : '—'}
+          onRoll={can && initiative !== null ? () => test(initiative, 'Initiative') : undefined}
+        />
         <Stat label="Speed" value={sheet.speed?.walk ?? d?.speed ?? '—'} />
         <Stat label="Passive" value={d?.passivePerception ?? '—'} title="Passive Perception" />
       </div>
@@ -151,11 +238,19 @@ export function CheatSheet({
         {ABILITIES.map((a) => {
           const s = scores[a];
           return (
-            <div key={a} title={`${ABILITY_NAMES[a]} ${s ?? '—'}`}>
+            <RollCell
+              key={a}
+              title={`${ABILITY_NAMES[a]} ${s ?? '—'}${can && typeof s === 'number' ? ' — roll a check' : ''}`}
+              onRoll={
+                can && typeof s === 'number'
+                  ? () => test(mod(s), `${ABILITY_NAMES[a]} check`)
+                  : undefined
+              }
+            >
               <span className="stat-label">{ABBR[a]}</span>
               <strong>{typeof s === 'number' ? signed(mod(s)) : '—'}</strong>
               <span className="muted small">{s ?? '—'}</span>
-            </div>
+            </RollCell>
           );
         })}
       </div>
@@ -165,9 +260,30 @@ export function CheatSheet({
           {d.attacks.slice(0, 3).map((x) => (
             <li key={x.name}>
               <span>{x.name}</span>
-              <span>
-                <strong>{signed(x.bonus)}</strong> <span className="muted">· {x.damage}</span>
-              </span>
+              {can ? (
+                <span className="cheat-attack-rolls">
+                  <button
+                    type="button"
+                    className="roll-btn hit"
+                    disabled={rolling}
+                    onClick={() => test(x.bonus, `${x.name} to hit`)}
+                  >
+                    {signed(x.bonus)}
+                  </button>
+                  <button
+                    type="button"
+                    className="roll-btn dmg"
+                    disabled={rolling}
+                    onClick={() => damage(x.damage, x.name)}
+                  >
+                    {x.damage}
+                  </button>
+                </span>
+              ) : (
+                <span>
+                  <strong>{signed(x.bonus)}</strong> <span className="muted">· {x.damage}</span>
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -200,21 +316,31 @@ export function CheatSheet({
               <h4>Saving throws</h4>
               <ul className="cheat-grid">
                 {d.saves.map((s) => (
-                  <li key={s.ability} className={s.proficient ? 'prof' : ''}>
+                  <RollRow
+                    key={s.ability}
+                    className={s.proficient ? 'prof' : ''}
+                    onRoll={
+                      can ? () => test(s.bonus, `${ABILITY_NAMES[s.ability]} save`) : undefined
+                    }
+                  >
                     <span>{ABILITY_NAMES[s.ability]}</span>
                     <strong>{signed(s.bonus)}</strong>
-                  </li>
+                  </RollRow>
                 ))}
               </ul>
               <h4>Skills</h4>
               <ul className="cheat-grid">
                 {d.skills.map((s) => (
-                  <li key={s.id} className={s.expertise ? 'prof exp' : s.proficient ? 'prof' : ''}>
+                  <RollRow
+                    key={s.id}
+                    className={s.expertise ? 'prof exp' : s.proficient ? 'prof' : ''}
+                    onRoll={can ? () => test(s.bonus, `${s.name} check`) : undefined}
+                  >
                     <span>
                       {s.name} <span className="muted small">{ABBR[s.ability]}</span>
                     </span>
                     <strong>{signed(s.bonus)}</strong>
-                  </li>
+                  </RollRow>
                 ))}
               </ul>
               <p className="small muted">
@@ -284,11 +410,84 @@ export function CheatSheet({
   );
 }
 
-function Stat({ label, value, title }: { label: string; value: string | number; title?: string }) {
+function Stat({
+  label,
+  value,
+  title,
+  onRoll,
+}: {
+  label: string;
+  value: string | number;
+  title?: string;
+  onRoll?: (() => void) | undefined;
+}) {
   return (
-    <div title={title ?? label}>
+    <RollCell title={title ?? label} onRoll={onRoll}>
       <strong>{value}</strong>
       <span className="stat-label">{label}</span>
+    </RollCell>
+  );
+}
+
+/** A stat tile that rolls when clicked (a plain tile when there is nothing to roll). */
+function RollCell({
+  title,
+  onRoll,
+  children,
+}: {
+  title: string;
+  onRoll?: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  if (!onRoll) return <div title={title}>{children}</div>;
+  return (
+    <button type="button" className="roll-cell" title={`${title} — click to roll`} onClick={onRoll}>
+      {children}
+    </button>
+  );
+}
+
+/** A save/skill line that rolls when clicked. */
+function RollRow({
+  className,
+  onRoll,
+  children,
+}: {
+  className: string;
+  onRoll?: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <li className={className}>
+      {onRoll ? (
+        <button type="button" className="roll-row" onClick={onRoll}>
+          {children}
+        </button>
+      ) : (
+        children
+      )}
+    </li>
+  );
+}
+
+function CheatLastRoll({ roll, prefix }: { roll: RollEntry; prefix: string }) {
+  const first = roll.terms.find((t) => t.kind === 'dice');
+  const kept = first?.kind === 'dice' ? first.faces[first.kept[0] ?? 0] : undefined;
+  const d20 = first?.kind === 'dice' && first.sides === 20;
+  const crit = d20 && kept === 20;
+  const fumble = d20 && kept === 1;
+  return (
+    <div className={`last-roll${crit ? ' crit' : ''}${fumble ? ' fumble' : ''}`} aria-live="polite">
+      <span className="last-roll-total">{roll.total}</span>
+      <span className="small">
+        {roll.reason.startsWith(prefix) ? roll.reason.slice(prefix.length) : roll.reason}
+        <span className="muted">
+          {' '}
+          · {roll.expression}
+          {roll.rollMode === 'dm_only' ? ' · DM only' : ''}
+          {crit ? ' · natural 20!' : fumble ? ' · natural 1' : ''}
+        </span>
+      </span>
     </div>
   );
 }

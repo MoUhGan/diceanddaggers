@@ -173,7 +173,7 @@ export function CombatPanel({
             act={act}
             roll={roll}
             onMap={onMap}
-            lastRoll={[...rolls].reverse().find((x) => x.reason.startsWith(`${c.name}: `)) ?? null}
+            lastRoll={rolls.find((x) => x.reason.startsWith(`${c.name}: `)) ?? null}
           />
         ))}
       </ol>
