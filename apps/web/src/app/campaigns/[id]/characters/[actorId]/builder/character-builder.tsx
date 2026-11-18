@@ -28,6 +28,7 @@ import {
   type SkillId,
 } from '@vtt/game-engine';
 import { CharacterArt } from '../../../../../../features/characters/character-art';
+import { ChoiceDetail, ChoiceGrid } from '../../../../../../features/characters/choice-grid';
 import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse } from '@vtt/shared';
@@ -179,28 +180,47 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
         Level 1, using the free D&amp;D 5E rules (SRD 5.2.1). Saving replaces this character’s
         class, species, background, ability scores, HP, AC and speed.
       </p>
-      <ol className="builder-steps" aria-label="Steps">
-        {STEPS.map((s, i) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              aria-current={i === step ? 'step' : undefined}
-              className={stepProblems(i).length === 0 && i !== REVIEW ? 'done' : undefined}
-              onClick={() => setStep(i)}
+      <ol className="stepper" aria-label="Steps">
+        {STEPS.map((s, i) => {
+          const done = stepProblems(i).length === 0 && i !== REVIEW;
+          return (
+            <li
+              key={s.id}
+              className={`stepper-item${done ? ' done' : ''}${i === step ? ' current' : ''}`}
             >
-              {i + 1}. {s.label}
-            </button>
-          </li>
-        ))}
+              <button
+                type="button"
+                aria-current={i === step ? 'step' : undefined}
+                onClick={() => setStep(i)}
+              >
+                <span className="stepper-dot" aria-hidden="true">
+                  {done && i !== step ? '✓' : i + 1}
+                </span>
+                <span className="stepper-label">
+                  {s.label}
+                  {done && <span className="visually-hidden"> (done)</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
 
       <div className="builder-layout">
-        <section className="card stack" aria-labelledby="step-title">
-          <h2 id="step-title">{STEPS[step]?.label}</h2>
+        <section className="card stack builder-panel" aria-labelledby="step-title">
+          <header className="builder-panel-head">
+            <span className="eyebrow">
+              Step {step + 1} of {STEPS.length}
+            </span>
+            <h2 id="step-title">{STEPS[step]?.label}</h2>
+          </header>
 
           {step === 0 && (
             <>
-              <div className="choice-grid">
+              <ChoiceGrid
+                selectedIndex={allClasses().findIndex((c) => c.id === b.classId)}
+                label={cls ? `${cls.name} details` : undefined}
+              >
                 {allClasses().map((c) => (
                   <label key={c.id} className={`choice${b.classId === c.id ? ' picked' : ''}`}>
                     <input
@@ -228,77 +248,83 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     </span>
                   </label>
                 ))}
-              </div>
-              {cls && (
-                <>
-                  <ul className="small">
-                    {cls.features.map((f) => (
-                      <li key={f.name}>
-                        <strong>{f.name}.</strong> {f.summary}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="small muted">
-                    Saving throws: {cls.saves.map((a) => ABILITY_NAMES[a]).join(' and ')} · Armor:{' '}
-                    {Object.keys(cls.armor).join(', ') || 'none'} · Weapons: {cls.weapons}
-                    {cls.tools ? ` · Tools: ${cls.tools}` : ''} · {pageLabel(cls.page)}
-                  </p>
-                  {cls.choice && (
-                    <fieldset>
-                      <legend>{cls.choice.label}</legend>
-                      {cls.choice.options.map((o) => (
-                        <label key={o.id} className="block">
-                          <input
-                            type="radio"
-                            name="classOption"
-                            checked={b.classOption === o.id}
-                            onChange={() => set({ classOption: o.id })}
-                          />{' '}
-                          <strong>{o.name}</strong> — {o.summary}
-                        </label>
-                      ))}
-                    </fieldset>
+                <ChoiceDetail>
+                  {cls && (
+                    <>
+                      <ul className="small">
+                        {cls.features.map((f) => (
+                          <li key={f.name}>
+                            <strong>{f.name}.</strong> {f.summary}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="small muted">
+                        Saving throws: {cls.saves.map((a) => ABILITY_NAMES[a]).join(' and ')} ·
+                        Armor: {Object.keys(cls.armor).join(', ') || 'none'} · Weapons:{' '}
+                        {cls.weapons}
+                        {cls.tools ? ` · Tools: ${cls.tools}` : ''} · {pageLabel(cls.page)}
+                      </p>
+                      {cls.choice && (
+                        <fieldset>
+                          <legend>{cls.choice.label}</legend>
+                          {cls.choice.options.map((o) => (
+                            <label key={o.id} className="block">
+                              <input
+                                type="radio"
+                                name="classOption"
+                                checked={b.classOption === o.id}
+                                onChange={() => set({ classOption: o.id })}
+                              />{' '}
+                              <strong>{o.name}</strong> — {o.summary}
+                            </label>
+                          ))}
+                        </fieldset>
+                      )}
+                      {cls.fightingStyle && (
+                        <fieldset>
+                          <legend>Fighting Style</legend>
+                          {FIGHTING_STYLES.map((f) => (
+                            <label key={f.id} className="block">
+                              <input
+                                type="radio"
+                                name="fightingStyle"
+                                checked={b.fightingStyle === f.id}
+                                onChange={() => set({ fightingStyle: f.id })}
+                              />{' '}
+                              <strong>{f.name}</strong> — {f.summary}
+                            </label>
+                          ))}
+                        </fieldset>
+                      )}
+                      <fieldset>
+                        <legend>Starting equipment</legend>
+                        {cls.equipment.map((e) => (
+                          <label key={e.id} className="block">
+                            <input
+                              type="radio"
+                              name="classEquipment"
+                              checked={b.classEquipment === e.id}
+                              onChange={() => set({ classEquipment: e.id })}
+                            />{' '}
+                            {e.items.length
+                              ? `${e.items.join(', ')} and ${e.gp} GP`
+                              : `${e.gp} GP to spend`}
+                          </label>
+                        ))}
+                      </fieldset>
+                    </>
                   )}
-                  {cls.fightingStyle && (
-                    <fieldset>
-                      <legend>Fighting Style</legend>
-                      {FIGHTING_STYLES.map((f) => (
-                        <label key={f.id} className="block">
-                          <input
-                            type="radio"
-                            name="fightingStyle"
-                            checked={b.fightingStyle === f.id}
-                            onChange={() => set({ fightingStyle: f.id })}
-                          />{' '}
-                          <strong>{f.name}</strong> — {f.summary}
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
-                  <fieldset>
-                    <legend>Starting equipment</legend>
-                    {cls.equipment.map((e) => (
-                      <label key={e.id} className="block">
-                        <input
-                          type="radio"
-                          name="classEquipment"
-                          checked={b.classEquipment === e.id}
-                          onChange={() => set({ classEquipment: e.id })}
-                        />{' '}
-                        {e.items.length
-                          ? `${e.items.join(', ')} and ${e.gp} GP`
-                          : `${e.gp} GP to spend`}
-                      </label>
-                    ))}
-                  </fieldset>
-                </>
-              )}
+                </ChoiceDetail>
+              </ChoiceGrid>
             </>
           )}
 
           {step === 1 && (
             <>
-              <div className="choice-grid">
+              <ChoiceGrid
+                selectedIndex={BACKGROUNDS.findIndex((g) => g.id === b.backgroundId)}
+                label={bg ? `${bg.name} details` : undefined}
+              >
                 {BACKGROUNDS.map((g) => (
                   <label key={g.id} className={`choice${b.backgroundId === g.id ? ' picked' : ''}`}>
                     <input
@@ -326,94 +352,101 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     </span>
                   </label>
                 ))}
-              </div>
-              {bg && (
-                <>
-                  <p className="small muted">
-                    Tool: {bg.tool} · SRD p. {bg.page}
-                  </p>
-                  <fieldset>
-                    <legend>
-                      Ability increases ({bg.abilities.map((a) => ABILITY_NAMES[a]).join(', ')})
-                    </legend>
-                    <label className="block">
-                      <input
-                        type="radio"
-                        name="bonusMode"
-                        checked={b.abilityBonus?.mode === 'one-one-one'}
-                        onChange={() => set({ abilityBonus: { mode: 'one-one-one' } })}
-                      />{' '}
-                      +1 to all three
-                    </label>
-                    <label className="block">
-                      <input
-                        type="radio"
-                        name="bonusMode"
-                        checked={b.abilityBonus?.mode === 'two-one'}
-                        onChange={() =>
-                          set({
-                            abilityBonus: {
-                              mode: 'two-one',
-                              plus2: bg.abilities[0],
-                              plus1: bg.abilities[1],
-                            },
-                          })
-                        }
-                      />{' '}
-                      +2 to one and +1 to another
-                    </label>
-                    {b.abilityBonus?.mode === 'two-one' && (
-                      <div className="row">
-                        {(['plus2', 'plus1'] as const).map((k) => (
-                          <label key={k}>
-                            {k === 'plus2' ? '+2' : '+1'}{' '}
-                            <select
-                              value={b.abilityBonus?.mode === 'two-one' ? b.abilityBonus[k] : ''}
-                              onChange={(e) =>
-                                b.abilityBonus?.mode === 'two-one' &&
-                                set({
-                                  abilityBonus: {
-                                    ...b.abilityBonus,
-                                    [k]: e.target.value as Ability,
-                                  },
-                                })
-                              }
-                            >
-                              {bg.abilities.map((a) => (
-                                <option key={a} value={a}>
-                                  {ABILITY_NAMES[a]}
-                                </option>
-                              ))}
-                            </select>
+                <ChoiceDetail>
+                  {bg && (
+                    <>
+                      <p className="small muted">
+                        Tool: {bg.tool} · SRD p. {bg.page}
+                      </p>
+                      <fieldset>
+                        <legend>
+                          Ability increases ({bg.abilities.map((a) => ABILITY_NAMES[a]).join(', ')})
+                        </legend>
+                        <label className="block">
+                          <input
+                            type="radio"
+                            name="bonusMode"
+                            checked={b.abilityBonus?.mode === 'one-one-one'}
+                            onChange={() => set({ abilityBonus: { mode: 'one-one-one' } })}
+                          />{' '}
+                          +1 to all three
+                        </label>
+                        <label className="block">
+                          <input
+                            type="radio"
+                            name="bonusMode"
+                            checked={b.abilityBonus?.mode === 'two-one'}
+                            onChange={() =>
+                              set({
+                                abilityBonus: {
+                                  mode: 'two-one',
+                                  plus2: bg.abilities[0],
+                                  plus1: bg.abilities[1],
+                                },
+                              })
+                            }
+                          />{' '}
+                          +2 to one and +1 to another
+                        </label>
+                        {b.abilityBonus?.mode === 'two-one' && (
+                          <div className="row">
+                            {(['plus2', 'plus1'] as const).map((k) => (
+                              <label key={k}>
+                                {k === 'plus2' ? '+2' : '+1'}{' '}
+                                <select
+                                  value={
+                                    b.abilityBonus?.mode === 'two-one' ? b.abilityBonus[k] : ''
+                                  }
+                                  onChange={(e) =>
+                                    b.abilityBonus?.mode === 'two-one' &&
+                                    set({
+                                      abilityBonus: {
+                                        ...b.abilityBonus,
+                                        [k]: e.target.value as Ability,
+                                      },
+                                    })
+                                  }
+                                >
+                                  {bg.abilities.map((a) => (
+                                    <option key={a} value={a}>
+                                      {ABILITY_NAMES[a]}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </fieldset>
+                      <fieldset>
+                        <legend>Background equipment</legend>
+                        {bg.equipment.map((e) => (
+                          <label key={e.id} className="block">
+                            <input
+                              type="radio"
+                              name="bgEquipment"
+                              checked={b.backgroundEquipment === e.id}
+                              onChange={() => set({ backgroundEquipment: e.id as 'A' | 'B' })}
+                            />{' '}
+                            {e.items.length
+                              ? `${e.items.join(', ')} and ${e.gp} GP`
+                              : `${e.gp} GP to spend`}
                           </label>
                         ))}
-                      </div>
-                    )}
-                  </fieldset>
-                  <fieldset>
-                    <legend>Background equipment</legend>
-                    {bg.equipment.map((e) => (
-                      <label key={e.id} className="block">
-                        <input
-                          type="radio"
-                          name="bgEquipment"
-                          checked={b.backgroundEquipment === e.id}
-                          onChange={() => set({ backgroundEquipment: e.id as 'A' | 'B' })}
-                        />{' '}
-                        {e.items.length
-                          ? `${e.items.join(', ')} and ${e.gp} GP`
-                          : `${e.gp} GP to spend`}
-                      </label>
-                    ))}
-                  </fieldset>
-                </>
-              )}
+                      </fieldset>
+                    </>
+                  )}
+                </ChoiceDetail>
+              </ChoiceGrid>
             </>
           )}
 
           {step === 2 && (
             <>
-              <div className="choice-grid">
+              <ChoiceGrid
+                selectedIndex={allSpecies().findIndex((s) => s.id === b.speciesId)}
+                label={sp ? `${sp.name} details` : undefined}
+              >
                 {allSpecies().map((s) => (
                   <label key={s.id} className={`choice${b.speciesId === s.id ? ' picked' : ''}`}>
                     <input
@@ -442,68 +475,70 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     </span>
                   </label>
                 ))}
-              </div>
-              {sp && (
-                <>
-                  <ul className="small">
-                    {sp.traits.map((t) => (
-                      <li key={t.name}>
-                        <strong>{t.name}.</strong> {t.summary}
-                      </li>
-                    ))}
-                  </ul>
-                  {sp.choice && (
-                    <label className="field">
-                      <span>{sp.choice.label}</span>
-                      <select
-                        value={b.speciesOption ?? ''}
-                        onChange={(e) => set({ speciesOption: e.target.value || undefined })}
-                      >
-                        <option value="">Choose…</option>
-                        {sp.choice.options.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name} — {o.summary}
-                          </option>
+                <ChoiceDetail>
+                  {sp && (
+                    <>
+                      <ul className="small">
+                        {sp.traits.map((t) => (
+                          <li key={t.name}>
+                            <strong>{t.name}.</strong> {t.summary}
+                          </li>
                         ))}
-                      </select>
-                    </label>
+                      </ul>
+                      {sp.choice && (
+                        <label className="field">
+                          <span>{sp.choice.label}</span>
+                          <select
+                            value={b.speciesOption ?? ''}
+                            onChange={(e) => set({ speciesOption: e.target.value || undefined })}
+                          >
+                            <option value="">Choose…</option>
+                            {sp.choice.options.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.name} — {o.summary}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {sp.size === 'choice' && (
+                        <label className="field">
+                          <span>Size</span>
+                          <select
+                            value={b.size ?? 'medium'}
+                            onChange={(e) => set({ size: e.target.value as 'small' | 'medium' })}
+                          >
+                            <option value="medium">Medium</option>
+                            <option value="small">Small</option>
+                          </select>
+                        </label>
+                      )}
+                      {sp.originFeat && (
+                        <label className="field">
+                          <span>Versatile: an Origin feat</span>
+                          <select
+                            value={b.speciesFeat ?? ''}
+                            onChange={(e) =>
+                              set({
+                                speciesFeat: (e.target.value ||
+                                  undefined) as CharacterBuild['speciesFeat'],
+                              })
+                            }
+                          >
+                            <option value="">Choose…</option>
+                            {ORIGIN_FEATS.map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.name} — {f.summary}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      <p className="small muted">{pageLabel(sp.page)}</p>
+                    </>
                   )}
-                  {sp.size === 'choice' && (
-                    <label className="field">
-                      <span>Size</span>
-                      <select
-                        value={b.size ?? 'medium'}
-                        onChange={(e) => set({ size: e.target.value as 'small' | 'medium' })}
-                      >
-                        <option value="medium">Medium</option>
-                        <option value="small">Small</option>
-                      </select>
-                    </label>
-                  )}
-                  {sp.originFeat && (
-                    <label className="field">
-                      <span>Versatile: an Origin feat</span>
-                      <select
-                        value={b.speciesFeat ?? ''}
-                        onChange={(e) =>
-                          set({
-                            speciesFeat: (e.target.value ||
-                              undefined) as CharacterBuild['speciesFeat'],
-                          })
-                        }
-                      >
-                        <option value="">Choose…</option>
-                        {ORIGIN_FEATS.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name} — {f.summary}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <p className="small muted">{pageLabel(sp.page)}</p>
-                </>
-              )}
+                </ChoiceDetail>
+              </ChoiceGrid>
             </>
           )}
 
@@ -999,59 +1034,100 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
           )}
 
           {stepProblems(step).length > 0 && step !== REVIEW && (
-            <ul className="small muted">
+            <ul className="step-todo small">
               {stepProblems(step).map((p) => (
                 <li key={p.field + p.message}>{p.message}</li>
               ))}
             </ul>
           )}
-          <div className="row">
+          <div className="builder-nav">
             <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>
-              Back
+              ← Back
             </button>
             {step < STEPS.length - 1 && (
               <button type="button" className="primary" onClick={() => setStep(step + 1)}>
-                Next: {STEPS[step + 1]?.label}
+                Next: {STEPS[step + 1]?.label} →
               </button>
             )}
           </div>
         </section>
 
-        <aside className="card stack small" aria-label="Character summary">
-          <h2 className="small">Summary</h2>
-          <p>
-            {[cls?.name, sp?.name, bg?.name].filter(Boolean).join(' · ') || 'Nothing chosen yet.'}
-          </p>
+        <aside className="card stack small builder-summary" aria-label="Character summary">
+          <div className="summary-hero">
+            <ClassPortrait className={cls?.id} size={64} />
+            <div>
+              <span className="eyebrow">Level 1</span>
+              <h2 className="summary-name">{loaded.name}</h2>
+            </div>
+          </div>
+          <dl className="summary-list">
+            <dt>Class</dt>
+            <dd>{cls?.name ?? <span className="muted">Not chosen</span>}</dd>
+            <dt>Background</dt>
+            <dd>{bg?.name ?? <span className="muted">Not chosen</span>}</dd>
+            <dt>Species</dt>
+            <dd>{sp?.name ?? <span className="muted">Not chosen</span>}</dd>
+          </dl>
           {preview ? (
             <>
+              <div className="summary-stats">
+                <div>
+                  <span className="stat-value">{preview.hpMax}</span>
+                  <span className="stat-label">HP</span>
+                </div>
+                <div title={preview.armorClassNote}>
+                  <span className="stat-value">{preview.armorClass}</span>
+                  <span className="stat-label">AC</span>
+                </div>
+                <div>
+                  <span className="stat-value">{signed(preview.initiative)}</span>
+                  <span className="stat-label">Init</span>
+                </div>
+                <div>
+                  <span className="stat-value">{preview.speed}</span>
+                  <span className="stat-label">Speed</span>
+                </div>
+              </div>
+              <div className="summary-abilities">
+                {ABILITIES.map((a) => (
+                  <div key={a}>
+                    <span className="stat-label">{a.toUpperCase()}</span>
+                    <span className="stat-value">{preview.scores[a]}</span>
+                    <span className="stat-mod">
+                      {signed(Math.floor((preview.scores[a] - 10) / 2))}
+                    </span>
+                  </div>
+                ))}
+              </div>
               <p>
-                <strong>HP</strong> {preview.hpMax} ({preview.hitDie}) · <strong>AC</strong>{' '}
-                {preview.armorClass} <span className="muted">({preview.armorClassNote})</span>
+                <strong>Passive Perception</strong> {preview.passivePerception}
+                {preview.spellcasting && (
+                  <>
+                    {' '}
+                    · <strong>Spells</strong> DC {preview.spellcasting.saveDc}, attack{' '}
+                    {signed(preview.spellcasting.attackBonus)}
+                  </>
+                )}
               </p>
-              <p>
-                <strong>Initiative</strong> {signed(preview.initiative)} · <strong>Speed</strong>{' '}
-                {preview.speed} ft · <strong>Passive Perception</strong> {preview.passivePerception}
-              </p>
-              <p>{ABILITIES.map((a) => `${a.toUpperCase()} ${preview.scores[a]}`).join(' · ')}</p>
-              {preview.spellcasting && (
-                <p>
-                  <strong>Spells</strong> DC {preview.spellcasting.saveDc}, attack{' '}
-                  {signed(preview.spellcasting.attackBonus)}
-                </p>
-              )}
               {preview.attacks.length > 0 && (
-                <p>
-                  <strong>Attacks</strong>{' '}
-                  {preview.attacks
-                    .map((x) => `${x.name} ${signed(x.bonus)} (${x.damage})`)
-                    .join('; ')}
-                </p>
+                <ul className="summary-attacks">
+                  {preview.attacks.map((x) => (
+                    <li key={x.name}>
+                      <span>{x.name}</span>
+                      <span>
+                        {signed(x.bonus)} · {x.damage}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </>
           ) : (
-            <p className="muted">Numbers appear here once every choice is made.</p>
+            <p className="muted">
+              HP, AC and ability scores appear here once every choice is made.
+            </p>
           )}
-          <p className="muted">
+          <p className="muted attribution">
             This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by
             Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd, licensed under
             CC-BY-4.0.

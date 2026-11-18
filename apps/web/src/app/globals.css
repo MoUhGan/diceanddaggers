@@ -784,30 +784,103 @@ button.danger {
   opacity: 0.7;
 }
 
-/* Character builder (SRD 5.2.1, level 1) */
-.builder-steps {
+/* Character builder (SRD 5.2.1) — visual pass 2026-11-18 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.eyebrow {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--focus);
+}
+
+/* Progress stepper: numbered dots joined by a line. */
+.stepper {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
   list-style: none;
+  margin: 1.25rem 0 1.5rem;
   padding: 0;
-  margin: 0.75rem 0 1rem;
+  overflow-x: auto;
 }
-.builder-steps button {
-  border-radius: 999px;
-  padding: 0.3rem 0.8rem;
+.stepper-item {
+  position: relative;
+  flex: 1 0 5.5rem;
+  min-width: 5.5rem;
 }
-.builder-steps button[aria-current='step'] {
-  outline: 2px solid var(--focus);
+.stepper-item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 1.05rem;
+  left: calc(50% + 1.15rem);
+  right: calc(-50% + 1.15rem);
+  height: 2px;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
 }
-.builder-steps button.done::after {
-  content: ' ✓';
-  color: var(--ok);
+.stepper-item.done:not(:last-child)::after {
+  background: color-mix(in srgb, var(--focus) 60%, transparent);
 }
+.stepper button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+.stepper-dot {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 2px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  background: var(--bg);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+.stepper-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
+}
+.stepper button:hover .stepper-dot {
+  border-color: var(--focus);
+}
+.stepper-item.done .stepper-dot {
+  border-color: var(--focus);
+  color: var(--focus);
+}
+.stepper-item.current .stepper-dot {
+  background: var(--focus);
+  border-color: var(--focus);
+  color: var(--bg);
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 22%, transparent);
+}
+.stepper-item.current .stepper-label {
+  color: var(--text);
+}
+
 .builder-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  gap: 1.25rem;
   align-items: start;
 }
 @media (max-width: 900px) {
@@ -815,23 +888,49 @@ button.danger {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.builder-layout > .card {
+  margin-top: 0;
+}
+.builder-panel {
+  padding: 1.25rem 1.5rem 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 15%, transparent);
+}
+.builder-panel-head h2 {
+  margin: 0.1rem 0 0;
+  font-size: 1.5rem;
+}
+
+/* Option cards */
 .choice-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-  gap: 0.5rem;
-}
-.choice-grid.compact {
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: 0.25rem 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.75rem;
 }
 .choice {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
-  border-radius: 0.5rem;
+  align-items: center;
+  text-align: center;
+  gap: 0.2rem;
+  padding: 0.9rem 0.75rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--text) 4%, var(--surface)),
+    var(--surface)
+  );
   cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.choice:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--focus) 45%, transparent);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.35);
 }
 .choice input {
   position: absolute;
@@ -840,21 +939,242 @@ button.danger {
 }
 .choice:has(input:focus-visible) {
   outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.choice strong {
+  margin-top: 0.35rem;
+  font-size: 1.02rem;
 }
 .choice.picked {
   border-color: var(--focus);
-  background: color-mix(in srgb, var(--focus) 12%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--focus) 16%, var(--surface)),
+    color-mix(in srgb, var(--focus) 5%, var(--surface))
+  );
+  box-shadow:
+    0 0 0 1px var(--focus),
+    0 10px 24px rgb(0 0 0 / 0.4);
 }
+.choice.picked::after {
+  content: '✓';
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--focus);
+  color: var(--bg);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+/* The picked card's details slide out under its row, with a notch pointing at it. */
+.choice-detail {
+  --gap: 0.75rem;
+  position: relative;
+  grid-column: 1 / -1;
+  margin-top: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 55%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--focus) 6%, var(--bg));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--focus) 25%, transparent);
+  animation: choice-detail-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: top center;
+}
+.choice-detail::before {
+  content: '';
+  position: absolute;
+  top: -0.5rem;
+  left: calc((100% + var(--gap)) / var(--cols) * (var(--col) + 0.5) - var(--gap) / 2 - 0.5rem);
+  width: 1rem;
+  height: 1rem;
+  background: color-mix(in srgb, var(--focus) 6%, var(--bg));
+  border-left: 1px solid color-mix(in srgb, var(--focus) 55%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--focus) 55%, transparent);
+  transform: rotate(45deg);
+}
+.choice-detail-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.25rem 1.15rem;
+  animation: choice-detail-fade 0.45s ease both;
+}
+.choice-detail-inner > ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.choice-detail-inner > ul li {
+  margin: 0.25rem 0;
+}
+@keyframes choice-detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scaleY(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes choice-detail-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice,
+  .choice-detail,
+  .choice-detail-inner,
+  .stepper-dot {
+    animation: none;
+    transition: none;
+  }
+}
+
 label.block {
   display: block;
   padding: 0.15rem 0;
 }
 .builder fieldset {
-  border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+  border-radius: 0.6rem;
+  padding: 0.75rem 1rem 0.85rem;
   margin: 0;
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
 }
+.builder fieldset > legend {
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--focus);
+}
+.builder fieldset label.block {
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.4rem;
+}
+.builder fieldset label.block:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.builder fieldset label.block:has(input:checked) {
+  background: color-mix(in srgb, var(--focus) 12%, transparent);
+}
+.builder input[type='radio'],
+.builder input[type='checkbox'] {
+  accent-color: var(--focus);
+}
+
+.step-todo {
+  margin: 0;
+  padding: 0.6rem 0.9rem 0.6rem 1.9rem;
+  border-left: 3px solid var(--focus);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--focus) 8%, transparent);
+  color: var(--text);
+}
+.builder-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
+
+/* Summary sidebar */
+.builder-summary {
+  position: sticky;
+  top: calc(var(--header-h) + 1rem);
+  padding: 1.1rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 15%, transparent);
+}
+.summary-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.summary-name {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.summary-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.summary-list dt {
+  color: var(--muted);
+}
+.summary-list dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.summary-stats,
+.summary-abilities {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+.summary-abilities {
+  grid-template-columns: repeat(3, 1fr);
+}
+.summary-stats > div,
+.summary-abilities > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.4rem 0.2rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 15%, transparent);
+}
+.stat-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.stat-mod {
+  font-size: 0.75rem;
+  color: var(--focus);
+}
+.summary-attacks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.summary-attacks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--muted) 20%, transparent);
+}
+.attribution {
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
 .ability-table {
   border-collapse: collapse;
   width: 100%;
@@ -1288,14 +1608,6 @@ label.block {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
   transition: transform 0.15s ease;
 }
-.choice:hover .character-art,
-.choice.picked .character-art {
-  transform: scale(1.05);
-}
-.choice.picked .character-art {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
 .character-art .ca-bob,
 .character-art .ca-blink,
 .character-art .ca-glow,
@@ -1455,4 +1767,72 @@ label.block {
 .choice.picked .class-portrait {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Builder: ability method as a segmented control; roomier score pickers. */
+.builder [role='radiogroup'][aria-label='Method'] {
+  display: inline-flex;
+  gap: 0;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+  align-self: flex-start;
+}
+.builder [role='radiogroup'][aria-label='Method'] label {
+  position: relative;
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.builder [role='radiogroup'][aria-label='Method'] input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.builder [role='radiogroup'][aria-label='Method'] label:has(input:checked) {
+  background: var(--focus);
+  color: var(--bg);
+}
+.builder [role='radiogroup'][aria-label='Method'] label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.builder .ability-table thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.builder .ability-table td {
+  padding: 0.45rem 0.4rem;
+}
+.builder .ability-table select,
+.builder .ability-table input {
+  min-width: 4.5rem;
+  padding: 0.3rem 0.5rem;
+  font-weight: 700;
+  border-radius: 0.4rem;
+}
+@media (max-width: 30rem) {
+  .builder .choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .builder .choice {
+    padding: 0.7rem 0.5rem;
+  }
+  .builder .choice .class-portrait,
+  .builder .choice .character-art {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+  .builder-panel {
+    padding: 1rem;
+  }
 }
