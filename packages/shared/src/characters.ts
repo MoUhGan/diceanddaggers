@@ -175,6 +175,9 @@ export const CharacterSummary = z
     name: z.string(),
     portraitAssetId: z.uuid().nullable(),
     healthBand: z.enum(HEALTH_BANDS),
+    /** Shared with the table (owner decision 2026-11-18): class, and whether this is the one they play. */
+    classLabel: z.string().nullable(),
+    isSelected: z.boolean(),
   })
   .strict();
 export type CharacterSummary = z.infer<typeof CharacterSummary>;

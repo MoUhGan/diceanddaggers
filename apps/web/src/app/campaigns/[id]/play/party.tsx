@@ -1,8 +1,14 @@
 'use client';
 
-import { MemberListResponse, type CampaignRole, type MemberSummary } from '@vtt/shared';
+import {
+  CharacterListResponse,
+  MemberListResponse,
+  type CampaignRole,
+  type MemberSummary,
+} from '@vtt/shared';
 import { useEffect, useState } from 'react';
 import type { Presence } from '../../../../features/live/use-campaign-live';
+import { ClassIcon } from '../../../../features/characters/class-icon';
 import { callGameApi } from '../../../../lib/game-api';
 
 /**
@@ -25,6 +31,11 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
     (id) => members !== null && !members.some((m) => m.profileId === id),
   );
   const [loads, setLoads] = useState(0);
+  // Each player's class (owner decision 2026-11-18: class is shared with the table), from the
+  // character they chose to play, else their first one.
+  const [classes, setClasses] = useState<Map<string, { name: string; classLabel: string | null }>>(
+    new Map(),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -33,6 +44,34 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
         if (!cancelled) setMembers(MemberListResponse.parse(json).data);
       })
       .catch(() => undefined); // the list simply stays as it was
+    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/actors`)
+      .then(({ json }) => {
+        if (cancelled) return;
+        const byOwner = new Map<
+          string,
+          { name: string; classLabel: string | null; picked: boolean }
+        >();
+        for (const e of CharacterListResponse.parse(json).data) {
+          const c =
+            e.view === 'full'
+              ? {
+                  owner: e.sheet.ownerProfileId,
+                  name: e.sheet.name,
+                  classLabel: e.sheet.classLabel,
+                  picked: e.sheet.isSelected,
+                }
+              : {
+                  owner: e.summary.ownerProfileId,
+                  name: e.summary.name,
+                  classLabel: e.summary.classLabel,
+                  picked: e.summary.isSelected,
+                };
+          const had = byOwner.get(c.owner);
+          if (!had || (c.picked && !had.picked)) byOwner.set(c.owner, c);
+        }
+        setClasses(byOwner);
+      })
+      .catch(() => undefined); // no icons, the roster still shows
     return () => {
       cancelled = true;
     };
@@ -82,6 +121,17 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                   title={`${ROLE_TEXT[m.role]} · ${STATUS_TEXT[status]}`}
                 >
                   <span className={`presence-dot presence-${status}`} aria-hidden="true" />
+                  {m.role === 'player' && (
+                    <ClassIcon
+                      classId={classes.get(m.profileId)?.classLabel}
+                      size={32}
+                      label={
+                        classes.get(m.profileId)
+                          ? `${classes.get(m.profileId)?.name}: ${classes.get(m.profileId)?.classLabel ?? 'no class yet'}`
+                          : 'No character yet'
+                      }
+                    />
+                  )}
                   <span className="party-name">
                     {m.displayName}
                     {m.isSelf && <span className="chip chip-accent">you</span>}

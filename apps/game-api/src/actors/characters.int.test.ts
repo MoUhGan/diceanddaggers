@@ -239,10 +239,12 @@ describe('who sees what (T2.05, D-4)', () => {
           name: 'Wren',
           portraitAssetId: null,
           healthBand: 'healthy',
+          // Owner decision 2026-11-18: the class is shared with the table.
+          classLabel: 'Ranger',
+          isSelected: false,
         },
       });
       expect(r.body, who).not.toContain(SECRET);
-      expect(r.body, who).not.toContain('Ranger');
     }
     await grantCoDm('actor.manage_all');
     expect(CharacterResponse.parse((await call('carmen', 'GET', url)).json()).data.view).toBe(

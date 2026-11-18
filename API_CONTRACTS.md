@@ -710,7 +710,7 @@ All of these are refused by the strict schemas, and tests send each one. Unrelat
 - **`CharacterSheet`** (full): `id`, `campaignId`, `ownerProfileId`, `ownerDisplayName`, every field in A, `status`, `completenessProfile`, `submittedRevision`, `version`, `isSelected`, `latestReview` (`{decision, note, createdAt}` or `null`), `updatedAt`.
   - Sent to the owner and the DM, and to a co-DM with `actor.manage_all`.
   - `latestReview.note` goes only to the owner and to reviewers.
-- **`CharacterSummary`** (D-4): `id`, `ownerProfileId`, `ownerDisplayName`, `name`, `portraitAssetId`, `healthBand` (`healthy` > 50 %, `wounded` 1–50 %, `down` at 0 HP).
+- **`CharacterSummary`** (D-4): `id`, `ownerProfileId`, `ownerDisplayName`, `name`, `portraitAssetId`, `healthBand` (`healthy` > 50 %, `wounded` 1–50 %, `down` at 0 HP), `classLabel` and `isSelected` (owner decision 2026-11-18: the class, and which character a player plays, are shared with the table; HP stays a band).
   - Sent to other players and spectators.
   - Never includes exact numbers, labels, status or text fields.
 
