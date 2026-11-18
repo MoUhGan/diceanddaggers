@@ -403,4 +403,25 @@ export function registerActorRoutes(
       return { data: r.entry, meta: { requestId: req.id } };
     },
   );
+
+  // Delete a character for good (owner request 2026-11-18): its owner or the DM. If-Match.
+  app.delete(
+    '/api/campaigns/:campaignId/actors/:actorId',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const me = requirePrincipal(req.principal).profileId;
+      const r = await characters.remove(
+        campaignId,
+        me,
+        uuidParam(req, 'actorId'),
+        ifMatch(req),
+        req.id,
+      );
+      if (r.kind !== 'ok') refuse(r);
+      // Post-commit: whoever was playing it loses play access until they choose another.
+      if (r.wasSelected) revocations.playChanged(campaignId, [r.ownerProfileId]);
+      return reply.code(204).send();
+    },
+  );
 }

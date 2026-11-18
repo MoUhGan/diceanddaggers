@@ -225,6 +225,7 @@ describe('every /api route declares its access policy — T1.16', () => {
         'PATCH /api/campaigns/:campaignId/actors/:actorId → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/build → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/level-up → campaign.read',
+        'DELETE /api/campaigns/:campaignId/actors/:actorId → campaign.read',
         'POST /api/campaigns/:campaignId/milestone → campaign.read',
         'GET /api/campaigns/:campaignId/homebrew → campaign.read',
         'PUT /api/campaigns/:campaignId/homebrew → campaign.read',

@@ -78,6 +78,18 @@ export interface CharacterStore {
     extraSheetData?: Record<string, unknown>,
   ): Promise<CharacterResult>;
   /**
+   * Delete a character for good (owner request 2026-11-18): its owner, or the DM side with
+   * characters.manage_all. Its tokens stay on the map unlinked; a player who had chosen it
+   * has no character chosen; reviews and waivers for it go with it; its sheet PDF is retired.
+   */
+  remove(
+    campaignId: string,
+    profileId: string,
+    actorId: string,
+    expectedVersion: number | null,
+    requestId: string,
+  ): Promise<{ kind: 'ok'; ownerProfileId: string; wasSelected: boolean } | CharacterFail>;
+  /**
    * Owner chooses this as their one character for play in the campaign (§8.0 C, T2.09).
    * Selection alone never makes a character eligible and never changes its status.
    */
@@ -731,6 +743,77 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           kind: 'ok',
           entry: { view: 'full', sheet: toSheet(row, a) },
           version: Number(row.version),
+        };
+      });
+    },
+
+    async remove(campaignId, profileId, actorId, expectedVersion, requestId) {
+      if (expectedVersion === null) return { kind: 'precondition_required' };
+      return inTransaction(pool, async (c) => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' as const };
+        const cur = await readRow(c, campaignId, actorId, true);
+        if (!cur) return { kind: 'not_found' as const };
+        const owner = cur.owner_profile_id === profileId;
+        if (!owner && !can(a, 'characters.manage_all')) {
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.delete',
+            target: actorId,
+            requestId,
+            outcome: 'denied',
+          });
+          return { kind: 'forbidden' as const, message: 'You can only delete your own character.' };
+        }
+        if (a.status === 'archived') {
+          return {
+            kind: 'invalid_state' as const,
+            message: 'Unarchive the campaign before deleting characters.',
+          };
+        }
+        if (Number(cur.version) !== expectedVersion) return { kind: 'stale' as const };
+        const sel = await c.query(
+          `UPDATE campaign_members SET selected_actor_id = NULL
+            WHERE campaign_id = $1 AND selected_actor_id = $2`,
+          [campaignId, actorId],
+        );
+        await c.query(
+          `UPDATE tokens SET actor_id = NULL WHERE campaign_id = $1 AND actor_id = $2`,
+          [campaignId, actorId],
+        );
+        await c.query(
+          `UPDATE actors SET parent_actor_id = NULL WHERE campaign_id = $1 AND parent_actor_id = $2`,
+          [campaignId, actorId],
+        );
+        await c.query(`DELETE FROM character_reviews WHERE campaign_id = $1 AND actor_id = $2`, [
+          campaignId,
+          actorId,
+        ]);
+        await c.query(`DELETE FROM character_waivers WHERE campaign_id = $1 AND actor_id = $2`, [
+          campaignId,
+          actorId,
+        ]);
+        await c.query(
+          `UPDATE assets SET deleted_at = now()
+            WHERE id = (SELECT sheet_pdf_asset_id FROM actors WHERE id = $1) AND deleted_at IS NULL`,
+          [actorId],
+        );
+        await c.query(`DELETE FROM actors WHERE id = $1 AND campaign_id = $2`, [
+          actorId,
+          campaignId,
+        ]);
+        await audit(c, {
+          actor: profileId,
+          campaignId,
+          action: 'character.delete',
+          target: actorId,
+          requestId,
+        });
+        return {
+          kind: 'ok' as const,
+          ownerProfileId: cur.owner_profile_id,
+          wasSelected: (sel.rowCount ?? 0) > 0,
         };
       });
     },

@@ -171,6 +171,8 @@ function OwnerControls({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [typedName, setTypedName] = useState('');
+  const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     setName(c.name);
@@ -367,14 +369,48 @@ function OwnerControls({
       ) : (
         <div role="alertdialog" aria-labelledby="confirm-delete-text" className="confirm">
           <p id="confirm-delete-text">
-            Delete <strong>{c.name}</strong>? Members lose access right away. You can restore it
-            from your campaign list for 30 days.
+            Delete <strong>{c.name}</strong>? Every member — players and spectators — loses access
+            right away: the table, characters, maps, story and chat all close. You can restore it
+            from your campaign list for 30 days; after that it is gone.
           </p>
+          <label className="field">
+            <span>
+              To confirm, type the campaign name: <strong>{c.name}</strong>
+            </span>
+            <input
+              value={typedName}
+              onChange={(e) => setTypedName(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              data-testid="confirm-campaign-name"
+            />
+          </label>
+          <label className="small">
+            <input
+              type="checkbox"
+              checked={accepted}
+              onChange={(e) => setAccepted(e.target.checked)}
+            />{' '}
+            I understand that everyone in this campaign loses access to it.
+          </label>
           <div className="actions">
-            <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>
+            <button
+              type="button"
+              className="danger"
+              disabled={busy || !accepted || typedName.trim() !== c.name.trim()}
+              onClick={() => void remove()}
+            >
               Yes, delete campaign
             </button>
-            <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setConfirmDelete(false);
+                setTypedName('');
+                setAccepted(false);
+              }}
+            >
               Cancel
             </button>
           </div>

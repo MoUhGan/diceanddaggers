@@ -18,7 +18,14 @@ import { ClassPortrait } from '../../../../features/characters/class-portraits/C
  * one; the DM (and a co-DM with "manage all characters") also see every player's character.
  * Other members appear as summaries. Selecting a character for play arrives with T2.09.
  */
-export function CharactersHome({ campaignId }: { campaignId: string }) {
+export function CharactersHome({
+  campaignId,
+  deleted = false,
+}: {
+  campaignId: string;
+  /** Just deleted a character (shows a notice). */
+  deleted?: boolean;
+}) {
   const { state, reload } = useCampaignCharacters(campaignId);
 
   if (state.kind === 'loading') return <p className="muted">Loading characters…</p>;
@@ -55,6 +62,11 @@ export function CharactersHome({ campaignId }: { campaignId: string }) {
         / <span aria-current="page">Characters</span>
       </nav>
       <h1>Characters</h1>
+      {deleted && (
+        <p role="status" className="notice">
+          Character deleted.
+        </p>
+      )}
 
       {role !== 'spectator' && (
         <section className="card" aria-labelledby="mine-heading">

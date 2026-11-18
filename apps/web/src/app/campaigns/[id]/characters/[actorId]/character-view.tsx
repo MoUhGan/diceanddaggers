@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SheetEditor } from '../../../../../features/characters/sheet-editor';
 import { SheetPdfPanel } from '../../../../../features/characters/sheet-pdf-panel';
 import { BuildSummary } from '../../../../../features/characters/build-summary';
+import { DeleteCharacter } from '../../../../../features/characters/delete-character';
 import { LevelUpPanel } from '../../../../../features/characters/level-up-panel';
 import { WaiverPanel } from '../../../../../features/characters/waiver-panel';
 import { callGameApi, GameApiError } from '../../../../../lib/game-api';
@@ -195,6 +196,15 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
               : 'ready'
         }
       />
+      {state.campaign.status !== 'archived' &&
+        (e.sheet.ownerProfileId === state.me || state.campaign.isOwner) && (
+          <DeleteCharacter
+            campaignId={campaignId}
+            actorId={e.sheet.id}
+            name={e.sheet.name}
+            version={e.sheet.version}
+          />
+        )}
     </>
   );
 }
