@@ -153,4 +153,33 @@ describe('combat lite (MVP-3)', () => {
     expect(await view('bob')).toBeNull();
     await until(() => latest(got.bob) === null);
   });
+
+  it('initiative rolled on the server: DM for the missing ones, a player only their own', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    expect((await act(dm, { action: 'add', name: 'Wolf 1', hpMax: 11 })).ok).toBe(true);
+    // A player can only roll their own.
+    expect(await act(bob, { action: 'rollInitiative', scope: 'all' })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    expect((await act(bob, { action: 'rollInitiative', scope: 'mine' })).ok).toBe(true);
+    let c = await view('alice');
+    const wren = c?.combatants.find((x) => x.name === 'Wren');
+    expect(wren?.initiative).toBeGreaterThanOrEqual(1);
+    expect(wren?.initiative).toBeLessThanOrEqual(20);
+    expect(c?.combatants.find((x) => x.name === 'Wolf 1')?.initiative).toBeNull();
+    // The DM fills in everyone still missing: the Wolf gets d20 + 2 (SRD Dex 15).
+    expect((await act(dm, { action: 'rollInitiative', scope: 'missing' })).ok).toBe(true);
+    c = await view('alice');
+    const wolf = c?.combatants.find((x) => x.name === 'Wolf 1')?.initiative ?? 0;
+    expect(wolf).toBeGreaterThanOrEqual(3);
+    expect(wolf).toBeLessThanOrEqual(22);
+    expect(c?.combatants.find((x) => x.name === 'Wren')?.initiative).toBe(wren?.initiative);
+    expect(c?.combatants.every((x) => x.initiative !== null)).toBe(true);
+  });
 });

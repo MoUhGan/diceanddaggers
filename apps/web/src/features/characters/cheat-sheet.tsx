@@ -42,6 +42,7 @@ export function CheatSheet({
   refreshKey,
   roll,
   rolls = [],
+  rollInitiative,
 }: {
   campaignId: string;
   refreshKey?: unknown;
@@ -49,6 +50,8 @@ export function CheatSheet({
   roll?: ((expression: string, reason: string, mode: RollMode) => Promise<boolean>) | undefined;
   /** The live roll log, to show this character's latest roll. */
   rolls?: readonly RollEntry[];
+  /** In combat: roll initiative into the turn order instead of a plain roll. */
+  rollInitiative?: (() => void) | undefined;
 }) {
   const [edge, setEdge] = useState<'normal' | 'adv' | 'dis'>('normal');
   const [secret, setSecret] = useState(false);
@@ -228,7 +231,10 @@ export function CheatSheet({
         <Stat
           label="Init"
           value={initiative !== null ? signed(initiative) : '—'}
-          onRoll={can && initiative !== null ? () => test(initiative, 'Initiative') : undefined}
+          onRoll={
+            rollInitiative ??
+            (can && initiative !== null ? () => test(initiative, 'Initiative') : undefined)
+          }
         />
         <Stat label="Speed" value={sheet.speed?.walk ?? d?.speed ?? '—'} />
         <Stat label="Passive" value={d?.passivePerception ?? '—'} title="Passive Perception" />

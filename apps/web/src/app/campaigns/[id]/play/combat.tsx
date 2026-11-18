@@ -101,6 +101,8 @@ export function CombatPanel({
   const manage = combat.canManage;
   const active = combat.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
   const myTurn = active?.isMine ?? false;
+  const missingInit = combat.combatants.filter((c) => c.initiative === null).length;
+  const myMissing = combat.combatants.some((c) => c.isMine && c.initiative === null);
 
   return (
     <section aria-labelledby="combat-heading" className="combat">
@@ -146,6 +148,43 @@ export function CombatPanel({
               End
             </button>
           </div>
+        )}
+        {manage && (
+          <div className="row init-controls">
+            <button
+              type="button"
+              className={missingInit ? 'primary' : undefined}
+              onClick={() => void act({ action: 'rollInitiative', scope: 'missing' })}
+              disabled={missingInit === 0}
+              title="Roll d20 + initiative bonus for everyone who has none yet"
+            >
+              🎲 Roll initiative{missingInit ? ` (${missingInit})` : ''}
+            </button>
+            <select
+              aria-label="Reroll initiative for"
+              value=""
+              onChange={(e) => {
+                const scope = e.target.value;
+                if (!scope) return;
+                if (window.confirm('Reroll initiative? The current numbers are replaced.'))
+                  void act({ action: 'rollInitiative', scope });
+              }}
+            >
+              <option value="">Reroll…</option>
+              <option value="all">Everyone</option>
+              <option value="monsters">Monsters only</option>
+              <option value="party">Party only</option>
+            </select>
+          </div>
+        )}
+        {!manage && myMissing && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void act({ action: 'rollInitiative', scope: 'mine' })}
+          >
+            🎲 Roll my initiative
+          </button>
         )}
         {!manage && myTurn && (
           <button

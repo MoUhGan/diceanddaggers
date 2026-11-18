@@ -621,6 +621,18 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   campaignId={campaignId}
                   refreshKey={combat?.version}
                   rolls={rolls}
+                  rollInitiative={
+                    combat?.combatants.some((c) => c.isMine)
+                      ? () =>
+                          void command('combat.act', {
+                            action: 'rollInitiative',
+                            scope: 'mine',
+                          }).then((r) => {
+                            if (!r.ok) setNotice(r.message);
+                            else openTab('combat');
+                          })
+                      : undefined
+                  }
                   roll={async (expression, reason, rollMode) => {
                     const r = await command('roll.request', { expression, reason, rollMode });
                     if (!r.ok) setNotice(r.message);

@@ -50,6 +50,17 @@ export const CombatAction = z.discriminatedUnion('action', [
   /** DM; or the player whose character is acting may end their own turn (`next`). */
   z.object({ action: z.literal('turn'), direction: z.enum(['next', 'prev']) }).strict(),
   z.object({ action: z.literal('end') }).strict(),
+  /**
+   * Roll initiative on the server: d20 + each combatant's initiative bonus (SRD Dexterity for
+   * monsters, the character sheet for player characters). DM: 'missing' (only those without
+   * one), 'all', 'monsters' or 'party'. A player: 'mine' (their own characters only).
+   */
+  z
+    .object({
+      action: z.literal('rollInitiative'),
+      scope: z.enum(['missing', 'all', 'monsters', 'party', 'mine']).default('missing'),
+    })
+    .strict(),
 ]);
 export type CombatAction = z.infer<typeof CombatAction>;
 

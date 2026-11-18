@@ -4,6 +4,16 @@ import {
   type CombatView,
   type CombatantView,
 } from '@vtt/shared';
+import { randomInt } from 'node:crypto';
+import {
+  deriveSheet,
+  monsterForCombatant,
+  withHomebrew,
+  type CharacterBuild,
+  type LevelEntry,
+} from '@vtt/game-engine';
+import { CharacterBuildSchema, LevelEntrySchema } from '@vtt/shared';
+import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
 import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
@@ -378,6 +388,34 @@ async function act(
       );
       break;
     }
+    case 'rollInitiative': {
+      // Server-side rolls (owner request 2026-11-18): d20 + each combatant's initiative bonus.
+      if (p.scope === 'mine') {
+        if (!combat.combatants.some(mine)) {
+          return reject('VALIDATION_FAILED', 'Your character is not in this combat.');
+        }
+      } else if (!manage) {
+        return DM_ONLY;
+      }
+      const targets = combat.combatants.filter((x) =>
+        p.scope === 'mine'
+          ? mine(x)
+          : p.scope === 'all'
+            ? true
+            : p.scope === 'monsters'
+              ? !x.pcOwnerProfileId
+              : p.scope === 'party'
+                ? !!x.pcOwnerProfileId
+                : x.initiative === null,
+      );
+      if (targets.length === 0) break;
+      const bonuses = await initiativeBonuses(tx, campaignId, targets);
+      for (const x of targets) {
+        const value = randomInt(1, 21) + (bonuses.get(x.id) ?? 0);
+        await tx.query(`UPDATE combatants SET initiative = $2 WHERE id = $1`, [x.id, value]);
+      }
+      break;
+    }
     case 'end': {
       if (!manage) return DM_ONLY;
       await tx.query(`DELETE FROM combat_encounters WHERE id = $1`, [enc.id]);
@@ -386,4 +424,64 @@ async function act(
   }
   await bump(tx, enc.id);
   return { ok: true };
+}
+
+/**
+ * Initiative bonus per combatant: a player character's sheet (the builder's rules when it
+ * was built there, e.g. Alert; else its Dexterity), an SRD monster's Dexterity by name,
+ * otherwise +0.
+ */
+async function initiativeBonuses(
+  tx: Queryable,
+  campaignId: string,
+  targets: readonly CanonicalCombatant[],
+): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const mod = (score: unknown) =>
+    typeof score === 'number' && Number.isFinite(score) ? Math.floor((score - 10) / 2) : 0;
+  const actorIds = targets.flatMap((x) => (x.actorId ? [x.actorId] : []));
+  const actors = new Map<
+    string,
+    { ability_scores: Record<string, unknown>; sheet_data: Record<string, unknown> }
+  >();
+  if (actorIds.length) {
+    const r = await tx.query<{
+      id: string;
+      ability_scores: Record<string, unknown>;
+      sheet_data: Record<string, unknown>;
+    }>(
+      `SELECT id, ability_scores, sheet_data FROM actors WHERE campaign_id = $1 AND id = ANY($2::uuid[])`,
+      [campaignId, actorIds],
+    );
+    for (const row of r.rows) actors.set(row.id, row);
+  }
+  const homebrew = actors.size
+    ? asEngineHomebrew((await loadHomebrew(tx, campaignId)).homebrew)
+    : null;
+  for (const x of targets) {
+    const a = x.actorId ? actors.get(x.actorId) : undefined;
+    if (a) {
+      const build = CharacterBuildSchema.safeParse(a.sheet_data.build);
+      const levels = LevelEntrySchema.array().safeParse(a.sheet_data.levels ?? []);
+      let bonus = mod(a.ability_scores.dex);
+      if (build.success) {
+        try {
+          bonus = withHomebrew(
+            homebrew,
+            () =>
+              deriveSheet(
+                build.data as CharacterBuild,
+                (levels.success ? levels.data : []) as LevelEntry[],
+              ).initiative,
+          );
+        } catch {
+          // an incomplete build: fall back to Dexterity
+        }
+      }
+      out.set(x.id, bonus);
+    } else {
+      out.set(x.id, mod(monsterForCombatant(x.name)?.abilities.dex));
+    }
+  }
+  return out;
 }
