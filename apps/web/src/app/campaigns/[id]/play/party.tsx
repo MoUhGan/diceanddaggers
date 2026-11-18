@@ -8,7 +8,7 @@ import {
 } from '@vtt/shared';
 import { useEffect, useState } from 'react';
 import type { Presence } from '../../../../features/live/use-campaign-live';
-import { ClassPortrait } from '../../../../features/characters/class-portraits/ClassPortrait';
+import { CharacterPortrait } from '../../../../features/characters/character-portrait';
 import { callGameApi } from '../../../../lib/game-api';
 
 /**
@@ -33,9 +33,9 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
   const [loads, setLoads] = useState(0);
   // Each player's class (owner decision 2026-11-18: class is shared with the table), from the
   // character they chose to play, else their first one.
-  const [classes, setClasses] = useState<Map<string, { name: string; classLabel: string | null }>>(
-    new Map(),
-  );
+  const [classes, setClasses] = useState<
+    Map<string, { name: string; classLabel: string | null; portraitAssetId: string | null }>
+  >(new Map());
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +49,12 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
         if (cancelled) return;
         const byOwner = new Map<
           string,
-          { name: string; classLabel: string | null; picked: boolean }
+          {
+            name: string;
+            classLabel: string | null;
+            portraitAssetId: string | null;
+            picked: boolean;
+          }
         >();
         for (const e of CharacterListResponse.parse(json).data) {
           const c =
@@ -58,12 +63,14 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                   owner: e.sheet.ownerProfileId,
                   name: e.sheet.name,
                   classLabel: e.sheet.classLabel,
+                  portraitAssetId: e.sheet.portraitAssetId,
                   picked: e.sheet.isSelected,
                 }
               : {
                   owner: e.summary.ownerProfileId,
                   name: e.summary.name,
                   classLabel: e.summary.classLabel,
+                  portraitAssetId: e.summary.portraitAssetId,
                   picked: e.summary.isSelected,
                 };
           const had = byOwner.get(c.owner);
@@ -122,18 +129,34 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                 >
                   <span className={`presence-dot presence-${status}`} aria-hidden="true" />
                   {m.role === 'player' && (
-                    <ClassPortrait
-                      className={classes.get(m.profileId)?.classLabel}
+                    <CharacterPortrait
+                      campaignId={campaignId}
+                      portraitAssetId={classes.get(m.profileId)?.portraitAssetId}
+                      classLabel={classes.get(m.profileId)?.classLabel}
                       size={32}
-                      label={
-                        classes.get(m.profileId)
-                          ? `${classes.get(m.profileId)?.name}: ${classes.get(m.profileId)?.classLabel ?? 'no class yet'}`
-                          : 'No character yet'
-                      }
+                      name={classes.get(m.profileId)?.name ?? m.displayName}
                     />
                   )}
                   <span className="party-name">
-                    {m.displayName}
+                    {(() => {
+                      // Players show the character they play; hovering shows the account.
+                      const pc = m.role === 'player' ? classes.get(m.profileId) : undefined;
+                      if (!pc) return m.displayName;
+                      return (
+                        <span
+                          className="chat-who"
+                          tabIndex={0}
+                          title={`Played by ${m.displayName}`}
+                          aria-label={`${pc.name}, played by ${m.displayName}`}
+                        >
+                          <strong>{pc.name}</strong>
+                          <span className="chat-who-tip" role="tooltip">
+                            Played by <strong>{m.displayName}</strong>
+                            {pc.classLabel ? <> · {pc.classLabel}</> : null}
+                          </span>
+                        </span>
+                      );
+                    })()}
                     {m.isSelf && <span className="chip chip-accent">you</span>}
                     {m.role === 'co_dm' && <span className="chip chip-muted">co-DM</span>}
                   </span>

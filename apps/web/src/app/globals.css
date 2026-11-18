@@ -2862,3 +2862,13 @@ ul[data-testid='missing-fields'] li {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Party list: one person per line, group headings on their own line. */
+.party-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.party-group {
+  width: 100%;
+  padding-bottom: 0.15rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
