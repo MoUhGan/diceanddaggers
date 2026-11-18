@@ -23,6 +23,7 @@ import { registerStoryRoutes } from './story/story-routes.js';
 import type { expandChapterDraft, generateStoryDraft } from './story/story-ai.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
 import { registerLevelRoutes } from './actors/level-routes.js';
+import { registerResourceRoutes } from './actors/resources-routes.js';
 import { registerMyCharactersRoutes } from './actors/my-characters-routes.js';
 import { registerHomebrewRoutes } from './homebrew/homebrew-routes.js';
 import type { CharacterStore } from './actors/character-store.js';
@@ -270,6 +271,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     registerActorRoutes(app, opts.accessDb, opts.characterStore, opts.revocations);
   if (opts.accessDb && opts.characterStore)
     registerLevelRoutes(app, opts.accessDb, opts.characterStore);
+  if (opts.accessDb && opts.characterStore)
+    registerResourceRoutes(app, opts.accessDb, opts.characterStore);
   if (opts.accessDb) registerHomebrewRoutes(app, opts.accessDb);
   if (opts.accessDb) registerMyCharactersRoutes(app, opts.accessDb);
   if (opts.waiverStore && opts.accessDb)

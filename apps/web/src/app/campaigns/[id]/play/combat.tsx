@@ -19,6 +19,7 @@ import {
 } from '@vtt/shared';
 import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
+import { EncounterDifficulty } from '../../../../features/combat/encounter-difficulty';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
 import { MAP_DROP_TYPE } from '../../../../features/map/map-board';
 import { DmNote } from '../../../../features/story/dm-note';
@@ -53,7 +54,10 @@ export function CombatPanel({
   canAct,
   rolls = [],
   onMap,
+  campaignId,
 }: {
+  /** For the DM's encounter difficulty. */
+  campaignId?: string;
   /** DM, a scene in play: names of tokens already on it (combatants can be dragged onto the map). */
   onMap?: ReadonlySet<string> | undefined;
   combat: CombatView | null;
@@ -211,6 +215,7 @@ export function CombatPanel({
           </button>
         )}
       </div>
+      {manage && campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
       {error && (
         <p role="alert" className="alert">
           {error}

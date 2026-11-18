@@ -689,6 +689,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               className="side-panel"
             >
               <CombatPanel
+                campaignId={campaignId}
                 combat={combat}
                 command={command}
                 canStart={snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm'}

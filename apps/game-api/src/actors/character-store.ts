@@ -14,6 +14,8 @@ import {
   type ReviewCharacterRequest,
   CharacterBuildSchema,
   LevelEntrySchema,
+  CharacterResources,
+  EMPTY_RESOURCES,
 } from '@vtt/shared';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -219,6 +221,10 @@ function toSheet(r: Row, viewer: CampaignAccess): CharacterSheet {
     build: (() => {
       const p = CharacterBuildSchema.safeParse(sd.build);
       return p.success ? p.data : null;
+    })(),
+    resources: (() => {
+      const p = CharacterResources.safeParse(sd.resources);
+      return p.success ? p.data : EMPTY_RESOURCES;
     })(),
     levels: (() => {
       const p = z.array(LevelEntrySchema).safeParse(sd.levels);

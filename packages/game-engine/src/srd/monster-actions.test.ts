@@ -65,3 +65,13 @@ describe('crits, resistances, concentration', () => {
     expect(concentrationDc(30)).toBe(15);
   });
 });
+
+describe('encounter difficulty', () => {
+  it('matches the SRD example: five level 3 characters, moderate = 1,125 XP', async () => {
+    const { encounterDifficulty } = await import('./encounter');
+    const d = encounterDifficulty([3, 3, 3, 3, 3], 1100);
+    expect(d.budget.moderate).toBe(1125);
+    expect(d.rating).toBe('Moderate');
+    expect(encounterDifficulty([1, 1, 1, 1], 500).rating).toBe('Beyond high');
+  });
+});

@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { CharacterPortrait } from './character-portrait';
+import { ResourcesPanel } from './resources-panel';
 
 /**
  * The player's character cheat sheet on the table (owner request 2026-11-18): the numbers
@@ -315,6 +316,14 @@ export function CheatSheet({
           slots
         </p>
       )}
+
+      <ResourcesPanel
+        campaignId={campaignId}
+        sheet={sheet}
+        slotMax={d?.spellcasting?.slotsByLevel ?? []}
+        hitDie={d ? Number(d.hitDie.split('d')[1]) || null : null}
+        onSheet={(next) => setSheet(next)}
+      />
 
       <button
         type="button"

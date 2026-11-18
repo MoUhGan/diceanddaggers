@@ -3166,3 +3166,95 @@ ul[data-testid='missing-fields'] li {
 .death-dead {
   color: var(--fail);
 }
+
+/* Cheat sheet resources: slots, counters, hit dice, rests (resources-panel.tsx). */
+.cheat-resources {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.res-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.res-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+.slot-pip {
+  width: 0.95rem;
+  height: 0.95rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #9b7bff;
+  background: transparent;
+}
+.slot-pip.on {
+  background: #9b7bff;
+}
+.slot-pip.tracker {
+  border-radius: 0.2rem;
+  border-color: var(--focus);
+}
+.slot-pip.tracker.on {
+  background: var(--focus);
+}
+.rest-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.rest-short {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.rest-short input {
+  width: 3rem;
+}
+.rest-row button {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.82rem;
+}
+.res-msg {
+  margin: 0;
+  color: var(--ok);
+}
+.link-button {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--focus);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.encounter-difficulty {
+  margin: 0.3rem 0;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.4rem;
+  border-left: 3px solid var(--muted);
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  font-size: 0.85rem;
+}
+.encounter-difficulty.diff-low,
+.encounter-difficulty.diff-trivial {
+  border-left-color: var(--ok);
+}
+.encounter-difficulty.diff-moderate {
+  border-left-color: var(--focus);
+}
+.encounter-difficulty.diff-high,
+.encounter-difficulty.diff-beyond-high {
+  border-left-color: var(--fail);
+}

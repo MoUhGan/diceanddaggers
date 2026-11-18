@@ -145,6 +145,8 @@ export const CharacterSheet = z
     levelUpTo: z.number().int().nullable(),
     /** Choices made in the character builder, or null for a hand-filled sheet. */
     build: z.lazy(() => CharacterBuildSchema).nullable(),
+    /** Spell slots spent, hit dice spent and custom counters (owner request 2026-11-18). */
+    resources: z.lazy(() => CharacterResources),
     /** Levels gained after level 1, oldest first (HP and the level-up wizard's choices). */
     levels: z.array(z.lazy(() => LevelEntrySchema)),
     /** An uploaded PDF of an existing sheet (full view only); open it via `…/sheet-pdf`. */
@@ -470,3 +472,56 @@ export type MyCharactersResponse = z.infer<typeof MyCharactersResponse>;
 
 /** `POST …/actors/import` (owner request 2026-11-18): copy one of my characters into this campaign. */
 export const ImportCharacterRequest = z.object({ sourceActorId: z.uuid() }).strict();
+
+/** A custom counter on the sheet (e.g. Rage 2 per long rest). */
+export const ResourceTracker = z
+  .object({
+    name: z.string().trim().min(1).max(40),
+    max: z.number().int().min(1).max(99),
+    used: z.number().int().min(0).max(99),
+    reset: z.enum(['short', 'long']),
+  })
+  .strict();
+export const CharacterResources = z
+  .object({
+    /** Spent slots per spell level (index 0 = level 1). */
+    slotsUsed: z.array(z.number().int().min(0).max(9)).max(9),
+    hitDiceUsed: z.number().int().min(0).max(20),
+    trackers: z.array(ResourceTracker).max(20),
+  })
+  .strict();
+export type CharacterResources = z.infer<typeof CharacterResources>;
+export const EMPTY_RESOURCES: CharacterResources = { slotsUsed: [], hitDiceUsed: 0, trackers: [] };
+
+/** POST …/actors/:actorId/resources — the owner or the DM. */
+export const ResourceRequest = z.discriminatedUnion('op', [
+  /** Spend (+1) or regain (-1) a slot of this spell level. */
+  z
+    .object({
+      op: z.literal('slot'),
+      level: z.number().int().min(1).max(9),
+      delta: z.union([z.literal(1), z.literal(-1)]),
+    })
+    .strict(),
+  /** Use (+1) or regain (-1) one use of a counter. */
+  z
+    .object({
+      op: z.literal('tracker'),
+      name: z.string().min(1).max(40),
+      delta: z.union([z.literal(1), z.literal(-1)]),
+    })
+    .strict(),
+  /** Replace the list of counters (add / remove / edit). */
+  z.object({ op: z.literal('trackers'), trackers: z.array(ResourceTracker).max(20) }).strict(),
+  /** Short rest: spend this many hit dice (the server rolls them) and reset short-rest counters. */
+  z.object({ op: z.literal('shortRest'), hitDice: z.number().int().min(0).max(20) }).strict(),
+  /** Long rest: full HP, all slots back, half your hit dice back, every counter reset. */
+  z.object({ op: z.literal('longRest') }).strict(),
+]);
+export type ResourceRequest = z.infer<typeof ResourceRequest>;
+export const ResourceResponse = z
+  .object({
+    data: z.object({ sheet: z.lazy(() => CharacterSheet), message: z.string() }).strict(),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
