@@ -312,6 +312,19 @@ export async function createMapRenderer(
         tag.position.set(0, -r - cell * 0.12);
         c.addChild(tag);
       }
+      if (t.badges) {
+        const badge = new Text({
+          text: t.badges,
+          style: {
+            fontFamily: 'system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif',
+            fontSize: Math.max(10, cell * 0.3),
+            stroke: { color: 0x000000, width: Math.max(2, cell * 0.04) },
+          },
+        });
+        badge.anchor.set(0, 1);
+        badge.position.set(r * 0.45, -r * 0.45);
+        c.addChild(badge);
+      }
       if (t.label) {
         const label = new Text({
           text: t.label.length > 24 ? `${t.label.slice(0, 23)}…` : t.label,

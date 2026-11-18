@@ -7,6 +7,99 @@ import { HEALTH_BANDS } from './characters';
  */
 
 export const CONDITION_MAX = 40;
+
+/**
+ * The SRD 5.2.1 conditions (plus Concentrating as a reminder), with an icon and a one-line
+ * reminder of what they do (owner request 2026-11-18). Custom conditions are still allowed.
+ */
+export const CONDITIONS = [
+  {
+    name: 'Blinded',
+    icon: '🙈',
+    summary: "Can't see; attack rolls against it have Advantage, its attacks have Disadvantage.",
+  },
+  {
+    name: 'Charmed',
+    icon: '💞',
+    summary: "Can't attack the charmer; the charmer has Advantage on social checks with it.",
+  },
+  { name: 'Deafened', icon: '🔇', summary: "Can't hear; fails any check that needs hearing." },
+  {
+    name: 'Exhaustion',
+    icon: '🥱',
+    summary: 'D20 Tests −2 per level, speed −5 ft per level; level 6 is death.',
+  },
+  {
+    name: 'Frightened',
+    icon: '😱',
+    summary:
+      "Disadvantage on checks and attacks while it can see the source; can't move closer to it.",
+  },
+  {
+    name: 'Grappled',
+    icon: '🤼',
+    summary: 'Speed 0; Disadvantage on attacks against anyone but the grappler.',
+  },
+  {
+    name: 'Incapacitated',
+    icon: '💫',
+    summary: 'No actions, Bonus Actions or Reactions; concentration ends.',
+  },
+  {
+    name: 'Invisible',
+    icon: '👻',
+    summary: 'Its attacks have Advantage; attacks against it have Disadvantage.',
+  },
+  {
+    name: 'Paralyzed',
+    icon: '⚡',
+    summary: 'Incapacitated, speed 0, fails Str/Dex saves; hits within 5 ft are critical.',
+  },
+  {
+    name: 'Petrified',
+    icon: '🗿',
+    summary: 'Turned to stone: incapacitated, resistant to all damage, immune to poison.',
+  },
+  { name: 'Poisoned', icon: '🤢', summary: 'Disadvantage on attack rolls and ability checks.' },
+  {
+    name: 'Prone',
+    icon: '🛌',
+    summary:
+      'Disadvantage on attacks; melee attacks against it have Advantage, ranged Disadvantage.',
+  },
+  {
+    name: 'Restrained',
+    icon: '⛓',
+    summary: 'Speed 0; Disadvantage on attacks and Dex saves; attacks against it have Advantage.',
+  },
+  {
+    name: 'Stunned',
+    icon: '😵',
+    summary: 'Incapacitated, fails Str/Dex saves; attacks against it have Advantage.',
+  },
+  {
+    name: 'Unconscious',
+    icon: '💤',
+    summary: 'Incapacitated and Prone, drops what it holds; hits within 5 ft are critical.',
+  },
+  {
+    name: 'Concentrating',
+    icon: '🧠',
+    summary: 'Keeping a spell going: a Con save (DC 10 or half the damage) when damaged.',
+  },
+] as const;
+const CONDITION_BY_NAME = new Map<string, (typeof CONDITIONS)[number]>(
+  CONDITIONS.map((c) => [c.name.toLowerCase(), c]),
+);
+/** Icon + reminder for a condition name (custom ones get a generic marker). */
+export const conditionInfo = (name: string) =>
+  CONDITION_BY_NAME.get(name.trim().toLowerCase()) ?? { name, icon: '◆', summary: '' };
+
+/** Rounds left per condition name (only timed conditions are listed). */
+const ConditionRounds = z.record(
+  z.string().trim().min(1).max(CONDITION_MAX),
+  z.number().int().min(1).max(100),
+);
 const Name = z.string().trim().min(1).max(120);
 const Conditions = z.array(z.string().trim().min(1).max(CONDITION_MAX)).max(12);
 const Init = z.number().int().min(-50).max(100);
@@ -34,6 +127,8 @@ export const CombatAction = z.discriminatedUnion('action', [
       initiative: Init.nullable().optional(),
       hpMax: Hp.nullable().optional(),
       conditions: Conditions.optional(),
+      /** Timed conditions: rounds left; counted down at the start of the creature's turn. */
+      conditionRounds: ConditionRounds.optional(),
       isHidden: z.boolean().optional(),
       notes: z.string().max(1000).optional(),
     })
@@ -92,6 +187,8 @@ export const CombatantView = z
     /** Everyone else gets a band (null when HP is not tracked). */
     health: z.enum(HEALTH_BANDS).nullable(),
     conditions: z.array(z.string()),
+    /** Rounds left for timed conditions (names from `conditions`). */
+    conditionRounds: z.record(z.string(), z.number().int()),
     /** Managers only. */
     isHidden: z.boolean().optional(),
     notes: z.string().optional(),

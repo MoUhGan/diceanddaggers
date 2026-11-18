@@ -21,6 +21,8 @@ export type RenderToken = {
   inFog?: boolean;
   /** The viewer's own token (drawn in the "mine" colour). */
   mine?: boolean;
+  /** Condition icons shown on the token (e.g. "🤢😵"), from the combat tracker. */
+  badges?: string | undefined;
 };
 
 /** Axis-aligned footprint rectangle in grid units: [x0, x1) × [y0, y1). */

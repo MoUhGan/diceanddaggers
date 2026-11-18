@@ -55,6 +55,10 @@ export const combatants = pgTable(
     conditions: jsonb('conditions')
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Rounds left per condition (owner request 2026-11-18): counts down at the start of the creature's turn. */
+    conditionRounds: jsonb('condition_rounds')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     isHidden: boolean('is_hidden').notNull().default(false),
     notes: text('notes').notNull().default(''),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -62,6 +66,7 @@ export const combatants = pgTable(
   (t) => [
     check('combatants_name_len', sql`char_length(${t.name}) BETWEEN 1 AND 120`),
     check('combatants_conditions_array', sql`jsonb_typeof(${t.conditions}) = 'array'`),
+    check('combatants_condition_rounds_object', sql`jsonb_typeof(${t.conditionRounds}) = 'object'`),
     check(
       'combatants_hp',
       sql`(${t.hpMax} IS NULL OR ${t.hpMax} >= 1) AND (${t.hpCurrent} IS NULL OR ${t.hpCurrent} >= 0)`,

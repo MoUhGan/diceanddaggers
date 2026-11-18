@@ -182,4 +182,50 @@ describe('combat lite (MVP-3)', () => {
     expect(c?.combatants.find((x) => x.name === 'Wren')?.initiative).toBe(wren?.initiative);
     expect(c?.combatants.every((x) => x.initiative !== null)).toBe(true);
   });
+
+  it("timed conditions count down at the start of the creature's turn and fall off", async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown, v?: string) => command(dm, A(), 'combat.act', payload, v);
+    expect((await act({ action: 'start', addSceneTokens: false })).ok).toBe(true);
+    expect((await act({ action: 'add', name: 'Bandit 1', hpMax: 11, initiative: 15 })).ok).toBe(
+      true,
+    );
+    expect((await act({ action: 'add', name: 'Bandit 2', hpMax: 11, initiative: 10 })).ok).toBe(
+      true,
+    );
+    let c = await view('alice');
+    const b1 = c?.combatants.find((x) => x.name === 'Bandit 1')?.id ?? '';
+    expect(
+      (
+        await act({
+          action: 'update',
+          combatantId: b1,
+          conditions: ['Poisoned', 'Prone'],
+          conditionRounds: { Poisoned: 2 },
+        })
+      ).ok,
+    ).toBe(true);
+    c = await view('alice');
+    expect(c?.combatants.find((x) => x.id === b1)).toMatchObject({
+      conditions: ['Poisoned', 'Prone'],
+      conditionRounds: { Poisoned: 2 },
+    });
+    // Bandit 1's turn starts (2 → 1), then Bandit 2's, then Bandit 1's again (1 → gone).
+    const next = async () => {
+      const v = String((await view('alice'))?.version ?? 0);
+      expect((await act({ action: 'turn', direction: 'next' }, v)).ok).toBe(true);
+    };
+    await next();
+    expect((await view('alice'))?.combatants.find((x) => x.id === b1)?.conditionRounds).toEqual({
+      Poisoned: 1,
+    });
+    await next();
+    await next();
+    c = await view('alice');
+    expect(c?.combatants.find((x) => x.id === b1)).toMatchObject({
+      conditions: ['Prone'],
+      conditionRounds: {},
+    });
+  });
 });

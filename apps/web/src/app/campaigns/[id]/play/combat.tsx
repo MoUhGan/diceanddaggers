@@ -1,7 +1,15 @@
 'use client';
 
 import { findMonster, monsterForCombatant, MONSTERS } from '@vtt/game-engine';
-import type { CombatView, CombatantView, HealthBand, RollEntry, RollMode } from '@vtt/shared';
+import {
+  CONDITIONS,
+  conditionInfo,
+  type CombatView,
+  type CombatantView,
+  type HealthBand,
+  type RollEntry,
+  type RollMode,
+} from '@vtt/shared';
 import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
@@ -302,11 +310,20 @@ function Row({
           {c.isHidden && <span className="chip chip-muted">Hidden</span>}
           {monster && <span className="chip ac-chip">AC {monster.ac}</span>}
           {manage && onMap && isOnMap && <span className="chip chip-muted">On map</span>}
-          {c.conditions.map((x) => (
-            <span key={x} className="chip condition-chip">
-              {x}
-            </span>
-          ))}
+          {c.conditions.map((x) => {
+            const info = conditionInfo(x);
+            const left = c.conditionRounds[x];
+            return (
+              <span
+                key={x}
+                className="chip condition-chip"
+                title={`${x}${left ? ` — ${left} round${left > 1 ? 's' : ''} left` : ''}${info.summary ? `: ${info.summary}` : ''}`}
+              >
+                <span aria-hidden="true">{info.icon}</span> {x}
+                {left ? <span className="cond-rounds">{left}</span> : null}
+              </span>
+            );
+          })}
         </span>
         <span className="combatant-hp small">
           {c.hp ? (
@@ -372,10 +389,108 @@ function Row({
               lastRoll={lastRoll}
             />
           )}
+          {manage && <ConditionPicker c={c} act={act} />}
           {manage && <EditCombatant c={c} act={act} />}
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * DM: switch conditions on and off with one tap (SRD list + custom), and optionally give one
+ * a duration in rounds — it counts down at the start of the creature's turn.
+ */
+/** A copy of the rounds map without one condition. */
+const without = (rounds: Record<string, number>, name: string) =>
+  Object.fromEntries(Object.entries(rounds).filter(([k]) => k !== name));
+
+function ConditionPicker({
+  c,
+  act,
+}: {
+  c: CombatantView;
+  act: (payload: unknown) => Promise<boolean>;
+}) {
+  const [custom, setCustom] = useState('');
+  const has = (n: string) => c.conditions.some((x) => x.toLowerCase() === n.toLowerCase());
+  const send = (conditions: string[], conditionRounds: Record<string, number>) =>
+    void act({ action: 'update', combatantId: c.id, conditions, conditionRounds });
+  const toggle = (n: string) => {
+    if (has(n)) {
+      const rest = c.conditions.filter((x) => x.toLowerCase() !== n.toLowerCase());
+      send(rest, without(c.conditionRounds, n));
+    } else {
+      send([...c.conditions, n].slice(0, 12), c.conditionRounds);
+    }
+  };
+  const setRounds = (n: string, v: string) => {
+    const k = Math.trunc(Number(v));
+    send(
+      c.conditions,
+      k >= 1 && k <= 100 ? { ...c.conditionRounds, [n]: k } : without(c.conditionRounds, n),
+    );
+  };
+  const customs = c.conditions.filter(
+    (x) => !CONDITIONS.some((k) => k.name.toLowerCase() === x.toLowerCase()),
+  );
+  return (
+    <fieldset className="condition-picker">
+      <legend>Conditions</legend>
+      <div className="cond-grid">
+        {[...CONDITIONS.map((k) => k.name), ...customs].map((n) => {
+          const info = conditionInfo(n);
+          const on = has(n);
+          return (
+            <span key={n} className={`cond-toggle${on ? ' on' : ''}`}>
+              <button
+                type="button"
+                aria-pressed={on}
+                title={info.summary || n}
+                onClick={() => toggle(n)}
+              >
+                <span aria-hidden="true">{info.icon}</span> {n}
+              </button>
+              {on && (
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  placeholder="rds"
+                  title="Rounds (empty = until removed)"
+                  aria-label={`Rounds of ${n}`}
+                  defaultValue={c.conditionRounds[n] ?? ''}
+                  key={`${n}-${c.conditionRounds[n] ?? ''}`}
+                  onBlur={(e) => {
+                    if (String(c.conditionRounds[n] ?? '') !== e.target.value)
+                      setRounds(n, e.target.value);
+                  }}
+                />
+              )}
+            </span>
+          );
+        })}
+      </div>
+      <div className="row">
+        <input
+          value={custom}
+          maxLength={40}
+          placeholder="Other condition…"
+          aria-label="Other condition"
+          onChange={(e) => setCustom(e.target.value)}
+        />
+        <button
+          type="button"
+          disabled={!custom.trim() || has(custom.trim())}
+          onClick={() => {
+            toggle(custom.trim());
+            setCustom('');
+          }}
+        >
+          Add
+        </button>
+      </div>
+    </fieldset>
   );
 }
 
@@ -387,7 +502,6 @@ function EditCombatant({
   act: (payload: unknown) => Promise<boolean>;
 }) {
   const [name, setName] = useState(c.name);
-  const [conditions, setConditions] = useState(c.conditions.join(', '));
   const [hpMax, setHpMax] = useState(c.hp?.max ? String(c.hp.max) : '');
   const [notes, setNotes] = useState(c.notes ?? '');
   const [hidden, setHidden] = useState(c.isHidden ?? false);
@@ -396,11 +510,6 @@ function EditCombatant({
       action: 'update',
       combatantId: c.id,
       name: name.trim() || c.name,
-      conditions: conditions
-        .split(',')
-        .map((x) => x.trim())
-        .filter(Boolean)
-        .slice(0, 12),
       notes,
       isHidden: hidden,
     };
@@ -413,14 +522,6 @@ function EditCombatant({
     <div className="stack small">
       <label>
         Name <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label>
-        Conditions (comma separated){' '}
-        <input
-          value={conditions}
-          onChange={(e) => setConditions(e.target.value)}
-          placeholder="prone, poisoned"
-        />
       </label>
       <label>
         Max HP{' '}

@@ -16,6 +16,7 @@ import {
   TOKEN_SIZE_VALUES,
   type ActorSummary,
   type Scene,
+  conditionInfo,
 } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -187,6 +188,20 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       !fogNow.reveals.some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h),
     [fogNow],
   );
+  // Condition icons on tokens, from the combat tracker (by linked token, else by name).
+  const conditionBadges = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of combat?.combatants ?? []) {
+      if (!c.conditions.length) continue;
+      const icons = c.conditions
+        .slice(0, 4)
+        .map((x) => conditionInfo(x).icon)
+        .join('');
+      if (c.tokenId) m.set(c.tokenId, icons);
+      m.set(`name:${c.name}`, icons);
+    }
+    return m;
+  }, [combat]);
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
@@ -200,8 +215,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         hiddenFromPlayers:
           'visibility' in t ? t.visibility !== 'party' || dmLayerIds.has(t.layerId) : false,
         inFog: canManage && inFog(pending.get(t.id) ?? t.position),
+        badges: conditionBadges.get(t.id) ?? conditionBadges.get(`name:${t.label}`),
       })),
-    [tokens, pending, canManage, dmLayerIds, inFog],
+    [tokens, pending, canManage, dmLayerIds, inFog, conditionBadges],
   );
 
   // DM: tokens already on the scene (by label), and dropping a combatant onto the map.

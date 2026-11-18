@@ -41,6 +41,8 @@ export type CanonicalCombatant = {
   hpCurrent: number | null;
   hpMax: number | null;
   conditions: string[];
+  /** Rounds left per timed condition. */
+  conditionRounds: Record<string, number>;
   isHidden: boolean;
   notes: string;
   createdAt: string;
@@ -93,6 +95,7 @@ export async function loadCombat(
     a_hp_current: number | null;
     a_hp_max: number | null;
     conditions: string[];
+    condition_rounds: Record<string, number>;
     is_hidden: boolean;
     notes: string;
     created_at: Date;
@@ -102,7 +105,7 @@ export async function loadCombat(
             c.actor_id, CASE WHEN a.kind = 'pc' THEN a.owner_profile_id END AS pc_owner,
             c.hp_current AS c_hp_current, c.hp_max AS c_hp_max,
             a.hp_current AS a_hp_current, a.hp_max AS a_hp_max,
-            c.conditions, c.is_hidden, c.notes, c.created_at
+            c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
        LEFT JOIN tokens t ON t.id = c.token_id
        LEFT JOIN scene_layers l ON l.id = t.layer_id
@@ -123,6 +126,7 @@ export async function loadCombat(
       hpCurrent: pc ? r.a_hp_current : r.c_hp_current,
       hpMax: pc ? r.a_hp_max : r.c_hp_max,
       conditions: r.conditions,
+      conditionRounds: r.condition_rounds ?? {},
       isHidden: r.is_hidden,
       notes: r.notes,
       createdAt: r.created_at.toISOString(),
@@ -156,6 +160,7 @@ export function projectCombat(
       hp: exact ? { current: x.hpCurrent ?? 0, max: x.hpMax ?? 1 } : null,
       health: tracked && !exact ? healthBand(x.hpCurrent ?? 0, x.hpMax ?? 1) : null,
       conditions: x.conditions,
+      conditionRounds: x.conditionRounds,
       ...(manage ? { isHidden: x.isHidden, notes: x.notes } : {}),
     };
   });
@@ -298,6 +303,15 @@ async function act(
       if (p.name !== undefined) put('name', p.name);
       if (p.initiative !== undefined) put('initiative', p.initiative);
       if (p.conditions !== undefined) put('conditions', JSON.stringify(p.conditions));
+      if (p.conditions !== undefined || p.conditionRounds !== undefined) {
+        const names = new Set((p.conditions ?? x.conditions).map((n) => n.toLowerCase()));
+        const rounds = Object.fromEntries(
+          Object.entries(p.conditionRounds ?? x.conditionRounds).filter(([n]) =>
+            names.has(n.toLowerCase()),
+          ),
+        );
+        put('condition_rounds', JSON.stringify(rounds));
+      }
       if (p.isHidden !== undefined) put('is_hidden', p.isHidden);
       if (p.notes !== undefined) put('notes', p.notes);
       if (p.hpMax !== undefined) {
@@ -386,6 +400,20 @@ async function act(
         `UPDATE combat_encounters SET active_combatant_id = $2, round = $3 WHERE id = $1`,
         [enc.id, order[i]?.id ?? null, round],
       );
+      const starting = order[i];
+      if (p.direction === 'next' && starting && Object.keys(starting.conditionRounds).length) {
+        const rounds: Record<string, number> = {};
+        const ended = new Set<string>();
+        for (const [name, n] of Object.entries(starting.conditionRounds)) {
+          if (n - 1 >= 1) rounds[name] = n - 1;
+          else ended.add(name.toLowerCase());
+        }
+        const conditions = starting.conditions.filter((c) => !ended.has(c.toLowerCase()));
+        await tx.query(
+          `UPDATE combatants SET conditions = $2, condition_rounds = $3 WHERE id = $1`,
+          [starting.id, JSON.stringify(conditions), JSON.stringify(rounds)],
+        );
+      }
       break;
     }
     case 'rollInitiative': {
