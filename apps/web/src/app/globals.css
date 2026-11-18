@@ -4812,3 +4812,28 @@ button.eco-pip.used:hover {
     box-shadow: 0 10px 34px color-mix(in srgb, var(--focus) 45%, transparent);
   }
 }
+
+/* HP next to the name (DM, and a player's own character). */
+.name-hp {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  white-space: nowrap;
+}
+.name-hp.low {
+  color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 14%, transparent);
+}
+.name-hp.down {
+  color: var(--fail);
+  background: color-mix(in srgb, var(--fail) 14%, transparent);
+}
+.to-hpnum {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+}

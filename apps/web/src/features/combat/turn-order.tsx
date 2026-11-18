@@ -27,6 +27,12 @@ export function TurnOrder({ combat, onOpen }: { combat: CombatView; onOpen: () =
                 <span className="to-name">
                   {zero ? (c.deathSaves && c.deathSaves.failures < 3 ? '✖ ' : '💀 ') : ''}
                   {c.name}
+                  {c.hp && (
+                    <span className="to-hpnum">
+                      {' '}
+                      {c.hp.current}/{c.hp.max}
+                    </span>
+                  )}
                 </span>
                 {c.conditions.length > 0 && (
                   <span className="to-cond" aria-label={c.conditions.join(', ')}>

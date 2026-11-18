@@ -364,6 +364,15 @@ function Row({
         <span className="combatant-main">
           <span className="combatant-name" title={c.name}>
             {c.name}
+            {c.hp && (
+              <span
+                className={`name-hp${c.hp.current <= 0 ? ' down' : c.hp.current <= c.hp.max / 2 ? ' low' : ''}`}
+                title={`${c.hp.current} of ${c.hp.max} HP${c.hp.temp ? `, ${c.hp.temp} temporary` : ''}`}
+              >
+                {c.hp.current}/{c.hp.max}
+                {c.hp.temp > 0 && <span className="temp-hp">+{c.hp.temp}</span>}
+              </span>
+            )}
           </span>
           {(c.isMine || c.isHidden || (manage && onMap && isOnMap) || c.conditions.length > 0) && (
             <span className="combatant-tags">
@@ -397,10 +406,6 @@ function Row({
           <span className="combatant-hp small">
             {c.hp ? (
               <>
-                <span className="hp-num">
-                  {c.hp.current}/{c.hp.max}
-                  {c.hp.temp > 0 && <span className="temp-hp">+{c.hp.temp}</span>}
-                </span>
                 <span className="hp-bar" aria-hidden="true">
                   <span style={{ width: `${pct}%` }} />
                 </span>
