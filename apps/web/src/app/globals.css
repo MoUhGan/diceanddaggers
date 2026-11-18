@@ -4068,3 +4068,46 @@ button:not(:disabled):active {
   gap: 0.4rem;
   justify-content: flex-end;
 }
+
+/* Action economy pips (economy.tsx). */
+.economy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.eco-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--focus);
+  border: 1px solid var(--focus);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+.eco-pip.partial {
+  background: color-mix(in srgb, var(--focus) 55%, transparent);
+}
+.eco-pip.used {
+  color: var(--muted);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--muted) 35%, transparent);
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+button.eco-pip.used:hover {
+  opacity: 1;
+  border-color: var(--focus);
+}
+.economy.compact .eco-pip {
+  padding: 0.05rem 0.35rem;
+}
+.eco-row {
+  margin: 0.25rem 0.25rem 0;
+}

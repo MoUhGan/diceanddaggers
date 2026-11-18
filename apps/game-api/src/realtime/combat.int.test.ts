@@ -333,4 +333,40 @@ describe('combat lite (MVP-3)', () => {
     );
     expect(dmMove.ok).toBe(true);
   });
+  it('action limits: one action, bonus and reaction per turn; reactions any time; DM gives back', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act(dm, { action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), gob],
+    );
+    const spend = (sock: typeof dm, id: string, kind: string) =>
+      act(sock, { action: 'spend', combatantId: id, kind });
+    // The goblin attacks once (no Multiattack); a second attack is refused.
+    expect((await spend(dm, gob, 'attack')).ok).toBe(true);
+    expect(await spend(dm, gob, 'attack')).toMatchObject({ ok: false });
+    expect((await spend(dm, gob, 'bonus')).ok).toBe(true);
+    expect(await spend(dm, gob, 'bonus')).toMatchObject({ ok: false });
+    // Not Wren's turn: no action, but a reaction is fine (once).
+    expect(await spend(bob, wren, 'action')).toMatchObject({ ok: false });
+    expect((await spend(bob, wren, 'reaction')).ok).toBe(true);
+    expect(await spend(bob, wren, 'reaction')).toMatchObject({ ok: false });
+    // Players cannot spend someone else's, nor give anything back.
+    expect(await spend(bob, gob, 'reaction')).toMatchObject({ ok: false });
+    expect(
+      await act(bob, { action: 'restore', combatantId: wren, kind: 'reaction' }),
+    ).toMatchObject({ ok: false });
+    // The DM gives the goblin its action back.
+    expect((await act(dm, { action: 'restore', combatantId: gob, kind: 'action' })).ok).toBe(true);
+    const e = must(await view('bob')).combatants.find((x) => x.id === gob)?.economy;
+    expect(e).toMatchObject({ actionUsed: false, bonusUsed: true, attacksPerAction: 1 });
+  });
 });

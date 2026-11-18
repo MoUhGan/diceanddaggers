@@ -51,6 +51,7 @@ import { useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { DiceOverlay } from '../../../../features/dice/dice-overlay';
 import type { AimRequest } from '../../../../features/map/aim';
+import { EconomyPips } from '../../../../features/combat/economy';
 import {
   ActionMenu,
   type MenuActor,
@@ -816,6 +817,34 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         : undefined
                     }
                     onClose={() => setMenuClosed(menuKey)}
+                    economy={
+                      acting?.economy ?? {
+                        actionUsed: false,
+                        attacksLeft: 0,
+                        attacksPerAction: 1,
+                        bonusUsed: false,
+                        reactionUsed: false,
+                      }
+                    }
+                    spend={async (kind) => {
+                      if (!acting) return 'No one is acting.';
+                      const r = await command('combat.act', {
+                        action: 'spend',
+                        combatantId: acting.id,
+                        kind,
+                      });
+                      return r.ok ? null : r.message;
+                    }}
+                    onRestore={
+                      canManage && acting
+                        ? (kind) =>
+                            void command('combat.act', {
+                              action: 'restore',
+                              combatantId: acting.id,
+                              kind,
+                            })
+                        : undefined
+                    }
                   />
                 )}
               </div>
@@ -863,6 +892,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               )}
               {moveRange && acting && (
                 <div className="move-bar small" role="status">
+                  <EconomyPips e={acting.economy} compact />
                   🥾 <strong>{acting.name}</strong>: {moveLeftFt} ft of movement left
                   {acting.movement?.dashed ? ' (dashed)' : ''}
                   {!acting.movement?.dashed && (

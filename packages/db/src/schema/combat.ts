@@ -61,6 +61,11 @@ export const combatants = pgTable(
     /** Feet moved on its current turn, and whether it took the Dash action (owner request 2026-11-18). */
     movementUsed: integer('movement_used').notNull().default(0),
     dashed: boolean('dashed').notNull().default(false),
+    /** Action economy this turn (owner request 2026-11-18): action, attacks left, bonus, reaction. */
+    actionUsed: boolean('action_used').notNull().default(false),
+    attacksLeft: integer('attacks_left').notNull().default(0),
+    bonusUsed: boolean('bonus_used').notNull().default(false),
+    reactionUsed: boolean('reaction_used').notNull().default(false),
     conditions: jsonb('conditions')
       .notNull()
       .default(sql`'[]'::jsonb`),

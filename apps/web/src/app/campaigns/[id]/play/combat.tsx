@@ -21,6 +21,7 @@ import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { EncounterDifficulty } from '../../../../features/combat/encounter-difficulty';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
+import { EconomyPips } from '../../../../features/combat/economy';
 import type { OnAim } from '../../../../features/map/aim';
 import { MAP_DROP_TYPE } from '../../../../features/map/map-board';
 import { DmNote } from '../../../../features/story/dm-note';
@@ -388,6 +389,19 @@ function Row({
           </span>
         </span>
       </button>
+      {(active || c.economy.reactionUsed) && (
+        <div className="eco-row small">
+          <EconomyPips
+            e={c.economy}
+            compact={!active}
+            onRestore={
+              manage
+                ? (kind) => void act({ action: 'restore', combatantId: c.id, kind })
+                : undefined
+            }
+          />
+        </div>
+      )}
       {c.movement && active && (
         <div className="move-meter small" aria-label="Movement this turn">
           <span title="Movement used this turn">

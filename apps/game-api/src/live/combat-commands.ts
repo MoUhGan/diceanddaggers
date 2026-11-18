@@ -7,6 +7,8 @@ import {
 import { randomInt } from 'node:crypto';
 import {
   deriveSheet,
+  attacksPerAction,
+  monsterAttacksPerAction,
   monsterForCombatant,
   withHomebrew,
   type CharacterBuild,
@@ -44,6 +46,13 @@ export type CanonicalCombatant = {
   death: { successes: number; failures: number; lastRoll: number | null };
   movementUsed: number;
   dashed: boolean;
+  economy: {
+    actionUsed: boolean;
+    attacksLeft: number;
+    attacksPerAction: number;
+    bonusUsed: boolean;
+    reactionUsed: boolean;
+  };
   /** Walking speed in feet (player characters: from the sheet). */
   speed: number | null;
   conditions: string[];
@@ -106,6 +115,12 @@ export async function loadCombat(
     death_last_roll: number | null;
     movement_used: number;
     dashed: boolean;
+    action_used: boolean;
+    attacks_left: number;
+    bonus_used: boolean;
+    reaction_used: boolean;
+    a_level: number | null;
+    a_class: string | null;
     a_speed: string | null;
     a_temp: number | null;
     conditions: string[];
@@ -122,6 +137,8 @@ export async function loadCombat(
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.death_successes, c.death_failures, c.death_last_roll,
             c.movement_used, c.dashed, a.speed->>'walk' AS a_speed,
+            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used,
+            a.level AS a_level, a.sheet_data->'build'->>'classId' AS a_class,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
        LEFT JOIN tokens t ON t.id = c.token_id
@@ -150,6 +167,18 @@ export async function loadCombat(
       },
       movementUsed: r.movement_used,
       dashed: r.dashed,
+      economy: {
+        actionUsed: r.action_used,
+        attacksLeft: r.attacks_left,
+        attacksPerAction: pc
+          ? attacksPerAction(r.a_class, r.a_level ?? 1)
+          : (() => {
+              const m = monsterForCombatant(r.name);
+              return m ? monsterAttacksPerAction(m) : 1;
+            })(),
+        bonusUsed: r.bonus_used,
+        reactionUsed: r.reaction_used,
+      },
       speed: pc ? Number(r.a_speed) || 30 : null,
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
@@ -186,6 +215,7 @@ export function projectCombat(
       hp: exact ? { current: x.hpCurrent ?? 0, max: x.hpMax ?? 1, temp: x.tempHp } : null,
       health: tracked && !exact ? healthBand(x.hpCurrent ?? 0, x.hpMax ?? 1) : null,
       conditions: x.conditions,
+      economy: x.economy,
       movement:
         x.pcOwnerProfileId && x.speed !== null
           ? { usedFt: x.movementUsed, speedFt: x.speed, dashed: x.dashed }
@@ -436,6 +466,56 @@ async function act(
       }
       break;
     }
+    case 'spend': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      if (!manage) {
+        if (!mine(x)) return reject('FORBIDDEN', 'You can only use your own actions.');
+        if (p.kind !== 'reaction' && combat.activeCombatantId !== x.id) {
+          return reject('FORBIDDEN', 'You can use actions on your turn (reactions any time).');
+        }
+      }
+      const e = x.economy;
+      const used = (what: string) =>
+        reject('VALIDATION_FAILED', `${x.name} has already used ${what} this turn.`);
+      if (p.kind === 'attack') {
+        if (e.attacksLeft > 0) {
+          await tx.query(`UPDATE combatants SET attacks_left = attacks_left - 1 WHERE id = $1`, [
+            x.id,
+          ]);
+        } else if (!e.actionUsed) {
+          await tx.query(
+            `UPDATE combatants SET action_used = true, attacks_left = $2 WHERE id = $1`,
+            [x.id, Math.max(0, e.attacksPerAction - 1)],
+          );
+        } else {
+          return used('its action (no attacks left)');
+        }
+      } else if (p.kind === 'action') {
+        if (e.actionUsed) return used('its action');
+        await tx.query(`UPDATE combatants SET action_used = true, attacks_left = 0 WHERE id = $1`, [
+          x.id,
+        ]);
+      } else if (p.kind === 'bonus') {
+        if (e.bonusUsed) return used('its bonus action');
+        await tx.query(`UPDATE combatants SET bonus_used = true WHERE id = $1`, [x.id]);
+      } else {
+        if (e.reactionUsed) return used('its reaction');
+        await tx.query(`UPDATE combatants SET reaction_used = true WHERE id = $1`, [x.id]);
+      }
+      break;
+    }
+    case 'restore': {
+      if (!manage) return DM_ONLY;
+      const x = find(p.combatantId);
+      if (!x) return NOT_FOUND;
+      const col = { action: 'action_used', bonus: 'bonus_used', reaction: 'reaction_used' }[p.kind];
+      await tx.query(
+        `UPDATE combatants SET ${col} = false${p.kind === 'action' ? ', attacks_left = 0' : ''} WHERE id = $1`,
+        [x.id],
+      );
+      break;
+    }
     case 'dash': {
       const x = find(p.combatantId);
       if (!x || (!manage && x.isHidden)) return NOT_FOUND;
@@ -548,9 +628,11 @@ async function act(
       );
       // A new turn: full movement again.
       if (order[i]) {
-        await tx.query(`UPDATE combatants SET movement_used = 0, dashed = false WHERE id = $1`, [
-          order[i]?.id,
-        ]);
+        await tx.query(
+          `UPDATE combatants SET movement_used = 0, dashed = false, action_used = false, attacks_left = 0,
+                  bonus_used = false, reaction_used = false WHERE id = $1`,
+          [order[i]?.id],
+        );
       }
       const starting = order[i];
       if (p.direction === 'next' && starting && Object.keys(starting.conditionRounds).length) {

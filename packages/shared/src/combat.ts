@@ -153,6 +153,25 @@ export const CombatAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('deathSave'), combatantId: z.uuid() }).strict(),
   /** Dash: doubles this turn's movement (its player on their turn, or the DM). */
   z.object({ action: z.literal('dash'), combatantId: z.uuid() }).strict(),
+  /**
+   * Use part of the turn: 'attack' (one attack of the Attack action; the first one spends the
+   * action, Extra Attack / Multiattack give more), 'action', 'bonus' or 'reaction'.
+   */
+  z
+    .object({
+      action: z.literal('spend'),
+      combatantId: z.uuid(),
+      kind: z.enum(['attack', 'action', 'bonus', 'reaction']),
+    })
+    .strict(),
+  /** DM: give back a spent action, bonus action or reaction. */
+  z
+    .object({
+      action: z.literal('restore'),
+      combatantId: z.uuid(),
+      kind: z.enum(['action', 'bonus', 'reaction']),
+    })
+    .strict(),
   z.object({ action: z.literal('remove'), combatantId: z.uuid() }).strict(),
   /** DM; or the player whose character is acting may end their own turn (`next`). */
   z.object({ action: z.literal('turn'), direction: z.enum(['next', 'prev']) }).strict(),
@@ -201,6 +220,16 @@ export const CombatantView = z
       .nullable(),
     /** Everyone else gets a band (null when HP is not tracked). */
     health: z.enum(HEALTH_BANDS).nullable(),
+    /** What is left of its turn: action (and attacks left in it), bonus action, reaction. */
+    economy: z
+      .object({
+        actionUsed: z.boolean(),
+        attacksLeft: z.number().int(),
+        attacksPerAction: z.number().int(),
+        bonusUsed: z.boolean(),
+        reactionUsed: z.boolean(),
+      })
+      .strict(),
     /** Player characters: movement this turn in feet (speed doubles with Dash). */
     movement: z
       .object({ usedFt: z.number().int(), speedFt: z.number().int(), dashed: z.boolean() })

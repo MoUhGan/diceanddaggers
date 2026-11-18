@@ -28,6 +28,22 @@ import { callGameApi, describeFailure } from '../../lib/game-api';
 import { registerFollowUp } from '../dice/follow-ups';
 import { natural } from '../dice/roll-card';
 import type { OnAim } from '../map/aim';
+import { canUse, EconomyPips, type Economy, type EconomyKind } from './economy';
+
+/** What casting this spell costs (its casting time); null when it is not used in combat. */
+function spellCost(s: SpellDef): EconomyKind | null {
+  if (/^bonus action/i.test(s.castingTime)) return 'bonus';
+  if (/^reaction/i.test(s.castingTime)) return 'reaction';
+  if (/^action/i.test(s.castingTime)) return 'action';
+  return null;
+}
+/** A monster action's cost by its stat-block section (legendary actions are their own budget). */
+function monsterCost(section: string, isAttack: boolean): EconomyKind | null {
+  if (section === 'bonus') return 'bonus';
+  if (section === 'reaction') return 'reaction';
+  if (section === 'legendary') return null;
+  return isAttack ? 'attack' : 'action';
+}
 
 /**
  * The turn action menu (owner request 2026-11-18): on your turn, pick a target on the map
@@ -107,7 +123,15 @@ export function ActionMenu({
   onDash,
   onEndTurn,
   onClose,
+  economy,
+  spend,
+  onRestore,
 }: {
+  /** What is left of the acting creature's turn. */
+  economy: Economy;
+  /** Spend part of the turn on the server; resolves to an error message or null. */
+  spend: (kind: EconomyKind) => Promise<string | null>;
+  onRestore?: ((kind: 'action' | 'bonus' | 'reaction') => void) | undefined;
   campaignId: string;
   refreshKey: unknown;
   actor: MenuActor;
@@ -135,8 +159,21 @@ export function ActionMenu({
     setBusy(false);
     return ok;
   };
+  /** Spend part of the turn first; a refusal stops the action. */
+  const pay = async (kind: EconomyKind | null) => {
+    if (!kind) return true;
+    const why = await spend(kind);
+    if (why) setError(why);
+    return !why;
+  };
   /** An attack roll; the menu then waits for the server's result. */
-  const attack = async (name: string, bonus: number, damage: Pending['damage']) => {
+  const attack = async (
+    name: string,
+    bonus: number,
+    damage: Pending['damage'],
+    cost: EconomyKind | null = 'attack',
+  ) => {
+    if (!(await pay(cost))) return;
     const reason = `${actor.name}: ${name} to hit${vs}`;
     if (damage) registerFollowUp(reason, damage.dice, `${actor.name}: ${name} damage${vs}`);
     const since = Date.now();
@@ -163,10 +200,11 @@ export function ActionMenu({
   };
   const cast = async (s: SpellDef) => {
     if (!d?.spellcasting) return;
+    if (!(await pay(spellCost(s)))) return;
     if (!(await spendSlot(s.level))) return;
     const fx = spellEffect(s, d.level);
     const sc = d.spellcasting;
-    if (fx.attack) return attack(s.name, sc.attackBonus, fx.damage);
+    if (fx.attack) return attack(s.name, sc.attackBonus, fx.damage, null);
     if (fx.heal) {
       const mod = fx.heal.addModifier ? sc.attackBonus - d.proficiencyBonus : 0;
       await send(
@@ -225,6 +263,7 @@ export function ActionMenu({
         </button>
       </header>
 
+      <EconomyPips e={economy} onRestore={onRestore} />
       <span className="seg" role="radiogroup" aria-label="Roll with">
         {(['normal', 'adv', 'dis'] as const).map((e) => (
           <button
@@ -336,7 +375,8 @@ export function ActionMenu({
                     <button
                       type="button"
                       className="roll-btn hit"
-                      disabled={busy}
+                      disabled={busy || !canUse(economy, 'attack')}
+                      title={canUse(economy, 'attack') ? undefined : 'No attacks left this turn'}
                       onClick={() =>
                         void attack(a.name, a.bonus, { dice, type: a.damage.split(' ')[1] ?? '' })
                       }
@@ -380,7 +420,7 @@ export function ActionMenu({
                       {s.level === 0
                         ? 'cantrip'
                         : `L${s.level}${left !== null ? ` · ${left} slot${left === 1 ? '' : 's'} left` : ''}`}{' '}
-                      · {what}
+                      · {s.castingTime.split(' or')[0]} · {what}
                       {fx.damage ? ` · ${fx.damage.dice} ${fx.damage.type}` : ''}
                       {note ? ` · ${note.text}` : ''}
                     </small>
@@ -401,7 +441,11 @@ export function ActionMenu({
                     <button
                       type="button"
                       className={`roll-btn ${fx.heal ? 'heal' : 'hit'}`}
-                      disabled={busy || (left !== null && left <= 0)}
+                      disabled={
+                        busy ||
+                        (left !== null && left <= 0) ||
+                        (spellCost(s) !== null && !canUse(economy, spellCost(s) ?? 'action'))
+                      }
                       title={
                         left !== null && left <= 0
                           ? 'No slots of this level left'
@@ -469,8 +513,12 @@ export function ActionMenu({
                         <button
                           type="button"
                           className="roll-btn hit"
-                          disabled={busy}
-                          onClick={() => void attack(a.name, a.toHit ?? 0, dmg)}
+                          disabled={
+                            busy || !canUse(economy, monsterCost(a.section, true) ?? 'action')
+                          }
+                          onClick={() =>
+                            void attack(a.name, a.toHit ?? 0, dmg, monsterCost(a.section, true))
+                          }
                         >
                           ⚔ Attack
                         </button>
@@ -478,13 +526,18 @@ export function ActionMenu({
                         <button
                           type="button"
                           className="roll-btn hit"
-                          disabled={busy}
+                          disabled={
+                            busy || !canUse(economy, monsterCost(a.section, false) ?? 'action')
+                          }
                           onClick={() =>
-                            setPending({
-                              reason: '',
-                              since: Date.now(),
-                              damage: dmg,
-                              saveLine: `${target.name} makes a DC ${a.save?.dc ?? 10} ${a.save?.ability ?? ''} saving throw (${a.name}).`,
+                            void pay(monsterCost(a.section, false)).then((ok) => {
+                              if (!ok) return;
+                              setPending({
+                                reason: '',
+                                since: Date.now(),
+                                damage: dmg,
+                                saveLine: `${target.name} makes a DC ${a.save?.dc ?? 10} ${a.save?.ability ?? ''} saving throw (${a.name}).`,
+                              });
                             })
                           }
                         >

@@ -90,6 +90,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0016_combat_temp_hp',
       '0017_death_saves',
       '0018_movement',
+      '0019_action_economy',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -265,6 +266,7 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
       '0016_combat_temp_hp',
       '0017_death_saves',
       '0018_movement',
+      '0019_action_economy',
     ]);
 
     await withClient(async (c) => {
@@ -347,6 +349,7 @@ describe('upgrade of a populated Phase 2a database to Phase 2b (T2.29)', () => {
       '0016_combat_temp_hp',
       '0017_death_saves',
       '0018_movement',
+      '0019_action_economy',
     ]);
 
     await withClient(async (c) => {
