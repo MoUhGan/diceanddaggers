@@ -1119,21 +1119,147 @@ label.block {
   padding: 0.5rem;
   border-left: 3px solid var(--border, #ccc);
 }
-.option-art {
+/* Animated character art in the builder (features/characters/character-art.tsx). */
+.character-art {
   width: 100%;
-  max-width: 7rem;
+  max-width: 8rem;
   aspect-ratio: 1;
   align-self: center;
   margin-bottom: 0.35rem;
-  border-radius: 0.6rem;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  border-radius: 0.7rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
   transition: transform 0.15s ease;
 }
-.choice:hover .option-art,
-.choice.picked .option-art {
+.choice:hover .character-art,
+.choice.picked .character-art {
   transform: scale(1.05);
 }
-.choice.picked .option-art {
+.choice.picked .character-art {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+.character-art .ca-bob,
+.character-art .ca-blink,
+.character-art .ca-glow,
+.character-art .ca-flicker,
+.character-art .ca-spin,
+.character-art .ca-sway,
+.character-art .ca-float,
+.character-art .ca-hover {
+  transform-box: fill-box;
+  animation-delay: var(--ca-delay, 0s);
+}
+.character-art .ca-bob {
+  transform-origin: 50% 100%;
+  animation: ca-bob 2.6s ease-in-out infinite;
+  animation-delay: var(--ca-delay, 0s);
+}
+.character-art .ca-blink {
+  transform-origin: center;
+  animation: ca-blink 4.6s infinite;
+  animation-delay: var(--ca-delay, 0s);
+}
+.character-art .ca-glow {
+  transform-origin: center;
+  animation: ca-glow 1.8s ease-in-out infinite;
+}
+.character-art .ca-flicker {
+  transform-origin: 50% 100%;
+  animation: ca-flicker 0.45s ease-in-out infinite alternate;
+}
+.character-art .ca-spin {
+  transform-origin: center;
+  animation: ca-spin 4s linear infinite;
+}
+.character-art .ca-sway {
+  transform-origin: 50% 100%;
+  animation: ca-sway 2.8s ease-in-out infinite;
+}
+.character-art .ca-float {
+  animation: ca-float 3s ease-in-out infinite;
+}
+.character-art .ca-float.ca-delay {
+  animation-delay: -1.5s;
+}
+.character-art .ca-hover {
+  animation: ca-hover 2.2s ease-in-out infinite;
+}
+@keyframes ca-bob {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-1.2px) scaleY(1.012);
+  }
+}
+@keyframes ca-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes ca-glow {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.15);
+  }
+}
+@keyframes ca-flicker {
+  from {
+    transform: scale(1, 1);
+  }
+  to {
+    transform: scale(0.9, 1.12) skewX(4deg);
+  }
+}
+@keyframes ca-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ca-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes ca-float {
+  0% {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+@keyframes ca-hover {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .character-art * {
+    animation: none !important;
+  }
 }
