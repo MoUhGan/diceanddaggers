@@ -184,6 +184,7 @@ describe('every /api route declares its access policy — T1.16', () => {
     expect(seen.sort()).toEqual(
       [
         'GET /api/me → self',
+        'GET /api/me/characters → self',
         'PATCH /api/me → self',
         'GET /api/campaigns → account',
         'POST /api/campaigns → account',

@@ -445,3 +445,24 @@ export const LevelUpRequest = z
     choices: LevelChoicesSchema.optional(),
   })
   .strict();
+
+/** `GET /api/me/characters` (owner request 2026-11-18): my own characters in every campaign I'm in. */
+export const MyCharacter = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    classLabel: z.string().nullable(),
+    level: z.number().int().nullable(),
+    status: z.enum(CREATION_STATUSES),
+    isSelected: z.boolean(),
+    campaign: z
+      .object({ id: z.uuid(), name: z.string(), status: z.string(), myRole: z.string() })
+      .strict(),
+    updatedAt: z.string(),
+  })
+  .strict();
+export type MyCharacter = z.infer<typeof MyCharacter>;
+export const MyCharactersResponse = z
+  .object({ data: z.array(MyCharacter), meta: z.object({ requestId: z.string() }).strict() })
+  .strict();
+export type MyCharactersResponse = z.infer<typeof MyCharactersResponse>;
