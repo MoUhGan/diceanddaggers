@@ -76,10 +76,14 @@ export function ChatPanel({
             data-whisper={m.to ? 'yes' : 'no'}
             className={m.to ? 'whisper' : undefined}
           >
-            <span className="muted small">{time(m.createdAt)}</span>{' '}
-            <strong>{m.from.displayName}</strong>
-            {m.to && <span className="muted small"> whispers to {m.to.displayName}</span>}:{' '}
-            <span className="chat-body">{m.body}</span>
+            <span className="muted small">{time(m.createdAt)}</span> <Who person={m.from} strong />
+            {m.to && (
+              <span className="muted small">
+                {' '}
+                whispers to <Who person={m.to} />
+              </span>
+            )}
+            : <span className="chat-body">{m.body}</span>
           </li>
         ))}
       </ol>
@@ -126,5 +130,34 @@ export function ChatPanel({
         </form>
       )}
     </section>
+  );
+}
+
+/**
+ * A chat name: the character they play (owner request 2026-11-18); hovering shows the
+ * account behind it. People without a character (the DM) show their account name.
+ */
+function Who({
+  person,
+  strong = false,
+}: {
+  person: { displayName: string; characterName: string | null };
+  strong?: boolean;
+}) {
+  const name = person.characterName ?? person.displayName;
+  const inner = strong ? <strong>{name}</strong> : <>{name}</>;
+  if (!person.characterName) return inner;
+  return (
+    <span
+      className="chat-who"
+      tabIndex={0}
+      title={`Played by ${person.displayName}`}
+      aria-label={`${name}, played by ${person.displayName}`}
+    >
+      {inner}
+      <span className="chat-who-tip" role="tooltip">
+        Played by <strong>{person.displayName}</strong>
+      </span>
+    </span>
   );
 }

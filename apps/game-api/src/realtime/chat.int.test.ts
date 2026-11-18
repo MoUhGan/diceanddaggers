@@ -87,4 +87,28 @@ describe('chat (MVP-2)', () => {
     });
     expect((await w.as(h.app, 'erin', 'GET', `/api/campaigns/${A()}/chat`)).statusCode).toBe(404);
   });
+
+  it('shows the character each person plays, with the account behind it', async () => {
+    const bob = await clients.connect('bob');
+    await join(bob, A());
+    const got = inbox(bob);
+    const actor = await h.pool.query<{ id: string }>(
+      `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, ability_scores, hp_max, hp_current,
+                           sheet_data, creation_status)
+       VALUES ($1, $2, 'pc', 'Timmy', '{}'::jsonb, 5, 5, '{}'::jsonb, 'draft') RETURNING id`,
+      [A(), w.people.bob.profileId],
+    );
+    await h.pool.query(
+      'UPDATE campaign_members SET selected_actor_id = $3 WHERE campaign_id = $1 AND profile_id = $2',
+      [A(), w.people.bob.profileId, actor.rows[0]?.id],
+    );
+    expect((await command(bob, A(), 'chat.send', { body: 'hi', toProfileId: null })).ok).toBe(true);
+    await until(() => said(got).length === 1);
+    const live = ChatMessageEvent.parse(got.find((e) => e.name === 'chat.message')?.data).message;
+    expect(live.from).toMatchObject({ displayName: 'Bob', characterName: 'Timmy' });
+    const stored = ChatListResponse.parse(
+      (await w.as(h.app, 'alice', 'GET', `/api/campaigns/${A()}/chat`)).json(),
+    ).data[0];
+    expect(stored?.from).toMatchObject({ displayName: 'Bob', characterName: 'Timmy' });
+  });
 });

@@ -2799,3 +2799,36 @@ ul[data-testid='missing-fields'] li {
 .cheat-features p {
   margin: 0.2rem 0 0.4rem;
 }
+
+/* Chat: character name with the account in a hover card (chat.tsx). */
+.chat-who {
+  position: relative;
+  border-bottom: 1px dotted color-mix(in srgb, var(--focus) 60%, transparent);
+  cursor: help;
+}
+.chat-who-tip {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.4rem;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-3px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+.chat-who:hover .chat-who-tip,
+.chat-who:focus-visible .chat-who-tip {
+  opacity: 1;
+  transform: none;
+}

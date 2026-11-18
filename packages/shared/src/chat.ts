@@ -20,7 +20,14 @@ export const ChatSendCommand = z
   .strict();
 export type ChatSendCommand = z.infer<typeof ChatSendCommand>;
 
-const Person = z.object({ profileId: z.uuid(), displayName: z.string() }).strict();
+const Person = z
+  .object({
+    profileId: z.uuid(),
+    displayName: z.string(),
+    /** The character they play in this campaign (owner request 2026-11-18), or null. */
+    characterName: z.string().nullable(),
+  })
+  .strict();
 
 export const ChatMessage = z
   .object({
