@@ -5,6 +5,7 @@
 // The large originals stay where they are (not committed).
 //
 // Usage: node scripts/art/import-class-portraits.mjs "<folder with the PNGs>"
+//   e.g. "C:/Users/Morga/Downloads/assesset folder" (one subfolder per class: Wizard/wizard.png)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -50,7 +51,13 @@ const mask = Buffer.from(
 
 let total = 0;
 for (const name of CLASSES) {
-  const file = path.join(src, `${name}.png`);
+  // Either <folder>/<class>.png or <folder>/<Class>/<class>.png (one subfolder per class).
+  const sub = fs.readdirSync(src).find((d) => d.toLowerCase() === name);
+  const candidates = [
+    path.join(src, `${name}.png`),
+    ...(sub ? [path.join(src, sub, `${name}.png`)] : []),
+  ];
+  const file = candidates.find((p) => fs.existsSync(p)) ?? candidates[0];
   if (!fs.existsSync(file)) {
     process.stdout.write(`${name}: no ${name}.png — skipped (the generated portrait is used)\n`);
     continue;
