@@ -3904,3 +3904,12 @@ button:not(:disabled):active {
   visibility: visible;
   transform: none;
 }
+/* 3D dice layer (dice3d/stage.ts): over the page, never catches clicks. */
+.dice-stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 55;
+  pointer-events: none;
+}

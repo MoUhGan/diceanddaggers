@@ -2,7 +2,8 @@
 
 import type { RollEntry } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
-import { DieFace, RollCard, type Roll } from './roll-card';
+import type { DiceStage } from './dice3d/stage';
+import { RollCard, type Roll } from './roll-card';
 
 /**
  * Rolls as they happen (owner request 2026-11-18): the dice tumble on screen, land on the
@@ -27,9 +28,19 @@ export function setDiceAnimation(on: boolean): void {
   }
 }
 
-const TUMBLE_MS = 950;
 const SHOW_MS = 4200;
 type Live = { roll: RollEntry; landed: boolean; key: number };
+type Stage = DiceStage;
+
+/** Real 3D dice need WebGL and someone who has not asked for less motion. */
+function can3d(): boolean {
+  try {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
 
 export function DiceOverlay({
   rolls,
@@ -41,8 +52,19 @@ export function DiceOverlay({
   onRoll?: Roll | undefined;
 }) {
   const seen = useRef<Set<string> | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const stage = useRef<Stage | null>(null);
+  // Rolls wait their turn so each one gets its own throw.
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const [live, setLive] = useState<Live[]>([]);
-  const [, tick] = useState(0);
+
+  useEffect(
+    () => () => {
+      stage.current?.dispose();
+      stage.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     // The first list is history: remember it without animating.
@@ -55,60 +77,46 @@ export function DiceOverlay({
     // History that loads late is not news: only rolls from the last few seconds animate.
     const fresh = unseen.filter((r) => Math.abs(Date.now() - Date.parse(r.createdAt)) < 15_000);
     if (!fresh.length) return;
-    const animate = diceAnimationOn();
-    const items = fresh.slice(0, 3).map((roll) => ({ roll, landed: !animate, key: Math.random() }));
-    setLive((l) => [...items, ...l].slice(0, 3));
-    for (const it of items) {
-      if (animate) {
-        window.setTimeout(
-          () => setLive((l) => l.map((x) => (x.key === it.key ? { ...x, landed: true } : x))),
-          TUMBLE_MS,
-        );
+    const animate = diceAnimationOn() && can3d();
+    for (const roll of fresh.slice(0, 3).reverse()) {
+      const key = Math.random();
+      const land = () => {
+        setLive((l) => [{ roll, landed: true, key }, ...l].slice(0, 3));
+        window.setTimeout(() => setLive((l) => l.filter((x) => x.key !== key)), SHOW_MS);
+      };
+      if (!animate) {
+        land();
+        continue;
       }
-      window.setTimeout(
-        () => setLive((l) => l.filter((x) => x.key !== it.key)),
-        (animate ? TUMBLE_MS : 0) + SHOW_MS,
-      );
+      queue.current = queue.current.then(async () => {
+        try {
+          if (!stage.current && canvas.current) {
+            const { DiceStage } = await import('./dice3d/stage');
+            if (canvas.current) stage.current = new DiceStage(canvas.current);
+          }
+          const { diceForRoll } = await import('./dice3d/stage');
+          const dice = diceForRoll(roll.terms);
+          if (stage.current && dice.length) await stage.current.throw(dice);
+        } catch {
+          // no WebGL after all: just show the result
+        }
+        land();
+      });
     }
   }, [rolls]);
 
-  // While anything is tumbling, flicker random faces.
-  const tumbling = live.some((x) => !x.landed);
-  useEffect(() => {
-    if (!tumbling) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 70);
-    return () => window.clearInterval(id);
-  }, [tumbling]);
-
-  if (!live.length) return null;
   return (
-    <div className="dice-overlay" aria-live="polite">
-      {live.map(({ roll, landed, key }) =>
-        landed ? (
-          <div key={key} className="dice-toast">
-            <RollCard roll={roll} viewerProfileId={viewerProfileId} onRoll={onRoll} />
-          </div>
-        ) : (
-          <div
-            key={key}
-            className="dice-tumble"
-            aria-label={`${roll.rolledBy.displayName} is rolling`}
-          >
-            {roll.terms
-              .flatMap((t) => (t.kind === 'dice' ? t.faces.map(() => t.sides) : []))
-              .slice(0, 10)
-              .map((sides, i) => (
-                <DieFace
-                  key={i}
-                  sides={sides}
-                  rolling
-                  value={1 + Math.floor(Math.random() * sides)}
-                  style={{ animationDelay: `${i * 60}ms` }}
-                />
-              ))}
-          </div>
-        ),
+    <>
+      <canvas ref={canvas} className="dice-stage" aria-hidden="true" />
+      {live.length > 0 && (
+        <div className="dice-overlay" aria-live="polite">
+          {live.map(({ roll, key }) => (
+            <div key={key} className="dice-toast">
+              <RollCard roll={roll} viewerProfileId={viewerProfileId} onRoll={onRoll} />
+            </div>
+          ))}
+        </div>
       )}
-    </div>
+    </>
   );
 }
