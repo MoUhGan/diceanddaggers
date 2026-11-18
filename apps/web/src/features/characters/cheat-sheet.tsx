@@ -7,6 +7,8 @@ import {
   critDamage,
   deriveSheet,
   setHomebrew,
+  spellTargeting,
+  weaponTargeting,
   type CharacterBuild,
   type DerivedSheet,
   type HomebrewContent,
@@ -25,6 +27,7 @@ import { callGameApi } from '../../lib/game-api';
 import { CharacterPortrait } from './character-portrait';
 import { ResourcesPanel } from './resources-panel';
 import { registerFollowUp } from '../dice/follow-ups';
+import type { OnAim } from '../map/aim';
 
 /**
  * The player's character cheat sheet on the table (owner request 2026-11-18): the numbers
@@ -46,7 +49,10 @@ export function CheatSheet({
   roll,
   rolls = [],
   rollInitiative,
+  onAim,
 }: {
+  /** Aim an attack or spell on the map (range, area, direction). */
+  onAim?: OnAim | undefined;
   campaignId: string;
   refreshKey?: unknown;
   /** Send a roll to the server dice roller (the table's live command). */
@@ -280,6 +286,23 @@ export function CheatSheet({
               <span>{x.name}</span>
               {can ? (
                 <span className="cheat-attack-rolls">
+                  {onAim && weaponTargeting(x.name) && (
+                    <button
+                      type="button"
+                      className="aim-btn"
+                      title={`Aim ${x.name} on the map`}
+                      aria-label={`Aim ${x.name} on the map`}
+                      onClick={() =>
+                        onAim({
+                          label: x.name,
+                          actorId: sheet.id,
+                          targeting: weaponTargeting(x.name) ?? { rangeFt: 5 },
+                        })
+                      }
+                    >
+                      🎯
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="roll-btn hit"
@@ -399,11 +422,26 @@ export function CheatSheet({
                 <>
                   <h4>Spells</h4>
                   <p className="small">
-                    {[...d.spells.cantrips, ...d.spells.prepared, ...d.spells.arcanum]
-                      .map((s) =>
-                        s.level === 0 ? `${s.name} (cantrip)` : `${s.name} (L${s.level})`,
-                      )
-                      .join(' · ')}
+                    {[...d.spells.cantrips, ...d.spells.prepared, ...d.spells.arcanum].map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className="spell-chip"
+                        disabled={!onAim}
+                        title={onAim ? `Aim ${s.name} on the map (${s.range})` : s.range}
+                        onClick={() =>
+                          onAim?.({
+                            label: s.name,
+                            actorId: sheet.id,
+                            targeting: spellTargeting(s),
+                          })
+                        }
+                      >
+                        {onAim && <span aria-hidden="true">🎯 </span>}
+                        {s.name}
+                        <span className="muted"> {s.level === 0 ? 'cantrip' : `L${s.level}`}</span>
+                      </button>
+                    ))}
                   </p>
                 </>
               )}

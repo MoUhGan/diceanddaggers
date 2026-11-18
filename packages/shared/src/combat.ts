@@ -151,6 +151,8 @@ export const CombatAction = z.discriminatedUnion('action', [
     .strict(),
   /** A death saving throw, rolled on the server (player character at 0 HP; its player or the DM). */
   z.object({ action: z.literal('deathSave'), combatantId: z.uuid() }).strict(),
+  /** Dash: doubles this turn's movement (its player on their turn, or the DM). */
+  z.object({ action: z.literal('dash'), combatantId: z.uuid() }).strict(),
   z.object({ action: z.literal('remove'), combatantId: z.uuid() }).strict(),
   /** DM; or the player whose character is acting may end their own turn (`next`). */
   z.object({ action: z.literal('turn'), direction: z.enum(['next', 'prev']) }).strict(),
@@ -199,6 +201,11 @@ export const CombatantView = z
       .nullable(),
     /** Everyone else gets a band (null when HP is not tracked). */
     health: z.enum(HEALTH_BANDS).nullable(),
+    /** Player characters: movement this turn in feet (speed doubles with Dash). */
+    movement: z
+      .object({ usedFt: z.number().int(), speedFt: z.number().int(), dashed: z.boolean() })
+      .strict()
+      .nullable(),
     /** A player character at 0 HP: its death saves (null otherwise). */
     deathSaves: z
       .object({

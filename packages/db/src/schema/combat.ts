@@ -58,6 +58,9 @@ export const combatants = pgTable(
     deathSuccesses: integer('death_successes').notNull().default(0),
     deathFailures: integer('death_failures').notNull().default(0),
     deathLastRoll: integer('death_last_roll'),
+    /** Feet moved on its current turn, and whether it took the Dash action (owner request 2026-11-18). */
+    movementUsed: integer('movement_used').notNull().default(0),
+    dashed: boolean('dashed').notNull().default(false),
     conditions: jsonb('conditions')
       .notNull()
       .default(sql`'[]'::jsonb`),

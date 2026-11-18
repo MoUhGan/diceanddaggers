@@ -21,6 +21,7 @@ import { useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { EncounterDifficulty } from '../../../../features/combat/encounter-difficulty';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
+import type { OnAim } from '../../../../features/map/aim';
 import { MAP_DROP_TYPE } from '../../../../features/map/map-board';
 import { DmNote } from '../../../../features/story/dm-note';
 import { StatBlock } from '../../../../features/story/stat-block';
@@ -55,7 +56,10 @@ export function CombatPanel({
   rolls = [],
   onMap,
   campaignId,
+  onAim,
 }: {
+  /** Aim a monster's action on the map. */
+  onAim?: OnAim | undefined;
   /** For the DM's encounter difficulty. */
   campaignId?: string;
   /** DM, a scene in play: names of tokens already on it (combatants can be dragged onto the map). */
@@ -232,6 +236,7 @@ export function CombatPanel({
             act={act}
             roll={roll}
             onMap={onMap}
+            onAim={onAim}
             lastRoll={rolls.find((x) => x.reason.startsWith(`${c.name}: `)) ?? null}
           />
         ))}
@@ -257,7 +262,9 @@ function Row({
   roll,
   lastRoll,
   onMap,
+  onAim,
 }: {
+  onAim?: OnAim | undefined;
   onMap?: ReadonlySet<string> | undefined;
   roll: (expression: string, reason: string, mode: RollMode) => Promise<boolean>;
   lastRoll: RollEntry | null;
@@ -381,6 +388,29 @@ function Row({
           </span>
         </span>
       </button>
+      {c.movement && active && (
+        <div className="move-meter small" aria-label="Movement this turn">
+          <span title="Movement used this turn">
+            🥾 {Math.max(0, c.movement.speedFt * (c.movement.dashed ? 2 : 1) - c.movement.usedFt)}{' '}
+            ft left
+            <span className="muted">
+              {' '}
+              of {c.movement.speedFt * (c.movement.dashed ? 2 : 1)}
+              {c.movement.dashed ? ' (dashed)' : ''}
+            </span>
+          </span>
+          {!c.movement.dashed && (manage || c.isMine) && (
+            <button
+              type="button"
+              className="roll-btn hit"
+              onClick={() => void act({ action: 'dash', combatantId: c.id })}
+              title="Dash: double your movement this turn"
+            >
+              💨 Dash
+            </button>
+          )}
+        </div>
+      )}
       {c.deathSaves && (
         <div className="death-saves small" aria-label="Death saving throws">
           <span title="Successes">
@@ -509,6 +539,8 @@ function Row({
               monster={monster}
               roll={roll}
               lastRoll={lastRoll}
+              onAim={onAim}
+              tokenId={c.tokenId}
             />
           )}
           {manage && <ConditionPicker c={c} act={act} />}

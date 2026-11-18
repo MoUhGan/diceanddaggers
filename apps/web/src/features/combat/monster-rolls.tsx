@@ -1,7 +1,13 @@
 'use client';
 
-import { critDamage, monsterActions, type MonsterDef } from '@vtt/game-engine';
+import {
+  critDamage,
+  monsterActionTargeting,
+  monsterActions,
+  type MonsterDef,
+} from '@vtt/game-engine';
 import { registerFollowUp } from '../dice/follow-ups';
+import type { OnAim } from '../map/aim';
 import type { RollEntry, RollMode } from '@vtt/shared';
 import { useState } from 'react';
 import { StatBlock } from '../story/stat-block';
@@ -26,7 +32,11 @@ export function MonsterRolls({
   monster,
   roll,
   lastRoll,
+  onAim,
+  tokenId,
 }: {
+  onAim?: OnAim | undefined;
+  tokenId?: string | null | undefined;
   combatantName: string;
   monster: MonsterDef;
   roll: Roll;
@@ -130,6 +140,23 @@ export function MonsterRolls({
                 </span>
               </div>
               <div className="attack-buttons">
+                {onAim && monsterActionTargeting(a.text) && (
+                  <button
+                    type="button"
+                    className="aim-btn"
+                    title={`Aim ${a.name} on the map`}
+                    aria-label={`Aim ${a.name} on the map`}
+                    onClick={() =>
+                      onAim({
+                        label: `${combatantName}: ${a.name}`,
+                        tokenId,
+                        targeting: monsterActionTargeting(a.text) ?? { rangeFt: 5 },
+                      })
+                    }
+                  >
+                    🎯
+                  </button>
+                )}
                 {a.toHit !== null && (
                   <button
                     type="button"

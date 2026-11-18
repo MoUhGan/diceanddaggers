@@ -42,6 +42,10 @@ export type CanonicalCombatant = {
   hpMax: number | null;
   tempHp: number;
   death: { successes: number; failures: number; lastRoll: number | null };
+  movementUsed: number;
+  dashed: boolean;
+  /** Walking speed in feet (player characters: from the sheet). */
+  speed: number | null;
   conditions: string[];
   /** Rounds left per timed condition. */
   conditionRounds: Record<string, number>;
@@ -100,6 +104,9 @@ export async function loadCombat(
     death_successes: number;
     death_failures: number;
     death_last_roll: number | null;
+    movement_used: number;
+    dashed: boolean;
+    a_speed: string | null;
     a_temp: number | null;
     conditions: string[];
     condition_rounds: Record<string, number>;
@@ -114,6 +121,7 @@ export async function loadCombat(
             a.hp_current AS a_hp_current, a.hp_max AS a_hp_max,
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.death_successes, c.death_failures, c.death_last_roll,
+            c.movement_used, c.dashed, a.speed->>'walk' AS a_speed,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
        LEFT JOIN tokens t ON t.id = c.token_id
@@ -140,6 +148,9 @@ export async function loadCombat(
         failures: r.death_failures,
         lastRoll: r.death_last_roll,
       },
+      movementUsed: r.movement_used,
+      dashed: r.dashed,
+      speed: pc ? Number(r.a_speed) || 30 : null,
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
       isHidden: r.is_hidden,
@@ -175,6 +186,10 @@ export function projectCombat(
       hp: exact ? { current: x.hpCurrent ?? 0, max: x.hpMax ?? 1, temp: x.tempHp } : null,
       health: tracked && !exact ? healthBand(x.hpCurrent ?? 0, x.hpMax ?? 1) : null,
       conditions: x.conditions,
+      movement:
+        x.pcOwnerProfileId && x.speed !== null
+          ? { usedFt: x.movementUsed, speedFt: x.speed, dashed: x.dashed }
+          : null,
       deathSaves:
         x.pcOwnerProfileId && x.hpCurrent === 0
           ? { successes: x.death.successes, failures: x.death.failures, lastRoll: x.death.lastRoll }
@@ -421,6 +436,15 @@ async function act(
       }
       break;
     }
+    case 'dash': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      if (!manage && !(mine(x) && combat.activeCombatantId === x.id)) {
+        return reject('FORBIDDEN', 'You can Dash on your own turn.');
+      }
+      await tx.query(`UPDATE combatants SET dashed = true WHERE id = $1`, [x.id]);
+      break;
+    }
     case 'deathSave': {
       const x = find(p.combatantId);
       if (!x || (!manage && x.isHidden)) return NOT_FOUND;
@@ -522,6 +546,12 @@ async function act(
         `UPDATE combat_encounters SET active_combatant_id = $2, round = $3 WHERE id = $1`,
         [enc.id, order[i]?.id ?? null, round],
       );
+      // A new turn: full movement again.
+      if (order[i]) {
+        await tx.query(`UPDATE combatants SET movement_used = 0, dashed = false WHERE id = $1`, [
+          order[i]?.id,
+        ]);
+      }
       const starting = order[i];
       if (p.direction === 'next' && starting && Object.keys(starting.conditionRounds).length) {
         const rounds: Record<string, number> = {};

@@ -7,7 +7,7 @@
  * selections and drop REQUESTS (callbacks), never game state. Tokens (T2.34) sit above the
  * grid; other people's drags show as ghosts. Objects and fog arrive in later tasks.
  */
-import { templatePolygon, type AoeTemplate } from './templates';
+import { templatePolygon, type AoeTemplate, type MoveRange, type RangeRings } from './templates';
 import {
   cellAt,
   gridToPixel,
@@ -98,6 +98,10 @@ export type MapRenderer = {
   setPings(points: readonly Point[]): void;
   /** An area-of-effect template to draw, or null. */
   setTemplate(t: AoeTemplate | null): void;
+  /** Squares a token can still reach this turn: its centre ± cells (grid units). */
+  setMoveRange(r: MoveRange | null): void;
+  /** Range rings around a token for the attack or spell being aimed (cells). */
+  setRangeRings(r: RangeRings | null): void;
   destroy(): void;
 };
 
@@ -154,6 +158,8 @@ export async function createMapRenderer(
   let camera: Camera = { centerX: 0, centerY: 0, zoom: 1 };
   let limits: ZoomLimits = { min: 1, max: 8 };
   let backgroundTexture: Texture | null = null;
+  let moveRange: MoveRange | null = null;
+  let rangeRings: RangeRings | null = null;
   // Token pictures: url → texture once loaded ('loading' / 'failed' while not usable).
   const tokenTextures = new Map<string, Texture | 'loading' | 'failed'>();
   const tokenTexture = (url: string): Texture | null => {
@@ -255,9 +261,34 @@ export async function createMapRenderer(
       overlayLayer.circle(a.x, a.y, cell * 0.12).fill({ color: 0xffd54a });
       overlayLayer.circle(b.x, b.y, cell * 0.12).fill({ color: 0xffd54a });
     }
+    if (moveRange) {
+      // Every square the token can still reach: a soft green block with a crisp edge.
+      const half = moveRange.size / 2 + moveRange.cells;
+      const a = gridToPixel({ x: moveRange.center.x - half, y: moveRange.center.y - half }, grid);
+      const b = gridToPixel({ x: moveRange.center.x + half, y: moveRange.center.y + half }, grid);
+      const colour = moveRange.cells > 0 ? 0x66bb6a : 0xe57373;
+      overlayLayer
+        .roundRect(a.x, a.y, b.x - a.x, b.y - a.y, cell * 0.15)
+        .fill({ color: colour, alpha: 0.13 })
+        .stroke({ width: Math.max(2, cell * 0.05), color: colour, alpha: 0.85 });
+    }
+    if (rangeRings) {
+      const c = gridToPixel(rangeRings.center, grid);
+      if (rangeRings.longCells && rangeRings.longCells > rangeRings.cells) {
+        // Long range (disadvantage): a faint outer ring.
+        overlayLayer
+          .circle(c.x, c.y, rangeRings.longCells * cell)
+          .stroke({ width: Math.max(1.5, cell * 0.035), color: 0xffd54a, alpha: 0.45 });
+      }
+      overlayLayer
+        .circle(c.x, c.y, rangeRings.cells * cell)
+        .fill({ color: 0xffd54a, alpha: 0.07 })
+        .stroke({ width: Math.max(2, cell * 0.06), color: 0xffd54a, alpha: 0.9 });
+    }
     if (template) {
-      const style = { color: 0xff7043, alpha: 0.28 };
-      const edge = { width: Math.max(2, cell * 0.06), color: 0xff7043, alpha: 0.95 };
+      const tint = template.blocked ? 0xe53935 : 0xff7043;
+      const style = { color: tint, alpha: 0.28 };
+      const edge = { width: Math.max(2, cell * 0.06), color: tint, alpha: 0.95 };
       const poly = templatePolygon(template);
       if (poly) {
         const pts = poly.map((p) => gridToPixel(p, grid));
@@ -273,7 +304,7 @@ export async function createMapRenderer(
           .stroke(edge);
       }
       const o = gridToPixel(template.origin, grid);
-      overlayLayer.circle(o.x, o.y, cell * 0.1).fill({ color: 0xff7043 });
+      overlayLayer.circle(o.x, o.y, cell * 0.1).fill({ color: tint });
     }
     for (const p of pings) {
       const c = gridToPixel(p, grid);
@@ -633,6 +664,14 @@ export async function createMapRenderer(
     },
     setMeasure(next) {
       measure = next;
+      drawOverlay();
+    },
+    setMoveRange(next) {
+      moveRange = next;
+      drawOverlay();
+    },
+    setRangeRings(next) {
+      rangeRings = next;
       drawOverlay();
     },
     setTemplate(next) {

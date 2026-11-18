@@ -281,4 +281,56 @@ describe('combat lite (MVP-3)', () => {
     expect(must(await view('alice')).activeCombatantId).not.toBe(goblinA);
     expect(must(await view('bob')).activeCombatantId).toBe(goblinA);
   });
+
+  it('movement: a player moves on their turn only, up to their speed; Dash doubles it', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    expect(
+      (await command(dm, A(), 'combat.act', { action: 'start', addSceneTokens: true })).ok,
+    ).toBe(true);
+    const tok = must(
+      (await h.pool.query<{ id: string }>('SELECT id FROM tokens WHERE actor_id = $1', [pc]))
+        .rows[0],
+    ).id;
+    const version = async () =>
+      must(
+        (
+          await h.pool.query<{ v: string }>('SELECT version::text AS v FROM tokens WHERE id = $1', [
+            tok,
+          ])
+        ).rows[0],
+      ).v;
+    const move = async (x: number) =>
+      command(bob, A(), 'token.move', { tokenId: tok, position: { x, y: 1.5 } }, await version());
+    // Not Wren's turn yet.
+    expect(await move(3.5)).toMatchObject({ ok: false });
+    const wren = must(await view('alice')).combatants.find((x) => x.name === 'Wren')?.id;
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), wren],
+    );
+    // Speed 30 ft = 6 squares: 5 squares is fine, 2 more is too far, Dash makes it fine.
+    expect((await move(6.5)).ok).toBe(true);
+    expect(await move(8.5)).toMatchObject({ ok: false });
+    expect((await command(bob, A(), 'combat.act', { action: 'dash', combatantId: wren })).ok).toBe(
+      true,
+    );
+    expect((await move(8.5)).ok).toBe(true);
+    expect(must(await view('bob')).combatants.find((x) => x.id === wren)?.movement).toEqual({
+      usedFt: 35,
+      speedFt: 30,
+      dashed: true,
+    });
+    // The DM moves anyone freely.
+    const dmMove = await command(
+      dm,
+      A(),
+      'token.move',
+      { tokenId: tok, position: { x: 1.5, y: 6.5 } },
+      await version(),
+    );
+    expect(dmMove.ok).toBe(true);
+  });
 });

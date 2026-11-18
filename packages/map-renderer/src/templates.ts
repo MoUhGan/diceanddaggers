@@ -16,7 +16,14 @@ export type AoeTemplate = {
   toward: Point | null;
   /** Size in grid cells (radius, side or length). */
   size: number;
+  /** Out of range: drawn red. */
+  blocked?: boolean | undefined;
 };
+
+/** Squares a token can still reach this turn (centre in grid units, size and reach in cells). */
+export type MoveRange = { center: Point; size: number; cells: number };
+/** Normal (and long) range around a token, in cells. */
+export type RangeRings = { center: Point; cells: number; longCells?: number | undefined };
 
 /** Unit direction from origin toward the target (default: to the right). */
 function dir(t: AoeTemplate): Point {

@@ -86,7 +86,13 @@ export type Viewer = {
 };
 
 export type Emission =
-  | { kind: 'event'; name: string; payload: unknown }
+  | {
+      kind: 'event';
+      name: string;
+      payload: unknown;
+      /** Further events from the same commit (e.g. a move that spent combat movement). */
+      also?: { name: string; payload: unknown }[];
+    }
   /** Replace this viewer's whole view with a fresh snapshot of the active scene. */
   | { kind: 'snapshot'; name: string };
 
@@ -404,6 +410,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     if (!e) return;
     if (e.kind === 'event') {
       socket.emit(e.name, e.payload);
+      for (const x of e.also ?? []) socket.emit(x.name, x.payload);
       return;
     }
     const r = await deps.snapshots.load(sub.campaignId, sub.profileId, null);

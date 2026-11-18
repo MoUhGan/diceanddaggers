@@ -14,6 +14,8 @@ import type {
   RenderToken,
   AoeKind,
   AoeTemplate,
+  MoveRange,
+  RangeRings,
 } from '@vtt/map-renderer';
 import { templateContains } from '@vtt/map-renderer';
 import {
@@ -47,6 +49,7 @@ import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { DiceOverlay } from '../../../../features/dice/dice-overlay';
+import type { AimRequest } from '../../../../features/map/aim';
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
 
@@ -450,6 +453,131 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     measureLine && scene
       ? `${gridDistanceCells(measureLine.from, measureLine.to) * scene.grid.unitsPerCell} ${scene.grid.unitLabel}`
       : null;
+  // ---- Aiming an attack or spell (owner request 2026-11-18) -------------------------------
+  const [aim, setAim] = useState<AimRequest | null>(null);
+  const [hoverCell, setHoverCell] = useState<{ col: number; row: number } | null>(null);
+  const [aimLocked, setAimLocked] = useState<Point | null>(null);
+  const startAim = useCallback(
+    (a: AimRequest) => {
+      setAim(a);
+      setAimLocked(null);
+      setTool('none');
+      openTab('map');
+    },
+    [openTab],
+  );
+  useEffect(() => {
+    if (!aim) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAim(null);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [aim]);
+  const upc = scene?.grid.unitsPerCell || 5;
+  const aimSource = useMemo(
+    () =>
+      aim
+        ? (tokens.find((t) => t.id === aim.tokenId) ??
+          tokens.find((t) => !!aim.actorId && t.actorId === aim.actorId) ??
+          null)
+        : null,
+    [aim, tokens],
+  );
+  const aimPoint = aimLocked ?? (hoverCell ? center(hoverCell) : null);
+  const aimInfo = useMemo(() => {
+    if (!aim || !aimSource) return null;
+    const src = aimSource.position;
+    const size = Math.max(aimSource.size.width, aimSource.size.height);
+    const tg = aim.targeting;
+    const area = tg.area;
+    const rangeCells = tg.rangeFt ? tg.rangeFt / upc : 0;
+    const rings: RangeRings | null =
+      tg.rangeFt && !(area && tg.rangeFt === 0)
+        ? {
+            center: src,
+            cells: rangeCells + size / 2,
+            longCells: tg.longFt ? tg.longFt / upc + size / 2 : undefined,
+          }
+        : null;
+    const distFt = aimPoint ? gridDistanceCells(src, aimPoint) * upc : null;
+    let template: AoeTemplate | null = null;
+    let measureLine: { from: Point; to: Point } | null = null;
+    let verdict = '';
+    if (area) {
+      const cells = area.feet / upc;
+      if (area.shape === 'emanation') {
+        template = { kind: 'sphere', origin: src, toward: null, size: cells + size / 2 };
+        verdict = `${area.feet}-ft emanation around ${aimSource.label || 'you'}`;
+      } else if (area.shape === 'cone' || area.shape === 'line') {
+        template = aimPoint
+          ? { kind: area.shape, origin: src, toward: aimPoint, size: cells }
+          : null;
+        verdict = `${area.feet}-ft ${area.shape}: point it with the mouse`;
+      } else if (aimPoint) {
+        const out = tg.rangeFt !== null && distFt !== null && distFt > (tg.rangeFt || area.feet);
+        template = { kind: area.shape, origin: aimPoint, toward: null, size: cells, blocked: out };
+        verdict = out
+          ? `Out of range (${distFt} ft of ${tg.rangeFt ?? 0})`
+          : `${area.feet}-ft ${area.shape}, ${distFt} ft away`;
+      }
+    } else if (aimPoint) {
+      measureLine = { from: src, to: aimPoint };
+      const reach = tg.rangeFt ?? 0;
+      verdict =
+        distFt === null
+          ? ''
+          : distFt <= reach || (tg.reachFt !== undefined && distFt <= tg.reachFt)
+            ? `${distFt} ft: in range`
+            : tg.longFt && distFt <= tg.longFt
+              ? `${distFt} ft: long range (disadvantage)`
+              : `${distFt} ft: out of range`;
+    }
+    const caught =
+      template && (template.kind === 'sphere' || template.kind === 'cube' || template.toward)
+        ? renderTokens
+            .filter((t) => t.id !== aimSource.id || area?.shape === 'sphere')
+            .filter((t) => template && templateContains(template, t.position))
+            .map((t) => t.label || 'token')
+        : [];
+    return { rings, template, measureLine, verdict, caught };
+  }, [aim, aimSource, aimPoint, upc, renderTokens]);
+  const pickCell = useCallback(
+    (c: { col: number; row: number }) => {
+      // Aiming: a click pins the aim where it is (click again to follow the mouse).
+      if (aim) {
+        setAimLocked((p) => (p ? null : center(c)));
+        return;
+      }
+      fogPick(c);
+    },
+    [aim, fogPick],
+  );
+
+  // ---- Movement this turn (owner request 2026-11-18) -----------------------------------
+  const acting = combat?.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
+  const actingToken = useMemo(() => {
+    if (!acting?.movement) return null;
+    return (
+      tokens.find((t) => t.id === acting.tokenId) ??
+      (acting.isMine ? tokens.find((t) => t.controlledByViewer && t.actorId) : undefined) ??
+      null
+    );
+  }, [acting, tokens]);
+  const moveLeftFt = acting?.movement
+    ? Math.max(
+        0,
+        acting.movement.speedFt * (acting.movement.dashed ? 2 : 1) - acting.movement.usedFt,
+      )
+    : 0;
+  const moveRange = useMemo<MoveRange | null>(() => {
+    if (!actingToken || !acting?.movement || !(acting.isMine || canManage)) return null;
+    // Measured from where it stands now (a drag in progress does not move the range).
+    return {
+      center: actingToken.position,
+      size: Math.max(actingToken.size.width, actingToken.size.height),
+      cells: Math.floor(moveLeftFt / upc),
+    };
+  }, [actingToken, acting, canManage, moveLeftFt, upc]);
+
   const board = useMemo<MapBoardTokens>(
     () => ({
       tokens: renderTokens,
@@ -458,11 +586,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       selectedObjectId,
       ghosts,
       fog: fogView,
-      onCellClick: fogPick,
+      onCellClick: pickCell,
+      onHoverCell: (c) => setHoverCell(c ? { col: c.col, row: c.row } : null),
+      moveRange,
+      rangeRings: aimInfo?.rings ?? null,
       onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
-      toolActive: tool !== 'none',
-      measure: measureLine,
-      template: aoeTemplate,
+      toolActive: tool !== 'none' || !!aim,
+      measure: aimInfo?.measureLine ?? measureLine,
+      template: aimInfo?.template ?? aoeTemplate,
       pings: scenePings,
       onGroupToggle: canManage ? toggleGroup : undefined,
       onSelect: (id) => {
@@ -483,9 +614,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       selectedObjectId,
       ghosts,
       fogView,
-      fogPick,
+      pickCell,
       tool,
       measureLine,
+      aoeTemplate,
+      aim,
+      aimInfo,
+      moveRange,
       scenePings,
       openTab,
       preview,
@@ -603,84 +738,137 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
             )
           )}
           {view && scene && (
-            <div className="map-toolbar row" role="group" aria-label="Map tools">
-              <button
-                type="button"
-                aria-pressed={tool === 'ruler'}
-                onClick={() => chooseTool('ruler')}
-              >
-                📏 Ruler
-              </button>
-              <button type="button" aria-pressed={tool === 'aoe'} onClick={() => chooseTool('aoe')}>
-                🔥 Area
-              </button>
-              {!isSpectator && (
+            <>
+              {aim && (
+                <div className="aim-bar" role="status">
+                  <span className="aim-title">🎯 {aim.label}</span>
+                  <span className="small">
+                    {!aimSource
+                      ? 'Put this token on the map to aim from it.'
+                      : [
+                          aim.targeting.rangeFt === 0
+                            ? 'Self'
+                            : aim.targeting.rangeFt === 5 && !aim.targeting.area
+                              ? 'Reach 5 ft'
+                              : aim.targeting.rangeFt
+                                ? `Range ${aim.targeting.rangeFt}${aim.targeting.longFt ? `/${aim.targeting.longFt}` : ''} ft`
+                                : 'No fixed range',
+                          aimInfo?.verdict,
+                          aimInfo?.caught.length ? `Caught: ${aimInfo.caught.join(', ')}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                  </span>
+                  <span className="muted small">
+                    {aimLocked ? 'Pinned: click to follow the mouse' : 'Click to pin'} · Esc to stop
+                  </span>
+                  <button type="button" className="link-button small" onClick={() => setAim(null)}>
+                    Done
+                  </button>
+                </div>
+              )}
+              {moveRange && acting && (
+                <div className="move-bar small" role="status">
+                  🥾 <strong>{acting.name}</strong>: {moveLeftFt} ft of movement left
+                  {acting.movement?.dashed ? ' (dashed)' : ''}
+                  {!acting.movement?.dashed && (
+                    <button
+                      type="button"
+                      className="link-button small"
+                      onClick={() =>
+                        void command('combat.act', { action: 'dash', combatantId: acting.id }).then(
+                          (r) => !r.ok && setNotice(r.message),
+                        )
+                      }
+                    >
+                      💨 Dash
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="map-toolbar row" role="group" aria-label="Map tools">
                 <button
                   type="button"
-                  aria-pressed={tool === 'ping'}
-                  onClick={() => chooseTool('ping')}
+                  aria-pressed={tool === 'ruler'}
+                  onClick={() => chooseTool('ruler')}
                 >
-                  📍 Ping
+                  📏 Ruler
                 </button>
-              )}
-              {tool === 'ruler' && (
-                <span className="small" role="status" data-testid="ruler-readout">
-                  {measured
-                    ? `Distance: ${measured} (click again to start over)`
-                    : measure
-                      ? 'Now click where to measure to.'
-                      : 'Click where to measure from.'}
-                </span>
-              )}
-              {tool === 'aoe' && (
-                <span className="aoe-controls small" role="status">
-                  <select
-                    aria-label="Shape"
-                    value={aoeKind}
-                    onChange={(e) => {
-                      setAoeKind(e.target.value as AoeKind);
-                      setAoe(null);
-                    }}
+                <button
+                  type="button"
+                  aria-pressed={tool === 'aoe'}
+                  onClick={() => chooseTool('aoe')}
+                >
+                  🔥 Area
+                </button>
+                {!isSpectator && (
+                  <button
+                    type="button"
+                    aria-pressed={tool === 'ping'}
+                    onClick={() => chooseTool('ping')}
                   >
-                    <option value="sphere">Sphere / radius</option>
-                    <option value="cube">Cube</option>
-                    <option value="cone">Cone</option>
-                    <option value="line">Line</option>
-                  </select>
-                  <input
-                    type="number"
-                    min={5}
-                    max={300}
-                    step={5}
-                    aria-label="Size in feet"
-                    value={aoeFeet}
-                    onChange={(e) =>
-                      setAoeFeet(Math.max(5, Math.min(300, Number(e.target.value) || 5)))
-                    }
-                  />{' '}
-                  ft ·{' '}
-                  {!aoe
-                    ? aoeKind === 'cone' || aoeKind === 'line'
-                      ? 'Click where it starts.'
-                      : 'Click its centre.'
-                    : (aoeKind === 'cone' || aoeKind === 'line') && !aoe.toward
-                      ? 'Now click the direction.'
-                      : aoeCaught && aoeCaught.length
-                        ? `Caught: ${aoeCaught.join(', ')}`
-                        : 'Nobody caught.'}
-                </span>
-              )}
-              {tool === 'ping' && (
-                <span className="small muted" role="status">
-                  Click the map to point at a spot for everyone.
-                </span>
-              )}
-              {tool === 'fog' && (
-                <span className="small muted" role="status">
-                  Revealing fog: click two corners on the map.
-                </span>
-              )}
-            </div>
+                    📍 Ping
+                  </button>
+                )}
+                {tool === 'ruler' && (
+                  <span className="small" role="status" data-testid="ruler-readout">
+                    {measured
+                      ? `Distance: ${measured} (click again to start over)`
+                      : measure
+                        ? 'Now click where to measure to.'
+                        : 'Click where to measure from.'}
+                  </span>
+                )}
+                {tool === 'aoe' && (
+                  <span className="aoe-controls small" role="status">
+                    <select
+                      aria-label="Shape"
+                      value={aoeKind}
+                      onChange={(e) => {
+                        setAoeKind(e.target.value as AoeKind);
+                        setAoe(null);
+                      }}
+                    >
+                      <option value="sphere">Sphere / radius</option>
+                      <option value="cube">Cube</option>
+                      <option value="cone">Cone</option>
+                      <option value="line">Line</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={5}
+                      max={300}
+                      step={5}
+                      aria-label="Size in feet"
+                      value={aoeFeet}
+                      onChange={(e) =>
+                        setAoeFeet(Math.max(5, Math.min(300, Number(e.target.value) || 5)))
+                      }
+                    />{' '}
+                    ft ·{' '}
+                    {!aoe
+                      ? aoeKind === 'cone' || aoeKind === 'line'
+                        ? 'Click where it starts.'
+                        : 'Click its centre.'
+                      : (aoeKind === 'cone' || aoeKind === 'line') && !aoe.toward
+                        ? 'Now click the direction.'
+                        : aoeCaught && aoeCaught.length
+                          ? `Caught: ${aoeCaught.join(', ')}`
+                          : 'Nobody caught.'}
+                  </span>
+                )}
+                {tool === 'ping' && (
+                  <span className="small muted" role="status">
+                    Click the map to point at a spot for everyone.
+                  </span>
+                )}
+                {tool === 'fog' && (
+                  <span className="small muted" role="status">
+                    Revealing fog: click two corners on the map.
+                  </span>
+                )}
+              </div>
+            </>
           )}
         </div>
 
@@ -744,6 +932,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               className="side-panel"
             >
               <CombatPanel
+                onAim={scene ? startAim : undefined}
                 campaignId={campaignId}
                 combat={combat}
                 command={command}
@@ -780,6 +969,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               />
               {snapshot.viewer.role === 'player' && (
                 <CheatSheet
+                  onAim={scene ? startAim : undefined}
                   campaignId={campaignId}
                   refreshKey={combat?.version}
                   rolls={rolls}

@@ -10,6 +10,7 @@ import type {
 import type pg from 'pg';
 import { can, type CampaignAccess } from '../security/capabilities.js';
 import { lockRows, versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
+import { loadCombat, type CanonicalCombat } from './combat-commands.js';
 import { FOGGED_SQL, controls, isManagerView, memberMaySee, type TokenRow } from './projection.js';
 
 /**
@@ -40,6 +41,8 @@ export type TokenChange = {
   sceneId: string;
   before: TokenState | null;
   after: TokenState | null;
+  /** A move that spent combat movement: the combat to send out with it. */
+  combat?: CanonicalCombat | null;
 };
 
 const TOKEN_STATE_SQL = `
@@ -72,6 +75,7 @@ type SceneGeo = {
   grid_cell_px: string;
   grid_offset_x: string;
   grid_offset_y: string;
+  grid_units_per_cell: string;
 };
 
 async function readScene(
@@ -83,7 +87,7 @@ async function readScene(
     (
       await tx.query<SceneGeo>(
         `SELECT id, is_archived, grid_type, width_px, height_px, grid_cell_px::text,
-                grid_offset_x::text, grid_offset_y::text
+                grid_offset_x::text, grid_offset_y::text, grid_units_per_cell::text
            FROM scenes WHERE id = $1 AND campaign_id = $2`,
         [sceneId, campaignId],
       )
@@ -358,6 +362,10 @@ export const tokenMove: CommandSpec<TokenMoveCommand, TokenChange> = {
     if (!scene) return NOT_FOUND;
     const pos = place(scene, cmd.payload.position, footprint(t));
     if (rejected(pos)) return pos;
+    const spent = isManagerView(access)
+      ? null
+      : await spendMovement(tx, cmd.campaignId, t, pos, Number(scene.grid_units_per_cell) || 5);
+    if (spent && 'reject' in spent) return spent;
     await tx.query(
       `UPDATE tokens SET position_x = $2, position_y = $3, version = version + 1, updated_at = now()
         WHERE id = $1`,
@@ -374,11 +382,74 @@ export const tokenMove: CommandSpec<TokenMoveCommand, TokenChange> = {
           to: pos,
         },
       },
-      data: { sceneId: t.scene_id, before: t, after },
+      data: {
+        sceneId: t.scene_id,
+        before: t,
+        after,
+        combat: spent ? await loadCombat(tx, cmd.campaignId) : null,
+      },
       resourceVersion: Number(t.version) + 1,
     };
   },
 };
+
+/**
+ * Movement in combat (owner request 2026-11-18): a player's character token moves only on
+ * its own turn, and no further than its speed (doubled by Dash) for the turn. Each square
+ * counts as one grid unit (5 ft), diagonals too (SRD 5.2.1). Outside combat, and for the DM,
+ * movement is free. Returns null when no combat rules apply.
+ */
+async function spendMovement(
+  tx: pg.PoolClient,
+  campaignId: string,
+  t: { id: string; actor_id: string | null; position_x: string; position_y: string },
+  to: Point,
+  unitsPerCell: number,
+): Promise<Rejection | { ok: true } | null> {
+  const c = (
+    await tx.query<{
+      id: string;
+      active: boolean;
+      movement_used: number;
+      dashed: boolean;
+      speed: string | null;
+      kind: string | null;
+    }>(
+      `SELECT c.id, e.active_combatant_id = c.id AS active, c.movement_used, c.dashed,
+              a.speed->>'walk' AS speed, a.kind
+         FROM combat_encounters e
+         JOIN combatants c ON c.encounter_id = e.id
+         LEFT JOIN actors a ON a.id = c.actor_id
+        WHERE e.campaign_id = $1 AND (c.token_id = $2 OR ($3::uuid IS NOT NULL AND c.actor_id = $3))
+        ORDER BY (c.token_id = $2) DESC
+        LIMIT 1
+          FOR UPDATE OF c`,
+      [campaignId, t.id, t.actor_id],
+    )
+  ).rows[0];
+  if (!c || c.kind !== 'pc') return null;
+  if (!c.active) {
+    return { reject: 'FORBIDDEN', message: 'It is not your turn yet: you can move on your turn.' };
+  }
+  const cells = Math.max(
+    Math.abs(Math.round(to.x - Number(t.position_x))),
+    Math.abs(Math.round(to.y - Number(t.position_y))),
+  );
+  const feet = Math.round(cells * unitsPerCell);
+  const budget = (Number(c.speed) || 30) * (c.dashed ? 2 : 1);
+  const left = budget - c.movement_used;
+  if (feet > left) {
+    return {
+      reject: 'VALIDATION_FAILED',
+      message: `That is ${feet} ft, and you have ${Math.max(0, left)} ft of movement left this turn${c.dashed ? '' : ' (Dash doubles it)'}.`,
+    };
+  }
+  await tx.query(`UPDATE combatants SET movement_used = movement_used + $2 WHERE id = $1`, [
+    c.id,
+    feet,
+  ]);
+  return { ok: true };
+}
 
 const OWNER_FIELDS = new Set<keyof TokenChanges>(['rotation']);
 

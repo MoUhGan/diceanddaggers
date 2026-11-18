@@ -3,6 +3,8 @@
 import type { Camera, Cell, Point } from '@vtt/game-engine';
 import type {
   AoeTemplate,
+  MoveRange,
+  RangeRings,
   MapRenderer,
   MapSceneView,
   RenderFog,
@@ -45,6 +47,12 @@ export type MapBoardTokens = {
   measure?: { from: Point; to: Point } | null;
   /** An area-of-effect template being placed, or null. */
   template?: AoeTemplate | null;
+  /** Squares the acting token can still reach this turn. */
+  moveRange?: MoveRange | null;
+  /** Range rings of the attack or spell being aimed. */
+  rangeRings?: RangeRings | null;
+  /** The cell under the pointer (aiming follows it). */
+  onHoverCell?: ((cell: Cell | null) => void) | undefined;
   /** Pings to show now (grid units). */
   pings?: readonly Point[];
   /** Move the selected token by whole cells (keyboard). */
@@ -114,6 +122,7 @@ export function MapBoard({
           onPointerCell: (c) => {
             cellRef.current = c;
             setCell(c);
+            liveRef.current?.onHoverCell?.(c);
           },
           onProblem: (p) =>
             setProblem(
@@ -164,6 +173,14 @@ export function MapBoard({
   useEffect(() => {
     rendererRef.current?.setTemplate(template);
   }, [status, view, template]);
+  const moveRange = live?.moveRange ?? null;
+  useEffect(() => {
+    rendererRef.current?.setMoveRange(moveRange);
+  }, [status, view, moveRange]);
+  const rangeRings = live?.rangeRings ?? null;
+  useEffect(() => {
+    rendererRef.current?.setRangeRings(rangeRings);
+  }, [status, view, rangeRings]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setPings(pings ?? []);

@@ -11,3 +11,4 @@ export * from './srd/original';
 export * from './srd/homebrew';
 export * from './srd/monster-actions';
 export * from './srd/encounter';
+export * from './srd/targeting';

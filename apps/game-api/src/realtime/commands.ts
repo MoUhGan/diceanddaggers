@@ -271,12 +271,30 @@ export const LIVE_COMMANDS: LiveCommand[] = [
   defineLiveCommand({
     schema: TokenMoveCommand,
     spec: tokenMove,
-    fanout: (p, { cmd, committedVersion, data }) =>
+    // A move that spent combat movement also brings everyone the updated combat.
+    fanout: (p, { cmd, committedVersion, data }) => {
+      const base = tokenProjector(cmd.campaignId, data, TOKEN_EVENTS.moved);
+      const combat = data.combat;
       p.publish(
         cmd.campaignId,
         committedVersion,
-        tokenProjector(cmd.campaignId, data, TOKEN_EVENTS.moved),
-      ),
+        !combat
+          ? base
+          : (v) => {
+              const update = {
+                name: COMBAT_EVENTS.updated,
+                payload: {
+                  protocolVersion: 1,
+                  campaignId: cmd.campaignId,
+                  combat: projectCombat(combat, v.access),
+                } satisfies CombatUpdatedEvent,
+              };
+              const e = base(v);
+              if (!e) return { kind: 'event', ...update };
+              return e.kind === 'event' ? { ...e, also: [update] } : e;
+            },
+      );
+    },
   }),
   defineLiveCommand({
     schema: TokenUpdateCommand,
