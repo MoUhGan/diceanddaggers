@@ -139,7 +139,8 @@ const unique = monsters.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id),
 const allNames = [...new Set(monsters.map((m) => m.name))].sort((x, y) => y.length - x.length);
 const unglue = (line) => {
   for (const n of allNames) {
-    if (line.endsWith(` ${n}`) && line.length > n.length + 1) return line.slice(0, -n.length - 1).trimEnd();
+    if (line.endsWith(` ${n}`) && line.length > n.length + 1)
+      return line.slice(0, -n.length - 1).trimEnd();
   }
   return line;
 };
