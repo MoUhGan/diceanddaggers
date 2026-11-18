@@ -1,6 +1,7 @@
 'use client';
 
 import { critDamage, monsterActions, type MonsterDef } from '@vtt/game-engine';
+import { registerFollowUp } from '../dice/follow-ups';
 import type { RollEntry, RollMode } from '@vtt/shared';
 import { useState } from 'react';
 import { StatBlock } from '../story/stat-block';
@@ -135,7 +136,15 @@ export function MonsterRolls({
                     className="roll-btn hit"
                     disabled={busy}
                     title={`Roll ${d20}${signed(a.toHit)} to hit`}
-                    onClick={() => void go(`${d20}${signed(a.toHit ?? 0)}`, `${a.name} to hit`)}
+                    onClick={() => {
+                      // The card for this attack then offers its damage (all types together).
+                      registerFollowUp(
+                        `${combatantName}: ${a.name} to hit`,
+                        a.damage.map((d) => d.dice).join('+'),
+                        `${combatantName}: ${a.name} damage (${a.damage.map((d) => d.type).join(' + ')})`,
+                      );
+                      void go(`${d20}${signed(a.toHit ?? 0)}`, `${a.name} to hit`);
+                    }}
                   >
                     To hit {signed(a.toHit)}
                   </button>

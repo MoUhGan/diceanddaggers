@@ -9,7 +9,7 @@ import {
 import { useEffect, useState } from 'react';
 import type { Presence } from '../../../../features/live/use-campaign-live';
 import { CharacterPortrait } from '../../../../features/characters/character-portrait';
-import { CharacterCard, type CardCharacter } from '../../../../features/characters/character-card';
+import { CharacterHover, type CardCharacter } from '../../../../features/characters/character-card';
 import { callGameApi } from '../../../../lib/game-api';
 
 /**
@@ -150,17 +150,12 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                       const pc = m.role === 'player' ? classes.get(m.profileId) : undefined;
                       if (!pc) return m.displayName;
                       return (
-                        <span
-                          className="party-who"
-                          tabIndex={0}
-                          aria-label={`${pc.name}, played by ${m.displayName}`}
+                        <CharacterHover
+                          campaignId={campaignId}
+                          c={{ ...pc, playedBy: m.displayName }}
                         >
                           <strong>{pc.name}</strong>
-                          <CharacterCard
-                            campaignId={campaignId}
-                            c={{ ...pc, playedBy: m.displayName }}
-                          />
-                        </span>
+                        </CharacterHover>
                       );
                     })()}
                     {m.isSelf && <span className="chip chip-accent">you</span>}

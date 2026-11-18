@@ -143,8 +143,8 @@ export function CombatPanel({
           <div className="row combat-controls">
             <button
               type="button"
-              title="Previous turn"
-              aria-label="Previous turn"
+              title="Undo turn (back to the previous creature)"
+              aria-label="Undo turn"
               onClick={() => void act({ action: 'turn', direction: 'prev' }, combat.version)}
             >
               ◀
@@ -331,39 +331,54 @@ function Row({
         <span className="init-badge" title="Initiative">
           {c.initiative ?? '–'}
         </span>
-        <span className="combatant-name">
-          {c.name}
-          {c.isMine && <span className="chip chip-accent">You</span>}
-          {c.isHidden && <span className="chip chip-muted">Hidden</span>}
-          {monster && <span className="chip ac-chip">AC {monster.ac}</span>}
-          {manage && onMap && isOnMap && <span className="chip chip-muted">On map</span>}
-          {c.conditions.map((x) => {
-            const info = conditionInfo(x);
-            const left = c.conditionRounds[x];
-            return (
-              <span
-                key={x}
-                className="chip condition-chip"
-                title={`${x}${left ? ` — ${left} round${left > 1 ? 's' : ''} left` : ''}${info.summary ? `: ${info.summary}` : ''}`}
-              >
-                <span aria-hidden="true">{info.icon}</span> {x}
-                {left ? <span className="cond-rounds">{left}</span> : null}
-              </span>
-            );
-          })}
+        <span className="combatant-main">
+          <span className="combatant-name" title={c.name}>
+            {c.name}
+          </span>
+          {(c.isMine || c.isHidden || (manage && onMap && isOnMap) || c.conditions.length > 0) && (
+            <span className="combatant-tags">
+              {c.isMine && <span className="tag tag-accent">You</span>}
+              {c.isHidden && <span className="tag">Hidden</span>}
+              {manage && onMap && isOnMap && <span className="tag">On map</span>}
+              {c.conditions.map((x) => {
+                const info = conditionInfo(x);
+                const left = c.conditionRounds[x];
+                return (
+                  <span
+                    key={x}
+                    className="cond-icon"
+                    title={`${x}${left ? ` — ${left} round${left > 1 ? 's' : ''} left` : ''}${info.summary ? `: ${info.summary}` : ''}`}
+                    aria-label={`${x}${left ? `, ${left} rounds left` : ''}`}
+                  >
+                    {info.icon}
+                    {left ? <span className="cond-rounds">{left}</span> : null}
+                  </span>
+                );
+              })}
+            </span>
+          )}
         </span>
-        <span className="combatant-hp small">
-          {c.hp ? (
-            <>
-              {c.hp.current}/{c.hp.max}
-              {c.hp.temp > 0 && <span className="temp-hp">+{c.hp.temp}</span>}
-              <span className="hp-bar" aria-hidden="true">
-                <span style={{ width: `${pct}%` }} />
-              </span>
-            </>
-          ) : c.health ? (
-            <span className={`health health-${c.health}`}>{BAND_TEXT[c.health]}</span>
-          ) : null}
+        <span className="combatant-stats">
+          {monster && (
+            <span className="ac-shield" title={`Armor Class ${monster.ac}`}>
+              {monster.ac}
+            </span>
+          )}
+          <span className="combatant-hp small">
+            {c.hp ? (
+              <>
+                <span className="hp-num">
+                  {c.hp.current}/{c.hp.max}
+                  {c.hp.temp > 0 && <span className="temp-hp">+{c.hp.temp}</span>}
+                </span>
+                <span className="hp-bar" aria-hidden="true">
+                  <span style={{ width: `${pct}%` }} />
+                </span>
+              </>
+            ) : c.health ? (
+              <span className={`health health-${c.health}`}>{BAND_TEXT[c.health]}</span>
+            ) : null}
+          </span>
         </span>
       </button>
       {c.deathSaves && (

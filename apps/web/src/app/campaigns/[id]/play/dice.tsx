@@ -2,62 +2,66 @@
 
 import type { RollEntry, RollMode } from '@vtt/shared';
 import { useState } from 'react';
+import { diceAnimationOn, setDiceAnimation } from '../../../../features/dice/dice-overlay';
+import { DieFace, MODE_TEXT, RollCard } from '../../../../features/dice/roll-card';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 
 /**
- * Dice tray and roll log (MVP-1). The browser only sends an expression and a mode; the
- * server rolls and decides who sees the result.
+ * Dice tray and roll log (owner request 2026-11-18, modelled on D&D Beyond): click dice to
+ * build a pool (2d6 + 1d4 + 3), pick who sees it, roll. The browser only sends the
+ * expression; the server rolls and decides who sees the result.
  */
 
 type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
 
-const QUICK = [4, 6, 8, 10, 12, 20, 100] as const;
-const MODE_TEXT: Record<RollMode, string> = {
-  public: 'Everyone',
-  dm_only: 'Me + DM',
-  self_only: 'Only me',
-};
+const DICE = [4, 6, 8, 10, 12, 20, 100] as const;
 
-function describe(r: RollEntry): string {
-  return r.terms
-    .map((t, i) => {
-      const sign = t.sign < 0 ? '− ' : i === 0 ? '' : '+ ';
-      if (t.kind === 'constant') return `${sign}${t.value}`;
-      const faces = t.faces.map((f, j) => (t.kept.includes(j) ? String(f) : `~${f}~`)).join(', ');
-      return `${sign}[${faces}]`;
-    })
-    .join(' ');
+/** {20: 1, 6: 2} + 3 → "1d20+2d6+3" (bigger dice first). */
+function poolExpression(pool: Record<number, number>, modifier: number): string {
+  const dice = DICE.slice()
+    .reverse()
+    .filter((d) => (pool[d] ?? 0) > 0)
+    .map((d) => `${pool[d]}d${d}`)
+    .join('+');
+  if (!dice) return '';
+  return modifier ? `${dice}${modifier > 0 ? '+' : '-'}${Math.abs(modifier)}` : dice;
 }
 
 export function DicePanel({
   rolls,
   command,
   canRoll,
+  viewerProfileId = null,
 }: {
   rolls: RollEntry[];
   command: Command;
   canRoll: boolean;
+  viewerProfileId?: string | null;
 }) {
-  const [expression, setExpression] = useState('1d20');
+  const [pool, setPool] = useState<Record<number, number>>({});
   const [modifier, setModifier] = useState(0);
+  const [expression, setExpression] = useState('');
   const [reason, setReason] = useState('');
   const [mode, setMode] = useState<RollMode>('public');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [animate, setAnimate] = useState(diceAnimationOn);
 
-  const roll = async (expr: string) => {
+  const send = async (expr: string, why: string, m: RollMode) => {
     setBusy(true);
     setError(null);
-    const r = await command('roll.request', {
-      expression: expr,
-      reason: reason.trim(),
-      rollMode: mode,
-    });
+    const r = await command('roll.request', { expression: expr, reason: why.trim(), rollMode: m });
     setBusy(false);
     if (!r.ok) setError(r.message);
+    return r.ok;
   };
-  const withMod = (base: string) =>
-    modifier === 0 ? base : `${base}${modifier > 0 ? '+' : '-'}${Math.abs(modifier)}`;
+  const built = poolExpression(pool, modifier);
+  const add = (d: number, n: 1 | -1) =>
+    setPool((p) => ({ ...p, [d]: Math.max(0, Math.min(20, (p[d] ?? 0) + n)) }));
+  const clear = () => {
+    setPool({});
+    setModifier(0);
+  };
 
   return (
     <section aria-labelledby="dice-heading" className="dice">
@@ -65,61 +69,140 @@ export function DicePanel({
         Dice
       </h2>
       {canRoll && (
-        <div className="stack">
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void roll(expression);
-            }}
-          >
-            <label>
-              Roll{' '}
+        <div className="dice-tray">
+          <div className="tray-dice" role="group" aria-label="Add dice (right-click removes)">
+            {DICE.map((d) => (
+              <button
+                key={d}
+                type="button"
+                className="tray-die"
+                title={`Add a d${d} (right-click to remove)`}
+                onClick={() => add(d, 1)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  add(d, -1);
+                }}
+              >
+                <DieFace sides={d} value={d} />
+                <span className="tray-die-label">d{d}</span>
+                {(pool[d] ?? 0) > 0 && <span className="tray-count">{pool[d]}</span>}
+              </button>
+            ))}
+          </div>
+
+          <div className="tray-build">
+            <span className="tray-expr" aria-live="polite">
+              {built || <span className="muted">Click dice to build a roll</span>}
+            </span>
+            <span className="tray-mod">
+              <button
+                type="button"
+                aria-label="Modifier minus one"
+                onClick={() => setModifier((m) => Math.max(-99, m - 1))}
+              >
+                −
+              </button>
+              <span title="Modifier">{modifier >= 0 ? `+${modifier}` : modifier}</span>
+              <button
+                type="button"
+                aria-label="Modifier plus one"
+                onClick={() => setModifier((m) => Math.min(99, m + 1))}
+              >
+                +
+              </button>
+            </span>
+          </div>
+
+          <div className="tray-actions">
+            <input
+              value={reason}
+              maxLength={200}
+              placeholder="What for? (Stealth, Fireball…)"
+              aria-label="What the roll is for"
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <span className="seg" role="radiogroup" aria-label="Who sees it">
+              {(Object.keys(MODE_TEXT) as RollMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  className={mode === m ? 'on' : ''}
+                  onClick={() => setMode(m)}
+                >
+                  {MODE_TEXT[m]}
+                </button>
+              ))}
+            </span>
+            <div className="tray-buttons">
+              <button
+                type="button"
+                className="tray-roll"
+                disabled={busy || !built}
+                onClick={() => void send(built, reason, mode).then((ok) => ok && clear())}
+              >
+                🎲 Roll {built}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                title="Two d20s, keep the higher"
+                onClick={() =>
+                  void send(
+                    `2d20kh1${modifier ? (modifier > 0 ? '+' : '') + modifier : ''}`,
+                    reason || 'Advantage',
+                    mode,
+                  )
+                }
+              >
+                Advantage
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                title="Two d20s, keep the lower"
+                onClick={() =>
+                  void send(
+                    `2d20kl1${modifier ? (modifier > 0 ? '+' : '') + modifier : ''}`,
+                    reason || 'Disadvantage',
+                    mode,
+                  )
+                }
+              >
+                Disadvantage
+              </button>
+              {built && (
+                <button type="button" className="link-button small" onClick={clear}>
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          <details className="tray-advanced">
+            <summary className="small">Type a roll</summary>
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (expression.trim()) void send(expression.trim(), reason, mode);
+              }}
+            >
               <input
                 data-testid="dice-expression"
                 value={expression}
                 maxLength={100}
                 size={12}
+                placeholder="1d20+5"
                 onChange={(e) => setExpression(e.target.value)}
                 aria-describedby="dice-help"
+                aria-label="Dice expression"
               />
-            </label>
-            <button type="submit" disabled={busy} data-testid="dice-roll">
-              Roll
-            </button>
-          </form>
-          <p id="dice-help" className="muted small">
-            For example 1d20+5, 2d6+3, 2d20kh1 (advantage) or 2d20kl1 (disadvantage).
-          </p>
-          <div className="row">
-            <label>
-              Modifier{' '}
-              <input
-                type="number"
-                value={modifier}
-                min={-99}
-                max={99}
-                style={{ width: '4.5rem' }}
-                onChange={(e) =>
-                  setModifier(Math.max(-99, Math.min(99, Number(e.target.value) || 0)))
-                }
-              />
-            </label>
-            <label>
-              For{' '}
-              <input
-                value={reason}
-                maxLength={200}
-                size={14}
-                placeholder="Attack, Stealth…"
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
-            <label>
-              Who sees it{' '}
               <select
                 value={mode}
                 data-testid="dice-mode"
+                aria-label="Who sees it"
                 onChange={(e) => setMode(e.target.value as RollMode)}
               >
                 {(Object.keys(MODE_TEXT) as RollMode[]).map((m) => (
@@ -128,26 +211,26 @@ export function DicePanel({
                   </option>
                 ))}
               </select>
-            </label>
-          </div>
-          <div className="row" role="group" aria-label="Quick rolls">
-            {QUICK.map((d) => (
-              <button
-                key={d}
-                type="button"
-                disabled={busy}
-                onClick={() => void roll(withMod(`1d${d}`))}
-              >
-                d{d}
+              <button type="submit" disabled={busy} data-testid="dice-roll">
+                Roll
               </button>
-            ))}
-            <button type="button" disabled={busy} onClick={() => void roll(withMod('2d20kh1'))}>
-              Advantage
-            </button>
-            <button type="button" disabled={busy} onClick={() => void roll(withMod('2d20kl1'))}>
-              Disadvantage
-            </button>
-          </div>
+            </form>
+            <p id="dice-help" className="muted small">
+              For example 1d20+5, 2d6+3, 2d20kh1 (advantage) or 2d20kl1 (disadvantage).
+            </p>
+          </details>
+
+          <label className="small tray-anim">
+            <input
+              type="checkbox"
+              checked={animate}
+              onChange={(e) => {
+                setAnimate(e.target.checked);
+                setDiceAnimation(e.target.checked);
+              }}
+            />{' '}
+            Show dice rolling on screen
+          </label>
           {error && (
             <p role="alert" className="alert" data-testid="dice-error">
               {error}
@@ -155,19 +238,15 @@ export function DicePanel({
           )}
         </div>
       )}
-      <ol className="plain roll-log" data-testid="roll-log" aria-live="polite">
+      <ol className="plain roll-log" data-testid="roll-log">
         {rolls.length === 0 && <li className="muted small">No rolls yet.</li>}
         {rolls.map((r) => (
-          <li key={r.id} data-roll-id={r.id} data-mode={r.rollMode}>
-            <strong>{r.rolledBy.displayName}</strong>
-            {r.reason && <> · {r.reason}</>}: <span className="muted small">{r.expression}</span>{' '}
-            <span className="roll-total" data-testid="roll-total">
-              {r.total}
-            </span>{' '}
-            <span className="muted small">{describe(r)}</span>
-            {r.rollMode !== 'public' && (
-              <span className="chip chip-muted">{MODE_TEXT[r.rollMode]}</span>
-            )}
+          <li key={r.id}>
+            <RollCard
+              roll={r}
+              viewerProfileId={viewerProfileId}
+              onRoll={canRoll ? (e, why, m) => void send(e, why, m) : undefined}
+            />
           </li>
         ))}
       </ol>

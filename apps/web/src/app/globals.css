@@ -3371,3 +3371,536 @@ ul[data-testid='missing-fields'] li {
   color: var(--focus);
   font-weight: 600;
 }
+
+/* Icon side tabs and click feedback (owner request 2026-11-18). */
+.side-tabs button {
+  display: grid;
+  place-items: center;
+  padding: 0.45rem 0.2rem;
+  color: var(--muted);
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.12s ease;
+}
+.side-tabs button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+}
+.side-tabs button[aria-selected='true'] {
+  color: var(--focus);
+  outline: none;
+  background: color-mix(in srgb, var(--focus) 14%, transparent);
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+.side-tabs button[aria-selected='true'] .tab-icon {
+  animation: tab-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.side-tabs button.tab-live::after {
+  content: '';
+  position: absolute;
+  top: 0.3rem;
+  right: 0.45rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--fail);
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tab-pop {
+  0% {
+    transform: scale(0.7) rotate(-8deg);
+  }
+  60% {
+    transform: scale(1.18) rotate(4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes live-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--fail) 60%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 0.3rem transparent;
+  }
+}
+/* Every button presses in a little when clicked. */
+button:not(:disabled) {
+  transition:
+    transform 0.1s ease,
+    filter 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.94);
+  filter: brightness(1.15);
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active,
+  .side-tabs button[aria-selected='true'] .tab-icon,
+  .side-tabs button.tab-live::after {
+    transform: none;
+    animation: none;
+  }
+}
+
+/* ---- Dice (owner request 2026-11-18): die shapes, tumble, result cards, tray. ---- */
+.die-face {
+  --die: #7c8cff;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0.1rem;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: #fff;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--die) 85%, #fff), var(--die));
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+  flex: none;
+}
+.die-face .die-value {
+  position: relative;
+  z-index: 1;
+}
+.die-face.d4 {
+  --die: #e2803a;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  padding-top: 0.55rem;
+}
+.die-face.d6 {
+  --die: #3fa66b;
+  border-radius: 22%;
+}
+.die-face.d8 {
+  --die: #3b8fd6;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.die-face.d10 {
+  --die: #b25ad6;
+  clip-path: polygon(50% 0, 100% 42%, 50% 100%, 0 42%);
+}
+.die-face.d12 {
+  --die: #d6497a;
+  clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%);
+}
+.die-face.d20 {
+  --die: #c9302c;
+  clip-path: polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0 50%);
+}
+.die-face.d100 {
+  --die: #6b7380;
+  border-radius: 50%;
+  font-size: 0.72rem;
+}
+.die-face.dropped {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.die-face.nat20 {
+  --die: #d4a017;
+  animation: nat-glow 1.4s ease-in-out 2;
+}
+.die-face.nat1 {
+  --die: #5a1414;
+}
+@keyframes nat-glow {
+  50% {
+    filter: drop-shadow(0 0 8px #ffd54a) brightness(1.25);
+  }
+}
+.die-face.rolling {
+  width: 2.8rem;
+  height: 2.8rem;
+  font-size: 1.05rem;
+  animation: die-tumble 0.95s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes die-tumble {
+  0% {
+    transform: translate(-140px, -60px) rotate(-260deg) scale(0.6);
+    opacity: 0;
+  }
+  35% {
+    transform: translate(-40px, 18px) rotate(-90deg) scale(1.05);
+    opacity: 1;
+  }
+  60% {
+    transform: translate(10px, -12px) rotate(30deg);
+  }
+  80% {
+    transform: translate(4px, 4px) rotate(-8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Result card. */
+.roll-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--muted) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+  border-left: 4px solid color-mix(in srgb, var(--focus) 70%, transparent);
+  animation: card-in 0.25s ease-out;
+}
+.roll-card.is-nat20 {
+  border-left-color: #d4a017;
+  background: color-mix(in srgb, #d4a017 10%, var(--surface));
+}
+.roll-card.is-nat1 {
+  border-left-color: var(--fail);
+  background: color-mix(in srgb, var(--fail) 8%, var(--surface));
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.roll-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+.roll-card-who {
+  font-weight: 700;
+}
+.roll-card-what {
+  color: var(--muted);
+}
+.roll-card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.roll-card-dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.roll-term {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.roll-op,
+.roll-const {
+  margin: 0 0.2rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.roll-card-total {
+  min-width: 2.6rem;
+  text-align: center;
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.is-nat20 .roll-card-total {
+  color: #e0b022;
+}
+.is-nat1 .roll-card-total {
+  color: var(--fail);
+}
+.roll-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nat-text.gold {
+  color: #e0b022;
+}
+.nat-text.red {
+  color: var(--fail);
+}
+.roll-card.compact .roll-card-total {
+  font-size: 1.3rem;
+}
+.roll-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* On-screen roll: tumbling dice, then the result pops up (dice-overlay.tsx). */
+.dice-overlay {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 60;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(26rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.dice-tumble {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.6rem;
+}
+.dice-toast {
+  width: 100%;
+  pointer-events: auto;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+  border-radius: 0.6rem;
+  animation:
+    toast-pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1),
+    toast-out 0.4s ease-in 3.8s forwards;
+}
+.dice-toast .roll-card {
+  background: var(--surface);
+}
+.dice-toast .roll-card-total {
+  font-size: 2.2rem;
+}
+@keyframes toast-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85) translateY(12px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Dice tray. */
+.dice-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+}
+.tray-dice {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.tray-die {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.35rem 0.1rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+}
+.tray-die:hover {
+  border-color: color-mix(in srgb, var(--focus) 40%, transparent);
+  background: color-mix(in srgb, var(--focus) 8%, transparent);
+}
+.tray-die:hover .die-face {
+  transform: rotate(-12deg) scale(1.08);
+}
+.tray-die .die-face {
+  transition: transform 0.18s ease;
+  font-size: 0.7rem;
+}
+.tray-die-label {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.tray-count {
+  position: absolute;
+  top: -0.2rem;
+  right: 0;
+  min-width: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--bg);
+  background: var(--focus);
+  animation: tab-pop 0.3s ease;
+}
+.tray-build {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+}
+.tray-expr {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+}
+.tray-mod {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+.tray-mod button {
+  width: 1.6rem;
+  padding: 0.1rem 0;
+}
+.tray-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.tray-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.tray-roll {
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--focus);
+}
+.tray-anim {
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .die-face.rolling,
+  .die-face.nat20,
+  .dice-toast,
+  .roll-card {
+    animation: none;
+  }
+}
+.seg button {
+  padding: 0.15rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  white-space: nowrap;
+}
+.seg button.on {
+  background: var(--focus);
+  color: var(--bg);
+}
+.tray-actions .seg {
+  align-self: flex-start;
+}
+
+/* Combat row, tidy two-tier layout (owner feedback 2026-11-18): name on one line, tags and
+   condition icons under it, AC shield and HP in a fixed column on the right. */
+.combatant-line {
+  grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+  min-height: 3rem;
+}
+.combatant.placeable .combatant-line {
+  grid-template-columns: 0.9rem 2.2rem minmax(0, 1fr) auto;
+}
+.combatant-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.combatant-line .combatant-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  line-height: 1.2;
+}
+.combatant-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.tag {
+  padding: 0.12rem 0.35rem;
+  border-radius: 0.25rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+}
+.tag-accent {
+  color: var(--bg);
+  background: var(--focus);
+}
+.cond-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  background: color-mix(in srgb, var(--fail) 22%, transparent);
+  cursor: help;
+}
+.cond-icon .cond-rounds {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.3rem;
+  min-width: 0.9rem;
+  height: 0.9rem;
+  font-size: 0.6rem;
+}
+.combatant-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ac-shield {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+  background: color-mix(in srgb, var(--muted) 28%, transparent);
+  clip-path: polygon(50% 0, 100% 14%, 100% 55%, 50% 100%, 0 55%, 0 14%);
+}
+.combatant-hp {
+  min-width: 3.6rem;
+}
+.hp-num {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 700;
+}
+/* The party card on the top layer (CharacterHover). */
+.char-card-float {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  animation: toast-pop 0.16s ease-out;
+}
+.char-card-float .char-card {
+  position: static;
+  width: auto;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}

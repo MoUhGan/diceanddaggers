@@ -45,6 +45,8 @@ import { Party } from './party';
 import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { useTokenPortraits } from '../../../../features/map/token-portraits';
+import { TabIcon } from '../../../../features/live/tab-icons';
+import { DiceOverlay } from '../../../../features/dice/dice-overlay';
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
 
@@ -223,11 +225,21 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   }, [combat]);
   const activeCombatant = combat?.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
   const tokenPortraits = useTokenPortraits(campaignId, tokens.length);
+  // In combat, a token shows its combatant name ("Goblin B") so duplicates can be told apart.
+  const combatNames = useMemo(
+    () =>
+      new Map(
+        (combat?.combatants ?? []).flatMap((c) =>
+          c.tokenId ? [[c.tokenId, c.name] as const] : [],
+        ),
+      ),
+    [combat],
+  );
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
         id: t.id,
-        label: t.label,
+        label: combatNames.get(t.id) ?? t.label,
         position: pending.get(t.id) ?? t.position,
         size: t.size,
         rotation: t.rotation,
@@ -252,6 +264,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       conditionBadges,
       activeCombatant,
       tokenPortraits,
+      group,
+      combatNames,
     ],
   );
 
@@ -524,7 +538,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const myCharacter = !canManage ? (snapshot?.viewer.character ?? null) : null;
   const tabs: { id: TableTab; label: string; badge?: number }[] = [
     { id: 'party', label: 'Party' },
-    { id: 'combat', label: combat ? 'Combat ⚔' : 'Combat' },
+    { id: 'combat', label: combat ? 'Combat (in progress)' : 'Combat' },
     { id: 'dice', label: 'Dice', badge: unread.dice },
     { id: 'chat', label: 'Chat', badge: unread.chat },
     { id: 'map', label: 'Map' },
@@ -564,6 +578,18 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 <TurnOrder combat={combat} onOpen={() => openTab('combat')} />
               )}
               <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+              <DiceOverlay
+                rolls={rolls}
+                viewerProfileId={null}
+                onRoll={
+                  isSpectator
+                    ? undefined
+                    : async (expression, reason, rollMode) => {
+                        const r = await command('roll.request', { expression, reason, rollMode });
+                        if (!r.ok) setNotice(r.message);
+                      }
+                }
+              />
             </>
           ) : (
             snapshot && (
@@ -669,9 +695,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   id={`tab-${t.id}`}
                   aria-selected={tab === t.id}
                   aria-controls={`panel-${t.id}`}
+                  aria-label={t.label}
+                  title={t.label}
+                  className={t.id === 'combat' && combat ? 'tab-live' : undefined}
                   onClick={() => openTab(t.id)}
                 >
-                  {t.label}
+                  <TabIcon name={t.id} />
                   {t.badge ? (
                     <span className="tab-badge" aria-label={`${t.badge} new`}>
                       {t.badge > 9 ? '9+' : t.badge}

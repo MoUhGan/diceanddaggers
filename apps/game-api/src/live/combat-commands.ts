@@ -185,10 +185,17 @@ export function projectCombat(
   });
   return {
     round: c.round,
-    activeCombatantId:
-      c.activeCombatantId && visible.some((x) => x.id === c.activeCombatantId)
-        ? c.activeCombatantId
-        : null,
+    // A hidden creature's turn: players keep seeing the last visible one as active, so the
+    // turn strip does not give the hidden creature away.
+    activeCombatantId: (() => {
+      if (!c.activeCombatantId) return null;
+      const i = c.combatants.findIndex((x) => x.id === c.activeCombatantId);
+      for (let k = i; k >= 0; k--) {
+        const x = c.combatants[k];
+        if (x && visible.some((v) => v.id === x.id)) return x.id;
+      }
+      return null;
+    })(),
     version: c.version,
     canManage: manage,
     combatants: view,
@@ -275,6 +282,15 @@ async function act(
           ORDER BY t.created_at, t.id`,
         [id, campaignId, activeSceneId],
       );
+      // Duplicate monsters get letters, like "Goblin A", "Goblin B" (not player characters).
+      await tx.query(
+        `UPDATE combatants c SET name = left(c.name, 117) || ' ' || chr((64 + d.rn)::int)
+           FROM (SELECT id, row_number() OVER (PARTITION BY name ORDER BY created_at, id) AS rn,
+                        count(*) OVER (PARTITION BY name) AS n
+                   FROM combatants WHERE encounter_id = $1 AND actor_id IS NULL) d
+          WHERE c.id = d.id AND d.n > 1 AND d.rn <= 26`,
+        [id],
+      );
     }
     return { ok: true };
   }
@@ -299,10 +315,33 @@ async function act(
         if (!t) return reject('NOT_FOUND', 'That token was not found.');
         actorId = t.actor_id;
       }
+      // A second "Goblin" becomes "Goblin B" (and the first one "Goblin A").
+      let name = p.name;
+      if (!actorId) {
+        const base = p.name.replace(/ [A-Z]$/, '');
+        const same = combat.combatants.filter(
+          (x) =>
+            !x.pcOwnerProfileId &&
+            (x.name === base ||
+              (/^ [A-Z]$/.test(x.name.slice(base.length)) && x.name.startsWith(base))),
+        );
+        if (same.length > 0 && same.length < 26) {
+          const plain = same.find((x) => x.name === base);
+          if (plain) {
+            await tx.query(`UPDATE combatants SET name = $2 WHERE id = $1`, [
+              plain.id,
+              `${base.slice(0, 117)} A`,
+            ]);
+          }
+          const used = new Set(same.map((x) => (x.name === base ? 'A' : x.name.slice(-1))));
+          const letter = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !used.has(l)) ?? 'Z';
+          name = `${base.slice(0, 117)} ${letter}`;
+        }
+      }
       await tx.query(
         `INSERT INTO combatants (encounter_id, campaign_id, token_id, actor_id, name, initiative, hp_current, hp_max, is_hidden)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8)`,
-        [enc.id, campaignId, p.tokenId, actorId, p.name, p.initiative, p.hpMax, p.isHidden],
+        [enc.id, campaignId, p.tokenId, actorId, name, p.initiative, p.hpMax, p.isHidden],
       );
       break;
     }

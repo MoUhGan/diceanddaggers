@@ -9,7 +9,8 @@ import {
   type LevelEntry,
 } from '@vtt/game-engine';
 import type { CharacterSummary, HealthBand } from '@vtt/shared';
-import { useMemo } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CharacterPortrait } from './character-portrait';
 
 /**
@@ -139,5 +140,56 @@ export function CharacterCard({ campaignId, c }: { campaignId: string; c: CardCh
         <p className="small muted">Filled in by hand: saves and skills are not worked out.</p>
       )}
     </div>
+  );
+}
+
+/**
+ * The name that shows the card on hover / keyboard focus. The card is drawn on the page's
+ * top layer (a portal with fixed position), so scrolling side panels cannot clip or cover it.
+ */
+export function CharacterHover({
+  campaignId,
+  c,
+  children,
+}: {
+  campaignId: string;
+  c: CardCharacter;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [pos, setPos] = useState<CSSProperties | null>(null);
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const width = Math.min(320, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left - 40, window.innerWidth - width - 8));
+    // Low on the screen: open upwards so the card stays in view.
+    setPos(
+      r.bottom > window.innerHeight * 0.55
+        ? { left, width, bottom: window.innerHeight - r.top + 6 }
+        : { left, width, top: r.bottom + 6 },
+    );
+  };
+  const hide = () => setPos(null);
+  return (
+    <span
+      ref={ref}
+      className="party-who"
+      tabIndex={0}
+      aria-label={`${c.name}, played by ${c.playedBy}`}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+    >
+      {children}
+      {pos &&
+        createPortal(
+          <div className="char-card-float" style={pos}>
+            <CharacterCard campaignId={campaignId} c={c} />
+          </div>,
+          document.body,
+        )}
+    </span>
   );
 }

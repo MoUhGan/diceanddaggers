@@ -71,7 +71,7 @@ export function monsterActions(m: MonsterDef): MonsterAction[] {
 
 /** The SRD creature behind a combatant name like "Goblin 3" or "Goblin". */
 export function monsterForCombatant(name: string): MonsterDef | null {
-  return findMonster(name.replace(/\s+\d+$/, '')) ?? findMonster(name);
+  return findMonster(name.replace(/\s+(\d+|[A-Z])$/, '')) ?? findMonster(name);
 }
 
 /** A critical hit rolls the damage dice twice: "2d6+3" → "4d6+3" (modifiers are not doubled). */

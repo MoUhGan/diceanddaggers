@@ -261,4 +261,24 @@ describe('combat lite (MVP-3)', () => {
     // Healed (or a natural 20): back up, no saves shown.
     expect((await view('alice'))?.combatants.find((x) => x.id === wren)?.deathSaves).toBeNull();
   });
+
+  it('duplicate monsters get letters; a hidden turn keeps the last visible creature active', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown, v?: string) => command(dm, A(), 'combat.act', payload, v);
+    expect((await act({ action: 'start', addSceneTokens: false })).ok).toBe(true);
+    await act({ action: 'add', name: 'Goblin', hpMax: 7, initiative: 15 });
+    await act({ action: 'add', name: 'Goblin', hpMax: 7, initiative: 10 });
+    await act({ action: 'add', name: 'Shadow', hpMax: 9, initiative: 12, isHidden: true });
+    const c = must(await view('alice'));
+    expect(c.combatants.map((x) => x.name).sort()).toEqual(['Goblin A', 'Goblin B', 'Shadow']);
+    // Goblin A (15) → Shadow (12, hidden): players still see Goblin A as active.
+    let v = String(c.version);
+    await act({ action: 'turn', direction: 'next' }, v);
+    v = String(must(await view('alice')).version);
+    await act({ action: 'turn', direction: 'next' }, v);
+    const goblinA = c.combatants.find((x) => x.name === 'Goblin A')?.id;
+    expect(must(await view('alice')).activeCombatantId).not.toBe(goblinA);
+    expect(must(await view('bob')).activeCombatantId).toBe(goblinA);
+  });
 });

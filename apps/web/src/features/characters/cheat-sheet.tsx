@@ -24,6 +24,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { CharacterPortrait } from './character-portrait';
 import { ResourcesPanel } from './resources-panel';
+import { registerFollowUp } from '../dice/follow-ups';
 
 /**
  * The player's character cheat sheet on the table (owner request 2026-11-18): the numbers
@@ -283,7 +284,14 @@ export function CheatSheet({
                     type="button"
                     className="roll-btn hit"
                     disabled={rolling}
-                    onClick={() => test(x.bonus, `${x.name} to hit`)}
+                    onClick={() => {
+                      registerFollowUp(
+                        `${prefix}${x.name} to hit${edgeText}`,
+                        x.damage.split(' ')[0] ?? '',
+                        `${prefix}${x.name} damage`,
+                      );
+                      test(x.bonus, `${x.name} to hit`);
+                    }}
                   >
                     {signed(x.bonus)}
                   </button>
