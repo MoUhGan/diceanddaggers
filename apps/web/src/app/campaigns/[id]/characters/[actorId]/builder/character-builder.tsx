@@ -94,6 +94,7 @@ const pageLabel = (page: number) =>
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (s: number) => Math.floor((s - 10) / 2);
 const skillName = (id: string) => SKILLS.find((s) => s.id === id)?.name ?? id;
+const skillAbility = (id: string) => SKILLS.find((s) => s.id === id)?.ability.toUpperCase() ?? '';
 const roll4d6 = () => {
   // Four d6, keep the highest three (SRD p. 20).
   const d = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => (n % 6) + 1);
@@ -713,7 +714,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     <legend>
                       {cls.name} skills: choose {cls.skills.count}
                     </legend>
-                    <div className="choice-grid compact">
+                    <div className="toggle-grid">
                       {(cls.skills.from === 'any' ? SKILLS.map((s) => s.id) : cls.skills.from).map(
                         (id) => {
                           const fromBg = bgSkills.includes(id as SkillId);
@@ -733,8 +734,10 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                                   })
                                 }
                               />{' '}
-                              {skillName(id)}
-                              {fromBg && <span className="muted small"> (background)</span>}
+                              <span className="toggle-name">{skillName(id)}</span>
+                              <span className="toggle-meta">
+                                {fromBg ? 'Background' : skillAbility(id)}
+                              </span>
                             </label>
                           );
                         },
@@ -764,7 +767,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   {skilledFeat && (
                     <fieldset>
                       <legend>Skilled feat: three more skills</legend>
-                      <div className="choice-grid compact">
+                      <div className="toggle-grid">
                         {SKILLS.map((s) => (
                           <label key={s.id} className="block">
                             <input
@@ -774,7 +777,8 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                                 set({ skilledSkills: toggle(b.skilledSkills ?? [], s.id, 3) })
                               }
                             />{' '}
-                            {s.name}
+                            <span className="toggle-name">{s.name}</span>
+                            <span className="toggle-meta">{skillAbility(s.id)}</span>
                           </label>
                         ))}
                       </div>
@@ -783,7 +787,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   {cls.expertise && (
                     <fieldset>
                       <legend>Expertise: choose {cls.expertise} of your skills</legend>
-                      <div className="choice-grid compact">
+                      <div className="toggle-grid">
                         {[
                           ...bgSkills,
                           ...b.classSkills,
@@ -946,7 +950,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
             <>
               <fieldset>
                 <legend>You know Common. Choose two more languages.</legend>
-                <div className="choice-grid compact">
+                <div className="toggle-grid">
                   {STANDARD_LANGUAGES.map((l) => (
                     <label key={l} className="block">
                       <input
@@ -962,7 +966,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                           })
                         }
                       />{' '}
-                      {l}
+                      <span className="toggle-name">{l}</span>
                     </label>
                   ))}
                 </div>
@@ -986,13 +990,20 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
             <>
               {problems.length > 0 ? (
                 <>
-                  <p>A few choices are still missing:</p>
-                  <ul>
+                  <p className="review-lead">
+                    Almost there — {problems.length} choice{problems.length > 1 ? 's' : ''} still to
+                    make:
+                  </p>
+                  <ul className="review-list">
                     {problems.map((p) => (
                       <li key={p.field + p.message}>
+                        <span className="review-icon" aria-hidden="true">
+                          !
+                        </span>
+                        <span className="review-text">{p.message}</span>
                         <button
                           type="button"
-                          className="link-button"
+                          className="review-fix"
                           onClick={() =>
                             setStep(
                               Math.max(
@@ -1004,16 +1015,24 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                             )
                           }
                         >
-                          {p.message}
+                          Fix →
                         </button>
                       </li>
                     ))}
                   </ul>
                 </>
               ) : (
-                <p>Everything is chosen. Check the summary, then save.</p>
+                <div className="review-ready">
+                  <span className="review-icon ok" aria-hidden="true">
+                    ✓
+                  </span>
+                  <div>
+                    <strong>Everything is chosen.</strong>
+                    <p className="muted small">Check the summary on the right, then save.</p>
+                  </div>
+                </div>
               )}
-              <div className="row">
+              <div className="review-save">
                 <button
                   type="button"
                   className="primary"
