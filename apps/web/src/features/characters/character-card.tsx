@@ -156,18 +156,43 @@ export function CharacterHover({
   c: CardCharacter;
   children: ReactNode;
 }) {
+  return (
+    <HoverCard
+      label={`${c.name}, played by ${c.playedBy}`}
+      card={<CharacterCard campaignId={campaignId} c={c} />}
+    >
+      {children}
+    </HoverCard>
+  );
+}
+
+/**
+ * Anything that shows a card on hover / keyboard focus. The card is drawn on the page's top
+ * layer (a portal with fixed position), so scrolling panels cannot clip or cover it; it opens
+ * upwards when the name is low on the screen.
+ */
+export function HoverCard({
+  label,
+  card,
+  width = 320,
+  children,
+}: {
+  label: string;
+  card: ReactNode;
+  width?: number;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [pos, setPos] = useState<CSSProperties | null>(null);
   const show = () => {
     const r = ref.current?.getBoundingClientRect();
     if (!r) return;
-    const width = Math.min(320, window.innerWidth - 16);
-    const left = Math.max(8, Math.min(r.left - 40, window.innerWidth - width - 8));
-    // Low on the screen: open upwards so the card stays in view.
+    const w = Math.min(width, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left - 40, window.innerWidth - w - 8));
     setPos(
       r.bottom > window.innerHeight * 0.55
-        ? { left, width, bottom: window.innerHeight - r.top + 6 }
-        : { left, width, top: r.bottom + 6 },
+        ? { left, width: w, bottom: window.innerHeight - r.top + 6, maxHeight: r.top - 14 }
+        : { left, width: w, top: r.bottom + 6, maxHeight: window.innerHeight - r.bottom - 14 },
     );
   };
   const hide = () => setPos(null);
@@ -176,7 +201,7 @@ export function CharacterHover({
       ref={ref}
       className="party-who"
       tabIndex={0}
-      aria-label={`${c.name}, played by ${c.playedBy}`}
+      aria-label={label}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}
@@ -186,7 +211,7 @@ export function CharacterHover({
       {pos &&
         createPortal(
           <div className="char-card-float" style={pos}>
-            <CharacterCard campaignId={campaignId} c={c} />
+            {card}
           </div>,
           document.body,
         )}

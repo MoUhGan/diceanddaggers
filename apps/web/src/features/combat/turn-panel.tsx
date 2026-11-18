@@ -18,7 +18,9 @@ import {
 import { CharacterListResponse, type CharacterSheet, type RollEntry } from '@vtt/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { callGameApi } from '../../lib/game-api';
+import { CharacterHover, HoverCard } from '../characters/character-card';
 import { canUse, EconomyPips, type Economy, type EconomyKind } from './economy';
+import { MonsterCard } from './monster-card';
 
 /**
  * The turn panel (owner decision 2026-11-18, combat Phase C): one bar under the map for
@@ -299,7 +301,44 @@ export function TurnPanel({
         >
           ⠿
         </button>
-        <strong className="turn-panel-name">{actor.name}</strong>
+        {actor.kind === 'pc' && sheet ? (
+          <CharacterHover
+            campaignId={campaignId}
+            c={{
+              name: sheet.name,
+              playedBy: sheet.ownerDisplayName,
+              classLabel: sheet.classLabel,
+              portraitAssetId: sheet.portraitAssetId,
+              healthBand:
+                sheet.hpCurrent <= 0
+                  ? 'down'
+                  : sheet.hpCurrent < sheet.hpMax / 2
+                    ? 'wounded'
+                    : 'healthy',
+              stats: {
+                level: sheet.level,
+                speciesLabel: sheet.speciesLabel,
+                armorClass: sheet.armorClass,
+                speed: sheet.speed,
+                abilityScores: sheet.abilityScores,
+                build: sheet.build,
+                levels: sheet.levels,
+              },
+            }}
+          >
+            <strong className="turn-panel-name">{actor.name}</strong>
+          </CharacterHover>
+        ) : actor.kind === 'monster' ? (
+          <HoverCard
+            label={`${actor.name}: stat block`}
+            width={340}
+            card={<MonsterCard m={actor.monster} name={actor.name} hp={hp} />}
+          >
+            <strong className="turn-panel-name">{actor.name}</strong>
+          </HoverCard>
+        ) : (
+          <strong className="turn-panel-name">{actor.name}</strong>
+        )}
         {hp && (
           <span
             className={`panel-hp${hp.current <= 0 ? ' down' : hp.current <= hp.max / 2 ? ' low' : ''}`}

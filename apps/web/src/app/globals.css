@@ -4992,3 +4992,31 @@ button.eco-pip.used:hover {
   font-size: 0.78rem;
   border-radius: 999px;
 }
+
+/* Hover cards that may be tall (the turn panel's name): scroll inside the card. */
+.char-card-float {
+  overflow: hidden;
+}
+.char-card-float .char-card {
+  max-height: inherit;
+}
+.monster-card-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.82rem;
+}
+.monster-card-actions li {
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--muted) 9%, transparent);
+}
+.monster-speed {
+  font-size: 0.85rem !important;
+}
+.turn-panel .party-who {
+  border-bottom-color: color-mix(in srgb, #e0b022 60%, transparent);
+}
