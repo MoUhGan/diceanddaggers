@@ -4564,3 +4564,199 @@ button.eco-pip.used:hover {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* Chat, messenger style (chat.tsx, owner feedback 2026-11-18). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.chat2 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.side-panel .chat2 .chat2-log,
+.chat .chat2-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-height: 55vh;
+  min-height: 12rem;
+  margin: 0;
+  padding: 0.5rem 0.4rem;
+  overflow-y: auto;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  scroll-behavior: smooth;
+}
+.chat2-empty {
+  margin: auto;
+  text-align: center;
+}
+.chat .chat2-log li.chat2-msg {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  padding: 0;
+  font-style: normal;
+  animation: card-in 0.18s ease-out;
+}
+.chat2-msg.first {
+  margin-top: 0.45rem;
+}
+.chat2-msg.mine {
+  justify-content: flex-end;
+}
+.chat2-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fff;
+}
+.chat2-stack {
+  display: flex;
+  flex-direction: column;
+  max-width: 82%;
+  min-width: 0;
+}
+.chat2-msg.mine .chat2-stack {
+  align-items: flex-end;
+}
+.chat2-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0 0.3rem 0.15rem;
+  font-size: 0.72rem;
+}
+.chat2-time {
+  color: var(--muted);
+}
+.chat2-whisper-tag {
+  color: #c4a5ff;
+  font-weight: 600;
+}
+.chat2-bubble {
+  padding: 0.38rem 0.65rem;
+  border-radius: 0.9rem 0.9rem 0.9rem 0.25rem;
+  background: color-mix(in srgb, var(--muted) 16%, var(--surface));
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.chat2-msg.mine .chat2-bubble {
+  border-radius: 0.9rem 0.9rem 0.25rem 0.9rem;
+  color: var(--bg);
+  background: var(--focus);
+}
+.chat2-msg.whisper .chat2-bubble {
+  color: var(--text);
+  background: color-mix(in srgb, #9b6bff 26%, var(--surface));
+  border: 1px dashed color-mix(in srgb, #c4a5ff 60%, transparent);
+}
+.chat2-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--muted) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+}
+.chat2-compose:focus-within {
+  border-color: var(--focus);
+}
+.chat2-to {
+  flex: none;
+  max-width: 7.5rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: 0.55rem;
+  font-size: 0.78rem;
+}
+.chat2-to.whispering {
+  color: #c4a5ff;
+  border-color: #9b6bff;
+}
+.chat2-compose textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  max-height: 120px;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+  outline: none;
+}
+.chat2-send {
+  flex: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1rem;
+  color: var(--bg);
+  background: var(--focus);
+  border: 0;
+}
+.chat2-send:disabled {
+  opacity: 0.4;
+}
+
+/* HP and dying state on the turn panel. */
+.panel-hp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--ok);
+}
+.panel-hp.low {
+  color: var(--focus);
+}
+.panel-hp.down {
+  color: var(--fail);
+}
+.panel-hp-bar {
+  display: inline-block;
+  width: 4.5rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+}
+.panel-hp-bar > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transition: width 0.4s ease;
+}
+.panel-dying {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--fail);
+  background: color-mix(in srgb, var(--fail) 12%, transparent);
+}
+.panel-dying-pips {
+  font-size: 0.85rem;
+}

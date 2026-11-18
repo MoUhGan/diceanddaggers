@@ -979,6 +979,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     refreshKey={combat?.version}
                     actor={menuActor}
                     economy={acting.economy}
+                    hp={acting.hp}
+                    deathSaves={acting.deathSaves}
+                    onDeathSave={() =>
+                      void command('combat.act', {
+                        action: 'deathSave',
+                        combatantId: acting.id,
+                      }).then((r) => !r.ok && setNotice(r.message))
+                    }
                     rolls={rolls}
                     choosing={choice}
                     movementLeftFt={acting.movement ? moveLeftFt : null}

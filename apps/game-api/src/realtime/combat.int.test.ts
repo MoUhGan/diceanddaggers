@@ -252,6 +252,12 @@ describe('combat lite (MVP-3)', () => {
     expect(await act(bob, { action: 'deathSave', combatantId: wren })).toMatchObject({ ok: false });
     await h.pool.query('UPDATE actors SET hp_current = 0 WHERE id = $1', [pc]);
     expect((await act(bob, { action: 'deathSave', combatantId: wren })).ok).toBe(true);
+    // It is a real roll: in the roll log, so everyone sees the dice.
+    const logged = await h.pool.query(
+      "SELECT 1 FROM dice_rolls WHERE campaign_id = $1 AND reason = 'Wren: Death saving throw'",
+      [A()],
+    );
+    expect(logged.rowCount).toBe(1);
     const saves = (await view('alice'))?.combatants.find((x) => x.id === wren)?.deathSaves;
     // A natural 20 brings them back up (no saves shown); otherwise one save is recorded.
     if (saves) {

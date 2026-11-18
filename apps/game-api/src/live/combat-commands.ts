@@ -19,7 +19,7 @@ import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
 import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
-import { applyHp, resolveAction, spendEconomy, undoLast, writeLog } from './resolve.js';
+import { applyHp, recordRoll, resolveAction, spendEconomy, undoLast, writeLog } from './resolve.js';
 
 /**
  * Combat lite (`combat.act` → `combat.updated`) — MVP-3.
@@ -599,8 +599,28 @@ async function act(
       if (x.death.successes >= 3 || x.death.failures >= 3) {
         return reject('VALIDATION_FAILED', 'The death saves are already decided.');
       }
-      // SRD 5.2.1: 10+ succeeds; 20 regains 1 HP; 1 counts as two failures.
-      const d20 = randomInt(1, 21);
+      // SRD 5.2.1: 10+ succeeds; 20 regains 1 HP; 1 counts as two failures. A real roll, so
+      // everyone sees the dice and the result.
+      const rolled = await recordRoll(
+        tx,
+        campaignId,
+        access.profileId,
+        '1d20',
+        `${x.name}: Death saving throw`,
+        'public',
+      );
+      newRolls = [rolled.entry];
+      const d20 = rolled.total;
+      const s = x.death.successes + (d20 >= 10 && d20 < 20 ? 1 : 0);
+      const f = x.death.failures + (d20 === 1 ? 2 : d20 < 10 ? 1 : 0);
+      await writeLog(tx, enc.id, enc.round, {
+        text:
+          d20 === 20
+            ? `${x.name} rolls a natural 20 on a death save and is back up with 1 HP!`
+            : `${x.name} ${d20 >= 10 ? 'succeeds on' : d20 === 1 ? 'rolls a natural 1 on' : 'fails'} a death save (${d20}).${
+                f >= 3 ? ` ${x.name} has died.` : s >= 3 ? ` ${x.name} is stable.` : ''
+              }`,
+      });
       if (d20 === 20 && x.actorId) {
         await tx.query(
           `UPDATE actors SET hp_current = 1, version = version + 1, updated_at = now() WHERE id = $1`,

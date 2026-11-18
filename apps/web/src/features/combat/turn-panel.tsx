@@ -118,7 +118,15 @@ export function TurnPanel({
   onEndTurn,
   onUndo,
   onRestore,
+  hp,
+  deathSaves,
+  onDeathSave,
 }: {
+  /** Its HP (numbers for its owner and the DM). */
+  hp: { current: number; max: number; temp: number } | null;
+  /** At 0 HP: its death saves, and the button to roll one. */
+  deathSaves: { successes: number; failures: number } | null;
+  onDeathSave?: (() => void) | undefined;
   campaignId: string;
   refreshKey: unknown;
   actor: MenuActor;
@@ -288,6 +296,22 @@ export function TurnPanel({
           ⠿
         </button>
         <strong className="turn-panel-name">{actor.name}</strong>
+        {hp && (
+          <span
+            className={`panel-hp${hp.current <= 0 ? ' down' : hp.current <= hp.max / 2 ? ' low' : ''}`}
+            title={`${hp.current} of ${hp.max} HP${hp.temp ? `, ${hp.temp} temporary` : ''}`}
+          >
+            ❤ {hp.current}/{hp.max}
+            {hp.temp > 0 && <span className="temp-hp">+{hp.temp}</span>}
+            <span className="panel-hp-bar" aria-hidden="true">
+              <span
+                style={{
+                  width: `${Math.max(0, Math.min(100, (hp.current / Math.max(1, hp.max)) * 100))}%`,
+                }}
+              />
+            </span>
+          </span>
+        )}
         <button
           type="button"
           className="panel-collapse"
@@ -331,7 +355,29 @@ export function TurnPanel({
         </span>
       </div>
 
-      {collapsed ? null : choosing ? (
+      {!collapsed && deathSaves && deathSaves.successes < 3 && deathSaves.failures < 3 ? (
+        <div className="panel-dying" role="status">
+          <span>
+            <strong>{actor.name} is dying.</strong> Roll a death saving throw: 10+ succeeds, a 20
+            brings you back with 1 HP, a 1 counts as two failures.
+          </span>
+          <span className="panel-dying-pips">
+            ✔{' '}
+            {[0, 1, 2].map((i) => (
+              <span key={`s${i}`} className={`pip ok${i < deathSaves.successes ? ' on' : ''}`} />
+            ))}{' '}
+            ✖{' '}
+            {[0, 1, 2].map((i) => (
+              <span key={`f${i}`} className={`pip bad${i < deathSaves.failures ? ' on' : ''}`} />
+            ))}
+          </span>
+          {onDeathSave && (
+            <button type="button" className="tray-roll" onClick={onDeathSave}>
+              🎲 Roll death save
+            </button>
+          )}
+        </div>
+      ) : collapsed ? null : choosing ? (
         <div className="turn-panel-choosing" role="status">
           🎯 <strong>{choosing.label}</strong>:{' '}
           {choosing.targeting.area

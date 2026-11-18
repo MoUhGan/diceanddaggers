@@ -231,44 +231,11 @@ export async function resolveAction(args: {
   const me = attacker.actorId ? actors.get(attacker.actorId) : undefined;
   const secret = manage && p.secret;
   const mode = secret ? 'dm_only' : 'public';
-  const who =
-    (
-      await tx.query<{ display_name: string }>(`SELECT display_name FROM profiles WHERE id = $1`, [
-        profileId,
-      ])
-    ).rows[0]?.display_name ?? 'Someone';
   const rolls: RollEntry[] = [];
   const roll = async (expression: string, reason: string) => {
-    const r = rollDice(expression, (sides) => randomInt(1, sides + 1));
-    const ins = await tx.query<{ id: string; created_at: Date }>(
-      `INSERT INTO dice_rolls (campaign_id, rolled_by_profile_id, expression, dice_terms, modifier_total, total, roll_mode, reason)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, created_at`,
-      [
-        campaignId,
-        profileId,
-        r.expression,
-        JSON.stringify(r.terms),
-        r.modifierTotal,
-        r.total,
-        mode,
-        reason.slice(0, 200),
-      ],
-    );
-    const row = ins.rows[0];
-    rolls.push({
-      id: row?.id ?? '',
-      rolledBy: { profileId, displayName: who },
-      expression: r.expression,
-      terms: r.terms,
-      modifierTotal: r.modifierTotal,
-      total: r.total,
-      rollMode: mode,
-      reason: reason.slice(0, 200),
-      createdAt: (row?.created_at ?? new Date()).toISOString(),
-    });
-    const first = r.terms.find((t) => t.kind === 'dice' && t.sides === 20);
-    const kept = first && first.kind === 'dice' ? first.kept.map((i) => first.faces[i]) : [];
-    return { total: r.total, nat: kept.includes(20) ? 20 : kept.includes(1) ? 1 : null };
+    const r = await recordRoll(tx, campaignId, profileId, expression, reason, mode);
+    rolls.push(r.entry);
+    return r;
   };
 
   // What is being used, and what it costs.
@@ -571,4 +538,53 @@ export async function writeLog(
       !!e.dmOnly,
     ],
   );
+}
+
+/**
+ * Roll on the server and record it in the roll log, so it shows as 3D dice, a result card
+ * and in the Dice tab (combat resolution, death saves).
+ */
+export async function recordRoll(
+  tx: Queryable,
+  campaignId: string,
+  profileId: string,
+  expression: string,
+  reason: string,
+  mode: 'public' | 'dm_only',
+): Promise<{ entry: RollEntry; total: number; nat: 20 | 1 | null }> {
+  const r = rollDice(expression, (sides) => randomInt(1, sides + 1));
+  const ins = await tx.query<{ id: string; created_at: Date; display_name: string }>(
+    `WITH d AS (
+       INSERT INTO dice_rolls (campaign_id, rolled_by_profile_id, expression, dice_terms, modifier_total, total, roll_mode, reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, created_at)
+     SELECT d.id, d.created_at, p.display_name FROM d, profiles p WHERE p.id = $2`,
+    [
+      campaignId,
+      profileId,
+      r.expression,
+      JSON.stringify(r.terms),
+      r.modifierTotal,
+      r.total,
+      mode,
+      reason.slice(0, 200),
+    ],
+  );
+  const row = ins.rows[0];
+  const first = r.terms.find((t) => t.kind === 'dice' && t.sides === 20);
+  const kept = first && first.kind === 'dice' ? first.kept.map((i) => first.faces[i]) : [];
+  return {
+    entry: {
+      id: row?.id ?? '',
+      rolledBy: { profileId, displayName: row?.display_name ?? 'Someone' },
+      expression: r.expression,
+      terms: r.terms,
+      modifierTotal: r.modifierTotal,
+      total: r.total,
+      rollMode: mode,
+      reason: reason.slice(0, 200),
+      createdAt: (row?.created_at ?? new Date()).toISOString(),
+    },
+    total: r.total,
+    nat: kept.includes(20) ? 20 : kept.includes(1) ? 1 : null,
+  };
 }

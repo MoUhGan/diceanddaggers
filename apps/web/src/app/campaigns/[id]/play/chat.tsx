@@ -6,19 +6,28 @@ import {
   type ChatMessage,
   type MemberSummary,
 } from '@vtt/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { callGameApi } from '../../../../lib/game-api';
 
 /**
- * Campaign chat and whispers (MVP-2). Whispers are delivered by the server only to the
- * sender and the recipient; the list here just shows what arrived.
+ * Campaign chat and whispers (MVP-2; redesigned like a messenger, owner feedback
+ * 2026-11-18). Whispers are delivered by the server only to the sender and the recipient;
+ * the list here just shows what arrived. Your messages sit on the right.
  */
 
 type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+const HUES = [210, 150, 280, 20, 340, 180, 45, 260, 100, 0];
+/** A steady colour per person (from their id). */
+function hueOf(id: string): number {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return HUES[h % HUES.length] ?? 210;
+}
 
 export function ChatPanel({
   campaignId,
@@ -36,6 +45,8 @@ export function ChatPanel({
   const [to, setTo] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const logRef = useRef<HTMLOListElement | null>(null);
+  const boxRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +60,13 @@ export function ChatPanel({
     };
   }, [campaignId]);
 
+  // Keep the newest message in view.
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
+
+  const me = members.find((m) => m.isSelf)?.profileId ?? null;
   const send = async () => {
     const text = body.trim();
     if (!text) return;
@@ -56,78 +74,150 @@ export function ChatPanel({
     setError(null);
     const r = await command('chat.send', { body: text, toProfileId: to || null });
     setBusy(false);
-    if (r.ok) setBody('');
-    else setError(r.message);
+    if (r.ok) {
+      setBody('');
+      if (boxRef.current) boxRef.current.style.height = '';
+    } else setError(r.message);
   };
 
   // Oldest at the top, newest at the bottom, like a conversation.
   const ordered = [...messages].reverse();
+  const whisperTo = members.find((m) => m.profileId === to);
 
   return (
-    <section aria-labelledby="chat-heading" className="chat">
-      <h2 id="chat-heading" className="small">
+    <section aria-labelledby="chat-heading" className="chat chat2">
+      <h2 id="chat-heading" className="sr-only">
         Chat
       </h2>
-      <ol className="plain chat-log" data-testid="chat-log" aria-live="polite">
-        {ordered.length === 0 && <li className="muted small">No messages yet.</li>}
-        {ordered.map((m) => (
-          <li
-            key={m.id}
-            data-whisper={m.to ? 'yes' : 'no'}
-            className={m.to ? 'whisper' : undefined}
-          >
-            <span className="muted small">{time(m.createdAt)}</span> <Who person={m.from} strong />
-            {m.to && (
-              <span className="muted small">
-                {' '}
-                whispers to <Who person={m.to} />
-              </span>
-            )}
-            : <span className="chat-body">{m.body}</span>
-          </li>
-        ))}
+      <ol
+        className="plain chat-log chat2-log"
+        data-testid="chat-log"
+        aria-live="polite"
+        ref={logRef}
+      >
+        {ordered.length === 0 && (
+          <li className="chat2-empty muted small">No messages yet. Say hello to the table.</li>
+        )}
+        {ordered.map((m, i) => {
+          const mine = m.from.profileId === me;
+          const prev = ordered[i - 1];
+          // A run of messages from the same person (and the same whisper) shows the name once.
+          const first =
+            !prev ||
+            prev.from.profileId !== m.from.profileId ||
+            (prev.to?.profileId ?? null) !== (m.to?.profileId ?? null) ||
+            Date.parse(m.createdAt) - Date.parse(prev.createdAt) > 5 * 60_000;
+          const hue = hueOf(m.from.profileId);
+          return (
+            <li
+              key={m.id}
+              data-whisper={m.to ? 'yes' : 'no'}
+              className={`chat2-msg${mine ? ' mine' : ''}${m.to ? ' whisper' : ''}${first ? ' first' : ''}`}
+            >
+              {!mine && (
+                <span
+                  className="chat2-avatar"
+                  aria-hidden="true"
+                  style={{
+                    visibility: first ? 'visible' : 'hidden',
+                    background: `hsl(${hue} 55% 42%)`,
+                  }}
+                >
+                  {(m.from.characterName ?? m.from.displayName).slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <div className="chat2-stack">
+                {first && (
+                  <span className="chat2-meta">
+                    {!mine && (
+                      <span style={{ color: `hsl(${hue} 70% 68%)` }}>
+                        <Who person={m.from} strong />
+                      </span>
+                    )}
+                    {m.to && (
+                      <span className="chat2-whisper-tag">
+                        🔒{' '}
+                        {mine ? (
+                          <>
+                            to <Who person={m.to} />
+                          </>
+                        ) : (
+                          'whisper'
+                        )}
+                      </span>
+                    )}
+                    <span className="chat2-time">{time(m.createdAt)}</span>
+                  </span>
+                )}
+                <span className="chat-body chat2-bubble" title={time(m.createdAt)}>
+                  {m.body}
+                </span>
+              </div>
+            </li>
+          );
+        })}
       </ol>
       {canPost && (
         <form
-          className="stack"
+          className="chat2-compose"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
           }}
         >
-          <label>
-            To{' '}
-            <select value={to} onChange={(e) => setTo(e.target.value)} data-testid="chat-to">
-              <option value="">Everyone</option>
-              {members
-                .filter((m) => !m.isSelf)
-                .map((m) => (
-                  <option key={m.profileId} value={m.profileId}>
-                    Whisper: {m.displayName}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <div className="row">
-            <input
-              aria-label="Message"
-              data-testid="chat-input"
-              value={body}
-              maxLength={CHAT_BODY_MAX}
-              placeholder="Say something…"
-              style={{ flex: 1, minWidth: 0 }}
-              onChange={(e) => setBody(e.target.value)}
-            />
-            <button type="submit" disabled={busy || !body.trim()}>
-              Send
-            </button>
-          </div>
-          {error && (
-            <p role="alert" className="alert">
-              {error}
-            </p>
-          )}
+          <select
+            className={`chat2-to${to ? ' whispering' : ''}`}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            data-testid="chat-to"
+            aria-label="Who sees it"
+            title={whisperTo ? `Whisper to ${whisperTo.displayName}` : 'Everyone'}
+          >
+            <option value="">👥 Everyone</option>
+            {members
+              .filter((m) => !m.isSelf)
+              .map((m) => (
+                <option key={m.profileId} value={m.profileId}>
+                  🔒 {m.displayName}
+                </option>
+              ))}
+          </select>
+          <textarea
+            ref={boxRef}
+            aria-label="Message"
+            data-testid="chat-input"
+            rows={1}
+            value={body}
+            maxLength={CHAT_BODY_MAX}
+            placeholder={whisperTo ? `Whisper to ${whisperTo.displayName}…` : 'Message the table…'}
+            onChange={(e) => {
+              setBody(e.target.value);
+              // Grow with the text, up to a few lines.
+              e.target.style.height = 'auto';
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <button
+            type="submit"
+            className="chat2-send"
+            disabled={busy || !body.trim()}
+            aria-label="Send"
+            title="Send (Enter)"
+          >
+            ➤
+          </button>
         </form>
+      )}
+      {error && (
+        <p role="alert" className="alert small">
+          {error}
+        </p>
       )}
     </section>
   );
