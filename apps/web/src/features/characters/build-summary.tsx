@@ -9,6 +9,7 @@ import {
 } from '@vtt/game-engine';
 import type { CharacterSheet } from '@vtt/shared';
 import Link from 'next/link';
+import { ClassIcon } from './class-icon';
 import { SpellText } from './spell-text';
 
 /**
@@ -74,7 +75,8 @@ export function BuildSummary({
   return (
     <section className="card stack" aria-labelledby="built-heading" data-testid="build-summary">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h2 id="built-heading" className="small">
+        <h2 id="built-heading" className="small with-icon">
+          <ClassIcon classId={sheet.build?.classId} size={64} />
           {d.speciesLabel} {d.classLabel} {d.level}
           {d.subclassLabel ? ` (${d.subclassLabel})` : ''} · {d.backgroundLabel}
         </h2>

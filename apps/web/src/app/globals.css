@@ -1263,3 +1263,31 @@ label.block {
     animation: none !important;
   }
 }
+/* Class portrait icons (features/characters/class-icon.tsx). */
+.class-icon {
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--focus) 18%, transparent),
+    transparent 70%
+  );
+  object-fit: contain;
+}
+.choice .class-icon {
+  align-self: center;
+  transition: transform 0.15s ease;
+}
+.choice:hover .class-icon,
+.choice.picked .class-icon {
+  transform: scale(1.06);
+}
+.choice.picked .class-icon {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
