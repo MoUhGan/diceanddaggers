@@ -7,7 +7,7 @@ import {
   previewDice,
   setDiceAnimation,
 } from '../../../../features/dice/dice-overlay';
-import { DieFace, MODE_TEXT, RollCard } from '../../../../features/dice/roll-card';
+import { DieFace, MODE_TEXT, RollCard, type ApplyRoll } from '../../../../features/dice/roll-card';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 
 /**
@@ -36,7 +36,9 @@ export function DicePanel({
   command,
   canRoll,
   viewerProfileId = null,
+  onApply,
 }: {
+  onApply?: ApplyRoll | undefined;
   rolls: RollEntry[];
   command: Command;
   canRoll: boolean;
@@ -252,6 +254,7 @@ export function DicePanel({
             <RollCard
               roll={r}
               viewerProfileId={viewerProfileId}
+              onApply={onApply}
               onRoll={canRoll ? (e, why, m) => void send(e, why, m) : undefined}
             />
           </li>

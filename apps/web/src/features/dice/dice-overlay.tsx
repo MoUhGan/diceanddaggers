@@ -3,7 +3,7 @@
 import type { RollEntry } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { DiceStage, ThrownDie } from './dice3d/stage';
-import { RollCard, type Roll } from './roll-card';
+import { RollCard, type ApplyRoll, type Roll } from './roll-card';
 
 /**
  * Rolls as they happen (owner request 2026-11-18): the dice tumble on screen, land on the
@@ -52,7 +52,9 @@ export function DiceOverlay({
   rolls,
   viewerProfileId,
   onRoll,
+  onApply,
 }: {
+  onApply?: ApplyRoll | undefined;
   rolls: readonly RollEntry[];
   viewerProfileId: string | null;
   onRoll?: Roll | undefined;
@@ -145,7 +147,12 @@ export function DiceOverlay({
         <div className="dice-overlay" aria-live="polite">
           {live.map(({ roll, key }) => (
             <div key={key} className="dice-toast">
-              <RollCard roll={roll} viewerProfileId={viewerProfileId} onRoll={onRoll} />
+              <RollCard
+                roll={roll}
+                viewerProfileId={viewerProfileId}
+                onRoll={onRoll}
+                onApply={onApply}
+              />
             </div>
           ))}
         </div>

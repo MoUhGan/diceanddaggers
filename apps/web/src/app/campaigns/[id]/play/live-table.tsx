@@ -3,6 +3,7 @@
 import {
   cellAt,
   gridDistanceCells,
+  monsterForCombatant,
   sceneGridBounds,
   snapCenter,
   type Cell,
@@ -50,6 +51,11 @@ import { useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { DiceOverlay } from '../../../../features/dice/dice-overlay';
 import type { AimRequest } from '../../../../features/map/aim';
+import {
+  ActionMenu,
+  type MenuActor,
+  type MenuTarget,
+} from '../../../../features/combat/action-menu';
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
 
@@ -578,6 +584,51 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     };
   }, [actingToken, acting, canManage, moveLeftFt, upc]);
 
+  // ---- The turn action menu (owner request 2026-11-18) ----------------------------------
+  const [menuClosed, setMenuClosed] = useState<string | null>(null);
+  const actorToken = acting
+    ? (tokens.find((t) => t.id === acting.tokenId) ??
+      (acting.isMine ? tokens.find((t) => t.controlledByViewer && t.actorId) : undefined) ??
+      null)
+    : null;
+  const menuActor = useMemo<MenuActor | null>(() => {
+    if (!acting) return null;
+    if (acting.isMine)
+      return { kind: 'pc', name: acting.name, actorId: actorToken?.actorId ?? null };
+    if (!canManage || acting.movement) return null;
+    const monster = monsterForCombatant(acting.name);
+    return monster
+      ? { kind: 'monster', name: acting.name, monster, tokenId: acting.tokenId }
+      : null;
+  }, [acting, canManage, actorToken]);
+  const menuTarget = useMemo<MenuTarget | null>(() => {
+    if (!menuActor || !selected || selected.id === actorToken?.id) return null;
+    const c = combat?.combatants.find((x) => x.tokenId === selected.id);
+    const name = c?.name ?? combatNames.get(selected.id) ?? selected.label ?? 'Target';
+    return {
+      name,
+      ac: monsterForCombatant(name)?.ac ?? null,
+      distanceFt: actorToken
+        ? gridDistanceCells(actorToken.position, selected.position) * upc
+        : null,
+    };
+  }, [menuActor, selected, actorToken, combat, combatNames, upc]);
+  const menuKey = acting && selected ? `${acting.id}:${selected.id}` : null;
+  /** DM: apply a damage / healing roll to the creature it names. */
+  const applyRoll = useCallback(
+    async (target: string, delta: number) => {
+      const c = combat?.combatants.find((x) => x.name === target);
+      if (!c) {
+        setNotice(`${target} is not in the combat.`);
+        return false;
+      }
+      const r = await command('combat.act', { action: 'hp', combatantId: c.id, delta });
+      if (!r.ok) setNotice(r.message);
+      return r.ok;
+    },
+    [combat, command],
+  );
+
   const board = useMemo<MapBoardTokens>(
     () => ({
       tokens: renderTokens,
@@ -687,6 +738,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       <DiceOverlay
         rolls={rolls}
         viewerProfileId={null}
+        onApply={canManage && combat ? applyRoll : undefined}
         onRoll={
           isSpectator
             ? undefined
@@ -725,7 +777,48 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               {combat && combat.combatants.length > 0 && (
                 <TurnOrder combat={combat} onOpen={() => openTab('combat')} />
               )}
-              <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+              <div className="map-wrap">
+                <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+                {menuActor && menuTarget && menuKey !== menuClosed && (
+                  <ActionMenu
+                    key={menuKey}
+                    campaignId={campaignId}
+                    refreshKey={combat?.version}
+                    actor={menuActor}
+                    target={menuTarget}
+                    rolls={rolls}
+                    roll={async (expression, reason, rollMode) => {
+                      const r = await command('roll.request', { expression, reason, rollMode });
+                      if (!r.ok) setNotice(r.message);
+                      return r.ok;
+                    }}
+                    onAim={startAim}
+                    onDash={
+                      acting?.movement && !acting.movement.dashed
+                        ? () =>
+                            void command('combat.act', {
+                              action: 'dash',
+                              combatantId: acting.id,
+                            }).then((r) => !r.ok && setNotice(r.message))
+                        : undefined
+                    }
+                    onEndTurn={
+                      combat
+                        ? () =>
+                            void command(
+                              'combat.act',
+                              { action: 'turn', direction: 'next' },
+                              combat.version,
+                            ).then((r) => {
+                              if (!r.ok) setNotice(r.message);
+                              else setSelectedId(null);
+                            })
+                        : undefined
+                    }
+                    onClose={() => setMenuClosed(menuKey)}
+                  />
+                )}
+              </div>
             </>
           ) : (
             snapshot && (
@@ -952,7 +1045,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               hidden={tab !== 'dice'}
               className="side-panel"
             >
-              <DicePanel rolls={rolls} command={command} canRoll={!isSpectator} />
+              <DicePanel
+                rolls={rolls}
+                command={command}
+                canRoll={!isSpectator}
+                onApply={canManage && combat ? applyRoll : undefined}
+              />
             </div>
 
             <div

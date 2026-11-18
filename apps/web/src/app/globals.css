@@ -3969,3 +3969,102 @@ button:not(:disabled):active {
   opacity: 1;
   cursor: default;
 }
+
+/* Turn action menu, floating over the map (action-menu.tsx). */
+.map-wrap {
+  position: relative;
+}
+.action-menu {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 25;
+  width: min(23rem, calc(100% - 1.2rem));
+  max-height: calc(100% - 1.2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(6px);
+  animation: toast-pop 0.22s ease-out;
+}
+.action-menu h4 {
+  margin: 0.2rem 0 0.3rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.action-menu-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.action-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--muted) 9%, transparent);
+}
+.action-list li.far {
+  opacity: 0.6;
+}
+.action-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+}
+.action-name small {
+  font-weight: 400;
+}
+.action-buttons {
+  display: inline-flex;
+  gap: 0.3rem;
+  flex: none;
+}
+.roll-btn.heal {
+  color: var(--bg);
+  background: var(--ok);
+}
+.action-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.5rem;
+  border-left: 4px solid var(--muted);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  animation: card-in 0.2s ease-out;
+}
+.action-result.hit {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.action-result.miss {
+  border-left-color: var(--fail);
+  background: color-mix(in srgb, var(--fail) 12%, transparent);
+}
+.action-menu-foot {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}

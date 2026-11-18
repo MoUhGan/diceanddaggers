@@ -1,6 +1,7 @@
 'use client';
 
 import type { RollEntry, RollMode } from '@vtt/shared';
+import { useState } from 'react';
 import { followUpFor } from './follow-ups';
 
 /**
@@ -16,6 +17,16 @@ export const MODE_TEXT: Record<RollMode, string> = {
 };
 
 export type Roll = (expression: string, reason: string, mode: RollMode) => Promise<void> | void;
+/** DM: apply a damage / healing roll to the creature named in it. */
+export type ApplyRoll = (target: string, delta: number) => Promise<boolean>;
+
+/** "Wren: Longsword damage → Goblin A" / "…: Cure Wounds healing → Brakka" (+ " (critical)"). */
+export function rollTarget(reason: string): { target: string; heal: boolean } | null {
+  const m = / (damage|healing)(?: \(critical\))? → (.+?)(?: \(critical\))?$/.exec(reason);
+  return m ? { target: m[2] ?? '', heal: m[1] === 'healing' } : null;
+}
+/** Rolls already applied in this browser (the toast and the log show the same roll). */
+const applied = new Set<string>();
 
 /** A die face in the shape of its die (d4 triangle … d20 hexagon). */
 export function DieFace({
@@ -66,8 +77,10 @@ export function RollCard({
   roll,
   viewerProfileId,
   onRoll,
+  onApply,
   compact = false,
 }: {
+  onApply?: ApplyRoll | undefined;
   roll: RollEntry;
   viewerProfileId?: string | null | undefined;
   /** Rolls the follow-up (damage after a hit); only offered on the viewer's own rolls. */
@@ -75,6 +88,8 @@ export function RollCard({
   compact?: boolean;
 }) {
   const nat = natural(roll);
+  const aimed = onApply ? rollTarget(roll.reason) : null;
+  const [done, setDone] = useState(applied.has(roll.id));
   // Only the browser that sent the attack knows its damage, so only its roller sees this.
   const follow =
     onRoll && (!viewerProfileId || viewerProfileId === roll.rolledBy.profileId)
@@ -130,6 +145,26 @@ export function RollCard({
           <span>{roll.expression}</span>
           {nat === 20 && <strong className="nat-text gold">Natural 20!</strong>}
           {nat === 1 && <strong className="nat-text red">Natural 1</strong>}
+          {aimed && onApply && (
+            <button
+              type="button"
+              className={`roll-btn ${aimed.heal ? 'heal' : 'dmg'}`}
+              disabled={done}
+              onClick={() =>
+                void onApply(aimed.target, aimed.heal ? roll.total : -roll.total).then((ok) => {
+                  if (!ok) return;
+                  applied.add(roll.id);
+                  setDone(true);
+                })
+              }
+            >
+              {done
+                ? 'Applied ✓'
+                : aimed.heal
+                  ? `✚ Heal ${aimed.target} ${roll.total}`
+                  : `Apply ${roll.total} to ${aimed.target}`}
+            </button>
+          )}
           {follow && onRoll && (
             <button
               type="button"

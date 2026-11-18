@@ -12,3 +12,4 @@ export * from './srd/homebrew';
 export * from './srd/monster-actions';
 export * from './srd/encounter';
 export * from './srd/targeting';
+export * from './srd/spell-actions';

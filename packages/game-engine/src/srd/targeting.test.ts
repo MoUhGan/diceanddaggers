@@ -42,3 +42,30 @@ describe('targeting', () => {
     expect(spell('Fire Bolt').area).toBeUndefined();
   });
 });
+
+describe('spell effects', () => {
+  it('reads attacks, saves, damage, healing and cantrip scaling', async () => {
+    const { spellEffect } = await import('./spell-actions');
+    const s = (n: string) => {
+      const x = SPELLS.find((y) => y.name === n);
+      if (!x) throw new Error(n);
+      return x;
+    };
+    expect(spellEffect(s('Fire Bolt'), 5)).toEqual({
+      attack: 'ranged',
+      save: null,
+      damage: { dice: '2d10', type: 'Fire' },
+      heal: null,
+    });
+    expect(spellEffect(s('Sacred Flame'))).toMatchObject({
+      save: 'Dexterity',
+      damage: { dice: '1d8' },
+    });
+    expect(spellEffect(s('Magic Missile'))).toMatchObject({
+      damage: { dice: '1d4+1', type: 'Force' },
+    });
+    expect(spellEffect(s('Cure Wounds'))).toMatchObject({
+      heal: { dice: '2d8', addModifier: true },
+    });
+  });
+});
