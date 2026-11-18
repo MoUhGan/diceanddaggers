@@ -375,7 +375,7 @@ function OwnerControls({
           </p>
           <label className="field">
             <span>
-              To confirm, type the campaign name: <strong>{c.name}</strong>
+              To confirm, type <strong>DELETE</strong>
             </span>
             <input
               value={typedName}
@@ -397,7 +397,7 @@ function OwnerControls({
             <button
               type="button"
               className="danger"
-              disabled={busy || !accepted || typedName.trim() !== c.name.trim()}
+              disabled={busy || !accepted || typedName.trim() !== 'DELETE'}
               onClick={() => void remove()}
             >
               Yes, delete campaign
