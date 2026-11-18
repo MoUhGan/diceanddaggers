@@ -16,7 +16,7 @@ import {
   type Targeting,
 } from '@vtt/game-engine';
 import { CharacterListResponse, type CharacterSheet, type RollEntry } from '@vtt/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { canUse, EconomyPips, type Economy, type EconomyKind } from './economy';
 
@@ -47,6 +47,7 @@ export type Choice = {
 };
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+const PANEL_POS = 'vtt.turnPanelPos';
 
 function spellCost(s: SpellDef): EconomyKind {
   if (/^bonus action/i.test(s.castingTime)) return 'bonus';
@@ -137,6 +138,58 @@ export function TurnPanel({
   const [edge, setEdge] = useState<Edge>('normal');
   const [secret, setSecret] = useState(false);
   const [tab, setTab] = useState<'attacks' | 'spells' | 'actions'>('attacks');
+  // Where the panel sits (owner feedback 2026-11-18: it must not cover the table). Docked
+  // bottom-right by default; dragged anywhere by its handle; remembered in this browser.
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = localStorage.getItem(PANEL_POS);
+      const p = raw ? (JSON.parse(raw) as { x: number; y: number }) : null;
+      return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+    } catch {
+      return null;
+    }
+  });
+  const [collapsed, setCollapsed] = useState(false);
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const clamp = (x: number, y: number) => {
+    const w = panelRef.current?.offsetWidth ?? 320;
+    const h = panelRef.current?.offsetHeight ?? 120;
+    return {
+      x: Math.max(4, Math.min(window.innerWidth - w - 4, x)),
+      y: Math.max(4, Math.min(window.innerHeight - h - 4, y)),
+    };
+  };
+  const startDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const box = panelRef.current?.getBoundingClientRect();
+    if (!box) return;
+    drag.current = { dx: e.clientX - box.left, dy: e.clientY - box.top };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const moveDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!drag.current) return;
+    setPos(clamp(e.clientX - drag.current.dx, e.clientY - drag.current.dy));
+  };
+  const endDrag = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    setPos((p) => {
+      try {
+        if (p) localStorage.setItem(PANEL_POS, JSON.stringify(p));
+      } catch {
+        // private mode: it just is not remembered
+      }
+      return p;
+    });
+  };
+  const dock = () => {
+    setPos(null);
+    try {
+      localStorage.removeItem(PANEL_POS);
+    } catch {
+      // nothing remembered
+    }
+  };
 
   const chips: Record<'attacks' | 'spells', Chip[]> = { attacks: [], spells: [] };
   if (actor.kind === 'pc' && d) {
@@ -213,9 +266,37 @@ export function TurnPanel({
   const recent = rolls.filter((r) => r.reason.includes(actor.name)).slice(0, 3);
 
   return (
-    <div className="turn-panel" role="region" aria-label={`${actor.name}'s turn`}>
+    <div
+      ref={panelRef}
+      className={`turn-panel${collapsed ? ' collapsed' : ''}`}
+      role="region"
+      aria-label={`${actor.name}'s turn`}
+      style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}
+    >
       <div className="turn-panel-top">
+        <button
+          type="button"
+          className="panel-grip"
+          title="Drag to move (double-click to dock bottom-right)"
+          aria-label="Move the turn panel"
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onDoubleClick={dock}
+        >
+          ⠿
+        </button>
         <strong className="turn-panel-name">{actor.name}</strong>
+        <button
+          type="button"
+          className="panel-collapse"
+          aria-label={collapsed ? 'Show the turn panel' : 'Shrink the turn panel'}
+          title={collapsed ? 'Show' : 'Shrink'}
+          onClick={() => setCollapsed((c) => !c)}
+        >
+          {collapsed ? '▴' : '▾'}
+        </button>
         <EconomyPips e={economy} onRestore={onRestore} />
         {movementLeftFt !== null && <span className="small muted">🥾 {movementLeftFt} ft</span>}
         <span className="seg" role="radiogroup" aria-label="Roll with">
@@ -250,7 +331,7 @@ export function TurnPanel({
         </span>
       </div>
 
-      {choosing ? (
+      {collapsed ? null : choosing ? (
         <div className="turn-panel-choosing" role="status">
           🎯 <strong>{choosing.label}</strong>:{' '}
           {choosing.targeting.area
@@ -354,7 +435,7 @@ export function TurnPanel({
           </div>
         </>
       )}
-      {recent.length > 0 && (
+      {!collapsed && recent.length > 0 && (
         <ul className="turn-panel-results" aria-label="Latest results">
           {recent.map((r) => (
             <li key={r.id}>

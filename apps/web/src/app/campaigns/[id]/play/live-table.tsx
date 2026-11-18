@@ -55,6 +55,7 @@ import { EconomyPips } from '../../../../features/combat/economy';
 import { RulePrompts } from '../../../../features/combat/rule-prompts';
 import { RollRequestCard } from '../../../../features/combat/roll-request';
 import { TurnBanner } from '../../../../features/combat/turn-banner';
+import { PlayerReactions } from '../../../../features/combat/player-reactions';
 import { TurnPanel, type Choice, type MenuActor } from '../../../../features/combat/turn-panel';
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
@@ -886,6 +887,33 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         />
       )}
       <TurnBanner combat={combat} />
+      {combat && !canManage && (
+        <PlayerReactions
+          campaignId={campaignId}
+          combat={combat}
+          tokens={tokens}
+          upc={upc}
+          resolve={async (attackerId, targetId, weapon) => {
+            const r = await command('combat.act', {
+              action: 'resolve',
+              attackerId,
+              targetIds: [targetId],
+              use: { kind: 'weapon', name: weapon },
+              asReaction: true,
+            });
+            return r.ok ? null : r.message;
+          }}
+          spendReaction={async (attackerId) => {
+            const r = await command('combat.act', {
+              action: 'spend',
+              combatantId: attackerId,
+              kind: 'reaction',
+              note: 'opportunity attack',
+            });
+            return r.ok ? null : r.message;
+          }}
+        />
+      )}
       {/* Rolls show as 3D dice whether or not a map is up. */}
       <DiceOverlay
         rolls={rolls}

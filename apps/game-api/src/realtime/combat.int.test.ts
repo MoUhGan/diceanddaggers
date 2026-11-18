@@ -593,4 +593,30 @@ describe('combat lite (MVP-3)', () => {
     expect(must(await view('bob')).log.length).toBe(before);
     expect(must(await view('alice')).log.length).toBeGreaterThan(before);
   });
+  it('opportunity attacks: off-turn, resolved with the reaction, once per round', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), wren],
+    );
+    const oa = () =>
+      act({
+        action: 'resolve',
+        attackerId: gob,
+        targetIds: [wren],
+        use: { kind: 'monster', name: 'Scimitar' },
+        asReaction: true,
+      });
+    expect((await oa()).ok).toBe(true);
+    const e = must(await view('alice')).combatants.find((x) => x.id === gob)?.economy;
+    expect(e).toMatchObject({ reactionUsed: true, actionUsed: false });
+    expect(await oa()).toMatchObject({ ok: false });
+  });
 });

@@ -9,7 +9,6 @@ import {
 } from '@vtt/game-engine';
 import type { CombatView, RollMode } from '@vtt/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { registerFollowUp } from '../dice/follow-ups';
 
 /**
  * DM rule prompts (owner request 2026-11-18): when a special rule applies, a card says which
@@ -36,7 +35,7 @@ type Prompt = {
   actions: PromptAction[];
 };
 
-const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
+export const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 const has = (c: Combatant, cond: string) => c.conditions.some((x) => x.toLowerCase() === cond);
 const isPc = (c: Combatant) => c.movement !== null || c.pc !== null;
 const alive = (c: Combatant) => (c.hp ? c.hp.current > 0 : c.health ? c.health !== 'down' : true);
@@ -44,7 +43,7 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const mod = (score: number | undefined) => Math.floor(((score ?? 10) - 10) / 2);
 
 /** Gap between two tokens in feet (Chebyshev squares between their edges). */
-function gapFt(a: Tok, at: Point, b: Tok, upc: number): number {
+export function gapFt(a: Tok, at: Point, b: Tok, upc: number): number {
   const sa = Math.max(a.size.width, a.size.height);
   const sb = Math.max(b.size.width, b.size.height);
   const cells = Math.max(Math.abs(at.x - b.position.x), Math.abs(at.y - b.position.y));
@@ -91,29 +90,20 @@ export function RulePrompts({
   const tokenOf = (c: Combatant) =>
     c.tokenId ? tokens.find((t) => t.id === c.tokenId) : undefined;
 
-  /** Spend a monster's reaction and roll its first melee attack at the target. */
+  /** A monster's opportunity attack: its first melee attack, resolved by the server with its reaction. */
   const opportunityAttack = async (attacker: Combatant, target: Combatant) => {
-    const ok = await act({
-      action: 'spend',
-      combatantId: attacker.id,
-      kind: 'reaction',
-      note: 'opportunity attack',
-    });
-    if (!ok.ok) return;
     const m = monsterForCombatant(attacker.name);
     const a = m
       ? monsterActions(m).find((x) => x.kind?.includes('melee') && x.toHit !== null)
       : undefined;
     if (!a) return;
-    const reason = `${attacker.name}: ${a.name} to hit → ${target.name}`;
-    if (a.damage.length) {
-      registerFollowUp(
-        reason,
-        a.damage.map((d) => d.dice).join('+'),
-        `${attacker.name}: ${a.name} damage → ${target.name}`,
-      );
-    }
-    await roll(`1d20${signed(a.toHit ?? 0)}`, reason, 'dm_only');
+    await act({
+      action: 'resolve',
+      attackerId: attacker.id,
+      targetIds: [target.id],
+      use: { kind: 'monster', name: a.name },
+      asReaction: true,
+    });
   };
 
   // ---- Events from what changed in the combat --------------------------------------------

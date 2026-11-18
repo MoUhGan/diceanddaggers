@@ -4482,3 +4482,85 @@ button.eco-pip.used:hover {
   font-weight: 800;
   color: var(--muted);
 }
+
+/* Turn panel: a compact card docked bottom-right, draggable, collapsible (owner feedback). */
+.turn-panel {
+  position: fixed;
+  left: auto;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 56;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: min(60vh, 32rem);
+  overflow-y: auto;
+}
+.turn-panel.collapsed {
+  width: auto;
+  max-width: calc(100vw - 2rem);
+}
+.turn-panel .turn-panel-chips {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.turn-panel .action-chip {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+.panel-grip,
+.panel-collapse {
+  padding: 0.05rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+.panel-grip {
+  cursor: grab;
+  touch-action: none;
+}
+.panel-grip:active {
+  cursor: grabbing;
+}
+.panel-grip:hover,
+.panel-collapse:hover {
+  color: var(--text);
+}
+@media (max-width: 640px) {
+  .turn-panel {
+    right: 0.5rem;
+    bottom: 0.5rem;
+    width: calc(100vw - 1rem);
+  }
+}
+
+/* Players' opportunity-attack card (player-reactions.tsx). */
+.player-reactions {
+  position: fixed;
+  left: 50%;
+  top: 4.5rem;
+  z-index: 59;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: min(28rem, calc(100vw - 2rem));
+}
+.reaction-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.7rem;
+  background: var(--surface);
+  border: 2px solid #f2994a;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.55);
+  animation: toast-pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.reaction-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
