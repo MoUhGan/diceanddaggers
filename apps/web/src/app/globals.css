@@ -1263,31 +1263,38 @@ label.block {
     animation: none !important;
   }
 }
-/* Class portrait icons (features/characters/class-icon.tsx). */
-.class-icon {
-  flex: none;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 40%,
-    color-mix(in srgb, var(--focus) 18%, transparent),
-    transparent 70%
-  );
-  object-fit: contain;
-}
-.choice .class-icon {
-  align-self: center;
-  transition: transform 0.15s ease;
-}
-.choice:hover .class-icon,
-.choice.picked .class-icon {
-  transform: scale(1.06);
-}
-.choice.picked .class-icon {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
 .with-icon {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+}
+/* Class portraits (features/characters/class-portraits). */
+.class-portrait {
+  flex: none;
+  object-fit: cover;
+  border-radius: 0.6rem;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--focus) 20%, transparent),
+    transparent 70%
+  );
+}
+.class-portrait.round {
+  border-radius: 50%;
+}
+.class-portrait-128,
+.class-portrait-256 {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
+}
+.choice .class-portrait {
+  align-self: center;
+  transition: transform 0.15s ease;
+}
+.choice:hover .class-portrait,
+.choice.picked .class-portrait {
+  transform: scale(1.05);
+}
+.choice.picked .class-portrait {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }

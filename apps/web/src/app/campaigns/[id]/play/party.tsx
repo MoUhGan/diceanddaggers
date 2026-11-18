@@ -8,7 +8,7 @@ import {
 } from '@vtt/shared';
 import { useEffect, useState } from 'react';
 import type { Presence } from '../../../../features/live/use-campaign-live';
-import { ClassIcon } from '../../../../features/characters/class-icon';
+import { ClassPortrait } from '../../../../features/characters/class-portraits/ClassPortrait';
 import { callGameApi } from '../../../../lib/game-api';
 
 /**
@@ -122,8 +122,8 @@ export function Party({ campaignId, presence }: { campaignId: string; presence: 
                 >
                   <span className={`presence-dot presence-${status}`} aria-hidden="true" />
                   {m.role === 'player' && (
-                    <ClassIcon
-                      classId={classes.get(m.profileId)?.classLabel}
+                    <ClassPortrait
+                      className={classes.get(m.profileId)?.classLabel}
                       size={32}
                       label={
                         classes.get(m.profileId)

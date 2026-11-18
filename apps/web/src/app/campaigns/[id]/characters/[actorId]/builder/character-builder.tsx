@@ -28,7 +28,7 @@ import {
   type SkillId,
 } from '@vtt/game-engine';
 import { CharacterArt } from '../../../../../../features/characters/character-art';
-import { ClassIcon } from '../../../../../../features/characters/class-icon';
+import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse } from '@vtt/shared';
 import Link from 'next/link';
@@ -221,7 +221,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         })
                       }
                     />
-                    <ClassIcon classId={c.id} size={128} />
+                    <ClassPortrait className={c.id} size={128} />
                     <strong>{c.name}</strong>
                     <span className="small muted">
                       {c.primary} · d{c.hitDie} hit die
