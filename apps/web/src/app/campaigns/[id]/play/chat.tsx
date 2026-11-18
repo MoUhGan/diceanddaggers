@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { callGameApi } from '../../../../lib/game-api';
+import { LogText, type NameColors } from './log-line';
 
 /**
  * Campaign chat and whispers (MVP-2; redesigned like a messenger, owner feedback
@@ -34,7 +35,13 @@ export function ChatPanel({
   messages,
   command,
   canPost,
+  log = [],
+  colors = new Map(),
 }: {
+  /** The battle log (owner request 2026-11-18: it reads in the chat), newest first. */
+  log?: readonly { id: string; round: number; text: string; at: string }[];
+  /** Name → colour for the log lines (players' token colours; the DM's creatures red). */
+  colors?: NameColors;
   campaignId: string;
   messages: ChatMessage[];
   command: Command;
@@ -64,7 +71,7 @@ export function ChatPanel({
   useEffect(() => {
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, log.length]);
 
   const me = members.find((m) => m.isSelf)?.profileId ?? null;
   const send = async () => {
@@ -80,8 +87,15 @@ export function ChatPanel({
     } else setError(r.message);
   };
 
-  // Oldest at the top, newest at the bottom, like a conversation.
+  // Oldest at the top, newest at the bottom, like a conversation; battle lines in between.
   const ordered = [...messages].reverse();
+  type Item =
+    | { kind: 'msg'; at: number; m: ChatMessage }
+    | { kind: 'log'; at: number; l: (typeof log)[number] };
+  const items: Item[] = [
+    ...ordered.map((m) => ({ kind: 'msg' as const, at: Date.parse(m.createdAt), m })),
+    ...log.map((l) => ({ kind: 'log' as const, at: Date.parse(l.at), l })),
+  ].sort((a, b) => a.at - b.at);
   const whisperTo = members.find((m) => m.profileId === to);
 
   return (
@@ -95,12 +109,26 @@ export function ChatPanel({
         aria-live="polite"
         ref={logRef}
       >
-        {ordered.length === 0 && (
+        {items.length === 0 && (
           <li className="chat2-empty muted small">No messages yet. Say hello to the table.</li>
         )}
-        {ordered.map((m, i) => {
+        {items.map((it, i) => {
+          if (it.kind === 'log') {
+            return (
+              <li key={`log-${it.l.id}`} className="chat2-battle" data-battle="yes">
+                <span className="chat2-battle-round" aria-hidden="true">
+                  ⚔ R{it.l.round}
+                </span>{' '}
+                <span>
+                  <LogText text={it.l.text} colors={colors} />
+                </span>
+              </li>
+            );
+          }
+          const m = it.m;
           const mine = m.from.profileId === me;
-          const prev = ordered[i - 1];
+          const before = items[i - 1];
+          const prev = before?.kind === 'msg' ? before.m : undefined;
           // A run of messages from the same person (and the same whisper) shows the name once.
           const first =
             !prev ||

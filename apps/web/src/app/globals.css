@@ -5059,3 +5059,31 @@ button.eco-pip.used:hover {
 .turn-panel .turn-panel-top {
   padding-right: 1.8rem;
 }
+
+/* Battle lines in the chat (log-line.tsx): names and numbers in each character's colour. */
+.chat .chat2-log li.chat2-battle {
+  display: block;
+  margin: 0.35rem auto;
+  max-width: 94%;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: center;
+  color: color-mix(in srgb, var(--text) 85%, var(--muted));
+  background: color-mix(in srgb, var(--muted) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 14%, transparent);
+  animation: card-in 0.2s ease-out;
+}
+.chat2-battle-round {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.chat2-battle strong {
+  font-weight: 800;
+}
+.chat2-battle .log-num {
+  font-variant-numeric: tabular-nums;
+}

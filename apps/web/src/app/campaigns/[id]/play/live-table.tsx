@@ -791,6 +791,20 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         : renderTokens,
     [renderTokens, targetable],
   );
+  // Colours for names in the chat's battle lines: players' token colours, the DM's creatures red.
+  const nameColors = useMemo(() => {
+    const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+    const m = new Map<string, string>();
+    for (const c of combat?.combatants ?? []) {
+      const t = c.tokenId ? tokens.find((x) => x.id === c.tokenId) : undefined;
+      const actorId = t?.actorId ?? null;
+      const pc =
+        c.movement !== null || c.pc !== null || (actorId && tokenPortraits.pcs.has(actorId));
+      const picked = actorId ? tokenPortraits.colors.get(actorId) : undefined;
+      m.set(c.name, pc ? (picked !== undefined ? hex(picked) : '#60a5fa') : '#f87171');
+    }
+    return m;
+  }, [combat, tokens, tokenPortraits]);
   /** DM: apply a damage / healing roll to the creature it names. */
   const applyRoll = useCallback(
     async (target: string, delta: number) => {
@@ -1352,6 +1366,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               className="side-panel"
             >
               <ChatPanel
+                log={combat?.log ?? []}
+                colors={nameColors}
                 campaignId={campaignId}
                 messages={messages}
                 command={command}

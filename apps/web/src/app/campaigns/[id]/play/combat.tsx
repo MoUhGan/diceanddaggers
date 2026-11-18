@@ -274,18 +274,6 @@ export function CombatPanel({
           />
         ))}
       </ol>
-      {combat.log.length > 0 && (
-        <details className="battle-log" open>
-          <summary className="small">📜 Battle log</summary>
-          <ol className="plain">
-            {combat.log.map((l) => (
-              <li key={l.id}>
-                <span className="log-round">R{l.round}</span> {l.text}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
       {manage && (
         <details className="fold">
           <summary>+ Add to combat</summary>
