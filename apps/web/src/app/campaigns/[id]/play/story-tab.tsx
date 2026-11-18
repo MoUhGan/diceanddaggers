@@ -3,7 +3,9 @@
 import { StoryResponse, type StoryDoc } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { ChapterView } from '../../../../features/story/chapter-view';
+import { RunEncounterButton } from '../../../../features/story/run-encounter';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 
 /**
@@ -11,7 +13,21 @@ import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game
  * locations with encounters, NPCs, items, secrets) and moving to the next/previous one.
  * The server refuses the story to anyone but the DM side.
  */
-export function StoryTab({ campaignId, active }: { campaignId: string; active: boolean }) {
+type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
+
+export function StoryTab({
+  campaignId,
+  active,
+  command,
+  combatRunning,
+  onCombatStarted,
+}: {
+  campaignId: string;
+  active: boolean;
+  command: Command;
+  combatRunning: boolean;
+  onCombatStarted: () => void;
+}) {
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/story`;
   const [story, setStory] = useState<StoryDoc | null>(null);
   const [version, setVersion] = useState(0);
@@ -111,7 +127,19 @@ export function StoryTab({ campaignId, active }: { campaignId: string; active: b
           {error}
         </p>
       )}
-      <ChapterView chapter={c} recurringNpcs={story.npcs} campaignId={campaignId} />
+      <ChapterView
+        chapter={c}
+        recurringNpcs={story.npcs}
+        campaignId={campaignId}
+        encounterAction={(monsters) => (
+          <RunEncounterButton
+            monsters={monsters}
+            command={command}
+            combatRunning={combatRunning}
+            onStarted={onCombatStarted}
+          />
+        )}
+      />
     </section>
   );
 }

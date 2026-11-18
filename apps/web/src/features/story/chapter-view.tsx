@@ -1,4 +1,5 @@
 import type { StoryChapter, StoryDoc } from '@vtt/shared';
+import type { ReactNode } from 'react';
 import { MilestoneButton } from './milestone';
 import { EncounterMonsters } from './stat-block';
 
@@ -11,7 +12,10 @@ export function ChapterView({
   recurringNpcs = [],
   openParts = false,
   campaignId,
+  encounterAction,
 }: {
+  /** Table view: a control per encounter (e.g. "Run this encounter"), given its monster text. */
+  encounterAction?: (monsters: string) => ReactNode;
   /** Set for the DM: shows the milestone button. */
   campaignId?: string;
   chapter: StoryChapter;
@@ -79,6 +83,7 @@ export function ChapterView({
                       {e.difficulty ? ` (${e.difficulty})` : ''}
                     </p>
                     {e.monsters && <EncounterMonsters text={e.monsters} />}
+                    {e.monsters && encounterAction?.(e.monsters)}
                     {e.notes && <p className="muted">{e.notes}</p>}
                   </div>
                 ))}

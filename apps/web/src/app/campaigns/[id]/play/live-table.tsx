@@ -591,7 +591,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 hidden={tab !== 'story'}
                 className="side-panel"
               >
-                <StoryTab campaignId={campaignId} active={tab === 'story'} />
+                <StoryTab
+                  campaignId={campaignId}
+                  active={tab === 'story'}
+                  command={command}
+                  combatRunning={!!combat}
+                  onCombatStarted={() => openTab('combat')}
+                />
               </div>
             )}
 
