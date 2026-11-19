@@ -5263,7 +5263,7 @@ body:has(main.table-wide) .campaign-bar {
 .side-grip {
   display: grid;
   place-items: center;
-  height: 1rem;
+  height: 1.6rem;
   margin: -0.35rem -0.5rem 0;
   cursor: move;
   touch-action: none;
@@ -5282,4 +5282,56 @@ body.is-moving-panel,
 body.is-moving-panel * {
   cursor: move !important;
   user-select: none !important;
+}
+
+/*
+ * Full screen fixes (owner report 2026-11-19): the .map-wrap between the table column and
+ * the board must stretch too, or the map box ends up zero-sized and the scene never shows.
+ */
+.table-layout.is-fullscreen {
+  align-items: stretch;
+}
+.table-layout.is-fullscreen .map-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* "Waiting for …" moves to the bottom-left corner so it covers nothing important. */
+.table-layout.is-fullscreen .turn-waiting {
+  left: 0.8rem;
+  transform: none;
+}
+/* Grip row: drag handle in the middle, minimize arrow on the right. */
+.side-grip {
+  position: relative;
+}
+.side-minimize {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 0;
+  width: 1.6rem;
+  height: 1.4rem;
+  padding: 0;
+  line-height: 1;
+  font-size: 1rem;
+}
+.table-layout.is-fullscreen .table-side.is-collapsed {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.25rem;
+  resize: none;
+}
+.table-side.is-collapsed > :not(.side-restore) {
+  display: none !important;
+}
+.side-restore {
+  min-width: 0;
+  width: 2rem;
+  height: 2.4rem;
+  padding: 0;
+  font-size: 1.1rem;
 }

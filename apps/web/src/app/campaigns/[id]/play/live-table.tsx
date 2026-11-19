@@ -1284,13 +1284,33 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         {snapshot && (
           <aside
             ref={layout.sideRef}
-            className="table-side"
+            className={`table-side${layout.collapsed ? ' is-collapsed' : ''}`}
             aria-label="Table panels"
             style={layout.sideStyle}
           >
+            {layout.collapsed && (
+              <button
+                type="button"
+                className="side-restore"
+                onClick={() => layout.setCollapsed(false)}
+                aria-label="Show the side panel"
+                title="Show the side panel"
+              >
+                «
+              </button>
+            )}
             {layout.fullscreen && (
-              <div className="side-grip" {...layout.moveProps} aria-hidden="true">
-                <span />
+              <div className="side-grip" {...layout.moveProps}>
+                <span aria-hidden="true" />
+                <button
+                  type="button"
+                  className="side-minimize"
+                  onClick={() => layout.setCollapsed(true)}
+                  aria-label="Minimize the side panel"
+                  title="Minimize the side panel"
+                >
+                  »
+                </button>
               </div>
             )}
             <div className="side-tabs" role="tablist" aria-label="Table panels">

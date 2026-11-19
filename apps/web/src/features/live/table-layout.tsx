@@ -48,6 +48,8 @@ export function useTableLayout() {
   const [sideWidth, setSideWidth] = useState(DEFAULT_SIDE);
   const [float, setFloat] = useState<Float | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  /** Full screen only: the side panel tucked away to a small tab on the right. */
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     const w = load(WIDTH_KEY, isNum);
@@ -61,6 +63,7 @@ export function useTableLayout() {
       // Every time full screen opens, the panel pops up on the right (placed once the
       // panel has its full-screen size; until then it is pinned right by CSS).
       setFloat(null);
+      setCollapsed(false);
       if (on) {
         requestAnimationFrame(() => {
           const box = layoutRef.current?.clientWidth;
@@ -169,11 +172,13 @@ export function useTableLayout() {
   const layoutStyle: CSSProperties | undefined = fullscreen
     ? undefined
     : { gridTemplateColumns: `minmax(0, 1fr) auto ${sideWidth}px` };
-  const sideStyle: CSSProperties | undefined = fullscreen
-    ? float
-      ? { left: float.x, top: float.y, width: sideWidth }
-      : { right: FLOAT_GAP, top: FLOAT_GAP, width: sideWidth }
-    : undefined;
+  const sideStyle: CSSProperties | undefined = !fullscreen
+    ? undefined
+    : collapsed
+      ? { right: FLOAT_GAP, top: FLOAT_GAP }
+      : float
+        ? { left: float.x, top: float.y, width: sideWidth }
+        : { right: FLOAT_GAP, top: FLOAT_GAP, width: sideWidth };
 
   return {
     pageRef,
@@ -181,6 +186,9 @@ export function useTableLayout() {
     sideRef,
     fullscreen,
     toggleFullscreen,
+    /** Only meaningful in full screen; the normal layout always shows the panel. */
+    collapsed: fullscreen && collapsed,
+    setCollapsed,
     layoutStyle,
     sideStyle,
     splitterProps,
