@@ -2810,7 +2810,7 @@ ul[data-testid='missing-fields'] li {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 20;
+  z-index: 40; /* above map pop-ups (turn panel 26), below banners and dice (55+) */
   padding: 0.3rem 0.6rem;
   border-radius: 0.4rem;
   white-space: nowrap;
@@ -5236,7 +5236,7 @@ body:has(main.table-wide) .campaign-bar {
 }
 .table-layout.is-fullscreen .table-side {
   position: absolute;
-  z-index: 20;
+  z-index: 40; /* above map pop-ups (turn panel 26), below banners and dice (55+) */
   max-height: calc(100% - 1rem);
   min-width: 16rem;
   min-height: 12rem;
@@ -5255,4 +5255,29 @@ body:has(main.table-wide) .campaign-bar {
   .table-splitter {
     display: none;
   }
+}
+
+/* Full screen: grip bar on top of the floating side panel (drag to move it anywhere). */
+.side-grip {
+  display: grid;
+  place-items: center;
+  height: 1rem;
+  margin: -0.35rem -0.5rem 0;
+  cursor: move;
+  touch-action: none;
+  border-radius: 0.4rem;
+}
+.side-grip span {
+  width: 3rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--focus) 55%, transparent);
+}
+.side-grip:hover span {
+  background: var(--focus);
+}
+body.is-moving-panel,
+body.is-moving-panel * {
+  cursor: move !important;
+  user-select: none !important;
 }

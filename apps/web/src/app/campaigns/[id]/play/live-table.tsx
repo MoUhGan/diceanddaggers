@@ -1288,6 +1288,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
             aria-label="Table panels"
             style={layout.sideStyle}
           >
+            {layout.fullscreen && (
+              <div className="side-grip" {...layout.moveProps} aria-hidden="true">
+                <span />
+              </div>
+            )}
             <div className="side-tabs" role="tablist" aria-label="Table panels">
               {tabs.map((t) => (
                 <button
@@ -1311,7 +1316,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 </button>
               ))}
             </div>
-            <h2 className="side-title" {...layout.titleProps}>
+            <h2 className="side-title" {...layout.moveProps}>
               {tabs.find((t) => t.id === tab)?.label ?? ''}
             </h2>
 

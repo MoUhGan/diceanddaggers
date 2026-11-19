@@ -7,18 +7,20 @@ import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
  * Table page layout controls (owner request 2026-11-19), all per-viewer conveniences kept
  * in this browser only:
  * - a drag bar between the map and the side panel sets how wide each one is;
- * - full screen covers the whole table page (map, side panel, turn pop-ups), and there the side panel
- *   floats over the map: drag it by its title, resize it from its bottom-right corner.
+ * - full screen covers the whole table page (map, side panel, turn pop-ups); there the
+ *   side panel floats over the map, popping up on the right each time: drag it anywhere
+ *   by its grip bar or title, resize it from its bottom-right corner.
  */
 
 const WIDTH_KEY = 'vtt.table.sideWidth';
-const FLOAT_KEY = 'vtt.table.sideFloat';
 const MIN_SIDE = 260;
 const MAX_SIDE_SHARE = 0.6; // the side panel never takes more than 60% of the table
 const DEFAULT_SIDE = 360;
 const KEY_STEP = 24;
 
+/** Floating panel position inside the table (pixels from its top-left corner). */
 type Float = { x: number; y: number };
+const FLOAT_GAP = 12;
 
 const load = <T,>(key: string, ok: (v: unknown) => v is T): T | null => {
   try {
@@ -38,27 +40,35 @@ const save = (key: string, value: unknown) => {
   }
 };
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const isFloat = (v: unknown): v is Float =>
-  typeof v === 'object' && v !== null && isNum((v as Float).x) && isNum((v as Float).y);
 
 export function useTableLayout() {
   const pageRef = useRef<HTMLElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   const sideRef = useRef<HTMLElement>(null);
   const [sideWidth, setSideWidth] = useState(DEFAULT_SIDE);
-  const [float, setFloat] = useState<Float>({ x: 16, y: 16 });
+  const [float, setFloat] = useState<Float | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
 
   useEffect(() => {
     const w = load(WIDTH_KEY, isNum);
     if (w) setSideWidth(w);
-    const f = load(FLOAT_KEY, isFloat);
-    if (f) setFloat(f);
   }, []);
 
   useEffect(() => {
-    const onChange = () =>
-      setFullscreen(!!pageRef.current && document.fullscreenElement === pageRef.current);
+    const onChange = () => {
+      const on = !!pageRef.current && document.fullscreenElement === pageRef.current;
+      setFullscreen(on);
+      // Every time full screen opens, the panel pops up on the right (placed once the
+      // panel has its full-screen size; until then it is pinned right by CSS).
+      setFloat(null);
+      if (on) {
+        requestAnimationFrame(() => {
+          const box = layoutRef.current?.clientWidth;
+          const w = sideRef.current?.offsetWidth;
+          if (box && w) setFloat({ x: Math.max(0, box - w - FLOAT_GAP), y: FLOAT_GAP });
+        });
+      }
+    };
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
@@ -114,13 +124,20 @@ export function useTableLayout() {
     onDoubleClick: () => setWidth(DEFAULT_SIDE),
   };
 
-  // ---- floating side panel in full screen: drag by its title ----
-  const onTitleDown = (e: PointerEvent<HTMLElement>) => {
+  // ---- floating side panel in full screen: drag it anywhere by its grip or title ----
+  const INTERACTIVE = 'button, a, input, select, textarea, [role="tab"]';
+  const onMoveDown = (e: PointerEvent<HTMLElement>) => {
     if (!fullscreen || e.button !== 0) return;
+    if ((e.target as Element).closest(INTERACTIVE)) return;
     e.preventDefault();
-    const handle = e.currentTarget;
-    handle.setPointerCapture(e.pointerId);
-    const start = { x: e.clientX, y: e.clientY, fx: float.x, fy: float.y };
+    const box0 = layoutRef.current?.getBoundingClientRect();
+    const side0 = sideRef.current?.getBoundingClientRect();
+    const start = {
+      x: e.clientX,
+      y: e.clientY,
+      fx: side0 && box0 ? side0.left - box0.left : (float?.x ?? 0),
+      fy: side0 && box0 ? side0.top - box0.top : (float?.y ?? 0),
+    };
     const place = (ev: globalThis.PointerEvent): Float => {
       const box = layoutRef.current?.getBoundingClientRect();
       const side = sideRef.current?.getBoundingClientRect();
@@ -132,17 +149,16 @@ export function useTableLayout() {
       };
     };
     const move = (ev: globalThis.PointerEvent) => setFloat(place(ev));
-    const up = (ev: globalThis.PointerEvent) => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', up);
-      handle.removeEventListener('pointercancel', up);
-      const end = place(ev);
-      setFloat(end);
-      save(FLOAT_KEY, end);
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.body.classList.remove('is-moving-panel');
     };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', up);
-    handle.addEventListener('pointercancel', up);
+    document.body.classList.add('is-moving-panel');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   const toggleFullscreen = useCallback(() => {
@@ -154,7 +170,9 @@ export function useTableLayout() {
     ? undefined
     : { gridTemplateColumns: `minmax(0, 1fr) auto ${sideWidth}px` };
   const sideStyle: CSSProperties | undefined = fullscreen
-    ? { left: float.x, top: float.y, width: sideWidth }
+    ? float
+      ? { left: float.x, top: float.y, width: sideWidth }
+      : { right: FLOAT_GAP, top: FLOAT_GAP, width: sideWidth }
     : undefined;
 
   return {
@@ -166,8 +184,9 @@ export function useTableLayout() {
     layoutStyle,
     sideStyle,
     splitterProps,
-    titleProps: {
-      onPointerDown: onTitleDown,
+    /** Spread on the panel's grip bar and title: drag to move it in full screen. */
+    moveProps: {
+      onPointerDown: onMoveDown,
       title: fullscreen ? 'Drag to move this panel' : undefined,
     },
   };
