@@ -49,6 +49,7 @@ import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
+import { useTableLayout } from '../../../../features/live/table-layout';
 import { armDice, diceKinds, DiceOverlay } from '../../../../features/dice/dice-overlay';
 import type { DieKind } from '../../../../features/dice/dice3d/shapes';
 import type { AimRequest } from '../../../../features/map/aim';
@@ -133,6 +134,7 @@ function PlaceMine({
 }
 
 export function LiveTable({ campaignId }: { campaignId: string }) {
+  const layout = useTableLayout();
   const {
     status,
     snapshot,
@@ -921,7 +923,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   ];
 
   return (
-    <section aria-labelledby="table-title" className="table-page">
+    <section
+      ref={layout.pageRef}
+      aria-labelledby="table-title"
+      className={`table-page${layout.fullscreen ? ' is-fullscreen' : ''}`}
+    >
       {combat && (
         <RollRequestCard
           campaignId={campaignId}
@@ -1002,7 +1008,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         </p>
       )}
 
-      <div className="table-layout">
+      <div
+        ref={layout.layoutRef}
+        className={`table-layout${layout.fullscreen ? ' is-fullscreen' : ''}`}
+        style={layout.layoutStyle}
+      >
         <div className="table-main">
           {view && scene ? (
             <>
@@ -1016,7 +1026,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 />
               )}
               <div className="map-wrap">
-                <MapBoard key={scene.id} view={view} title={scene.name} live={board} />
+                <MapBoard
+                  key={scene.id}
+                  view={view}
+                  title={scene.name}
+                  live={board}
+                  fullscreenControl={{
+                    active: layout.fullscreen,
+                    toggle: layout.toggleFullscreen,
+                  }}
+                />
                 {canManage && combat && (
                   <RulePrompts
                     combat={combat}
@@ -1261,8 +1280,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           )}
         </div>
 
+        {snapshot && <div {...layout.splitterProps} />}
         {snapshot && (
-          <aside className="table-side" aria-label="Table panels">
+          <aside
+            ref={layout.sideRef}
+            className="table-side"
+            aria-label="Table panels"
+            style={layout.sideStyle}
+          >
             <div className="side-tabs" role="tablist" aria-label="Table panels">
               {tabs.map((t) => (
                 <button
@@ -1286,7 +1311,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 </button>
               ))}
             </div>
-            <h2 className="side-title">{tabs.find((t) => t.id === tab)?.label ?? ''}</h2>
+            <h2 className="side-title" {...layout.titleProps}>
+              {tabs.find((t) => t.id === tab)?.label ?? ''}
+            </h2>
 
             <div
               role="tabpanel"

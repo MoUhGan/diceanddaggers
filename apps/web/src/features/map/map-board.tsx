@@ -85,10 +85,16 @@ export function MapBoard({
   view,
   title,
   live,
+  fullscreenControl,
 }: {
   view: MapSceneView;
   title: string;
   live?: MapBoardTokens;
+  /**
+   * The page owns full screen instead of the board (the table page puts map AND side
+   * panel in full screen). Without it, the board makes only itself full screen.
+   */
+  fullscreenControl?: { active: boolean; toggle: () => void };
 }) {
   // Latest callbacks for the long-lived renderer (it is created once per mount).
   const liveRef = useRef(live);
@@ -101,7 +107,8 @@ export function MapBoard({
   const [cell, setCell] = useState<Cell | null>(null);
   const cellRef = useRef<Cell | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [ownFullscreen, setFullscreen] = useState(false);
+  const fullscreen = fullscreenControl ? fullscreenControl.active : ownFullscreen;
   const [locked, setLocked] = useState(false);
   useEffect(() => setLocked(readLock()), []);
   useEffect(() => {
@@ -236,10 +243,12 @@ export function MapBoard({
   const zoomIn = useCallback(() => rendererRef.current?.zoomBy(ZOOM_STEP), []);
   const zoomOut = useCallback(() => rendererRef.current?.zoomBy(1 / ZOOM_STEP), []);
   const fit = useCallback(() => rendererRef.current?.fit(), []);
+  const externalToggle = fullscreenControl?.toggle;
   const toggleFullscreen = useCallback(() => {
+    if (externalToggle) return externalToggle();
     if (document.fullscreenElement) void document.exitFullscreen();
     else void frameRef.current?.requestFullscreen?.().catch(() => undefined);
-  }, []);
+  }, [externalToggle]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -306,9 +315,18 @@ export function MapBoard({
           onClick={toggleLock}
           disabled={!ready}
           aria-pressed={locked}
+          aria-label={locked ? 'Unlock the view' : 'Lock the view'}
           title={locked ? 'Unlock the view (L)' : 'Lock the view: no panning or zooming (L)'}
         >
-          {locked ? '🔒 Locked' : '🔓 Lock view'}
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+            <path
+              d={locked ? 'M5 7V5a3 3 0 0 1 6 0v2' : 'M5 7V5a3 3 0 0 1 5.8-1'}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+          </svg>
         </button>
         <button type="button" onClick={zoomIn} disabled={!ready || locked} aria-label="Zoom in">
           +

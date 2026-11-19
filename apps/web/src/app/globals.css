@@ -5167,3 +5167,92 @@ body:has(main.table-wide) .campaign-bar {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* Drag bar between map and side panel (owner request 2026-11-19; table-layout.tsx). */
+.table-page .table-layout {
+  column-gap: 0;
+}
+.table-splitter {
+  align-self: stretch;
+  width: 0.9rem;
+  cursor: col-resize;
+  position: relative;
+  touch-action: none;
+}
+.table-splitter::after {
+  content: '';
+  position: absolute;
+  inset: 0.5rem 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+}
+.table-splitter:hover::after,
+.table-splitter:focus-visible::after {
+  background: var(--focus);
+}
+.table-splitter:focus-visible {
+  outline: none;
+}
+
+/* Small icon-only lock button. */
+.map-toolbar .map-lock {
+  min-width: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+/* Full screen: the whole table; the side panel floats and can be moved by its title. */
+.table-page.is-fullscreen {
+  background: #0b0e11;
+  padding: 0.5rem;
+  overflow: hidden;
+}
+.table-page.is-fullscreen .table-header {
+  display: none;
+}
+.table-layout.is-fullscreen {
+  display: block;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.table-layout.is-fullscreen .table-main {
+  height: 100%;
+}
+.table-layout.is-fullscreen .map-board {
+  flex: 1;
+  min-height: 0;
+}
+.table-layout.is-fullscreen .map-canvas-host {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.table-layout.is-fullscreen .table-splitter {
+  display: none;
+}
+.table-layout.is-fullscreen .table-side {
+  position: absolute;
+  z-index: 20;
+  max-height: calc(100% - 1rem);
+  min-width: 16rem;
+  min-height: 12rem;
+  resize: both;
+  overflow: hidden;
+}
+.table-layout.is-fullscreen .side-title {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+@media (max-width: 900px) {
+  .table-page .table-layout:not(.is-fullscreen) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .table-splitter {
+    display: none;
+  }
+}
