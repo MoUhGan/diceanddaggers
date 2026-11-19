@@ -2810,7 +2810,7 @@ ul[data-testid='missing-fields'] li {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 40; /* above map pop-ups (turn panel 26), below banners and dice (55+) */
+  z-index: 20;
   padding: 0.3rem 0.6rem;
   border-radius: 0.4rem;
   white-space: nowrap;
