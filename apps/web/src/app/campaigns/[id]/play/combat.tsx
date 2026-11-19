@@ -17,7 +17,7 @@ import {
   type RollEntry,
   type RollMode,
 } from '@vtt/shared';
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { EncounterDifficulty } from '../../../../features/combat/encounter-difficulty';
 import { MonsterRolls } from '../../../../features/combat/monster-rolls';
@@ -80,6 +80,9 @@ export function CombatPanel({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [addScene, setAddScene] = useState(true);
+  /** The creature card that is open, and the row it pops up beside. */
+  const [card, setCard] = useState<{ id: string; anchor: DOMRect } | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
 
   const roll = async (expression: string, reason: string, rollMode: RollMode) => {
     setError(null);
@@ -112,9 +115,10 @@ export function CombatPanel({
           </label>
           <button
             type="button"
+            className="primary"
             onClick={() => void act({ action: 'start', addSceneTokens: addScene })}
           >
-            Start combat
+            Set up a fight
           </button>
         </div>
         {error && (
@@ -131,7 +135,157 @@ export function CombatPanel({
   const myTurn = active?.isMine ?? false;
   const missingInit = combat.combatants.filter((c) => c.initiative === null).length;
   const myMissing = combat.combatants.some((c) => c.isMine && c.initiative === null);
+  // Setup = nobody has had a turn yet. The DM sees every combatant, so "nobody acting" is
+  // exact for them; a player also sees nobody acting while a hidden monster acts, so for
+  // players it is setup only while the log is still empty too.
+  const setup =
+    combat.activeCombatantId === null && combat.round === 1 && (manage || combat.log.length === 0);
+  const cardFor = card ? (combat.combatants.find((c) => c.id === card.id) ?? null) : null;
 
+  const list = (
+    <ol className="plain combat-list" data-testid="combat-list">
+      {combat.combatants.map((c) => (
+        <Row
+          key={c.id}
+          c={c}
+          active={c.id === combat.activeCombatantId}
+          manage={manage}
+          canAct={canAct}
+          act={act}
+          onMap={onMap}
+          cardOpen={card?.id === c.id}
+          onOpen={(id, anchor) => {
+            setCard((was) => (was?.id === id ? null : { id, anchor }));
+            onPick?.(id);
+          }}
+        />
+      ))}
+    </ol>
+  );
+  const errorLine = error && (
+    <p role="alert" className="alert">
+      {error}
+    </p>
+  );
+  const creatureCard = cardFor && card && (
+    <CreatureCard
+      key={cardFor.id}
+      c={cardFor}
+      anchor={card.anchor}
+      manage={manage}
+      canAct={canAct}
+      act={act}
+      roll={roll}
+      onAim={onAim}
+      lastRoll={rolls.find((x) => x.reason.startsWith(`${cardFor.name}: `)) ?? null}
+      onClose={() => setCard(null)}
+    />
+  );
+  const rollInit = manage && (
+    <div className="row init-controls">
+      <button
+        type="button"
+        className={missingInit ? 'primary' : undefined}
+        onClick={() => void act({ action: 'rollInitiative', scope: 'missing' })}
+        disabled={missingInit === 0}
+        title="Roll d20 + initiative bonus for everyone who has none yet"
+      >
+        🎲 Roll initiative{missingInit ? ` (${missingInit})` : ''}
+      </button>
+      <RerollSelect act={act} />
+    </div>
+  );
+  const balance = manage && (
+    <div className="balance-row small">
+      <label>
+        ⚖ Auto-balance{' '}
+        <select
+          value={combat.balance?.target ?? 'off'}
+          onChange={(e) => void act({ action: 'balance', target: e.target.value })}
+          title="Scale the monsters' HP to the party in this fight (SRD XP budget)"
+        >
+          <option value="off">Off</option>
+          <option value="low">Low</option>
+          <option value="moderate">Moderate</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+      {combat.balance?.note && <span className="muted">{combat.balance.note}</span>}
+    </div>
+  );
+  const myInit = !manage && myMissing && (
+    <button
+      type="button"
+      className="primary"
+      onClick={() => void act({ action: 'rollInitiative', scope: 'mine' })}
+    >
+      🎲 Roll my initiative
+    </button>
+  );
+
+  // ---- Setup: before the first turn (owner plan 2026-11-19, phase A) ----
+  if (setup) {
+    return (
+      <section aria-labelledby="combat-heading" className="combat combat-setup">
+        <div className="combat-head">
+          <h2 id="combat-heading" className="small">
+            {manage ? 'Setting up the fight' : 'A fight is starting'}
+          </h2>
+        </div>
+        <p className="small muted combat-hint">
+          {manage
+            ? 'Add creatures, roll initiative, then start round 1.'
+            : myMissing
+              ? 'Roll your initiative. The DM starts the fight when everyone is ready.'
+              : 'The DM is setting up the fight.'}
+        </p>
+        {rollInit}
+        {myInit}
+        {manage && campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
+        {balance}
+        {errorLine}
+        {list}
+        {manage && (
+          <details className="fold" open>
+            <summary>+ Add to combat</summary>
+            <div className="fold-body">
+              <AddCombatant act={act} />
+            </div>
+          </details>
+        )}
+        {manage && (
+          <div className="combat-start stack">
+            <button
+              type="button"
+              className="primary combat-start-btn"
+              disabled={combat.combatants.length === 0}
+              onClick={() => void act({ action: 'turn', direction: 'next' }, combat.version)}
+            >
+              ⚔ Start round 1
+            </button>
+            {missingInit > 0 && combat.combatants.length > 0 && (
+              <span className="small muted">
+                {missingInit} still without initiative: they go last until it is rolled.
+              </span>
+            )}
+            <button
+              type="button"
+              className="link-button small"
+              onClick={() => {
+                if (window.confirm('Cancel this fight? The tracker will be cleared.'))
+                  void act({ action: 'end' });
+              }}
+            >
+              Cancel the fight
+            </button>
+          </div>
+        )}
+        {creatureCard}
+      </section>
+    );
+  }
+
+  // ---- Running: a short header, the list, everything else in the ⋯ menu ----
   return (
     <section aria-labelledby="combat-heading" className="combat">
       <div className="combat-head">
@@ -145,28 +299,11 @@ export function CombatPanel({
               {myTurn ? ' — your turn!' : '’s turn'}
             </>
           ) : (
-            <span className="muted">{manage ? 'Press Next to begin.' : 'Waiting for the DM…'}</span>
+            <span className="muted">{manage ? 'Press Next to go on.' : 'Waiting for the DM…'}</span>
           )}
         </p>
         {manage && (
-          <div className="row combat-controls">
-            {manage && combat.canUndo && (
-              <button
-                type="button"
-                title="Put back the HP from the last attack or spell"
-                onClick={() => void act({ action: 'undo' })}
-              >
-                ↶ Undo attack
-              </button>
-            )}
-            <button
-              type="button"
-              title="Undo turn (back to the previous creature)"
-              aria-label="Undo turn"
-              onClick={() => void act({ action: 'turn', direction: 'prev' }, combat.version)}
-            >
-              ◀
-            </button>
+          <>
             <button
               type="button"
               className="primary"
@@ -174,55 +311,50 @@ export function CombatPanel({
             >
               Next ▶
             </button>
-            <button
-              type="button"
-              className="danger small"
-              onClick={() => {
-                if (window.confirm('End this combat? The tracker will be cleared.'))
-                  void act({ action: 'end' });
-              }}
-            >
-              End
-            </button>
-          </div>
+            <CombatMenu>
+              {combat.canUndo && (
+                <button
+                  type="button"
+                  title="Put back the HP from the last attack or spell"
+                  onClick={() => void act({ action: 'undo' })}
+                >
+                  ↶ Undo last attack
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void act({ action: 'turn', direction: 'prev' }, combat.version)}
+              >
+                ◀ Back one turn
+              </button>
+              {missingInit > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void act({ action: 'rollInitiative', scope: 'missing' })}
+                >
+                  🎲 Roll missing initiative ({missingInit})
+                </button>
+              )}
+              <RerollSelect act={act} />
+              <button type="button" onClick={() => setShowAdd(true)}>
+                + Add to combat
+              </button>
+              {balance}
+              {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  if (window.confirm('End this combat? The tracker will be cleared.'))
+                    void act({ action: 'end' });
+                }}
+              >
+                End combat
+              </button>
+            </CombatMenu>
+          </>
         )}
-        {manage && (
-          <div className="row init-controls">
-            <button
-              type="button"
-              className={missingInit ? 'primary' : undefined}
-              onClick={() => void act({ action: 'rollInitiative', scope: 'missing' })}
-              disabled={missingInit === 0}
-              title="Roll d20 + initiative bonus for everyone who has none yet"
-            >
-              🎲 Roll initiative{missingInit ? ` (${missingInit})` : ''}
-            </button>
-            <select
-              aria-label="Reroll initiative for"
-              value=""
-              onChange={(e) => {
-                const scope = e.target.value;
-                if (!scope) return;
-                if (window.confirm('Reroll initiative? The current numbers are replaced.'))
-                  void act({ action: 'rollInitiative', scope });
-              }}
-            >
-              <option value="">Reroll…</option>
-              <option value="all">Everyone</option>
-              <option value="monsters">Monsters only</option>
-              <option value="party">Party only</option>
-            </select>
-          </div>
-        )}
-        {!manage && myMissing && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void act({ action: 'rollInitiative', scope: 'mine' })}
-          >
-            🎲 Roll my initiative
-          </button>
-        )}
+        {myInit}
         {!manage && myTurn && (
           <button
             type="button"
@@ -233,119 +365,112 @@ export function CombatPanel({
           </button>
         )}
       </div>
-      {manage && campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
-      {manage && (
-        <div className="balance-row small">
-          <label>
-            ⚖ Auto-balance{' '}
-            <select
-              value={combat.balance?.target ?? 'off'}
-              onChange={(e) => void act({ action: 'balance', target: e.target.value })}
-              title="Scale the monsters' HP to the party in this fight (SRD XP budget)"
-            >
-              <option value="off">Off</option>
-              <option value="low">Low</option>
-              <option value="moderate">Moderate</option>
-              <option value="high">High</option>
-            </select>
-          </label>
-          {combat.balance?.note && <span className="muted">{combat.balance.note}</span>}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="alert">
-          {error}
-        </p>
-      )}
-      <ol className="plain combat-list" data-testid="combat-list">
-        {combat.combatants.map((c) => (
-          <Row
-            key={c.id}
-            c={c}
-            active={c.id === combat.activeCombatantId}
-            manage={manage}
-            canAct={canAct}
-            act={act}
-            roll={roll}
-            onMap={onMap}
-            onAim={onAim}
-            onPick={onPick}
-            lastRoll={rolls.find((x) => x.reason.startsWith(`${c.name}: `)) ?? null}
-          />
-        ))}
-      </ol>
-      {manage && (
-        <details className="fold">
-          <summary>+ Add to combat</summary>
+      {errorLine}
+      {list}
+      {manage && showAdd && (
+        <div className="fold">
+          <div className="row">
+            <strong className="small">+ Add to combat</strong>
+            <button type="button" className="link-button small" onClick={() => setShowAdd(false)}>
+              Close
+            </button>
+          </div>
           <div className="fold-body">
             <AddCombatant act={act} />
           </div>
-        </details>
+        </div>
       )}
+      {creatureCard}
     </section>
   );
 }
 
+function RerollSelect({ act }: { act: (payload: unknown) => Promise<boolean> }) {
+  return (
+    <select
+      aria-label="Reroll initiative for"
+      value=""
+      onChange={(e) => {
+        const scope = e.target.value;
+        if (!scope) return;
+        if (window.confirm('Reroll initiative? The current numbers are replaced.'))
+          void act({ action: 'rollInitiative', scope });
+      }}
+    >
+      <option value="">🎲 Reroll initiative…</option>
+      <option value="all">Everyone</option>
+      <option value="monsters">Monsters only</option>
+      <option value="party">Party only</option>
+    </select>
+  );
+}
+
+/** The DM's ⋯ menu: everything that is not "next turn" while a fight runs. */
+function CombatMenu({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: PointerEvent) => {
+      const d = ref.current;
+      if (d?.open && !d.contains(e.target as Node)) d.open = false;
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && ref.current) ref.current.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, []);
+  return (
+    <details className="combat-menu" ref={ref}>
+      <summary aria-label="More combat controls" title="More combat controls">
+        ⋯
+      </summary>
+      <div
+        className="combat-menu-body stack small"
+        onClick={(e) => {
+          // A plain button press closes the menu; selects and inputs keep it open.
+          if ((e.target as Element).closest('button') && ref.current) ref.current.open = false;
+        }}
+      >
+        {children}
+      </div>
+    </details>
+  );
+}
+
+/** One line per creature (phase B): initiative, name, HP, conditions; tools are in its card. */
 function Row({
   c,
   active,
   manage,
   canAct,
   act,
-  roll,
-  lastRoll,
   onMap,
-  onAim,
-  onPick,
+  cardOpen,
+  onOpen,
 }: {
-  onPick?: ((combatantId: string) => void) | undefined;
-  onAim?: OnAim | undefined;
   onMap?: ReadonlySet<string> | undefined;
-  roll: (expression: string, reason: string, mode: RollMode) => Promise<boolean>;
-  lastRoll: RollEntry | null;
   c: CombatantView;
   active: boolean;
   manage: boolean;
   canAct: boolean;
   act: (payload: unknown) => Promise<boolean>;
+  cardOpen: boolean;
+  onOpen: (id: string, anchor: DOMRect) => void;
 }) {
-  const [amount, setAmount] = useState('');
-  const [dmgType, setDmgType] = useState('');
-  const [hpNote, setHpNote] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const editInit = manage || (c.isMine && canAct);
-  const editHp = (manage || (c.isMine && canAct)) && c.hp !== null;
-  const hasControls = editInit || editHp || manage;
-  const hp = (sign: 1 | -1) => {
-    const raw = Math.abs(Math.trunc(Number(amount)));
-    if (!raw) return;
-    // Damage: apply the monster's immunity / resistance / vulnerability to that type.
-    const adj = sign < 0 ? adjustDamage(raw, dmgType, monster) : { amount: raw, note: null };
-    const n = adj.amount;
-    const notes: string[] = [];
-    if (adj.note) notes.push(`${raw} → ${n}: ${adj.note}`);
-    if (sign < 0 && n > 0 && c.conditions.some((x) => x.toLowerCase() === 'concentrating')) {
-      notes.push(`🧠 Concentration save: DC ${concentrationDc(n)} Constitution`);
-    }
-    setHpNote(notes.length ? notes.join(' · ') : null);
-    if (n === 0) {
-      setAmount('');
-      return;
-    }
-    void act({ action: 'hp', combatantId: c.id, delta: sign * n }).then(
-      (ok) => ok && setAmount(''),
-    );
-  };
-  // DM side only: the SRD creature behind this combatant (by name), for AC and attacks.
+  const hasControls = manage || (c.isMine && canAct);
+  // DM side only: the SRD creature behind this combatant (by name), for AC and size.
   const monster = manage && !c.isMine ? monsterForCombatant(c.statBlock ?? c.name) : null;
-  const [renaming, setRenaming] = useState<string | null>(null);
   // DM: a combatant without a token on the scene can be dragged onto the map.
   const isOnMap = !!onMap?.has(c.name);
   const placeable = manage && !!onMap && !c.isMine && !isOnMap;
 
   return (
     <li
-      className={`combatant${active ? ' active' : ''}${c.isHidden ? ' hidden-combatant' : ''}${placeable ? ' placeable' : ''}`}
+      className={`combatant${active ? ' active' : ''}${c.isHidden ? ' hidden-combatant' : ''}${placeable ? ' placeable' : ''}${cardOpen ? ' card-open' : ''}`}
       draggable={placeable}
       onDragStart={(e) => {
         if (!placeable) return;
@@ -360,13 +485,11 @@ function Row({
       <button
         type="button"
         className="combatant-line"
-        aria-expanded={hasControls ? open : undefined}
+        aria-haspopup={hasControls ? 'dialog' : undefined}
+        aria-expanded={hasControls ? cardOpen : undefined}
         aria-label={`${c.name}${active ? ', acting now' : ''}`}
         disabled={!hasControls}
-        onClick={() => {
-          setOpen((o) => !o);
-          onPick?.(c.id);
-        }}
+        onClick={(e) => onOpen(c.id, e.currentTarget.getBoundingClientRect())}
       >
         {placeable && (
           <span className="drag-grip" aria-hidden="true">
@@ -397,6 +520,11 @@ function Row({
               {c.isMine && <span className="tag tag-accent">You</span>}
               {c.isHidden && <span className="tag">Hidden</span>}
               {manage && onMap && isOnMap && <span className="tag">On map</span>}
+              {c.rollRequest && (
+                <span className="tag" title={`Waiting for: ${c.rollRequest.label}`}>
+                  🎲 {c.rollRequest.label}
+                </span>
+              )}
               {c.conditions.map((x) => {
                 const info = conditionInfo(x);
                 const left = c.conditionRounds[x];
@@ -441,26 +569,6 @@ function Row({
           />
         </div>
       )}
-      {manage && c.movement && (
-        <div className="ask-roll small">
-          <select
-            aria-label={`Ask ${c.name} for a roll`}
-            value=""
-            onChange={(e) => {
-              if (e.target.value)
-                void act({ action: 'requestRoll', combatantId: c.id, label: e.target.value });
-            }}
-          >
-            <option value="">🎲 Ask for a roll…</option>
-            {ASKABLE.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </select>
-          {c.rollRequest && <span className="muted">Waiting for: {c.rollRequest.label}</span>}
-        </div>
-      )}
       {c.movement && active && (
         <div className="move-meter small" aria-label="Movement this turn">
           <span title="Movement used this turn">
@@ -481,46 +589,6 @@ function Row({
             >
               💨 Dash
             </button>
-          )}
-        </div>
-      )}
-      {manage && !c.movement && (
-        <div className="rename-row small">
-          {renaming === null ? (
-            <button
-              type="button"
-              className="link-button small"
-              onClick={() => setRenaming(c.name)}
-              title="Give this creature a name (its stat block stays the same)"
-            >
-              ✎ Rename{c.statBlock && c.statBlock !== c.name ? ` (${c.statBlock})` : ''}
-            </button>
-          ) : (
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const name = renaming.trim();
-                if (name && name !== c.name) {
-                  void act({ action: 'update', combatantId: c.id, name }).then(
-                    (ok) => ok && setRenaming(null),
-                  );
-                } else setRenaming(null);
-              }}
-            >
-              <input
-                autoFocus
-                value={renaming}
-                maxLength={120}
-                aria-label={`New name for ${c.name}`}
-                onChange={(e) => setRenaming(e.target.value)}
-                onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
-              />
-              <button type="submit">Save</button>
-              <button type="button" className="link-button small" onClick={() => setRenaming(null)}>
-                Cancel
-              </button>
-            </form>
           )}
         </div>
       )}
@@ -580,104 +648,253 @@ function Row({
           )}
         </div>
       )}
-      {manage && c.notes && (
-        <div className="combatant-note">
-          <DmNote>{c.notes}</DmNote>
-        </div>
-      )}
-      {open && hasControls && (
-        <div className="combatant-controls stack small">
-          {editInit && (
-            <label>
-              Initiative{' '}
-              <input
-                type="number"
-                aria-label={`Initiative for ${c.name}`}
-                defaultValue={c.initiative ?? ''}
-                key={`init-${c.initiative ?? ''}`}
-                style={{ width: '4rem' }}
-                onBlur={(e) => {
-                  const v = e.target.value === '' ? null : Math.trunc(Number(e.target.value));
-                  if (v !== c.initiative)
-                    void act({ action: 'update', combatantId: c.id, initiative: v });
-                }}
-              />
-            </label>
-          )}
-          {editHp && (
-            <div className="row">
-              <input
-                type="number"
-                min={1}
-                aria-label={`HP amount for ${c.name}`}
-                placeholder="HP"
-                value={amount}
-                style={{ width: '4.5rem' }}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-              {manage && monster && (
-                <select
-                  aria-label="Damage type"
-                  value={dmgType}
-                  onChange={(e) => setDmgType(e.target.value)}
-                  title="Applies resistances, immunities and vulnerabilities"
-                >
-                  <option value="">Type…</option>
-                  {DAMAGE_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                      {monster.immunities.includes(t)
-                        ? ' (immune)'
-                        : monster.resistances.includes(t)
-                          ? ' (resists)'
-                          : monster.vulnerabilities.includes(t)
-                            ? ' (vulnerable)'
-                            : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button type="button" onClick={() => hp(-1)}>
-                Damage
-              </button>
-              <button type="button" onClick={() => hp(1)}>
-                Heal
-              </button>
-              <button
-                type="button"
-                title="Set temporary HP (replaces the current temporary HP)"
-                onClick={() => {
-                  const n = Math.abs(Math.trunc(Number(amount)));
-                  void act({ action: 'tempHp', combatantId: c.id, value: n }).then(
-                    (ok) => ok && setAmount(''),
-                  );
-                }}
-              >
-                Set temp HP
-              </button>
-            </div>
-          )}
-          {hpNote && (
-            <p className="hp-note small" role="status">
-              {hpNote}
-            </p>
-          )}
-          {monster && (
-            <MonsterRolls
-              combatantName={c.name}
-              monster={monster}
-              roll={roll}
-              lastRoll={lastRoll}
-              onAim={onAim}
-              tokenId={c.tokenId}
-            />
-          )}
-          {manage && <ConditionPicker c={c} act={act} />}
-          {manage && <EditCombatant c={c} act={act} />}
-        </div>
-      )}
     </li>
   );
+}
+
+const CARD_W = 340;
+const CARD_GAP = 8;
+
+/**
+ * A creature's card (owner decision 2026-11-19: it pops up NEXT TO the list, so the list
+ * never jumps). DM: HP, initiative, a roll request, monster rolls, conditions, edit.
+ * A player on their own line: HP and initiative only. Closes with ✕, Escape or a click
+ * outside. The server still checks every change.
+ */
+function CreatureCard({
+  c,
+  anchor,
+  manage,
+  canAct,
+  act,
+  roll,
+  onAim,
+  lastRoll,
+  onClose,
+}: {
+  c: CombatantView;
+  anchor: DOMRect;
+  manage: boolean;
+  canAct: boolean;
+  act: (payload: unknown) => Promise<boolean>;
+  roll: (expression: string, reason: string, mode: RollMode) => Promise<boolean>;
+  onAim?: OnAim | undefined;
+  lastRoll: RollEntry | null;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number }>(() => place(anchor, 0));
+  const [amount, setAmount] = useState('');
+  const [dmgType, setDmgType] = useState('');
+  const [hpNote, setHpNote] = useState<string | null>(null);
+  const editInit = manage || (c.isMine && canAct);
+  const editHp = (manage || (c.isMine && canAct)) && c.hp !== null;
+  const monster = manage && !c.isMine ? monsterForCombatant(c.statBlock ?? c.name) : null;
+
+  // Keep the whole card on screen once its real height is known.
+  useLayoutEffect(() => {
+    const h = ref.current?.offsetHeight ?? 0;
+    setPos(place(anchor, h));
+  }, [anchor]);
+
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (ref.current?.contains(t)) return;
+      if (t.closest?.('.combatant-line')) return; // its own row toggles it
+      onClose();
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [onClose]);
+
+  const hp = (sign: 1 | -1) => {
+    const raw = Math.abs(Math.trunc(Number(amount)));
+    if (!raw) return;
+    // Damage: apply the monster's immunity / resistance / vulnerability to that type.
+    const adj = sign < 0 ? adjustDamage(raw, dmgType, monster) : { amount: raw, note: null };
+    const n = adj.amount;
+    const notes: string[] = [];
+    if (adj.note) notes.push(`${raw} → ${n}: ${adj.note}`);
+    if (sign < 0 && n > 0 && c.conditions.some((x) => x.toLowerCase() === 'concentrating')) {
+      notes.push(`🧠 Concentration save: DC ${concentrationDc(n)} Constitution`);
+    }
+    setHpNote(notes.length ? notes.join(' · ') : null);
+    if (n === 0) {
+      setAmount('');
+      return;
+    }
+    void act({ action: 'hp', combatantId: c.id, delta: sign * n }).then(
+      (ok) => ok && setAmount(''),
+    );
+  };
+
+  return (
+    <div
+      ref={ref}
+      className="creature-card"
+      role="dialog"
+      aria-label={`${c.name}: tools`}
+      style={{ left: pos.left, top: pos.top, width: CARD_W }}
+    >
+      <div className="creature-card-head">
+        <strong>{c.name}</strong>
+        {c.statBlock && c.statBlock !== c.name && (
+          <span className="muted small">({c.statBlock})</span>
+        )}
+        {c.hp && (
+          <span className="small">
+            HP {c.hp.current}/{c.hp.max}
+            {c.hp.temp > 0 ? ` +${c.hp.temp}` : ''}
+          </span>
+        )}
+        {monster && <span className="small">AC {monster.ac}</span>}
+        <button type="button" className="creature-card-x" aria-label="Close" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      <div className="creature-card-body stack small">
+        {manage && c.notes && (
+          <div className="combatant-note">
+            <DmNote>{c.notes}</DmNote>
+          </div>
+        )}
+        {editHp && (
+          <div className="row">
+            <input
+              type="number"
+              min={1}
+              aria-label={`HP amount for ${c.name}`}
+              placeholder="HP"
+              value={amount}
+              style={{ width: '4.5rem' }}
+              onChange={(e) => setAmount(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && hp(-1)}
+            />
+            {manage && monster && (
+              <select
+                aria-label="Damage type"
+                value={dmgType}
+                onChange={(e) => setDmgType(e.target.value)}
+                title="Applies resistances, immunities and vulnerabilities"
+              >
+                <option value="">Type…</option>
+                {DAMAGE_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                    {monster.immunities.includes(t)
+                      ? ' (immune)'
+                      : monster.resistances.includes(t)
+                        ? ' (resists)'
+                        : monster.vulnerabilities.includes(t)
+                          ? ' (vulnerable)'
+                          : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button type="button" onClick={() => hp(-1)}>
+              Damage
+            </button>
+            <button type="button" onClick={() => hp(1)}>
+              Heal
+            </button>
+            <button
+              type="button"
+              title="Set temporary HP (replaces the current temporary HP)"
+              onClick={() => {
+                const n = Math.abs(Math.trunc(Number(amount)));
+                void act({ action: 'tempHp', combatantId: c.id, value: n }).then(
+                  (ok) => ok && setAmount(''),
+                );
+              }}
+            >
+              Temp HP
+            </button>
+          </div>
+        )}
+        {hpNote && (
+          <p className="hp-note small" role="status">
+            {hpNote}
+          </p>
+        )}
+        {editInit && (
+          <label>
+            Initiative{' '}
+            <input
+              type="number"
+              aria-label={`Initiative for ${c.name}`}
+              defaultValue={c.initiative ?? ''}
+              key={`init-${c.initiative ?? ''}`}
+              style={{ width: '4rem' }}
+              onBlur={(e) => {
+                const v = e.target.value === '' ? null : Math.trunc(Number(e.target.value));
+                if (v !== c.initiative)
+                  void act({ action: 'update', combatantId: c.id, initiative: v });
+              }}
+            />
+          </label>
+        )}
+        {manage && c.movement && (
+          <div className="ask-roll">
+            <select
+              aria-label={`Ask ${c.name} for a roll`}
+              value=""
+              onChange={(e) => {
+                if (e.target.value)
+                  void act({ action: 'requestRoll', combatantId: c.id, label: e.target.value });
+              }}
+            >
+              <option value="">🎲 Ask for a roll…</option>
+              {ASKABLE.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+            {c.rollRequest && <span className="muted"> Waiting for: {c.rollRequest.label}</span>}
+          </div>
+        )}
+        {monster && (
+          <MonsterRolls
+            combatantName={c.name}
+            monster={monster}
+            roll={roll}
+            lastRoll={lastRoll}
+            onAim={onAim}
+            tokenId={c.tokenId}
+          />
+        )}
+        {manage && (
+          <details className="fold">
+            <summary>Conditions{c.conditions.length ? ` (${c.conditions.length})` : ''}</summary>
+            <ConditionPicker c={c} act={act} />
+          </details>
+        )}
+        {manage && (
+          <details className="fold">
+            <summary>Edit: name, max HP, notes, hidden</summary>
+            <EditCombatant c={c} act={act} />
+          </details>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Card position: left of the row it belongs to, or over the row when there is no room. */
+function place(anchor: DOMRect, height: number): { left: number; top: number } {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let left = anchor.left - CARD_W - CARD_GAP;
+  if (left < CARD_GAP) left = Math.min(anchor.left, vw - CARD_W - CARD_GAP);
+  const top = Math.max(CARD_GAP, Math.min(anchor.top, vh - height - CARD_GAP));
+  return { left: Math.max(CARD_GAP, left), top };
 }
 
 /**

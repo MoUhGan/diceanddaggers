@@ -402,6 +402,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       // private window or blocked storage: the tab simply is not remembered
     }
   }, []);
+  // A fight starting opens everyone's Combat tab (owner decision 2026-11-19). Only on the
+  // change from "no fight" to "fight": loading a page mid-fight keeps the remembered tab.
+  const hadCombat = useRef<boolean | null>(null);
+  const hasCombat = !!combat;
+  useEffect(() => {
+    if (!snapshot) return;
+    if (hadCombat.current === false && hasCombat) openTab('combat');
+    hadCombat.current = hasCombat;
+  }, [snapshot, hasCombat, openTab]);
   // Unread counts for Chat and Dice: what arrived while that tab was not open.
   const seen = useRef({ chat: -1, dice: -1 });
   if (seen.current.chat < 0 && messages.length) seen.current.chat = messages.length;
