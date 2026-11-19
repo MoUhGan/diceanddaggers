@@ -33,11 +33,29 @@ describe('fit and limits — T2.30', () => {
     expect(fitZoom(scene, { width: 10, height: 10 })).toBeGreaterThan(0);
   });
 
-  it('limits allow zooming out to half of fit (never past 1×) and in to MAX_ZOOM', () => {
+  it('limits stop zooming out at fit (the whole map) and in at MAX_ZOOM', () => {
     const l = zoomLimits(scene, view);
-    expect(l.min).toBeCloseTo(fitZoom(scene, view) / 2);
+    expect(l.min).toBeCloseTo(fitZoom(scene, view));
     expect(l.max).toBe(MAX_ZOOM);
-    expect(zoomLimits({ widthPixels: 10, heightPixels: 10 }, view).min).toBe(1);
+    const tiny = { widthPixels: 10, heightPixels: 10 };
+    expect(zoomLimits(tiny, view).min).toBeCloseTo(fitZoom(tiny, view));
+  });
+
+  it('with a viewport, clamping keeps the view inside the map, or centres a smaller map', () => {
+    const big = { widthPixels: 4000, heightPixels: 4000 };
+    const l = { min: 0.1, max: 8 };
+    // zoom 1 on an 800×600 view: half-view is 400×300 map pixels.
+    expect(clampCamera({ centerX: 0, centerY: 9999, zoom: 1 }, big, l, view)).toEqual({
+      centerX: 400,
+      centerY: 3700,
+      zoom: 1,
+    });
+    const small = { widthPixels: 100, heightPixels: 100 };
+    expect(clampCamera({ centerX: 0, centerY: 0, zoom: 1 }, small, l, view)).toEqual({
+      centerX: 50,
+      centerY: 50,
+      zoom: 1,
+    });
   });
 
   it('clamping keeps the centre over the map and the zoom within limits', () => {

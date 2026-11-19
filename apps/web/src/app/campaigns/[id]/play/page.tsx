@@ -9,7 +9,7 @@ export default async function PlayPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   await requireSession(`/campaigns/${encodeURIComponent(id)}/play`);
   return (
-    <main className="wide">
+    <main className="table-wide">
       <LiveTable campaignId={id} />
     </main>
   );

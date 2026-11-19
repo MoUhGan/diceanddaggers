@@ -1286,6 +1286,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 </button>
               ))}
             </div>
+            <h2 className="side-title">{tabs.find((t) => t.id === tab)?.label ?? ''}</h2>
 
             <div
               role="tabpanel"

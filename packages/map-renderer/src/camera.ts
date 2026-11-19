@@ -23,9 +23,12 @@ export function fitZoom(scene: SceneBounds, view: Viewport, padding = FIT_PADDIN
   return Math.min(w / scene.widthPixels, h / scene.heightPixels);
 }
 
-/** You can zoom out to half of "fit" (never above 1×) and in to MAX_ZOOM. */
+/**
+ * You can zoom out only until the whole map is in view ("fit"; owner request 2026-11-19:
+ * never further out than the map itself) and in to MAX_ZOOM.
+ */
 export function zoomLimits(scene: SceneBounds, view: Viewport): ZoomLimits {
-  const min = Math.min(fitZoom(scene, view) / 2, 1);
+  const min = fitZoom(scene, view);
   return { min, max: Math.max(MAX_ZOOM, min) };
 }
 
@@ -38,12 +41,29 @@ export function fitCamera(scene: SceneBounds, view: Viewport): Camera {
   };
 }
 
-/** Keep the camera centre over the map, so the map can never be scrolled out of sight. */
-export function clampCamera(cam: Camera, scene: SceneBounds, limits: ZoomLimits): Camera {
+/**
+ * Keep the map in sight. Without a viewport the centre just stays over the map. With one,
+ * the view's edges stay inside the map on any axis where the map is bigger than the view,
+ * and the map is centred on any axis where it is smaller, so you can never pan out into
+ * empty space past the map's edge.
+ */
+export function clampCamera(
+  cam: Camera,
+  scene: SceneBounds,
+  limits: ZoomLimits,
+  view?: Viewport,
+): Camera {
+  const zoom = Math.min(Math.max(cam.zoom, limits.min), limits.max);
+  const axis = (c: number, size: number, viewSize: number | undefined): number => {
+    if (viewSize === undefined) return Math.min(Math.max(c, 0), size);
+    const half = viewSize / 2 / zoom;
+    if (half * 2 >= size) return size / 2;
+    return Math.min(Math.max(c, half), size - half);
+  };
   return {
-    centerX: Math.min(Math.max(cam.centerX, 0), scene.widthPixels),
-    centerY: Math.min(Math.max(cam.centerY, 0), scene.heightPixels),
-    zoom: Math.min(Math.max(cam.zoom, limits.min), limits.max),
+    centerX: axis(cam.centerX, scene.widthPixels, view?.width),
+    centerY: axis(cam.centerY, scene.heightPixels, view?.height),
+    zoom,
   };
 }
 

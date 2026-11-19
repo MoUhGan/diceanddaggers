@@ -82,6 +82,11 @@ export type MapRenderer = {
   /** Pan by a screen-pixel delta. */
   panBy(dx: number, dy: number): void;
   getCamera(): Camera;
+  /**
+   * Lock the view: no panning or zooming by mouse, wheel, keys or buttons (owner request
+   * 2026-11-19). Clicking and dragging your own tokens still works.
+   */
+  setViewLocked(locked: boolean): void;
   /** Grid cell at a viewport point (CSS pixels from the canvas top-left), or null. */
   cellAtViewportPoint(p: Point): Cell | null;
   /** Replace the drawn tokens (already authorized for this viewer). */
@@ -189,13 +194,14 @@ export async function createMapRenderer(
   let pings: readonly Point[] = [];
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
+  let viewLocked = false;
 
   const view = (): Viewport => ({ width: app.screen.width, height: app.screen.height });
 
   function apply(next: Camera): void {
     if (!scene) return;
     limits = zoomLimits(scene, view());
-    camera = clampCamera(next, scene, limits);
+    camera = clampCamera(next, scene, limits, view());
     const t = worldTransform(camera, view());
     world.position.set(t.x, t.y);
     world.scale.set(t.scale);
@@ -595,7 +601,7 @@ export async function createMapRenderer(
             drawTokens();
             callbacks.onTokenDrag?.(t.id, target);
           }
-        } else if (!t?.draggable) {
+        } else if (!t?.draggable && !viewLocked) {
           apply(panBy(camera, p.x - press.last.x, p.y - press.last.y));
         }
       }
@@ -616,6 +622,7 @@ export async function createMapRenderer(
   const onPointerLeave = () => callbacks.onPointerCell?.(null);
   const onWheel = (e: WheelEvent) => {
     e.preventDefault(); // zoom the map, not the page — only while over the canvas
+    if (viewLocked) return;
     const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     apply(zoomAt(camera, Math.pow(WHEEL_STEP, -delta), local(e), view(), limits));
   };
@@ -669,13 +676,18 @@ export async function createMapRenderer(
       if (scene) apply(fitCamera(scene, view()));
     },
     zoomBy(factor) {
+      if (viewLocked) return;
       const v = view();
       apply(zoomAt(camera, factor, { x: v.width / 2, y: v.height / 2 }, v, limits));
     },
     panBy(dx, dy) {
+      if (viewLocked) return;
       apply(panBy(camera, dx, dy));
     },
     getCamera: () => camera,
+    setViewLocked(locked) {
+      viewLocked = locked;
+    },
     cellAtViewportPoint,
     setTokens(next, selected) {
       tokens = next;

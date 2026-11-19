@@ -69,6 +69,15 @@ export const MAP_DROP_TYPE = 'application/x-vtt-combatant';
 
 const ZOOM_STEP = 1.25;
 const KEY_PAN_PX = 80;
+/** Per-viewer convenience: the lock is remembered in this browser only. */
+const LOCK_KEY = 'vtt.map.viewLocked';
+const readLock = (): boolean => {
+  try {
+    return window.localStorage.getItem(LOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 
 type Status = 'starting' | 'ready' | 'unsupported';
 
@@ -93,6 +102,22 @@ export function MapBoard({
   const cellRef = useRef<Cell | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [locked, setLocked] = useState(false);
+  useEffect(() => setLocked(readLock()), []);
+  useEffect(() => {
+    if (status === 'ready') rendererRef.current?.setViewLocked(locked);
+  }, [status, locked]);
+  const toggleLock = useCallback(() => {
+    setLocked((was) => {
+      const next = !was;
+      try {
+        window.localStorage.setItem(LOCK_KEY, next ? '1' : '0');
+      } catch {
+        // storage blocked: the lock still works for this page
+      }
+      return next;
+    });
+  }, []);
 
   // One Pixi app per mounted board. Strict-mode double mounts are handled by destroying
   // an app whose effect was already cleaned up by the time its async init finished.
@@ -227,6 +252,8 @@ export function MapBoard({
       '0': fit,
       f: toggleFullscreen,
       F: toggleFullscreen,
+      l: toggleLock,
+      L: toggleLock,
       ArrowLeft: () => r.panBy(KEY_PAN_PX, 0),
       ArrowRight: () => r.panBy(-KEY_PAN_PX, 0),
       ArrowUp: () => r.panBy(0, KEY_PAN_PX),
@@ -273,13 +300,23 @@ export function MapBoard({
       data-center-y={camera?.centerY}
     >
       <div className="map-toolbar" role="toolbar" aria-label="Map view controls">
-        <button type="button" onClick={zoomIn} disabled={!ready} aria-label="Zoom in">
+        <button
+          type="button"
+          className={`map-lock${locked ? ' is-locked' : ''}`}
+          onClick={toggleLock}
+          disabled={!ready}
+          aria-pressed={locked}
+          title={locked ? 'Unlock the view (L)' : 'Lock the view: no panning or zooming (L)'}
+        >
+          {locked ? '🔒 Locked' : '🔓 Lock view'}
+        </button>
+        <button type="button" onClick={zoomIn} disabled={!ready || locked} aria-label="Zoom in">
           +
         </button>
-        <button type="button" onClick={zoomOut} disabled={!ready} aria-label="Zoom out">
+        <button type="button" onClick={zoomOut} disabled={!ready || locked} aria-label="Zoom out">
           −
         </button>
-        <button type="button" onClick={fit} disabled={!ready}>
+        <button type="button" onClick={fit} disabled={!ready || locked}>
           Fit
         </button>
         <button type="button" onClick={toggleFullscreen} disabled={!ready}>
@@ -287,6 +324,7 @@ export function MapBoard({
         </button>
         <span className="map-readout muted small" data-testid="map-readout">
           {zoomPct !== null && <>Zoom {zoomPct}%</>}
+          {locked && <> · View locked</>}
           {cell && (
             <>
               {' · '}Cell {cell.col}, {cell.row}
@@ -299,7 +337,7 @@ export function MapBoard({
         className="map-canvas-host"
         tabIndex={0}
         role="application"
-        aria-label={`Map: ${title}. Drag to pan, scroll to zoom. Keys: plus and minus zoom, 0 fits, F full screen, arrows pan, or move your selected token one square. Escape clears the selection.`}
+        aria-label={`Map: ${title}. Drag to pan, scroll to zoom. Keys: plus and minus zoom, 0 fits, F full screen, L locks the view, arrows pan, or move your selected token one square. Escape clears the selection.`}
         onKeyDown={onKeyDown}
         onDragOver={(e) => {
           if (!liveRef.current?.onExternalDrop) return;
