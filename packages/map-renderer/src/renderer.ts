@@ -136,8 +136,17 @@ export async function createMapRenderer(
   });
   const canvas = app.canvas;
   canvas.style.display = 'block';
+  // Out of the flow so the host's CSS size alone decides the map size (no resize loop).
+  canvas.style.position = 'absolute';
+  canvas.style.inset = '0';
   canvas.style.touchAction = 'none'; // the canvas owns its own gestures
   host.appendChild(canvas);
+  // Pixi's resizeTo only follows WINDOW resizes. The host also changes size without one
+  // (entering full screen before the page's layout catches up, the side panel drag bar),
+  // so watch the host itself.
+  const hostObserver =
+    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => app.resize());
+  hostObserver?.observe(host);
 
   // Visual stack (§4.2). Only the layers that exist so far are created.
   const world = new Container({ label: 'world' });
@@ -738,6 +747,7 @@ export async function createMapRenderer(
       if (destroyed) return;
       destroyed = true;
       sceneToken++;
+      hostObserver?.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
