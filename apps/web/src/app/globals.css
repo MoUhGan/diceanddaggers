@@ -5214,13 +5214,15 @@ body:has(main.table-wide) .campaign-bar {
   display: none;
 }
 .table-layout.is-fullscreen {
-  display: block;
+  display: flex;
+  flex-direction: column;
   position: relative;
   flex: 1;
   min-height: 0;
 }
 .table-layout.is-fullscreen .table-main {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 .table-layout.is-fullscreen .map-board {
   flex: 1;
