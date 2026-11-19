@@ -151,7 +151,6 @@ export function CombatPanel({
           active={c.id === combat.activeCombatantId}
           manage={manage}
           canAct={canAct}
-          act={act}
           onMap={onMap}
           cardOpen={card?.id === c.id}
           onOpen={(id, anchor) => {
@@ -355,15 +354,6 @@ export function CombatPanel({
           </>
         )}
         {myInit}
-        {!manage && myTurn && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void act({ action: 'turn', direction: 'next' }, combat.version)}
-          >
-            End my turn
-          </button>
-        )}
       </div>
       {errorLine}
       {list}
@@ -447,7 +437,6 @@ function Row({
   active,
   manage,
   canAct,
-  act,
   onMap,
   cardOpen,
   onOpen,
@@ -457,7 +446,6 @@ function Row({
   active: boolean;
   manage: boolean;
   canAct: boolean;
-  act: (payload: unknown) => Promise<boolean>;
   cardOpen: boolean;
   onOpen: (id: string, anchor: DOMRect) => void;
 }) {
@@ -515,7 +503,13 @@ function Row({
               </span>
             )}
           </span>
-          {(c.isMine || c.isHidden || (manage && onMap && isOnMap) || c.conditions.length > 0) && (
+          {(c.isMine ||
+            c.isHidden ||
+            (manage && onMap && isOnMap) ||
+            c.rollRequest ||
+            c.economy.reactionUsed ||
+            c.deathSaves ||
+            c.conditions.length > 0) && (
             <span className="combatant-tags">
               {c.isMine && <span className="tag tag-accent">You</span>}
               {c.isHidden && <span className="tag">Hidden</span>}
@@ -523,6 +517,12 @@ function Row({
               {c.rollRequest && (
                 <span className="tag" title={`Waiting for: ${c.rollRequest.label}`}>
                   🎲 {c.rollRequest.label}
+                </span>
+              )}
+              {c.deathSaves && <DeathTag d={c.deathSaves} />}
+              {c.economy.reactionUsed && (
+                <span className="tag" title="Reaction used this round">
+                  ↺ used
                 </span>
               )}
               {c.conditions.map((x) => {
@@ -556,99 +556,26 @@ function Row({
           </span>
         </span>
       </button>
-      {(active || c.economy.reactionUsed) && (
-        <div className="eco-row small">
-          <EconomyPips
-            e={c.economy}
-            compact={!active}
-            onRestore={
-              manage
-                ? (kind) => void act({ action: 'restore', combatantId: c.id, kind })
-                : undefined
-            }
-          />
-        </div>
-      )}
-      {c.movement && active && (
-        <div className="move-meter small" aria-label="Movement this turn">
-          <span title="Movement used this turn">
-            🥾 {Math.max(0, c.movement.speedFt * (c.movement.dashed ? 2 : 1) - c.movement.usedFt)}{' '}
-            ft left
-            <span className="muted">
-              {' '}
-              of {c.movement.speedFt * (c.movement.dashed ? 2 : 1)}
-              {c.movement.dashed ? ' (dashed)' : ''}
-            </span>
-          </span>
-          {!c.movement.dashed && (manage || c.isMine) && (
-            <button
-              type="button"
-              className="roll-btn hit"
-              onClick={() => void act({ action: 'dash', combatantId: c.id })}
-              title="Dash: double your movement this turn"
-            >
-              💨 Dash
-            </button>
-          )}
-        </div>
-      )}
-      {c.deathSaves && (
-        <div className="death-saves small" aria-label="Death saving throws">
-          <span title="Successes">
-            ✔{' '}
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className={`pip ok${i < (c.deathSaves?.successes ?? 0) ? ' on' : ''}`}
-              />
-            ))}
-          </span>
-          <span title="Failures">
-            ✖{' '}
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className={`pip bad${i < (c.deathSaves?.failures ?? 0) ? ' on' : ''}`}
-              />
-            ))}
-          </span>
-          {c.deathSaves.successes >= 3 ? (
-            <>
-              <strong
-                className="death-stable"
-                title="SRD: stays at 0 HP and regains 1 HP after 1d4 hours"
-              >
-                Stable (0 HP)
-              </strong>
-              {manage && (
-                <button
-                  type="button"
-                  className="roll-btn heal"
-                  onClick={() => void act({ action: 'revive', combatantId: c.id })}
-                >
-                  ⚕ Wake with 1 HP
-                </button>
-              )}
-            </>
-          ) : c.deathSaves.failures >= 3 ? (
-            <strong className="death-dead">Dead</strong>
-          ) : (
-            (manage || c.isMine) && (
-              <button
-                type="button"
-                className="roll-btn hit"
-                onClick={() => void act({ action: 'deathSave', combatantId: c.id })}
-              >
-                🎲 Death save
-              </button>
-            )
-          )}
-          {c.deathSaves.lastRoll !== null && (
-            <span className="muted">last roll {c.deathSaves.lastRoll}</span>
-          )}
-        </div>
-      )}
     </li>
+  );
+}
+
+/** Death saves as one small tag: ✔ successes ✖ failures, or Stable / Dead. */
+function DeathTag({ d }: { d: NonNullable<CombatantView['deathSaves']> }) {
+  if (d.failures >= 3) return <span className="tag death-dead">Dead</span>;
+  if (d.successes >= 3)
+    return (
+      <span className="tag death-stable" title="Stays at 0 HP and regains 1 HP after 1d4 hours">
+        Stable
+      </span>
+    );
+  return (
+    <span
+      className="tag death-tag"
+      title={`Dying: ${d.successes} successes, ${d.failures} failures${d.lastRoll !== null ? ` (last roll ${d.lastRoll})` : ''}`}
+    >
+      💀 ✔{d.successes} ✖{d.failures}
+    </span>
   );
 }
 
@@ -822,6 +749,39 @@ function CreatureCard({
           <p className="hp-note small" role="status">
             {hpNote}
           </p>
+        )}
+        {manage && c.deathSaves && c.deathSaves.failures < 3 && (
+          <div className="row">
+            <DeathTag d={c.deathSaves} />
+            {c.deathSaves.successes >= 3 ? (
+              <button
+                type="button"
+                className="roll-btn heal"
+                onClick={() => void act({ action: 'revive', combatantId: c.id })}
+              >
+                ⚕ Wake with 1 HP
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="roll-btn hit"
+                title="Roll a death save for them now"
+                onClick={() => void act({ action: 'deathSave', combatantId: c.id })}
+              >
+                🎲 Death save
+              </button>
+            )}
+          </div>
+        )}
+        {manage && (c.economy.actionUsed || c.economy.bonusUsed || c.economy.reactionUsed) && (
+          <div className="row">
+            <span className="muted">Give back:</span>
+            <EconomyPips
+              e={c.economy}
+              compact
+              onRestore={(kind) => void act({ action: 'restore', combatantId: c.id, kind })}
+            />
+          </div>
         )}
         {editInit && (
           <label>
