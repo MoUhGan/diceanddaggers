@@ -5430,3 +5430,266 @@ body.is-moving-panel * {
 .creature-card-body {
   padding: 0.6rem 0.75rem 0.75rem;
 }
+
+/* ---- Campaign menu in the site header (campaign-menu.tsx; owner request 2026-11-19) ---- */
+.campaign-menu {
+  position: relative;
+  margin-right: auto;
+  min-width: 0;
+}
+.campaign-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 26rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  background: color-mix(in srgb, var(--focus) 8%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+.campaign-menu.is-open .campaign-menu-button {
+  border-color: var(--focus);
+}
+.campaign-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.campaign-menu-page {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.campaign-menu-caret {
+  color: var(--focus);
+}
+.campaign-menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 13rem;
+  margin-top: 0.35rem;
+  padding: 0.35rem;
+  border-radius: 0.6rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+}
+/* An invisible bridge over the gap, so moving down from the button keeps it open. */
+.campaign-menu-list::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -0.45rem;
+  height: 0.45rem;
+}
+.campaign-menu-item {
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.4rem;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.campaign-menu-item:hover,
+.campaign-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--focus) 15%, transparent);
+}
+.campaign-menu-item[aria-current='page'] {
+  color: var(--focus);
+  box-shadow: inset 3px 0 0 var(--focus);
+}
+
+/*
+ * Desktop is one locked screen (owner request 2026-11-19): the page itself never scrolls.
+ * The header stays put; the content area below it scrolls only on long pages, and the
+ * Table page fits exactly (map takes what is left; the side panel scrolls inside itself).
+ * Narrow windows / phones keep normal page scrolling.
+ */
+@media (min-width: 900px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+  .site-header {
+    flex: none;
+  }
+  .app-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .builder-summary {
+    top: 1rem;
+  }
+  body:has(main.table-wide) .app-content {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  main.table-wide {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .table-page {
+    flex: 1;
+    min-height: 0;
+  }
+  .table-page .table-layout {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .table-page .table-main {
+    min-height: 0;
+  }
+  .table-page .map-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .table-page .map-board {
+    flex: 1;
+    min-height: 0;
+  }
+  .table-page .map-canvas-host {
+    flex: 1;
+    height: auto;
+    min-height: 12rem;
+  }
+  .table-page .table-side {
+    position: relative;
+    top: auto;
+    max-height: none;
+    min-height: 0;
+  }
+  .table-page .side-panel {
+    flex: 1 1 auto;
+  }
+}
+
+/*
+ * Map tools (owner request 2026-11-19): Ruler, Area and Ping as small icons stacked up from
+ * the map's bottom-left corner, over the map instead of a row under it. The active tool's
+ * hint / controls show in a small box beside the stack.
+ */
+.map-wrap .map-tools {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 25;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+.map-tools-icons {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.3rem;
+  pointer-events: auto;
+}
+.map-tools-icons button {
+  min-width: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+}
+.map-tools-icons button[aria-pressed='true'] {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 25%, var(--surface));
+  outline: none;
+}
+.map-tools-status {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: min(30rem, calc(100% - 4rem));
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+}
+/* Full screen moved "Waiting for…" to the bottom-left: keep it clear of the icons. */
+.table-layout.is-fullscreen .turn-waiting {
+  left: 3.3rem;
+}
+
+/*
+ * Map view controls (owner request 2026-11-19): lock, zoom, fit and full screen as small
+ * icons stacked down the map's top-right corner, over the map instead of a row above it.
+ */
+.map-board > .map-view-controls {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0.3rem;
+  padding: 0;
+}
+.table-page .map-board > .map-view-controls {
+  top: 1.1rem;
+  right: 1.1rem;
+}
+.map-view-controls button {
+  min-width: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  line-height: 1;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+}
+.map-view-controls .map-readout {
+  margin: 0;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.map-view-controls .map-readout:empty {
+  display: none;
+}
+.map-view-controls .map-lock {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+.table-page .map-wrap .map-tools {
+  left: 1.1rem;
+  bottom: 1.1rem;
+}

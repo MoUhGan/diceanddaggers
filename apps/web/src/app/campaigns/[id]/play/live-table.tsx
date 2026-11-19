@@ -1140,6 +1140,100 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     ⏳ Waiting for <strong>{acting.name}</strong>
                   </div>
                 )}
+                <div className="map-tools" role="group" aria-label="Map tools">
+                  <div className="map-tools-icons">
+                    <button
+                      type="button"
+                      aria-pressed={tool === 'ruler'}
+                      aria-label="Ruler"
+                      title="Ruler"
+                      onClick={() => chooseTool('ruler')}
+                    >
+                      📏
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={tool === 'aoe'}
+                      aria-label="Area"
+                      title="Area"
+                      onClick={() => chooseTool('aoe')}
+                    >
+                      🔥
+                    </button>
+                    {!isSpectator && (
+                      <button
+                        type="button"
+                        aria-pressed={tool === 'ping'}
+                        aria-label="Ping"
+                        title="Ping"
+                        onClick={() => chooseTool('ping')}
+                      >
+                        📍
+                      </button>
+                    )}
+                  </div>
+                  {tool !== 'none' && (
+                    <div className="map-tools-status">
+                      {tool === 'ruler' && (
+                        <span className="small" role="status" data-testid="ruler-readout">
+                          {measured
+                            ? `Distance: ${measured} (click again to start over)`
+                            : measure
+                              ? 'Now click where to measure to.'
+                              : 'Click where to measure from.'}
+                        </span>
+                      )}
+                      {tool === 'aoe' && (
+                        <span className="aoe-controls small" role="status">
+                          <select
+                            aria-label="Shape"
+                            value={aoeKind}
+                            onChange={(e) => {
+                              setAoeKind(e.target.value as AoeKind);
+                              setAoe(null);
+                            }}
+                          >
+                            <option value="sphere">Sphere / radius</option>
+                            <option value="cube">Cube</option>
+                            <option value="cone">Cone</option>
+                            <option value="line">Line</option>
+                          </select>
+                          <input
+                            type="number"
+                            min={5}
+                            max={300}
+                            step={5}
+                            aria-label="Size in feet"
+                            value={aoeFeet}
+                            onChange={(e) =>
+                              setAoeFeet(Math.max(5, Math.min(300, Number(e.target.value) || 5)))
+                            }
+                          />{' '}
+                          ft ·{' '}
+                          {!aoe
+                            ? aoeKind === 'cone' || aoeKind === 'line'
+                              ? 'Click where it starts.'
+                              : 'Click its centre.'
+                            : (aoeKind === 'cone' || aoeKind === 'line') && !aoe.toward
+                              ? 'Now click the direction.'
+                              : aoeCaught && aoeCaught.length
+                                ? `Caught: ${aoeCaught.join(', ')}`
+                                : 'Nobody caught.'}
+                        </span>
+                      )}
+                      {tool === 'ping' && (
+                        <span className="small muted" role="status">
+                          Click the map to point at a spot for everyone.
+                        </span>
+                      )}
+                      {tool === 'fog' && (
+                        <span className="small muted" role="status">
+                          Revealing fog: click two corners on the map.
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           ) : (
@@ -1203,88 +1297,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   )}
                 </div>
               )}
-              <div className="map-toolbar row" role="group" aria-label="Map tools">
-                <button
-                  type="button"
-                  aria-pressed={tool === 'ruler'}
-                  onClick={() => chooseTool('ruler')}
-                >
-                  📏 Ruler
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={tool === 'aoe'}
-                  onClick={() => chooseTool('aoe')}
-                >
-                  🔥 Area
-                </button>
-                {!isSpectator && (
-                  <button
-                    type="button"
-                    aria-pressed={tool === 'ping'}
-                    onClick={() => chooseTool('ping')}
-                  >
-                    📍 Ping
-                  </button>
-                )}
-                {tool === 'ruler' && (
-                  <span className="small" role="status" data-testid="ruler-readout">
-                    {measured
-                      ? `Distance: ${measured} (click again to start over)`
-                      : measure
-                        ? 'Now click where to measure to.'
-                        : 'Click where to measure from.'}
-                  </span>
-                )}
-                {tool === 'aoe' && (
-                  <span className="aoe-controls small" role="status">
-                    <select
-                      aria-label="Shape"
-                      value={aoeKind}
-                      onChange={(e) => {
-                        setAoeKind(e.target.value as AoeKind);
-                        setAoe(null);
-                      }}
-                    >
-                      <option value="sphere">Sphere / radius</option>
-                      <option value="cube">Cube</option>
-                      <option value="cone">Cone</option>
-                      <option value="line">Line</option>
-                    </select>
-                    <input
-                      type="number"
-                      min={5}
-                      max={300}
-                      step={5}
-                      aria-label="Size in feet"
-                      value={aoeFeet}
-                      onChange={(e) =>
-                        setAoeFeet(Math.max(5, Math.min(300, Number(e.target.value) || 5)))
-                      }
-                    />{' '}
-                    ft ·{' '}
-                    {!aoe
-                      ? aoeKind === 'cone' || aoeKind === 'line'
-                        ? 'Click where it starts.'
-                        : 'Click its centre.'
-                      : (aoeKind === 'cone' || aoeKind === 'line') && !aoe.toward
-                        ? 'Now click the direction.'
-                        : aoeCaught && aoeCaught.length
-                          ? `Caught: ${aoeCaught.join(', ')}`
-                          : 'Nobody caught.'}
-                  </span>
-                )}
-                {tool === 'ping' && (
-                  <span className="small muted" role="status">
-                    Click the map to point at a spot for everyone.
-                  </span>
-                )}
-                {tool === 'fog' && (
-                  <span className="small muted" role="status">
-                    Revealing fog: click two corners on the map.
-                  </span>
-                )}
-              </div>
             </>
           )}
         </div>

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getServerSession } from '../../lib/session';
+import { CampaignMenu } from './campaign-menu';
 import { MainNav } from './main-nav';
 import { SignOutButton } from './sign-out-button';
 
@@ -9,8 +10,8 @@ import { SignOutButton } from './sign-out-button';
  * the account area. Which links show depends on the SERVER-validated session; this is
  * presentation only — every page and API call still checks access itself.
  *
- * Campaign-level navigation (Overview, Characters, Players & Invites …) is role-aware
- * and appears with the campaign pages.
+ * On a campaign page the header also carries the campaign menu (Overview, Characters,
+ * Table …; campaign-menu.tsx).
  */
 export async function AppShell({ children }: { children: ReactNode }) {
   const session = await getServerSession();
@@ -36,6 +37,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
             </svg>
             <span>Tabletop</span>
           </Link>
+          {session && <CampaignMenu />}
           <nav aria-label="Main" className="app-nav">
             <MainNav signedIn={!!session} />
             {session && (
@@ -50,7 +52,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
-      {children}
+      {/* Desktop: the page never scrolls; this area (or panels inside it) does. */}
+      <div className="app-content">{children}</div>
     </>
   );
 }

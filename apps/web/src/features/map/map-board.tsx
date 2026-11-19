@@ -308,7 +308,7 @@ export function MapBoard({
       data-center-x={camera?.centerX}
       data-center-y={camera?.centerY}
     >
-      <div className="map-toolbar" role="toolbar" aria-label="Map view controls">
+      <div className="map-toolbar map-view-controls" role="toolbar" aria-label="Map view controls">
         <button
           type="button"
           className={`map-lock${locked ? ' is-locked' : ''}`}
@@ -328,21 +328,62 @@ export function MapBoard({
             />
           </svg>
         </button>
-        <button type="button" onClick={zoomIn} disabled={!ready || locked} aria-label="Zoom in">
+        <button
+          type="button"
+          onClick={zoomIn}
+          disabled={!ready || locked}
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+        >
           +
         </button>
-        <button type="button" onClick={zoomOut} disabled={!ready || locked} aria-label="Zoom out">
+        <button
+          type="button"
+          onClick={zoomOut}
+          disabled={!ready || locked}
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+        >
           −
         </button>
-        <button type="button" onClick={fit} disabled={!ready || locked}>
-          Fit
+        <button
+          type="button"
+          onClick={fit}
+          disabled={!ready || locked}
+          aria-label="Fit"
+          title="Fit the whole map (0)"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path
+              d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+          </svg>
         </button>
-        <button type="button" onClick={toggleFullscreen} disabled={!ready}>
-          {fullscreen ? 'Exit full screen' : 'Full screen'}
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          disabled={!ready}
+          aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
+          title={fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path
+              d={
+                fullscreen
+                  ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4'
+                  : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'
+              }
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+          </svg>
         </button>
         <span className="map-readout muted small" data-testid="map-readout">
-          {zoomPct !== null && <>Zoom {zoomPct}%</>}
-          {locked && <> · View locked</>}
+          {zoomPct !== null && <>{zoomPct}%</>}
           {cell && (
             <>
               {' · '}Cell {cell.col}, {cell.row}
