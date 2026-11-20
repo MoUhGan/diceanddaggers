@@ -288,6 +288,56 @@ describe('combat lite (MVP-3)', () => {
     expect(must(await view('bob')).activeCombatantId).toBe(goblinA);
   });
 
+  it("movement: the DM's creature moves up to its SRD speed on its turn, freely otherwise", async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    const tok = must(
+      (
+        await h.pool.query<{ id: string }>(
+          "SELECT id FROM tokens WHERE campaign_id = $1 AND label = 'Lurking ghoul'",
+          [A()],
+        )
+      ).rows[0],
+    ).id;
+    // A Ghoul: walking speed 30 ft (6 squares).
+    await h.pool.query(
+      "UPDATE combatants SET stat_block = 'Ghoul' WHERE token_id = $1 RETURNING id",
+      [tok],
+    );
+    const ghoul = must(await view('alice')).combatants.find((x) => x.tokenId === tok)?.id;
+    const version = async () =>
+      must(
+        (
+          await h.pool.query<{ v: string }>('SELECT version::text AS v FROM tokens WHERE id = $1', [
+            tok,
+          ])
+        ).rows[0],
+      ).v;
+    const move = async (x: number) =>
+      command(dm, A(), 'token.move', { tokenId: tok, position: { x, y: 3.5 } }, await version());
+    // Not its turn: the DM places it anywhere (9 squares in one go).
+    expect((await move(9.5)).ok).toBe(true);
+    expect((await move(0.5)).ok).toBe(true);
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), ghoul],
+    );
+    // Its turn: 4 squares fine, 3 more (7 total) is past 30 ft, Dash makes it fine.
+    expect((await move(4.5)).ok).toBe(true);
+    expect(await move(7.5)).toMatchObject({ ok: false });
+    expect((await act({ action: 'dash', combatantId: ghoul })).ok).toBe(true);
+    expect((await move(7.5)).ok).toBe(true);
+    const dmSees = must(await view('alice')).combatants.find((x) => x.id === ghoul);
+    expect(dmSees?.creatureMovement).toEqual({ usedFt: 35, speedFt: 30, dashed: true });
+    // Players never get the DM's creature's movement.
+    const bobSees = must(await view('bob')).combatants.find((x) => x.id === ghoul);
+    expect(bobSees?.creatureMovement).toBeUndefined();
+  });
+
   it('movement: a player moves on their turn only, up to their speed; Dash doubles it', async () => {
     const dm = await clients.connect('alice');
     const bob = await clients.connect('bob');

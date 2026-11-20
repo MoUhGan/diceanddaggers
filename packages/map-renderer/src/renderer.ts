@@ -212,6 +212,10 @@ export async function createMapRenderer(
   let viewLocked = false;
   /** The token under the pointer: only it shows its name (owner request 2026-11-20). */
   let hoveredId: string | null = null;
+  /** That token's name label: kept at a fixed screen size whatever the zoom. */
+  let hoverLabel: Text | null = null;
+  /** Hover names: about a 10 pt font on screen (owner request 2026-11-20). */
+  const HOVER_LABEL_PX = 13;
 
   const view = (): Viewport => ({ width: app.screen.width, height: app.screen.height });
 
@@ -222,6 +226,7 @@ export async function createMapRenderer(
     const t = worldTransform(camera, view());
     world.position.set(t.x, t.y);
     world.scale.set(t.scale);
+    hoverLabel?.scale.set(1 / camera.zoom);
     // Keep grid lines about one screen pixel wide at any zoom.
     drawGrid();
     callbacks.onCamera?.(camera, limits);
@@ -357,6 +362,7 @@ export async function createMapRenderer(
   // ---- tokens --------------------------------------------------------------------------
   function drawTokens(): void {
     tokenLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    hoverLabel = null;
     const grid = scene?.grid;
     if (!grid) return;
     const cell = grid.cellPixels;
@@ -481,17 +487,21 @@ export async function createMapRenderer(
         c.addChild(badge);
       }
       if (t.label && t.id === hoveredId) {
-        // Small and only on hover, so names never clutter the table.
+        // Only on hover, so names never clutter the table; a fixed size on screen.
         const label = new Text({
           text: t.label.length > 24 ? `${t.label.slice(0, 23)}…` : t.label,
+          resolution: 2,
           style: {
             fontFamily: 'system-ui, sans-serif',
-            fontSize: Math.max(9, cell * 0.19),
+            fontSize: HOVER_LABEL_PX,
+            fontWeight: '600',
             fill: 0xffffff,
-            stroke: { color: 0x000000, width: Math.max(2, cell * 0.04) },
+            stroke: { color: 0x000000, width: 3 },
           },
         });
-        label.alpha = 0.92;
+        label.alpha = 0.95;
+        label.scale.set(1 / camera.zoom);
+        hoverLabel = label;
         label.anchor.set(0.5, 0);
         label.position.set(0, r + cell * 0.04);
         c.addChild(label);

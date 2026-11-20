@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { monsterActions, monsterForCombatant, parseMonsterAction } from './monster-actions';
+import {
+  monsterActions,
+  monsterForCombatant,
+  parseMonsterAction,
+  walkSpeedFt,
+} from './monster-actions';
 import { MONSTERS } from './monsters';
 
 describe('monster actions', () => {
@@ -73,5 +78,14 @@ describe('encounter difficulty', () => {
     expect(d.budget.moderate).toBe(1125);
     expect(d.rating).toBe('Moderate');
     expect(encounterDifficulty([1, 1, 1, 1], 500).rating).toBe('Beyond high');
+  });
+});
+
+describe('walkSpeedFt (monster movement on its turn)', () => {
+  it('reads the walking speed that leads the SRD speed line', () => {
+    expect(walkSpeedFt('30 ft.')).toBe(30);
+    expect(walkSpeedFt('10 ft., Fly 90 ft. (hover)')).toBe(10);
+    expect(walkSpeedFt('Swim 40 ft.')).toBeNull();
+    expect(walkSpeedFt(undefined)).toBeNull();
   });
 });

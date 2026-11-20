@@ -625,59 +625,30 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
 
   // ---- Movement this turn (owner request 2026-11-18) -----------------------------------
   const acting = combat?.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
+  // A character's movement, or (DM view) the DM's creature's: both use speed per turn.
+  const actingMove = acting?.movement ?? acting?.creatureMovement ?? null;
   const actingToken = useMemo(() => {
-    if (!acting?.movement) return null;
+    if (!actingMove || !acting) return null;
     return (
       tokens.find((t) => t.id === acting.tokenId) ??
       (acting.isMine ? tokens.find((t) => t.controlledByViewer && t.actorId) : undefined) ??
       null
     );
-  }, [acting, tokens]);
-  const moveLeftFt = acting?.movement
-    ? Math.max(
-        0,
-        acting.movement.speedFt * (acting.movement.dashed ? 2 : 1) - acting.movement.usedFt,
-      )
+  }, [acting, actingMove, tokens]);
+  const moveLeftFt = actingMove
+    ? Math.max(0, actingMove.speedFt * (actingMove.dashed ? 2 : 1) - actingMove.usedFt)
     : 0;
-  // The DM's creature on its turn (owner request 2026-11-20): its SRD walking speed, counted
-  // from where it stood when its turn began. Kept in this browser only; the server does not
-  // track monster movement, so this limits the DM's drags rather than enforcing a rule.
-  const monsterTurn = useMemo(() => {
-    if (!acting || acting.movement || !canManage || !acting.tokenId) return null;
-    const token = tokens.find((t) => t.id === acting.tokenId);
-    const speed = /^\s*(\d+)\s*ft/i.exec(
-      monsterForCombatant(acting.statBlock ?? acting.name)?.speed ?? '',
-    );
-    if (!token || !speed) return null;
-    return { key: `${combat?.round}:${acting.id}`, token, speedFt: Number(speed[1]) };
-  }, [acting, canManage, tokens, combat?.round]);
-  const [monsterStart, setMonsterStart] = useState<{ key: string; at: Point } | null>(null);
-  useEffect(() => {
-    if (monsterTurn && monsterStart?.key !== monsterTurn.key)
-      setMonsterStart({ key: monsterTurn.key, at: monsterTurn.token.position });
-  }, [monsterTurn, monsterStart?.key]);
   const moveRange = useMemo<MoveRange | null>(() => {
-    if (monsterTurn) {
-      const start = monsterStart?.key === monsterTurn.key ? monsterStart.at : null;
-      if (!start) return null;
-      const t = monsterTurn.token;
-      return {
-        center: start,
-        size: Math.max(t.size.width, t.size.height),
-        cells: Math.floor(monsterTurn.speedFt / upc),
-        tokenId: t.id,
-      };
-    }
-    if (!actingToken || !acting?.movement || !(acting.isMine || canManage)) return null;
+    if (!actingToken || !actingMove || !(acting?.isMine || canManage)) return null;
     // Measured from where it stands now (a drag in progress does not move the range); a drag
-    // of this token stops at the range's edge.
+    // of this token stops at the range's edge (the server checks the same budget).
     return {
       center: actingToken.position,
       size: Math.max(actingToken.size.width, actingToken.size.height),
       cells: Math.floor(moveLeftFt / upc),
       tokenId: actingToken.id,
     };
-  }, [monsterTurn, monsterStart, actingToken, acting, canManage, moveLeftFt, upc]);
+  }, [actingToken, actingMove, acting?.isMine, canManage, moveLeftFt, upc]);
 
   // ---- The turn action menu (owner request 2026-11-18) ----------------------------------
   const actorToken = acting
@@ -1119,7 +1090,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     }
                     rolls={rolls}
                     choosing={choice}
-                    movementLeftFt={acting.movement ? moveLeftFt : null}
+                    movementLeftFt={actingMove ? moveLeftFt : null}
                     onChoose={choose}
                     onStandard={(kind) =>
                       void command('combat.act', {
@@ -1129,7 +1100,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       }).then((r) => !r.ok && setNotice(r.message))
                     }
                     onDash={
-                      acting.movement && !acting.movement.dashed
+                      actingMove && !actingMove.dashed
                         ? () =>
                             void command('combat.act', {
                               action: 'dash',
@@ -1311,8 +1282,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 <div className="move-bar small" role="status">
                   <EconomyPips e={acting.economy} compact />
                   🥾 <strong>{acting.name}</strong>: {moveLeftFt} ft of movement left
-                  {acting.movement?.dashed ? ' (dashed)' : ''}
-                  {!acting.movement?.dashed && (
+                  {actingMove?.dashed ? ' (dashed)' : ''}
+                  {!actingMove?.dashed && (
                     <button
                       type="button"
                       className="link-button small"

@@ -10,6 +10,7 @@ import {
   attacksPerAction,
   monsterAttacksPerAction,
   monsterForCombatant,
+  walkSpeedFt,
   withHomebrew,
   type CharacterBuild,
   type LevelEntry,
@@ -62,6 +63,8 @@ export type CanonicalCombatant = {
   statBlock: string | null;
   /** Walking speed in feet (player characters: from the sheet). */
   speed: number | null;
+  /** The DM's creature: its SRD walking speed in feet (null for characters / unknown). */
+  creatureSpeed: number | null;
   conditions: string[];
   /** Rounds left per timed condition. */
   conditionRounds: Record<string, number>;
@@ -228,6 +231,7 @@ export async function loadCombat(
       rollRequest: r.roll_request,
       statBlock: r.stat_block,
       speed: pc ? Number(r.a_speed) || 30 : null,
+      creatureSpeed: pc ? null : walkSpeedFt(monsterForCombatant(r.stat_block ?? r.name)?.speed),
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
       isHidden: r.is_hidden,
@@ -301,7 +305,16 @@ export function projectCombat(
           ? { successes: x.death.successes, failures: x.death.failures, lastRoll: x.death.lastRoll }
           : null,
       conditionRounds: x.conditionRounds,
-      ...(manage ? { isHidden: x.isHidden, notes: x.notes } : {}),
+      ...(manage
+        ? {
+            isHidden: x.isHidden,
+            notes: x.notes,
+            creatureMovement:
+              x.creatureSpeed !== null
+                ? { usedFt: x.movementUsed, speedFt: x.creatureSpeed, dashed: x.dashed }
+                : null,
+          }
+        : {}),
     };
   });
   return {

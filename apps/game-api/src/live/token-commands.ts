@@ -1,4 +1,10 @@
-import { canonicalTokenPosition, type Footprint, type Point } from '@vtt/game-engine';
+import {
+  canonicalTokenPosition,
+  monsterForCombatant,
+  walkSpeedFt,
+  type Footprint,
+  type Point,
+} from '@vtt/game-engine';
 import type {
   TokenChanges,
   TokenCreateCommand,
@@ -362,9 +368,14 @@ export const tokenMove: CommandSpec<TokenMoveCommand, TokenChange> = {
     if (!scene) return NOT_FOUND;
     const pos = place(scene, cmd.payload.position, footprint(t));
     if (rejected(pos)) return pos;
-    const spent = isManagerView(access)
-      ? null
-      : await spendMovement(tx, cmd.campaignId, t, pos, Number(scene.grid_units_per_cell) || 5);
+    const spent = await spendMovement(
+      tx,
+      cmd.campaignId,
+      t,
+      pos,
+      Number(scene.grid_units_per_cell) || 5,
+      isManagerView(access),
+    );
     if (spent && 'reject' in spent) return spent;
     await tx.query(
       `UPDATE tokens SET position_x = $2, position_y = $3, version = version + 1, updated_at = now()
@@ -394,10 +405,14 @@ export const tokenMove: CommandSpec<TokenMoveCommand, TokenChange> = {
 };
 
 /**
- * Movement in combat (owner request 2026-11-18): a player's character token moves only on
- * its own turn, and no further than its speed (doubled by Dash) for the turn. Each square
- * counts as one grid unit (5 ft), diagonals too (SRD 5.2.1). Outside combat, and for the DM,
- * movement is free. Returns null when no combat rules apply.
+ * Movement in combat (owner requests 2026-11-18 / 2026-11-20): a creature moves no further
+ * than its speed (doubled by Dash) on its turn. Each square counts as one grid unit (5 ft),
+ * diagonals too (SRD 5.2.1).
+ * - A player's character: only on its own turn, within its speed. The DM moves it freely.
+ * - The DM's creature: on its own turn, within its SRD walking speed; at any other time the
+ *   DM places it freely (forced movement, setting up). Creatures without a known walking
+ *   speed move freely.
+ * Outside combat, movement is free. Returns null when no combat rules apply.
  */
 async function spendMovement(
   tx: pg.PoolClient,
@@ -405,6 +420,7 @@ async function spendMovement(
   t: { id: string; actor_id: string | null; position_x: string; position_y: string },
   to: Point,
   unitsPerCell: number,
+  manager: boolean,
 ): Promise<Rejection | { ok: true } | null> {
   const c = (
     await tx.query<{
@@ -414,9 +430,11 @@ async function spendMovement(
       dashed: boolean;
       speed: string | null;
       kind: string | null;
+      name: string;
+      stat_block: string | null;
     }>(
       `SELECT c.id, e.active_combatant_id = c.id AS active, c.movement_used, c.dashed,
-              a.speed->>'walk' AS speed, a.kind
+              a.speed->>'walk' AS speed, a.kind, c.name, c.stat_block
          FROM combat_encounters e
          JOIN combatants c ON c.encounter_id = e.id
          LEFT JOIN actors a ON a.id = c.actor_id
@@ -427,21 +445,33 @@ async function spendMovement(
       [campaignId, t.id, t.actor_id],
     )
   ).rows[0];
-  if (!c || c.kind !== 'pc') return null;
-  if (!c.active) {
-    return { reject: 'FORBIDDEN', message: 'It is not your turn yet: you can move on your turn.' };
+  if (!c) return null;
+  let speedFt: number;
+  if (c.kind === 'pc') {
+    if (manager) return null;
+    if (!c.active) {
+      return {
+        reject: 'FORBIDDEN',
+        message: 'It is not your turn yet: you can move on your turn.',
+      };
+    }
+    speedFt = Number(c.speed) || 30;
+  } else {
+    const walk = walkSpeedFt(monsterForCombatant(c.stat_block ?? c.name)?.speed);
+    if (!c.active || walk === null) return null;
+    speedFt = walk;
   }
   const cells = Math.max(
     Math.abs(Math.round(to.x - Number(t.position_x))),
     Math.abs(Math.round(to.y - Number(t.position_y))),
   );
   const feet = Math.round(cells * unitsPerCell);
-  const budget = (Number(c.speed) || 30) * (c.dashed ? 2 : 1);
+  const budget = speedFt * (c.dashed ? 2 : 1);
   const left = budget - c.movement_used;
   if (feet > left) {
     return {
       reject: 'VALIDATION_FAILED',
-      message: `That is ${feet} ft, and you have ${Math.max(0, left)} ft of movement left this turn${c.dashed ? '' : ' (Dash doubles it)'}.`,
+      message: `That is ${feet} ft, and ${c.kind === 'pc' ? 'you have' : `${c.name} has`} ${Math.max(0, left)} ft of movement left this turn${c.dashed ? '' : ' (Dash doubles it)'}.`,
     };
   }
   await tx.query(`UPDATE combatants SET movement_used = movement_used + $2 WHERE id = $1`, [

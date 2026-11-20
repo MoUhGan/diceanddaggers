@@ -74,6 +74,15 @@ export function monsterForCombatant(name: string): MonsterDef | null {
   return findMonster(name.replace(/\s+(\d+|[A-Z])$/, '')) ?? findMonster(name);
 }
 
+/**
+ * A creature's walking speed in feet from its SRD speed line ("30 ft., Fly 60 ft." → 30);
+ * null when it has no walking speed listed first (e.g. only a swim speed).
+ */
+export function walkSpeedFt(speed: string | undefined | null): number | null {
+  const m = /^\s*(\d+)\s*ft/i.exec(speed ?? '');
+  return m ? Number(m[1]) : null;
+}
+
 /** A critical hit rolls the damage dice twice: "2d6+3" → "4d6+3" (modifiers are not doubled). */
 export function critDamage(expression: string): string {
   return expression.replace(/(\d*)d(\d+)/g, (_, n: string, sides: string) => {

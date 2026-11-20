@@ -296,6 +296,15 @@ export const CombatantView = z
       .object({ usedFt: z.number().int(), speedFt: z.number().int(), dashed: z.boolean() })
       .strict()
       .nullable(),
+    /**
+     * DM view only: the DM's creature's movement this turn (its SRD walking speed), so its
+     * drags stop at its speed like a player's (owner request 2026-11-20). Absent for players.
+     */
+    creatureMovement: z
+      .object({ usedFt: z.number().int(), speedFt: z.number().int(), dashed: z.boolean() })
+      .strict()
+      .nullable()
+      .optional(),
     /** A player character at 0 HP: its death saves (null otherwise). */
     deathSaves: z
       .object({
