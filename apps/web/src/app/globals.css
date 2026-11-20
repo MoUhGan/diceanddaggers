@@ -5693,3 +5693,95 @@ body.is-moving-panel * {
   left: 1.1rem;
   bottom: 1.1rem;
 }
+
+/* ---- Newcomer-friendly turns (owner request 2026-11-20; turn-panel.tsx) ---- */
+.turn-checklist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 0.35rem;
+}
+.turn-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.turn-tile {
+  cursor: pointer;
+}
+button.turn-tile:hover {
+  border-color: var(--ok);
+}
+.turn-tile.used {
+  border-color: color-mix(in srgb, var(--muted) 30%, transparent);
+  background: transparent;
+  opacity: 0.55;
+}
+.turn-tile-head {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.turn-tile-body {
+  font-size: 0.74rem;
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn-tile-small {
+  padding-inline: 0.4rem;
+}
+.turn-coach {
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.45rem;
+  font-size: 0.85rem;
+  border-left: 3px solid var(--focus);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+}
+.turn-coach-done {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  font-weight: 600;
+}
+.tray-roll.end-ready {
+  box-shadow:
+    0 0 0 2px var(--ok),
+    0 0 14px color-mix(in srgb, var(--ok) 60%, transparent);
+  animation: end-pulse 1.6s ease-in-out infinite;
+}
+@keyframes end-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--ok),
+      0 0 4px color-mix(in srgb, var(--ok) 30%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tray-roll.end-ready {
+    animation: none;
+  }
+}
+.end-check {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--focus);
+  background: color-mix(in srgb, var(--focus) 12%, var(--surface));
+  font-size: 0.88rem;
+}
+.turn-waiting .up-next {
+  color: var(--focus);
+  font-weight: 600;
+}

@@ -53,6 +53,28 @@ export type Choice = {
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const PANEL_POS = 'vtt.turnPanelPos';
+/** Per-viewer: skip the "you still have…" check when ending a turn. */
+const SKIP_END_CHECK = 'vtt.skipEndTurnCheck';
+const readSkip = () => {
+  try {
+    return localStorage.getItem(SKIP_END_CHECK) === '1';
+  } catch {
+    return false;
+  }
+};
+/** A feature you use AS a Bonus Action (not one that rides along with another one). */
+const isBonusFeature = (summary: string) =>
+  /\bbonus action\b/i.test(summary) &&
+  !/^(when you take|as part of|whenever you activate)/i.test(summary.trim());
+const short = (t: string, n = 70) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+/** "a", "a and b", "a, b and c". */
+const joinAnd = (xs: string[]) =>
+  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+
+/** How many rolls this creature made (none yet = a fresh turn). */
+function rollCount(rolls: readonly RollEntry[], name: string): number {
+  return rolls.filter((r) => r.reason.startsWith(`${name}:`)).length;
+}
 
 function spellCost(s: SpellDef): EconomyKind {
   if (/^bonus action/i.test(s.castingTime)) return 'bonus';
@@ -107,7 +129,10 @@ type Chip = {
   cost: EconomyKind | null;
   choice: Omit<Choice, 'edge' | 'secret' | 'cover'>;
   disabledWhy?: string | undefined;
+  /** A feature with no automatic effect: using it marks the bonus action as used. */
+  feature?: boolean;
 };
+type Tab = 'attacks' | 'spells' | 'bonus' | 'actions';
 
 export function TurnPanel({
   campaignId,
@@ -121,6 +146,7 @@ export function TurnPanel({
   onStandard,
   onDash,
   onEndTurn,
+  onSpend,
   onUndo,
   onRestore,
   hp,
@@ -147,6 +173,8 @@ export function TurnPanel({
   onStandard: (kind: 'dodge' | 'disengage' | 'help') => void;
   onDash?: (() => void) | undefined;
   onEndTurn: () => void;
+  /** Use part of the turn with no automatic effect (Hide, Use an object, a bonus feature). */
+  onSpend?: ((kind: 'action' | 'bonus', note: string) => void) | undefined;
   onUndo?: (() => void) | undefined;
   onRestore?: ((kind: 'action' | 'bonus' | 'reaction') => void) | undefined;
 }) {
@@ -154,7 +182,8 @@ export function TurnPanel({
   const [edge, setEdge] = useState<Edge>('normal');
   const [secret, setSecret] = useState(false);
   const [cover, setCover] = useState<Cover>('none');
-  const [tab, setTab] = useState<'attacks' | 'spells' | 'actions'>('attacks');
+  const [tab, setTab] = useState<Tab>('attacks');
+  const [confirmEnd, setConfirmEnd] = useState(false);
   // Where the panel sits (owner feedback 2026-11-18: it must not cover the table). Docked
   // bottom-right by default; dragged anywhere by its handle; remembered in this browser.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
@@ -208,7 +237,11 @@ export function TurnPanel({
     }
   };
 
-  const chips: Record<'attacks' | 'spells', Chip[]> = { attacks: [], spells: [] };
+  const chips: Record<'attacks' | 'spells' | 'bonus', Chip[]> = {
+    attacks: [],
+    spells: [],
+    bonus: [],
+  };
   if (actor.kind === 'pc' && d) {
     for (const a of d.attacks) {
       chips.attacks.push({
@@ -274,9 +307,62 @@ export function TurnPanel({
       });
     }
   }
-  const tabs = (['attacks', 'spells', 'actions'] as const).filter(
+  // Everything this creature can do with its Bonus Action (owner request 2026-11-20): bonus
+  // spells and monster bonus actions (also in their own tabs) and class / species features.
+  chips.bonus = [...chips.attacks, ...chips.spells].filter((c) => c.cost === 'bonus');
+  if (actor.kind === 'pc' && d) {
+    for (const f of d.features.filter((x) => isBonusFeature(x.summary))) {
+      chips.bonus.push({
+        key: `f:${f.name}`,
+        icon: '⚡',
+        name: f.name,
+        detail: short(f.summary),
+        cost: 'bonus',
+        feature: true,
+        choice: {
+          use: { kind: 'weapon', name: f.name },
+          label: f.name,
+          targeting: { rangeFt: 0 },
+          heal: false,
+        },
+      });
+    }
+  }
+  const tabs = (['attacks', 'spells', 'bonus', 'actions'] as const).filter(
     (t) => t === 'actions' || chips[t].length > 0,
   );
+  const bonusNames = chips.bonus.map((c) => c.name);
+
+  // ---- What is left of the turn, in plain words (checklist + coach line) ----
+  const moveLeft = movementLeftFt ?? 0;
+  const canMove = movementLeftFt !== null && moveLeft > 0;
+  const actionLeft = !economy.actionUsed;
+  const attacksLeft = economy.actionUsed && economy.attacksLeft > 0 ? economy.attacksLeft : 0;
+  const bonusLeft = !economy.bonusUsed && bonusNames.length > 0;
+  const leftParts = [
+    canMove ? `${moveLeft} ft of movement` : null,
+    actionLeft
+      ? 'your action'
+      : attacksLeft
+        ? `${attacksLeft} more attack${attacksLeft > 1 ? 's' : ''}`
+        : null,
+    bonusLeft ? `a bonus action (${short(joinAnd(bonusNames.slice(0, 2)), 40)})` : null,
+  ].filter((x): x is string => x !== null);
+  const freshTurn = actionLeft && !economy.bonusUsed && rollCount(rolls, actor.name) === 0;
+  const coach: { tone: 'start' | 'more' | 'done'; text: string } | null = deathSaves
+    ? null
+    : leftParts.length === 0
+      ? { tone: 'done', text: "That's everything for this turn. Press End turn ▶" }
+      : freshTurn
+        ? {
+            tone: 'start',
+            text: `${actor.kind === 'pc' ? 'Your turn! You' : `${actor.name}'s turn: it`} can move, take one action${bonusNames.length ? ' and a bonus action' : ''}, in any order.`,
+          }
+        : { tone: 'more', text: `Still your turn: you have ${joinAnd(leftParts)} left.` };
+  const endTurn = () => {
+    if (leftParts.length > 0 && !deathSaves && !readSkip()) setConfirmEnd(true);
+    else onEndTurn();
+  };
   const shown = tabs.includes(tab) ? tab : (tabs[0] ?? 'actions');
 
   // The last few results of this turn's actions.
@@ -410,11 +496,116 @@ export function TurnPanel({
               ↶ Undo
             </button>
           )}
-          <button type="button" className="tray-roll" onClick={onEndTurn}>
+          <button
+            type="button"
+            className={`tray-roll${coach?.tone === 'done' ? ' end-ready' : ''}`}
+            onClick={endTurn}
+          >
             ⏭ End turn
           </button>
         </span>
       </div>
+
+      {!collapsed && confirmEnd && (
+        <div className="end-check" role="alertdialog" aria-label="End your turn?">
+          <span>
+            You still have <strong>{joinAnd(leftParts)}</strong>. End your turn anyway?
+          </span>
+          <span className="row">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setConfirmEnd(false);
+                onEndTurn();
+              }}
+            >
+              End turn
+            </button>
+            <button type="button" onClick={() => setConfirmEnd(false)}>
+              Keep going
+            </button>
+            <button
+              type="button"
+              className="link-button small"
+              onClick={() => {
+                try {
+                  localStorage.setItem(SKIP_END_CHECK, '1');
+                } catch {
+                  // not remembered
+                }
+                setConfirmEnd(false);
+                onEndTurn();
+              }}
+            >
+              Don&apos;t ask again
+            </button>
+          </span>
+        </div>
+      )}
+      {!collapsed && !deathSaves && (
+        <div className="turn-checklist" aria-label="What is left of this turn">
+          {movementLeftFt !== null && (
+            <span
+              className={`turn-tile${canMove ? '' : ' used'}`}
+              title="Drag your token on the map: the green area is how far you can go"
+            >
+              <span className="turn-tile-head">🥾 Move</span>
+              <span className="turn-tile-body">
+                {canMove ? `${moveLeft} ft left` : '✓ Used up'}
+              </span>
+            </span>
+          )}
+          <button
+            type="button"
+            className={`turn-tile${actionLeft || attacksLeft ? '' : ' used'}`}
+            onClick={() => setTab(tabs.includes('attacks') ? 'attacks' : 'actions')}
+            title="Your one action this turn: attack, cast a spell, Dash, Dodge, Help…"
+          >
+            <span className="turn-tile-head">⚔ Action</span>
+            <span className="turn-tile-body">
+              {actionLeft
+                ? 'Attack, spell, Dash…'
+                : attacksLeft
+                  ? `${attacksLeft} attack${attacksLeft > 1 ? 's' : ''} left`
+                  : '✓ Done'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className={`turn-tile${bonusLeft ? '' : ' used'}`}
+            onClick={() => {
+              if (bonusNames.length) setTab('bonus');
+            }}
+            title={
+              bonusNames.length
+                ? `Your bonus action: ${joinAnd(bonusNames)}`
+                : 'Some classes and spells give bonus actions; you have none right now'
+            }
+          >
+            <span className="turn-tile-head">⚡ Bonus</span>
+            <span className="turn-tile-body">
+              {economy.bonusUsed
+                ? '✓ Done'
+                : bonusNames.length
+                  ? short(joinAnd(bonusNames.slice(0, 2)), 28)
+                  : 'None (normal)'}
+            </span>
+          </button>
+          <span
+            className={`turn-tile turn-tile-small${economy.reactionUsed ? ' used' : ''}`}
+            title="Once before your next turn, even on someone else's turn (e.g. an opportunity attack)"
+          >
+            <span className="turn-tile-head">↺ Reaction</span>
+            <span className="turn-tile-body">{economy.reactionUsed ? '✓ Used' : 'Ready'}</span>
+          </span>
+        </div>
+      )}
+      {!collapsed && coach && !confirmEnd && (
+        <p className={`turn-coach turn-coach-${coach.tone}`} role="status">
+          {coach.text}
+        </p>
+      )}
 
       {!collapsed && deathSaves && deathSaves.successes < 3 && deathSaves.failures < 3 ? (
         <div className="panel-dying" role="status">
@@ -462,7 +653,13 @@ export function TurnPanel({
                 className={shown === t ? 'on' : ''}
                 onClick={() => setTab(t)}
               >
-                {t === 'attacks' ? 'Attacks' : t === 'spells' ? 'Spells' : 'Actions'}
+                {t === 'attacks'
+                  ? 'Attacks'
+                  : t === 'spells'
+                    ? 'Spells'
+                    : t === 'bonus'
+                      ? '⚡ Bonus'
+                      : 'Actions'}
               </button>
             ))}
           </div>
@@ -480,8 +677,17 @@ export function TurnPanel({
                     type="button"
                     className="action-chip"
                     disabled={!!blocked}
-                    title={blocked ?? `${c.name}: choose, then click a target`}
-                    onClick={() => onChoose({ ...c.choice, edge, secret, cover })}
+                    title={
+                      blocked ??
+                      (c.feature
+                        ? `${c.name}: uses your bonus action (apply its effect from your sheet, or ask the DM)`
+                        : `${c.name}: choose, then click a target`)
+                    }
+                    onClick={() =>
+                      c.feature
+                        ? onSpend?.('bonus', c.name)
+                        : onChoose({ ...c.choice, edge, secret, cover })
+                    }
                   >
                     <span className="chip-icon" aria-hidden="true">
                       {c.icon}
@@ -530,6 +736,27 @@ export function TurnPanel({
                     </span>
                   </button>
                 ))}
+                {onSpend &&
+                  (
+                    [
+                      ['Hide', '🫥', 'try to stay unseen (roll Stealth)'],
+                      ['Use an object', '🧪', 'drink a potion, open a door, pull a lever'],
+                    ] as const
+                  ).map(([name, icon, detail]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="action-chip"
+                      disabled={!canUse(economy, 'action')}
+                      onClick={() => onSpend('action', name)}
+                    >
+                      <span className="chip-icon">{icon}</span>
+                      <span className="chip-text">
+                        <strong>{name}</strong>
+                        <small>{detail}</small>
+                      </span>
+                    </button>
+                  ))}
               </>
             )}
             {actor.kind === 'pc' && !d && (

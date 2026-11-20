@@ -625,6 +625,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
 
   // ---- Movement this turn (owner request 2026-11-18) -----------------------------------
   const acting = combat?.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
+  // "You're up next" (owner request 2026-11-20): the creature after the acting one, in the
+  // order this viewer sees, is this player's.
+  const upNextMine = (() => {
+    const order = combat?.combatants ?? [];
+    const i = order.findIndex((c) => c.id === acting?.id);
+    if (i < 0 || order.length < 2 || acting?.isMine) return false;
+    return order[(i + 1) % order.length]?.isMine ?? false;
+  })();
   // A character's movement, or (DM view) the DM's creature's: both use speed per turn.
   const actingMove = acting?.movement ?? acting?.creatureMovement ?? null;
   const actingToken = useMemo(() => {
@@ -1108,6 +1116,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                             }).then((r) => !r.ok && setNotice(r.message))
                         : undefined
                     }
+                    onSpend={(kind, note) =>
+                      void command('combat.act', {
+                        action: 'spend',
+                        combatantId: acting.id,
+                        kind,
+                        note,
+                      }).then((r) => !r.ok && setNotice(r.message))
+                    }
                     onEndTurn={() =>
                       combat &&
                       void command(
@@ -1139,6 +1155,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 {!menuActor && acting && combat?.combatants.some((c) => c.isMine) && (
                   <div className="turn-waiting" role="status">
                     ⏳ Waiting for <strong>{acting.name}</strong>
+                    {upNextMine && (
+                      <span className="up-next">
+                        {' '}
+                        · You're up next. Think about what you'll do!
+                      </span>
+                    )}
                   </div>
                 )}
                 <div className="map-tools" role="group" aria-label="Map tools">
