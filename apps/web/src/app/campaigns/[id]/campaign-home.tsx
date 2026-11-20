@@ -97,66 +97,93 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
   const c = state.campaign;
   const setCampaign = (next: CampaignDetail) => setState({ kind: 'ready', campaign: next });
   return (
-    <>
-      <nav aria-label="Breadcrumb" className="breadcrumbs">
-        <Link href="/campaigns">Campaigns</Link> / <span aria-current="page">{c.name}</span>
-      </nav>
-      <h1 data-testid="campaign-title">{c.name}</h1>
-      <p className="chips">
-        <span className="chip">{roleLabel(c)}</span>
-        <span className="chip chip-muted" data-testid="campaign-status">
-          {STATUS_TEXT[c.status]}
-        </span>
-      </p>
-      {/* The campaign's tabs come from the campaign layout (campaign-tabs.tsx). */}
-      <div className="home-join">
-        <Link
-          href={`/campaigns/${encodeURIComponent(c.id)}/play`}
-          className="button-link primary join-table"
-        >
-          ▶ Join the table
-        </Link>
-        <span className="muted small">
-          {c.myRole === 'dm' || c.myRole === 'co_dm'
-            ? 'Open the table to run the session.'
-            : 'The map, your character, dice and chat.'}
-        </span>
-      </div>
-      <section className="card home-ready" aria-label="Ready check">
-        <Lobby campaignId={c.id} embedded />
-      </section>
+    // A desktop dashboard (owner request 2026-11-20): a top strip, then panels side by side
+    // that fill the screen; each panel scrolls inside itself, the page never does.
+    <div className="home-dash">
+      <header className="home-top">
+        <div className="home-top-title">
+          <h1 data-testid="campaign-title">{c.name}</h1>
+          <span className="chip">{roleLabel(c)}</span>
+          <span className="chip chip-muted" data-testid="campaign-status">
+            {STATUS_TEXT[c.status]}
+          </span>
+        </div>
+        <div className="home-join">
+          <span className="muted small">
+            {c.myRole === 'dm' || c.myRole === 'co_dm'
+              ? 'Open the table to run the session.'
+              : 'The map, your character, dice and chat.'}
+          </span>
+          <Link
+            href={`/campaigns/${encodeURIComponent(c.id)}/play`}
+            className="button-link primary join-table"
+          >
+            ▶ Join the table
+          </Link>
+        </div>
+      </header>
 
-      {c.myRole === 'player' && <YourCharacterCard campaignId={c.id} />}
+      <div className="home-panels">
+        <section className="dash-panel" aria-label="Tonight">
+          <h2 className="dash-panel-title">Tonight</h2>
+          <div className="dash-panel-body">
+            <div className="home-ready">
+              <Lobby campaignId={c.id} embedded />
+            </div>
+            {c.myRole === 'player' && <YourCharacterCard campaignId={c.id} />}
+          </div>
+        </section>
 
-      <section className="card" aria-labelledby="overview-heading">
-        <h2 id="overview-heading">Overview</h2>
-        {c.description ? (
-          <p className="pre-line">{c.description}</p>
-        ) : (
-          <p className="muted">No description yet.</p>
+        <section className="dash-panel" aria-labelledby="overview-heading">
+          <h2 id="overview-heading" className="dash-panel-title">
+            About
+          </h2>
+          <div className="dash-panel-body">
+            {c.description ? (
+              <p className="pre-line">{c.description}</p>
+            ) : (
+              <p className="muted">No description yet.</p>
+            )}
+            <h3>Character rules</h3>
+            <ul className="plain">
+              {CHARACTER_TOGGLES.map((k) => (
+                <li key={k}>
+                  {c.settings.characters[k] ? 'Yes' : 'No'} — {CHARACTER_SETTING_LABELS[k]}
+                </li>
+              ))}
+              <li data-testid="readiness-rule">
+                Ready means: {PROFILE_TEXT[c.settings.characters.completenessProfile].needs} (
+                {PROFILE_TEXT[c.settings.characters.completenessProfile].name})
+              </li>
+              <li>Distances in {c.settings.gridDistanceUnit === 'ft' ? 'feet' : 'meters'}</li>
+            </ul>
+          </div>
+        </section>
+
+        <section className="dash-panel" aria-label="Party">
+          <h2 className="dash-panel-title">Party</h2>
+          <div className="dash-panel-body">
+            <MemberPanel campaignId={c.id} archived={c.status === 'archived'} />
+            {c.canInvite && (
+              <InvitePanel
+                campaignId={c.id}
+                isOwner={c.isOwner}
+                archived={c.status === 'archived'}
+              />
+            )}
+          </div>
+        </section>
+
+        {c.canEdit && (
+          <section className="dash-panel" aria-label="Manage">
+            <h2 className="dash-panel-title">Manage</h2>
+            <div className="dash-panel-body">
+              <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />
+            </div>
+          </section>
         )}
-        <h3>Character rules</h3>
-        <ul className="plain">
-          {CHARACTER_TOGGLES.map((k) => (
-            <li key={k}>
-              {c.settings.characters[k] ? 'Yes' : 'No'} — {CHARACTER_SETTING_LABELS[k]}
-            </li>
-          ))}
-          <li data-testid="readiness-rule">
-            Ready means: {PROFILE_TEXT[c.settings.characters.completenessProfile].needs} (
-            {PROFILE_TEXT[c.settings.characters.completenessProfile].name})
-          </li>
-          <li>Distances in {c.settings.gridDistanceUnit === 'ft' ? 'feet' : 'meters'}</li>
-        </ul>
-      </section>
-
-      <MemberPanel campaignId={c.id} archived={c.status === 'archived'} />
-      {c.canInvite && (
-        <InvitePanel campaignId={c.id} isOwner={c.isOwner} archived={c.status === 'archived'} />
-      )}
-
-      {c.canEdit && <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />}
-    </>
+      </div>
+    </div>
   );
 }
 

@@ -11,7 +11,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   // All campaign data (and the decision whether this viewer may see it) comes from
   // game-api in the browser; this page only renders the shell.
   return (
-    <main className="wide">
+    <main className="home-wide">
       <CampaignHome campaignId={id} />
     </main>
   );

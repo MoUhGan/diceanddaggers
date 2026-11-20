@@ -6397,3 +6397,111 @@ button.turn-tile:active {
 .site-menu-list {
   font-size: 0.85rem;
 }
+
+/* ---- Campaign Overview as a desktop dashboard (owner request 2026-11-20) ---- */
+main.home-wide {
+  max-width: none;
+  padding: 0.75rem 1rem 1rem;
+}
+.home-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.home-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  padding: 0.6rem 1rem;
+  border-radius: 0.7rem;
+  background: var(--surface);
+}
+.home-top-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.home-top-title h1 {
+  margin: 0 0.4rem 0 0;
+  font-size: 1.5rem;
+}
+.home-top .home-join {
+  margin: 0;
+}
+.home-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+}
+.dash-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 0.7rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.dash-panel-title {
+  margin: 0;
+  padding: 0.6rem 1rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--focus);
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.dash-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.6rem 1rem 1rem;
+}
+/* Sections inside a panel are not cards of their own. */
+.dash-panel-body .card,
+.dash-panel-body section.card {
+  margin: 0 0 1rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.dash-panel-body h2 {
+  margin-top: 0;
+  font-size: 1.05rem;
+}
+.dash-panel-body > :first-child {
+  margin-top: 0;
+}
+@media (min-width: 900px) {
+  body:has(main.home-wide) .app-content {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  main.home-wide {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .home-dash {
+    flex: 1;
+    min-height: 0;
+  }
+  .home-panels {
+    flex: 1;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+}
+/* The header spans the full width on every page, like the Table. */
+.app-header {
+  max-width: none;
+}
