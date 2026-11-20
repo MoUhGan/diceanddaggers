@@ -214,7 +214,21 @@ export const CombatAction = z.discriminatedUnion('action', [
     .object({ action: z.literal('balance'), target: z.enum(['off', 'low', 'moderate', 'high']) })
     .strict(),
   /** DM: bring a character at 0 HP (e.g. stable after three successes) back with 1 HP. */
-  z.object({ action: z.literal('revive'), combatantId: z.uuid() }).strict(),
+  z
+    .object({
+      action: z.literal('revive'),
+      combatantId: z.uuid(),
+      /** How a DEAD character came back (Revivify, a deal with a god …); for the log. */
+      how: z.string().trim().max(80).optional(),
+    })
+    .strict(),
+  /** DM: the knockdown house rule for this campaign (see KNOCKDOWN_RULES). */
+  z
+    .object({
+      action: z.literal('houseRule'),
+      knockdownRule: z.enum(['none', 'exhaustion', 'rising_dc']),
+    })
+    .strict(),
   /** DM: undo the HP changes of the last resolved action. */
   z.object({ action: z.literal('undo') }).strict(),
   /** DM: give back a spent action, bonus action or reaction. */
@@ -311,6 +325,8 @@ export const CombatantView = z
         successes: z.number().int(),
         failures: z.number().int(),
         lastRoll: z.number().int().nullable(),
+        /** The number to beat (10, or higher under the rising-DC house rule). */
+        dc: z.number().int().optional(),
       })
       .strict()
       .nullable(),
@@ -333,6 +349,8 @@ export const CombatView = z
     canManage: z.boolean(),
     /** DM: the last resolved action can be undone. */
     canUndo: z.boolean(),
+    /** The campaign's knockdown house rule (everyone may know it). */
+    knockdownRule: z.enum(['none', 'exhaustion', 'rising_dc']).optional(),
     /** DM: auto-balance setting and what it did. */
     balance: z
       .object({ target: z.enum(['low', 'moderate', 'high']), note: z.string() })
@@ -361,3 +379,35 @@ export const CombatResponse = z
   .object({ data: CombatView.nullable(), meta: z.object({ requestId: z.string() }).strict() })
   .strict();
 export type CombatResponse = z.infer<typeof CombatResponse>;
+
+/**
+ * A character's death, as the Memorial shows it (owner request 2026-11-20). Members of the
+ * campaign may read it; only the DM side writes `lastWords`.
+ */
+export const DeathRecord = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    cause: z.enum(['saves', 'massive', 'damage']),
+    details: z
+      .object({
+        classLabel: z.string().nullable().optional(),
+        level: z.number().int().nullable().optional(),
+        killedBy: z.string().nullable().optional(),
+        weapon: z.string().nullable().optional(),
+        damage: z.number().int().nullable().optional(),
+        damageType: z.string().nullable().optional(),
+        round: z.number().int().nullable().optional(),
+        natOnes: z.number().int().optional(),
+      })
+      .passthrough(),
+    funnyLine: z.string(),
+    lastWords: z.string(),
+    diedAt: z.string(),
+    revivedAt: z.string().nullable(),
+    revivedHow: z.string().nullable(),
+  })
+  .strict();
+export type DeathRecord = z.infer<typeof DeathRecord>;
+export const MemorialResponse = z.object({ data: z.array(DeathRecord) }).strict();
+export const UpdateDeathRequest = z.object({ lastWords: z.string().trim().max(300) }).strict();

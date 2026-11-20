@@ -14,3 +14,4 @@ export * from './srd/encounter';
 export * from './srd/targeting';
 export * from './srd/spell-actions';
 export * from './srd/action-economy';
+export * from './obituary';

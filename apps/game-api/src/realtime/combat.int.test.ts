@@ -792,3 +792,88 @@ describe('combat lite (MVP-3)', () => {
     );
   });
 });
+
+describe('dying, death and the Memorial (owner request 2026-11-20)', () => {
+  const wrenId = async () =>
+    must(await view('alice')).combatants.find((x) => x.name === 'Wren')?.id ?? '';
+  const memorial = async (who: IdentityName) =>
+    w.as(h.app, who, 'GET', `/api/campaigns/${A()}/memorial`);
+
+  it('massive damage kills outright; the dead are not healed, are skipped, and come back by Revive', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown, v?: string) => command(dm, A(), 'combat.act', payload, v);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    const wren = await wrenId();
+    // 20 HP: 40 damage leaves 20 over after 0 HP, which is the HP maximum → dead.
+    expect((await act({ action: 'hp', combatantId: wren, delta: -40 })).ok).toBe(true);
+    const dead = must(await view('bob')).combatants.find((x) => x.id === wren);
+    expect(dead?.deathSaves).toMatchObject({ failures: 3 });
+    const list = (await memorial('bob')).json() as {
+      data: { name: string; cause: string; funnyLine: string }[];
+    };
+    expect(list.data[0]).toMatchObject({ name: 'Wren', cause: 'massive' });
+    expect(list.data[0]?.funnyLine.length).toBeGreaterThan(10);
+    // Healing does not bring the dead back.
+    expect(await act({ action: 'hp', combatantId: wren, delta: 5 })).toMatchObject({ ok: false });
+    // Turns skip the dead.
+    const order = must(await view('alice')).combatants;
+    for (let k = 0; k < order.length + 1; k++) {
+      const v = String(must(await view('alice')).version);
+      await act({ action: 'turn', direction: 'next' }, v);
+      expect(must(await view('alice')).activeCombatantId).not.toBe(wren);
+    }
+    // Revive with how: back at 1 HP, the Memorial keeps the death and notes the return.
+    expect((await act({ action: 'revive', combatantId: wren, how: 'Revivify' })).ok).toBe(true);
+    expect(must(await view('bob')).combatants.find((x) => x.id === wren)?.hp?.current).toBe(1);
+    const after = (await memorial('bob')).json() as { data: { revivedHow: string | null }[] };
+    expect(after.data[0]?.revivedHow).toBe('Revivify');
+  });
+
+  it('house rules: rising DC counts knockdowns; Exhaustion adds a level', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    const wren = await wrenId();
+    expect((await act({ action: 'houseRule', knockdownRule: 'rising_dc' })).ok).toBe(true);
+    // Down, up, down again: the second knockdown makes the DC 15.
+    await act({ action: 'hp', combatantId: wren, delta: -20 });
+    expect(must(await view('bob')).combatants.find((x) => x.id === wren)?.deathSaves?.dc).toBe(10);
+    await act({ action: 'hp', combatantId: wren, delta: 5 });
+    await act({ action: 'hp', combatantId: wren, delta: -5 });
+    const c = must(await view('bob'));
+    expect(c.knockdownRule).toBe('rising_dc');
+    expect(c.combatants.find((x) => x.id === wren)?.deathSaves?.dc).toBe(15);
+    // Exhaustion: the next knockdown adds a level.
+    expect((await act({ action: 'houseRule', knockdownRule: 'exhaustion' })).ok).toBe(true);
+    await act({ action: 'hp', combatantId: wren, delta: 5 });
+    await act({ action: 'hp', combatantId: wren, delta: -5 });
+    const conds = must(await view('alice')).combatants.find((x) => x.id === wren)?.conditions;
+    expect(conds).toContain('Exhaustion 1');
+    // Players cannot change house rules.
+    const bob = await clients.connect('bob');
+    await join(bob, A());
+    expect(
+      await command(bob, A(), 'combat.act', { action: 'houseRule', knockdownRule: 'none' }),
+    ).toMatchObject({ ok: false });
+  });
+
+  it('the Memorial: members read it, only the DM writes last words, outsiders get 404', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    await command(dm, A(), 'combat.act', { action: 'start', addSceneTokens: true });
+    const wren = await wrenId();
+    await command(dm, A(), 'combat.act', { action: 'hp', combatantId: wren, delta: -40 });
+    const id = ((await memorial('alice')).json() as { data: { id: string }[] }).data[0]?.id ?? '';
+    const say = (who: IdentityName, lastWords: string) =>
+      w.as(h.app, who, 'PATCH', `/api/campaigns/${A()}/memorial/${id}`, { body: { lastWords } });
+    expect((await say('bob', 'I meant to do that')).statusCode).toBe(403);
+    const ok = await say('alice', 'I can totally take him.');
+    expect(ok.statusCode).toBe(200);
+    expect((await memorial('bob')).json()).toMatchObject({
+      data: [{ lastWords: 'I can totally take him.' }],
+    });
+    expect((await memorial('erin')).statusCode).toBe(404);
+  });
+});

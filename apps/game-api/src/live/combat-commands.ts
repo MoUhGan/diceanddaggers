@@ -21,7 +21,16 @@ import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
 import { rebalance } from './balance.js';
 import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
-import { applyHp, recordRoll, resolveAction, spendEconomy, undoLast, writeLog } from './resolve.js';
+import { knockdownRule, markRevived, recordDeath } from './deaths.js';
+import {
+  applyHp,
+  isDeadPc,
+  recordRoll,
+  resolveAction,
+  spendEconomy,
+  undoLast,
+  writeLog,
+} from './resolve.js';
 
 /**
  * Combat lite (`combat.act` → `combat.updated`) — MVP-3.
@@ -47,6 +56,8 @@ export type CanonicalCombatant = {
   hpMax: number | null;
   tempHp: number;
   death: { successes: number; failures: number; lastRoll: number | null };
+  /** Times it dropped to 0 HP in this fight (knockdown house rule). */
+  knockdowns: number;
   movementUsed: number;
   dashed: boolean;
   economy: {
@@ -80,6 +91,8 @@ export type CanonicalCombat = {
   /** The last resolved action can be undone (DM). */
   canUndo: boolean;
   balance: { target: 'low' | 'moderate' | 'high'; note: string } | null;
+  /** The campaign's knockdown house rule. */
+  knockdownRule: 'none' | 'exhaustion' | 'rising_dc';
   /** Rolls a resolved action just made (sent out with the combat). */
   newRolls?: RollEntry[];
   /** The battle log, newest first (both texts; projected per viewer). */
@@ -143,6 +156,7 @@ export async function loadCombat(
     death_failures: number;
     death_last_roll: number | null;
     movement_used: number;
+    knockdowns: number;
     dashed: boolean;
     action_used: boolean;
     attacks_left: number;
@@ -168,7 +182,7 @@ export async function loadCombat(
             a.hp_current AS a_hp_current, a.hp_max AS a_hp_max,
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.death_successes, c.death_failures, c.death_last_roll,
-            c.movement_used, c.dashed, a.speed->>'walk' AS a_speed,
+            c.movement_used, c.knockdowns, c.dashed, a.speed->>'walk' AS a_speed,
             c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log, c.roll_request, c.stat_block,
             a.level AS a_level, a.sheet_data->'build'->>'classId' AS a_class,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
@@ -212,6 +226,7 @@ export async function loadCombat(
         failures: r.death_failures,
         lastRoll: r.death_last_roll,
       },
+      knockdowns: r.knockdowns,
       movementUsed: r.movement_used,
       dashed: r.dashed,
       economy: {
@@ -270,6 +285,7 @@ export async function loadCombat(
         ? { target: e.balance, note: e.balance_note ?? '' }
         : null,
     combatants: inOrder(combatants),
+    knockdownRule: await knockdownRule(db, campaignId),
   };
 }
 
@@ -302,7 +318,12 @@ export function projectCombat(
           : null,
       deathSaves:
         x.pcOwnerProfileId && x.hpCurrent === 0
-          ? { successes: x.death.successes, failures: x.death.failures, lastRoll: x.death.lastRoll }
+          ? {
+              successes: x.death.successes,
+              failures: x.death.failures,
+              lastRoll: x.death.lastRoll,
+              dc: deathSaveDc(c.knockdownRule, x.knockdowns),
+            }
           : null,
       conditionRounds: x.conditionRounds,
       ...(manage
@@ -334,6 +355,7 @@ export function projectCombat(
     canManage: manage,
     canUndo: manage && c.canUndo,
     balance: manage ? c.balance : null,
+    knockdownRule: c.knockdownRule,
     log: c.log
       .filter((l) => manage || !l.dmOnly)
       .slice(0, 40)
@@ -345,6 +367,99 @@ export function projectCombat(
       })),
     combatants: view,
   };
+}
+
+/**
+ * Pass the turn to the next (or previous) creature: skips the dead and the stable, logs it,
+ * gives the new creature its full movement and actions, and counts down its timed conditions.
+ */
+async function advanceTurn(
+  tx: Queryable,
+  enc: { id: string; round: number },
+  combat: CanonicalCombat,
+  direction: 'next' | 'prev',
+): Promise<void> {
+  const order = combat.combatants;
+  const active = combat.activeCombatantId
+    ? order.find((c) => c.id === combat.activeCombatantId)
+    : undefined;
+  let i = active ? order.findIndex((c) => c.id === active.id) : -1;
+  let round = enc.round;
+  if (direction === 'next') {
+    i += 1;
+    if (i >= order.length) {
+      i = 0;
+      round += 1;
+    } else if (!active) {
+      i = 0;
+    }
+  } else {
+    i -= 1;
+    if (i < 0) {
+      i = order.length - 1;
+      round = Math.max(1, round - 1);
+    }
+  }
+  // Skipped: a monster at 0 HP (dead), and a character who is dead or stable (unconscious,
+  // no death saves left to roll). A dying character still gets turns to roll death saves.
+  const dead = (c: CanonicalCombatant | undefined) =>
+    !!c &&
+    c.hpMax !== null &&
+    c.hpCurrent === 0 &&
+    (!c.pcOwnerProfileId || c.death.failures >= 3 || c.death.successes >= 3);
+  for (let k = 0; k < order.length && dead(order[i]); k++) {
+    if (direction === 'next') {
+      i += 1;
+      if (i >= order.length) {
+        i = 0;
+        round += 1;
+      }
+    } else {
+      i -= 1;
+      if (i < 0) {
+        i = order.length - 1;
+        round = Math.max(1, round - 1);
+      }
+    }
+  }
+  await tx.query(
+    `UPDATE combat_encounters SET active_combatant_id = $2, round = $3 WHERE id = $1`,
+    [enc.id, order[i]?.id ?? null, round],
+  );
+  if (order[i]) {
+    await writeLog(tx, enc.id, round, {
+      text: `${round !== enc.round ? `Round ${round}. ` : ''}${order[i]?.name}'s turn.`,
+      dmOnly: !!order[i]?.isHidden,
+    });
+  }
+  // A new turn: full movement again.
+  if (order[i]) {
+    await tx.query(
+      `UPDATE combatants SET movement_used = 0, dashed = false, action_used = false, attacks_left = 0,
+              bonus_used = false, reaction_used = false, turn_log = '[]'::jsonb WHERE id = $1`,
+      [order[i]?.id],
+    );
+  }
+  const starting = order[i];
+  if (direction === 'next' && starting && Object.keys(starting.conditionRounds).length) {
+    const rounds: Record<string, number> = {};
+    const ended = new Set<string>();
+    for (const [name, n] of Object.entries(starting.conditionRounds)) {
+      if (n - 1 >= 1) rounds[name] = n - 1;
+      else ended.add(name.toLowerCase());
+    }
+    const conditions = starting.conditions.filter((c) => !ended.has(c.toLowerCase()));
+    await tx.query(`UPDATE combatants SET conditions = $2, condition_rounds = $3 WHERE id = $1`, [
+      starting.id,
+      JSON.stringify(conditions),
+      JSON.stringify(rounds),
+    ]);
+  }
+}
+
+/** The death save DC: 10, or 5 more per extra knockdown this fight (rising-DC house rule). */
+export function deathSaveDc(rule: CanonicalCombat['knockdownRule'], knockdowns: number): number {
+  return rule === 'rising_dc' ? 10 + 5 * Math.max(0, knockdowns - 1) : 10;
 }
 
 const reject = (code: Rejection['reject'], message: string): Rejection => ({
@@ -610,6 +725,9 @@ async function act(
       if (!x || (!manage && x.isHidden)) return NOT_FOUND;
       if (!manage && !mine(x)) return reject('FORBIDDEN', 'You can only change your own HP.');
       if (x.hpMax === null) return reject('VALIDATION_FAILED', 'Set a max HP for them first.');
+      if (p.delta > 0 && isDeadPc(x)) {
+        return reject('VALIDATION_FAILED', `${x.name} has died: use Revive to bring them back.`);
+      }
       await applyHp(tx, x, p.delta);
       break;
     }
@@ -681,13 +799,15 @@ async function act(
       );
       newRolls = [rolled.entry];
       const d20 = rolled.total;
-      const s = x.death.successes + (d20 >= 10 && d20 < 20 ? 1 : 0);
-      const f = x.death.failures + (d20 === 1 ? 2 : d20 < 10 ? 1 : 0);
+      const dc = deathSaveDc(combat.knockdownRule, x.knockdowns);
+      const ok = d20 >= dc && d20 < 20;
+      const s = x.death.successes + (ok ? 1 : 0);
+      const f = x.death.failures + (d20 === 20 ? 0 : d20 === 1 ? 2 : ok ? 0 : 1);
       await writeLog(tx, enc.id, enc.round, {
         text:
           d20 === 20
             ? `${x.name} rolls a natural 20 on a death save and is back up with 1 HP!`
-            : `${x.name} ${d20 >= 10 ? 'succeeds on' : d20 === 1 ? 'rolls a natural 1 on' : 'fails'} a death save (${d20}).${
+            : `${x.name} ${ok ? 'succeeds on' : d20 === 1 ? 'rolls a natural 1 on' : 'fails'} a death save (${d20}${dc !== 10 ? ` vs DC ${dc}` : ''}).${
                 f >= 3 ? ` ${x.name} has died.` : s >= 3 ? ` ${x.name} is stable.` : ''
               }`,
       });
@@ -706,8 +826,14 @@ async function act(
               SET death_successes = LEAST(3, death_successes + $2),
                   death_failures = LEAST(3, death_failures + $3), death_last_roll = $4
             WHERE id = $1`,
-          [x.id, d20 >= 10 ? 1 : 0, d20 === 1 ? 2 : d20 < 10 ? 1 : 0, d20],
+          [x.id, ok ? 1 : 0, d20 === 1 ? 2 : ok ? 0 : 1, d20],
         );
+        if (f >= 3) await recordDeath(tx, x.id, 'saves', d20 === 1 ? 1 : 0);
+        // Stable or dead: nothing more to do this turn, so the turn passes on (SRD).
+        if ((s >= 3 || f >= 3) && combat.activeCombatantId === x.id) {
+          x.death = { successes: Math.min(3, s), failures: Math.min(3, f), lastRoll: d20 };
+          await advanceTurn(tx, enc, combat, 'next');
+        }
       }
       break;
     }
@@ -716,7 +842,8 @@ async function act(
       const x = find(p.combatantId);
       if (!x?.pcOwnerProfileId || !x.actorId) return NOT_FOUND;
       if (x.hpCurrent !== 0) return reject('VALIDATION_FAILED', `${x.name} is not at 0 HP.`);
-      if (x.death.failures >= 3) return reject('VALIDATION_FAILED', `${x.name} has died.`);
+      const wasDead = x.death.failures >= 3;
+      const how = p.how?.trim() || (wasDead ? 'a miracle' : '');
       await tx.query(
         `UPDATE actors SET hp_current = 1, version = version + 1, updated_at = now() WHERE id = $1`,
         [x.actorId],
@@ -729,7 +856,22 @@ async function act(
           WHERE id = $1`,
         [x.id],
       );
-      await writeLog(tx, enc.id, enc.round, { text: `The DM revives ${x.name} with 1 HP.` });
+      if (wasDead) await markRevived(tx, x.actorId, how);
+      await writeLog(tx, enc.id, enc.round, {
+        text: wasDead
+          ? `${x.name} returns from death (${how}) with 1 HP!`
+          : `The DM revives ${x.name} with 1 HP.`,
+      });
+      break;
+    }
+    case 'houseRule': {
+      if (!manage) return DM_ONLY;
+      await tx.query(
+        `UPDATE campaigns SET settings = jsonb_set(settings, '{knockdownRule}', to_jsonb($2::text)),
+                version = version + 1, updated_at = now()
+          WHERE id = $1`,
+        [campaignId, p.knockdownRule],
+      );
       break;
     }
     case 'tempHp': {
@@ -776,76 +918,9 @@ async function act(
           'Only the DM, or the player whose turn it is, can end the turn.',
         );
       }
-      const order = combat.combatants;
-      if (order.length === 0)
+      if (combat.combatants.length === 0)
         return reject('VALIDATION_FAILED', 'Add someone to the combat first.');
-      let i = active ? order.findIndex((c) => c.id === active.id) : -1;
-      let round = enc.round;
-      if (p.direction === 'next') {
-        i += 1;
-        if (i >= order.length) {
-          i = 0;
-          round += 1;
-        } else if (!active) {
-          i = 0;
-        }
-      } else {
-        i -= 1;
-        if (i < 0) {
-          i = order.length - 1;
-          round = Math.max(1, round - 1);
-        }
-      }
-      // A monster at 0 HP is dead: its turn is skipped (player characters still roll death saves).
-      const dead = (c: CanonicalCombatant | undefined) =>
-        !!c && !c.pcOwnerProfileId && c.hpMax !== null && c.hpCurrent === 0;
-      for (let k = 0; k < order.length && dead(order[i]); k++) {
-        if (p.direction === 'next') {
-          i += 1;
-          if (i >= order.length) {
-            i = 0;
-            round += 1;
-          }
-        } else {
-          i -= 1;
-          if (i < 0) {
-            i = order.length - 1;
-            round = Math.max(1, round - 1);
-          }
-        }
-      }
-      await tx.query(
-        `UPDATE combat_encounters SET active_combatant_id = $2, round = $3 WHERE id = $1`,
-        [enc.id, order[i]?.id ?? null, round],
-      );
-      if (order[i]) {
-        await writeLog(tx, enc.id, round, {
-          text: `${round !== enc.round ? `Round ${round}. ` : ''}${order[i]?.name}'s turn.`,
-          dmOnly: !!order[i]?.isHidden,
-        });
-      }
-      // A new turn: full movement again.
-      if (order[i]) {
-        await tx.query(
-          `UPDATE combatants SET movement_used = 0, dashed = false, action_used = false, attacks_left = 0,
-                  bonus_used = false, reaction_used = false, turn_log = '[]'::jsonb WHERE id = $1`,
-          [order[i]?.id],
-        );
-      }
-      const starting = order[i];
-      if (p.direction === 'next' && starting && Object.keys(starting.conditionRounds).length) {
-        const rounds: Record<string, number> = {};
-        const ended = new Set<string>();
-        for (const [name, n] of Object.entries(starting.conditionRounds)) {
-          if (n - 1 >= 1) rounds[name] = n - 1;
-          else ended.add(name.toLowerCase());
-        }
-        const conditions = starting.conditions.filter((c) => !ended.has(c.toLowerCase()));
-        await tx.query(
-          `UPDATE combatants SET conditions = $2, condition_rounds = $3 WHERE id = $1`,
-          [starting.id, JSON.stringify(conditions), JSON.stringify(rounds)],
-        );
-      }
+      await advanceTurn(tx, enc, combat, p.direction);
       break;
     }
     case 'rollInitiative': {

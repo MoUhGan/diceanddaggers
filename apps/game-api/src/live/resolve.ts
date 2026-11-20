@@ -24,6 +24,7 @@ import {
 } from '@vtt/shared';
 import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { Queryable } from '../security/campaign-access.js';
+import { knockdownRule, recordDeath } from './deaths.js';
 import type { CanonicalCombat, CanonicalCombatant } from './combat-commands.js';
 import type { Rejection } from './command-pipeline.js';
 
@@ -95,23 +96,65 @@ export function attackEdge(
 
 // ---- Shared with the combat commands -----------------------------------------------------
 
-/** Change a combatant's HP: damage comes off temporary HP first; death saves as the SRD says. */
-export async function applyHp(tx: Queryable, x: CanonicalCombatant, change: number): Promise<void> {
+/** A dead player character (three failed death saves): only a revival brings it back. */
+export const isDeadPc = (x: CanonicalCombatant) =>
+  !!x.pcOwnerProfileId && x.hpCurrent === 0 && x.death.failures >= 3;
+
+export type HpSource = { by: string; with: string; type: string; round: number };
+
+/**
+ * Change a combatant's HP: damage comes off temporary HP first; death saves as the SRD says
+ * (SRD 5.2.1 "Dropping to 0 Hit Points", owner request 2026-11-20):
+ * - damage while at 0 HP is one failed death save, a critical hit two;
+ * - damage that leaves at least the hit point maximum over after reaching 0 kills outright
+ *   (also when already at 0 HP);
+ * - healing brings a dying character back and clears its saves; a DEAD one is not healed.
+ * Dropping to 0 counts a knockdown (and, under the Exhaustion house rule, gives a level).
+ * A death is recorded for the Memorial.
+ */
+export async function applyHp(
+  tx: Queryable,
+  x: CanonicalCombatant,
+  change: number,
+  opts: { crit?: boolean; source?: HpSource } = {},
+): Promise<void> {
   if (x.hpMax === null) return;
+  if (change > 0 && isDeadPc(x)) return;
   const absorbed = change < 0 ? Math.min(x.tempHp, -change) : 0;
   const delta = change + absorbed;
   const temp = x.tempHp - absorbed;
-  const after = Math.max(0, Math.min(x.hpMax, (x.hpCurrent ?? x.hpMax) + delta));
+  const before = x.hpCurrent ?? x.hpMax;
+  const after = Math.max(0, Math.min(x.hpMax, before + delta));
+  const pc = !!x.pcOwnerProfileId;
+  if (pc && change < 0 && opts.source) {
+    await tx.query(`UPDATE combatants SET last_hit = $2::jsonb WHERE id = $1`, [
+      x.id,
+      JSON.stringify({ ...opts.source, amount: -change }),
+    ]);
+  }
   if (after > 0) {
     await tx.query(
       `UPDATE combatants SET death_successes = 0, death_failures = 0, death_last_roll = NULL WHERE id = $1`,
       [x.id],
     );
-  } else if (x.pcOwnerProfileId && x.hpCurrent === 0 && delta < 0) {
-    await tx.query(
-      `UPDATE combatants SET death_failures = LEAST(3, death_failures + 1) WHERE id = $1`,
-      [x.id],
-    );
+    x.death = { successes: 0, failures: 0, lastRoll: null };
+  } else if (pc && delta < 0 && x.death.failures < 3) {
+    // Massive damage: what is left after reaching 0 HP is at least the HP maximum.
+    const overflow = before > 0 ? -delta - before : -delta;
+    const massive = overflow >= x.hpMax;
+    const add = massive ? 3 : before > 0 ? 0 : opts.crit ? 2 : 1;
+    if (add > 0) {
+      await tx.query(
+        `UPDATE combatants SET death_failures = LEAST(3, death_failures + $2) WHERE id = $1`,
+        [x.id, add],
+      );
+      const failures = Math.min(3, x.death.failures + add);
+      x.death = { ...x.death, failures };
+      if (failures >= 3) {
+        await recordDeath(tx, x.id, massive ? 'massive' : 'damage');
+      }
+    }
+    if (before > 0 && !massive) await knockedDown(tx, x);
   }
   if (x.pcOwnerProfileId && x.actorId) {
     await tx.query(
@@ -130,6 +173,32 @@ export async function applyHp(tx: Queryable, x: CanonicalCombatant, change: numb
   // Keep the in-memory copy current for a second hit in the same action.
   x.hpCurrent = after;
   x.tempHp = temp;
+}
+
+/**
+ * A character just dropped to 0 HP: count it (the rising-DC house rule reads the count) and,
+ * under the Exhaustion house rule, add a level ("Exhaustion 2").
+ */
+async function knockedDown(tx: Queryable, x: CanonicalCombatant): Promise<void> {
+  const row = (
+    await tx.query<{ knockdowns: number; campaign_id: string }>(
+      `UPDATE combatants SET knockdowns = knockdowns + 1 WHERE id = $1
+        RETURNING knockdowns, campaign_id`,
+      [x.id],
+    )
+  ).rows[0];
+  if (!row || (await knockdownRule(tx, row.campaign_id)) !== 'exhaustion') return;
+  const current = x.conditions.find((c) => /^exhaustion\b/i.test(c));
+  const level = Math.min(6, (Number(/\d+/.exec(current ?? '')?.[0]) || 0) + 1);
+  const conditions = [
+    ...x.conditions.filter((c) => !/^exhaustion\b/i.test(c)),
+    `Exhaustion ${level}`,
+  ];
+  await tx.query(`UPDATE combatants SET conditions = $2::jsonb WHERE id = $1`, [
+    x.id,
+    JSON.stringify(conditions),
+  ]);
+  x.conditions = conditions;
 }
 
 /** Spend part of a combatant's turn; a refusal when it is already used. */
@@ -468,7 +537,16 @@ export async function resolveAction(args: {
       total += amount;
       parts.push(`${amount} ${dmg.type}`.trim());
     }
-    if (total > 0) await applyHp(tx, t, -total);
+    if (total > 0)
+      await applyHp(tx, t, -total, {
+        crit,
+        source: {
+          by: attacker.name,
+          with: plan.name,
+          type: plan.damage[0]?.type ?? '',
+          round: combat.round,
+        },
+      });
     return `${total} ${plan.damage.length === 1 ? (plan.damage[0]?.type ?? '').toLowerCase() : ''} damage`
       .replace(/\s+/g, ' ')
       .replace(/^(\d+) damage$/, '$1 damage');

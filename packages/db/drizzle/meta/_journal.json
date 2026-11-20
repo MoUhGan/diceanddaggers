@@ -176,6 +176,13 @@
       "when": 1795038697422,
       "tag": "0024_balance",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795178888760,
+      "tag": "0025_memorial",
+      "breakpoints": true
     }
   ]
 }

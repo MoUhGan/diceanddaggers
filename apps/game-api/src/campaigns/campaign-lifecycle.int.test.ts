@@ -147,6 +147,7 @@ describe('POST /api/campaigns (T1.12)', () => {
       schemaVersion: 1,
       gridDistanceUnit: 'm',
       characters: { ...DEFAULT_CAMPAIGN_SETTINGS.characters, approvalRequired: true },
+      knockdownRule: 'none',
     });
     expect(
       await count(

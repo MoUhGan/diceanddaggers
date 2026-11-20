@@ -129,16 +129,26 @@ export const CharacterSettings = z
   .strict();
 export type CharacterSettings = z.infer<typeof CharacterSettings>;
 
+/**
+ * House rule for characters knocked to 0 HP again and again (owner request 2026-11-20).
+ * 'none' = the SRD (no limit); 'exhaustion' = each knockdown gives a level of Exhaustion;
+ * 'rising_dc' = each knockdown in the same fight raises the death save DC by 5.
+ */
+export const KNOCKDOWN_RULES = ['none', 'exhaustion', 'rising_dc'] as const;
+export type KnockdownRule = (typeof KNOCKDOWN_RULES)[number];
+
 export const CampaignSettingValues = z
   .object({
     gridDistanceUnit: z.enum(['ft', 'm']),
     characters: CharacterSettings,
+    knockdownRule: z.enum(KNOCKDOWN_RULES),
   })
   .strict();
 export type CampaignSettingValues = z.infer<typeof CampaignSettingValues>;
 
 export const DEFAULT_CAMPAIGN_SETTINGS: CampaignSettingValues = {
   gridDistanceUnit: 'ft',
+  knockdownRule: 'none',
   characters: {
     completenessProfile: DEFAULT_COMPLETENESS_PROFILE,
     requiredBeforePlay: true,
@@ -161,6 +171,7 @@ export const CampaignSettingsPatch = z
   .object({
     gridDistanceUnit: CampaignSettingValues.shape.gridDistanceUnit.optional(),
     characters: CharacterSettings.partial().strict().optional(),
+    knockdownRule: CampaignSettingValues.shape.knockdownRule.optional(),
   })
   .strict();
 export type CampaignSettingsPatch = z.infer<typeof CampaignSettingsPatch>;
@@ -177,10 +188,12 @@ export function sanitizeCampaignSettings(stored: unknown): CampaignSettings {
   const profile = CharacterSettings.shape.completenessProfile.safeParse(chars.completenessProfile);
   if (profile.success) characters.completenessProfile = profile.data;
   const unit = CampaignSettingValues.shape.gridDistanceUnit.safeParse(src.gridDistanceUnit);
+  const knockdown = CampaignSettingValues.shape.knockdownRule.safeParse(src.knockdownRule);
   return {
     schemaVersion: CAMPAIGN_SETTINGS_VERSION,
     gridDistanceUnit: unit.success ? unit.data : DEFAULT_CAMPAIGN_SETTINGS.gridDistanceUnit,
     characters,
+    knockdownRule: knockdown.success ? knockdown.data : DEFAULT_CAMPAIGN_SETTINGS.knockdownRule,
   };
 }
 
@@ -202,6 +215,7 @@ export function mergeCampaignSettings(
     schemaVersion: CAMPAIGN_SETTINGS_VERSION,
     gridDistanceUnit: patch.gridDistanceUnit ?? current.gridDistanceUnit,
     characters,
+    knockdownRule: patch.knockdownRule ?? current.knockdownRule,
   };
 }
 

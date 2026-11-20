@@ -93,6 +93,16 @@ export const combatants = pgTable(
       .default(sql`'{}'::jsonb`),
     isHidden: boolean('is_hidden').notNull().default(false),
     notes: text('notes').notNull().default(''),
+    /** The last hit a character took (who, with what, how much): for the obituary. */
+    lastHit: jsonb('last_hit').$type<{
+      by: string;
+      with: string;
+      amount: number;
+      type: string;
+      round: number;
+    }>(),
+    /** Times this character dropped to 0 HP in this fight (the knockdown house rule). */
+    knockdowns: integer('knockdowns').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -126,4 +136,36 @@ export const combatLog = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('combat_log_encounter_idx').on(t.encounterId, t.createdAt)],
+);
+
+/**
+ * The Memorial (owner request 2026-11-20): one row per character death, kept after the fight
+ * ends. `details` are the facts for the obituary (class, killer, rounds survived …);
+ * `funny_line` is picked once when they die; the DM may write `last_words`. A revival keeps
+ * the row and stamps `revived_at` / `revived_how`.
+ */
+export const characterDeaths = pgTable(
+  'character_deaths',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    actorId: uuid('actor_id').references(() => actors.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    cause: text('cause').notNull(),
+    details: jsonb('details')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    funnyLine: text('funny_line').notNull().default(''),
+    lastWords: text('last_words').notNull().default(''),
+    diedAt: timestamp('died_at', { withTimezone: true }).notNull().defaultNow(),
+    revivedAt: timestamp('revived_at', { withTimezone: true }),
+    revivedHow: text('revived_how'),
+  },
+  (t) => [
+    check('character_deaths_cause', sql`${t.cause} IN ('saves', 'massive', 'damage')`),
+    check('character_deaths_last_words_length', sql`length(${t.lastWords}) <= 300`),
+    index('character_deaths_campaign_idx').on(t.campaignId, t.diedAt),
+  ],
 );
