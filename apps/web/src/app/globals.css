@@ -5945,7 +5945,7 @@ button.turn-tile:hover {
 .death-next .row {
   justify-content: center;
 }
-.death-next a.button {
+.death-next a.button-link {
   display: inline-flex;
   align-items: center;
   padding: 0.45rem 0.9rem;

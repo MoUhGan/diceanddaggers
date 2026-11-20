@@ -325,7 +325,7 @@ function DeathScreen({
                 👁 Watch the table
               </button>
               <Link
-                className="button"
+                className="button-link"
                 href={`/campaigns/${encodeURIComponent(campaignId)}/characters`}
               >
                 ✚ Roll a new character
