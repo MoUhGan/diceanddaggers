@@ -21,6 +21,7 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
   const [scenes, setScenes] = useState<Scene[] | null>(null);
   const [state, setState] = useState<'loading' | 'missing' | 'error' | 'ready'>('loading');
   const [notice, setNotice] = useState<Notice>(null);
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -65,16 +66,7 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
     );
   }
 
-  const header = (
-    <>
-      <nav aria-label="Breadcrumb" className="breadcrumbs">
-        <Link href="/campaigns">Campaigns</Link> /{' '}
-        <Link href={`/campaigns/${campaign.id}`}>{campaign.name}</Link> /{' '}
-        <span aria-current="page">Scenes</span>
-      </nav>
-      <h1>Scenes</h1>
-    </>
-  );
+  const header = <h1>Scenes</h1>;
 
   if (!campaign.canManageScenes) {
     return (
@@ -97,88 +89,161 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
   };
   const failed = (err: unknown) => setNotice({ ok: false, text: describeFailure(err) });
 
+  // One screen (owner request 2026-11-20): a top strip, a gallery of maps, archived ones in
+  // a slim panel, and the new-scene form in a pop-up.
   return (
-    <>
-      {header}
+    <div className="home-dash">
+      <header className="home-top">
+        <div className="home-top-title">
+          <h1>Scenes</h1>
+          <span className="chip chip-muted">
+            {live.length} map{live.length === 1 ? '' : 's'}
+          </span>
+          {live.some((x) => x.isActive) && (
+            <span className="chip chip-accent">In play: {live.find((x) => x.isActive)?.name}</span>
+          )}
+        </div>
+        <div className="home-top-actions">
+          {archivedCampaign ? (
+            <span className="muted small">Archived campaign: scenes are read-only.</span>
+          ) : (
+            <button type="button" className="primary" onClick={() => setCreating(true)}>
+              ✚ New scene
+            </button>
+          )}
+        </div>
+      </header>
       {notice && (
         <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
           {notice.text}
         </p>
       )}
-      {archivedCampaign ? (
-        <p className="muted">This campaign is archived. Unarchive it to change scenes.</p>
-      ) : (
-        <NewSceneForm
-          campaignId={campaign.id}
-          onCreated={(s) => done(`Scene “${s.name}” created.`)}
-        />
-      )}
 
-      <section aria-labelledby="scenes-heading">
-        <h2 id="scenes-heading">Your scenes</h2>
-        {live.length === 0 ? (
-          <p className="muted" data-testid="scenes-empty">
-            No scenes yet. Create one above.
-          </p>
-        ) : (
-          <div className="scene-grid">
-            {live.map((s) => (
-              <SceneCard
-                key={s.id}
-                campaignId={campaign.id}
-                scene={s}
-                readOnly={archivedCampaign}
-                onSaved={() => done('Grid saved.')}
-                onArchived={() => done(`“${s.name}” archived.`)}
-                onError={failed}
-                onStale={async () => {
-                  await load();
-                  setNotice({
-                    ok: false,
-                    text: 'That scene changed somewhere else. We loaded the latest — try again.',
-                  });
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {archived.length > 0 && (
-        <section aria-labelledby="archived-scenes-heading">
-          <h2 id="archived-scenes-heading">Archived scenes</h2>
-          <ul className="member-list" aria-label="Archived scenes">
-            {archived.map((s) => (
-              <li key={s.id} className="member-row" data-testid="archived-scene">
-                <span>{s.name}</span>
+      <div className={`home-panels scenes-panels${archived.length ? ' with-archive' : ''}`}>
+        <section className="dash-panel" aria-labelledby="scenes-heading">
+          <h2 id="scenes-heading" className="dash-panel-title">
+            🗺 Your maps
+          </h2>
+          <div className="dash-panel-body">
+            {live.length === 0 ? (
+              <div className="empty-panel" data-testid="scenes-empty">
+                <p className="muted">No scenes yet. Make your first map.</p>
                 {!archivedCampaign && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await callGameApi(`/api/campaigns/${campaign.id}/scenes/${s.id}`, {
-                          method: 'PATCH',
-                          headers: {
-                            'content-type': 'application/json',
-                            'if-match': `"${s.version}"`,
-                          },
-                          body: JSON.stringify({ archived: false }),
-                        });
-                        done(`“${s.name}” restored.`);
-                      } catch (err) {
-                        failed(err);
-                      }
-                    }}
-                  >
-                    Restore
+                  <button type="button" className="primary" onClick={() => setCreating(true)}>
+                    ✚ New scene
                   </button>
                 )}
-              </li>
-            ))}
-          </ul>
+              </div>
+            ) : (
+              <div className="scene-grid">
+                {live.map((s) => (
+                  <SceneCard
+                    key={s.id}
+                    campaignId={campaign.id}
+                    scene={s}
+                    readOnly={archivedCampaign}
+                    onSaved={() => done('Grid saved.')}
+                    onArchived={() => done(`“${s.name}” archived.`)}
+                    onError={failed}
+                    onStale={async () => {
+                      await load();
+                      setNotice({
+                        ok: false,
+                        text: 'That scene changed somewhere else. We loaded the latest — try again.',
+                      });
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </section>
+
+        {archived.length > 0 && (
+          <section className="dash-panel" aria-labelledby="archived-scenes-heading">
+            <h2 id="archived-scenes-heading" className="dash-panel-title">
+              🗄 Archived
+            </h2>
+            <div className="dash-panel-body">
+              <ul className="member-list" aria-label="Archived scenes">
+                {archived.map((s) => (
+                  <li key={s.id} className="member-row" data-testid="archived-scene">
+                    <span>{s.name}</span>
+                    {!archivedCampaign && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await callGameApi(`/api/campaigns/${campaign.id}/scenes/${s.id}`, {
+                              method: 'PATCH',
+                              headers: {
+                                'content-type': 'application/json',
+                                'if-match': `"${s.version}"`,
+                              },
+                              body: JSON.stringify({ archived: false }),
+                            });
+                            done(`“${s.name}” restored.`);
+                          } catch (err) {
+                            failed(err);
+                          }
+                        }}
+                      >
+                        Restore
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {creating && !archivedCampaign && (
+        <Popup label="New scene" onClose={() => setCreating(false)}>
+          <NewSceneForm
+            campaignId={campaign.id}
+            onCreated={(s) => {
+              setCreating(false);
+              done(`Scene “${s.name}” created.`);
+            }}
+          />
+        </Popup>
       )}
-    </>
+    </div>
+  );
+}
+
+/** A pop-up window over the page (closes with ✕, Escape or a click outside). */
+function Popup({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="notice-backdrop fate-light" onClick={onClose}>
+      <div
+        className="dash-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className="notice-x" aria-label="Close" onClick={onClose}>
+          ✕
+        </button>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -256,8 +321,8 @@ function NewSceneForm({
   }
 
   return (
-    <section className="card" aria-labelledby="new-scene-heading">
-      <h2 id="new-scene-heading">New scene</h2>
+    <section aria-labelledby="new-scene-heading">
+      <h2 id="new-scene-heading">✚ New scene</h2>
       <form className="form" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="scene-name">Scene name</label>
@@ -401,32 +466,37 @@ function SceneCard({
         originX={shown.originX}
         originY={shown.originY}
       />
-      <h3 id={`scene-${s.id}`}>{s.name}</h3>
-      <p className="chips">
-        {s.isActive && <span className="chip chip-accent">In play</span>}
-        <span className="chip chip-muted">
-          {s.dimensions.widthPixels}×{s.dimensions.heightPixels} px
-        </span>
-        <span className="chip chip-muted" data-testid="scene-grid">
-          {s.grid.cellPixels} px cells · {s.grid.unitsPerCell} {s.grid.unitLabel}
-        </span>
-      </p>
-      <p className="small">
+      <div className="scene-card-body">
+        <h3 id={`scene-${s.id}`}>
+          {s.name}
+          {s.isActive && <span className="chip chip-accent">In play</span>}
+        </h3>
+        <p className="scene-card-meta">
+          <span>
+            {s.dimensions.widthPixels}×{s.dimensions.heightPixels} px
+          </span>
+          <span data-testid="scene-grid">
+            {s.grid.cellPixels} px cells · {s.grid.unitsPerCell} {s.grid.unitLabel}
+          </span>
+        </p>
+      </div>
+      <div className="scene-card-actions">
         <Link
+          className="button-link"
           href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${s.id}`}
           aria-label={`Open map view of ${s.name}`}
         >
-          Open map view
+          🔍 Open
         </Link>
-      </p>
-      {!readOnly && !editing && (
-        <div className="actions">
+        {!readOnly && (
           <button type="button" onClick={() => setEditing(true)}>
-            Edit grid
+            ▦ Edit grid
           </button>
+        )}
+        {!readOnly && (
           <button
             type="button"
-            className="danger"
+            className="danger subtle-danger"
             disabled={s.isActive || busy}
             title={s.isActive ? 'Switch to another scene before archiving this one.' : undefined}
             onClick={async () => {
@@ -445,86 +515,104 @@ function SceneCard({
           >
             Archive
           </button>
-        </div>
-      )}
+        )}
+      </div>
       {editing && (
-        <form className="form grid-form" onSubmit={save} aria-label={`Grid for ${s.name}`}>
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor={`cell-${s.id}`}>Cell size (px)</label>
-              <input
-                id={`cell-${s.id}`}
-                type="number"
-                min={8}
-                max={512}
-                step="any"
-                value={grid.cellPixels}
-                onChange={(e) => setGrid({ ...grid, cellPixels: num(e.target.value) })}
-              />
+        <Popup
+          label={`Grid for ${s.name}`}
+          onClose={() => {
+            setGrid(s.grid);
+            setEditing(false);
+          }}
+        >
+          <h2 className="grid-popup-title">▦ Grid for {s.name}</h2>
+          <MapPreview
+            campaignId={campaignId}
+            assetId={s.backgroundAssetId}
+            width={s.dimensions.widthPixels}
+            height={s.dimensions.heightPixels}
+            cellPixels={grid.cellPixels}
+            originX={grid.originX}
+            originY={grid.originY}
+          />
+          <form className="form grid-form" onSubmit={save} aria-label={`Grid for ${s.name}`}>
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor={`cell-${s.id}`}>Cell size (px)</label>
+                <input
+                  id={`cell-${s.id}`}
+                  type="number"
+                  min={8}
+                  max={512}
+                  step="any"
+                  value={grid.cellPixels}
+                  onChange={(e) => setGrid({ ...grid, cellPixels: num(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`ox-${s.id}`}>Offset X</label>
+                <input
+                  id={`ox-${s.id}`}
+                  type="number"
+                  min={-512}
+                  max={512}
+                  step="any"
+                  value={grid.originX}
+                  onChange={(e) => setGrid({ ...grid, originX: num(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`oy-${s.id}`}>Offset Y</label>
+                <input
+                  id={`oy-${s.id}`}
+                  type="number"
+                  min={-512}
+                  max={512}
+                  step="any"
+                  value={grid.originY}
+                  onChange={(e) => setGrid({ ...grid, originY: num(e.target.value) })}
+                />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor={`ox-${s.id}`}>Offset X</label>
-              <input
-                id={`ox-${s.id}`}
-                type="number"
-                min={-512}
-                max={512}
-                step="any"
-                value={grid.originX}
-                onChange={(e) => setGrid({ ...grid, originX: num(e.target.value) })}
-              />
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor={`units-${s.id}`}>Each cell is</label>
+                <input
+                  id={`units-${s.id}`}
+                  type="number"
+                  min={0.01}
+                  step="any"
+                  value={grid.unitsPerCell}
+                  onChange={(e) => setGrid({ ...grid, unitsPerCell: num(e.target.value) })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`unit-${s.id}`}>Unit</label>
+                <input
+                  id={`unit-${s.id}`}
+                  value={grid.unitLabel}
+                  maxLength={16}
+                  onChange={(e) => setGrid({ ...grid, unitLabel: e.target.value })}
+                />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor={`oy-${s.id}`}>Offset Y</label>
-              <input
-                id={`oy-${s.id}`}
-                type="number"
-                min={-512}
-                max={512}
-                step="any"
-                value={grid.originY}
-                onChange={(e) => setGrid({ ...grid, originY: num(e.target.value) })}
-              />
+            <div className="actions">
+              <button type="submit" className="primary" disabled={busy}>
+                Save grid
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setGrid(s.grid);
+                  setEditing(false);
+                }}
+              >
+                Cancel
+              </button>
             </div>
-          </div>
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor={`units-${s.id}`}>Each cell is</label>
-              <input
-                id={`units-${s.id}`}
-                type="number"
-                min={0.01}
-                step="any"
-                value={grid.unitsPerCell}
-                onChange={(e) => setGrid({ ...grid, unitsPerCell: num(e.target.value) })}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor={`unit-${s.id}`}>Unit</label>
-              <input
-                id={`unit-${s.id}`}
-                value={grid.unitLabel}
-                maxLength={16}
-                onChange={(e) => setGrid({ ...grid, unitLabel: e.target.value })}
-              />
-            </div>
-          </div>
-          <div className="actions">
-            <button type="submit" className="primary" disabled={busy}>
-              Save grid
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setGrid(s.grid);
-                setEditing(false);
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+          </form>
+        </Popup>
       )}
     </article>
   );

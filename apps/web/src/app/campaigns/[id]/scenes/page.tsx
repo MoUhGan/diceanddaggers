@@ -9,7 +9,7 @@ export default async function ScenesPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   await requireSession(`/campaigns/${encodeURIComponent(id)}/scenes`);
   return (
-    <main className="wide">
+    <main className="home-wide">
       <SceneLibrary campaignId={id} />
     </main>
   );
