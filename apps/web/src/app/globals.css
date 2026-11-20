@@ -6657,3 +6657,26 @@ main.home-wide {
   font-size: 0.72rem;
   vertical-align: middle;
 }
+
+/* Characters page as a one-screen dashboard (owner request 2026-11-20). */
+@media (min-width: 900px) {
+  .home-panels.chars-panels {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+.chars-panels .char-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  margin: 0.2rem 0 0;
+  padding: 0;
+}
+.empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+.dash-modal form h3 {
+  margin-top: 0;
+}

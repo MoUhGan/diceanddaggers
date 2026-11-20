@@ -3,7 +3,7 @@
 import { CharacterResponse, type CharacterSheet } from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Field, FormError } from '../../../_components/field';
 import { STATUS_TEXT, nextStep } from '../../../../features/characters/character-labels';
 import {
@@ -28,6 +28,14 @@ export function CharactersHome({
   deleted?: boolean;
 }) {
   const { state, reload } = useCampaignCharacters(campaignId);
+  /** The forms open as pop-ups so the page fits one screen (owner request 2026-11-20). */
+  const [popup, setPopup] = useState<'create' | 'bring' | null>(null);
+  useEffect(() => {
+    if (!popup) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [popup]);
 
   if (state.kind === 'loading') return <p className="muted">Loading characters…</p>;
   if (state.kind === 'missing') {
@@ -56,56 +64,125 @@ export function CharactersHome({
   const oneOnly = !c.settings.characters.allowMultiplePlayerCharacters;
   const hasLive = d.mine.some((x) => x.status !== 'retired');
 
+  const canCreateHere = mayCreate && !(oneOnly && hasLive && role === 'player');
+  const total = d.mine.length + d.others.length;
+  // One screen (owner request 2026-11-20): a top strip with the actions, panels side by
+  // side, and the forms (new character, bring one) in pop-ups.
   return (
-    <>
-      <nav aria-label="Breadcrumb" className="breadcrumbs">
-        <Link href="/campaigns">Campaigns</Link> / <Link href={`/campaigns/${c.id}`}>{c.name}</Link>{' '}
-        / <span aria-current="page">Characters</span>
-      </nav>
-      <h1>Characters</h1>
+    <div className="home-dash">
+      <header className="home-top">
+        <div className="home-top-title">
+          <h1>Characters</h1>
+          <span className="chip chip-muted">
+            {total} in {c.name}
+          </span>
+        </div>
+        <div className="home-top-actions">
+          {role !== 'spectator' && canCreateHere && (
+            <>
+              <button type="button" onClick={() => setPopup('bring')}>
+                ⇪ Bring a character
+              </button>
+              <button type="button" className="primary" onClick={() => setPopup('create')}>
+                ✚ New character
+              </button>
+            </>
+          )}
+          {role === 'player' && !c.settings.characters.creationAllowed && (
+            <span className="muted small">The DM creates characters in this campaign.</span>
+          )}
+        </div>
+      </header>
       {deleted && (
         <p role="status" className="notice">
           Character deleted.
         </p>
       )}
 
-      {role !== 'spectator' && (
-        <section className="card" aria-labelledby="mine-heading">
-          <h2 id="mine-heading">Your characters</h2>
-          {d.mine.length === 0 ? (
-            <p className="muted" data-testid="no-characters">
-              {role === 'player'
-                ? 'You have no character in this campaign yet.'
-                : 'You have no characters of your own here. As the DM you do not need one.'}
-            </p>
-          ) : (
-            <ul className="plain char-grid" data-testid="my-characters">
-              {d.mine.map((x) => (
-                <CharacterCard
-                  key={x.id}
-                  campaignId={c.id}
-                  sheet={x}
-                  canPick={c.status !== 'archived'}
-                  onPicked={reload}
-                />
-              ))}
-            </ul>
-          )}
-          {mayCreate && !(oneOnly && hasLive && role === 'player') && (
-            <>
-              <BringCharacter campaignId={c.id} />
-              <CreateCharacter campaignId={c.id} first={d.mine.length === 0} />
-            </>
-          )}
-          {role === 'player' && !c.settings.characters.creationAllowed && (
-            <p className="muted">The DM creates characters in this campaign.</p>
-          )}
-        </section>
-      )}
+      <div className="home-panels chars-panels">
+        {role !== 'spectator' && (
+          <section className="dash-panel" aria-labelledby="mine-heading">
+            <h2 id="mine-heading" className="dash-panel-title">
+              🛡 Your characters
+            </h2>
+            <div className="dash-panel-body">
+              {d.mine.length === 0 ? (
+                <div className="empty-panel">
+                  <p className="muted" data-testid="no-characters">
+                    {role === 'player'
+                      ? 'You have no character in this campaign yet.'
+                      : 'You have no characters of your own here. As the DM you do not need one.'}
+                  </p>
+                  {canCreateHere && (
+                    <button type="button" className="primary" onClick={() => setPopup('create')}>
+                      ✚ Create your character
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <ul className="plain char-grid" data-testid="my-characters">
+                  {d.mine.map((x) => (
+                    <CharacterCard
+                      key={x.id}
+                      campaignId={c.id}
+                      sheet={x}
+                      canPick={c.status !== 'archived'}
+                      onPicked={reload}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        )}
 
-      <ReviewQueue data={d} />
-      <Party data={d} />
-    </>
+        <section className="dash-panel" aria-labelledby="party-heading">
+          <h2 id="party-heading" className="dash-panel-title">
+            ⚔ The party
+          </h2>
+          <div className="dash-panel-body">
+            <Party data={d} />
+          </div>
+        </section>
+
+        {c.canReviewCharacters && (
+          <section className="dash-panel" aria-labelledby="review-queue-heading">
+            <h2 id="review-queue-heading" className="dash-panel-title">
+              📝 Waiting for your review
+            </h2>
+            <div className="dash-panel-body">
+              <ReviewQueue data={d} />
+            </div>
+          </section>
+        )}
+      </div>
+
+      {popup && (
+        <div className="notice-backdrop fate-light" onClick={() => setPopup(null)}>
+          <div
+            className="dash-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={popup === 'create' ? 'New character' : 'Bring a character'}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="notice-x"
+              aria-label="Close"
+              onClick={() => setPopup(null)}
+            >
+              ✕
+            </button>
+            {popup === 'create' ? (
+              <CreateCharacter campaignId={c.id} first={d.mine.length === 0} />
+            ) : (
+              <BringCharacter campaignId={c.id} />
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -241,8 +318,7 @@ function ReviewQueue({ data }: { data: CampaignCharacters }) {
     ...(c.isOwner ? data.mine : []), // the owner DM may review their own; a co-DM may not
   ].filter((x) => x.status === 'pending_review');
   return (
-    <section className="card" aria-labelledby="review-queue-heading">
-      <h2 id="review-queue-heading">Waiting for your review</h2>
+    <>
       {waiting.length === 0 ? (
         <p className="muted" data-testid="review-queue-empty">
           Nothing to review right now.
@@ -259,71 +335,67 @@ function ReviewQueue({ data }: { data: CampaignCharacters }) {
           ))}
         </ul>
       )}
-    </section>
+    </>
   );
 }
 
 /** Everyone else's characters: full rows for the DM, otherwise name and a health band. */
 function Party({ data }: { data: CampaignCharacters }) {
-  if (data.others.length === 0) return null;
+  if (data.others.length === 0)
+    return <p className="muted">No one else has a character here yet.</p>;
   const c = data.campaign;
   return (
-    <section className="card" aria-labelledby="party-heading">
-      <h2 id="party-heading">Player characters</h2>
-      <ul className="plain char-grid" data-testid="party-characters">
-        {data.others.map((e) =>
-          e.view === 'full' ? (
-            <li key={e.sheet.id} data-character-id={e.sheet.id} className="char-tile">
-              <Link href={`/campaigns/${c.id}/characters/${e.sheet.id}`} className="char-tile-link">
-                <CharacterPortrait
-                  campaignId={c.id}
-                  portraitAssetId={e.sheet.portraitAssetId}
-                  classLabel={e.sheet.classLabel}
-                  size={64}
-                  name={e.sheet.name}
-                />
-                <span className="char-tile-text">
-                  <strong>{e.sheet.name}</strong>
-                  <span className="muted small">
-                    {[e.sheet.classLabel, e.sheet.level ? `level ${e.sheet.level}` : null]
-                      .filter(Boolean)
-                      .join(', ') || 'No class yet'}
-                  </span>
-                  <span className="muted small">Played by {e.sheet.ownerDisplayName}</span>
+    <ul className="plain char-grid" data-testid="party-characters">
+      {data.others.map((e) =>
+        e.view === 'full' ? (
+          <li key={e.sheet.id} data-character-id={e.sheet.id} className="char-tile">
+            <Link href={`/campaigns/${c.id}/characters/${e.sheet.id}`} className="char-tile-link">
+              <CharacterPortrait
+                campaignId={c.id}
+                portraitAssetId={e.sheet.portraitAssetId}
+                classLabel={e.sheet.classLabel}
+                size={64}
+                name={e.sheet.name}
+              />
+              <span className="char-tile-text">
+                <strong>{e.sheet.name}</strong>
+                <span className="muted small">
+                  {[e.sheet.classLabel, e.sheet.level ? `level ${e.sheet.level}` : null]
+                    .filter(Boolean)
+                    .join(', ') || 'No class yet'}
                 </span>
-              </Link>
+                <span className="muted small">Played by {e.sheet.ownerDisplayName}</span>
+              </span>
+            </Link>
+            <span className="char-tile-badges">
+              <span className={`chip status-${e.sheet.status}`}>{STATUS_TEXT[e.sheet.status]}</span>
+              {e.sheet.isSelected && <span className="chip chip-accent">★ Playing</span>}
+            </span>
+          </li>
+        ) : (
+          <li key={e.summary.id} data-character-id={e.summary.id} className="char-tile">
+            <span className="char-tile-link">
+              <CharacterPortrait
+                campaignId={c.id}
+                portraitAssetId={e.summary.portraitAssetId}
+                classLabel={e.summary.classLabel}
+                size={64}
+                name={e.summary.name}
+              />
+              <span className="char-tile-text">
+                <strong>{e.summary.name}</strong>
+                <span className="muted small">{e.summary.classLabel ?? 'Adventurer'}</span>
+                <span className="muted small">Played by {e.summary.ownerDisplayName}</span>
+              </span>
+            </span>
+            {e.summary.isSelected && (
               <span className="char-tile-badges">
-                <span className={`chip status-${e.sheet.status}`}>
-                  {STATUS_TEXT[e.sheet.status]}
-                </span>
-                {e.sheet.isSelected && <span className="chip chip-accent">★ Playing</span>}
+                <span className="chip chip-accent">★ Playing</span>
               </span>
-            </li>
-          ) : (
-            <li key={e.summary.id} data-character-id={e.summary.id} className="char-tile">
-              <span className="char-tile-link">
-                <CharacterPortrait
-                  campaignId={c.id}
-                  portraitAssetId={e.summary.portraitAssetId}
-                  classLabel={e.summary.classLabel}
-                  size={64}
-                  name={e.summary.name}
-                />
-                <span className="char-tile-text">
-                  <strong>{e.summary.name}</strong>
-                  <span className="muted small">{e.summary.classLabel ?? 'Adventurer'}</span>
-                  <span className="muted small">Played by {e.summary.ownerDisplayName}</span>
-                </span>
-              </span>
-              {e.summary.isSelected && (
-                <span className="char-tile-badges">
-                  <span className="chip chip-accent">★ Playing</span>
-                </span>
-              )}
-            </li>
-          ),
-        )}
-      </ul>
-    </section>
+            )}
+          </li>
+        ),
+      )}
+    </ul>
   );
 }

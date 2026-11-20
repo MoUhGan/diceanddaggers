@@ -16,7 +16,7 @@ export default async function CharactersPage({
   const { deleted } = await searchParams;
   await requireSession(`/campaigns/${encodeURIComponent(id)}/characters`);
   return (
-    <main className="wide">
+    <main className="home-wide">
       <CharactersHome campaignId={id} deleted={deleted === '1'} />
     </main>
   );
