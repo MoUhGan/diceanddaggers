@@ -206,27 +206,53 @@ export function TurnPanel({
       y: Math.max(4, Math.min(window.innerHeight - h - 4, y)),
     };
   };
-  const startDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+  /**
+   * Drag the panel from anywhere that is not a control (owner request 2026-11-20: like the
+   * side panel, not only by the grip). A press only becomes a drag after a few pixels, so
+   * clicks still click.
+   */
+  const startDrag = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    const t = e.target as Element;
+    const onGrip = !!t.closest('.panel-grip');
+    if (
+      !onGrip &&
+      t.closest('button, a, input, select, textarea, label, [role="tab"], [role="radio"]')
+    )
+      return;
     const box = panelRef.current?.getBoundingClientRect();
     if (!box) return;
-    drag.current = { dx: e.clientX - box.left, dy: e.clientY - box.top };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const moveDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!drag.current) return;
-    setPos(clamp(e.clientX - drag.current.dx, e.clientY - drag.current.dy));
-  };
-  const endDrag = () => {
-    if (!drag.current) return;
-    drag.current = null;
-    setPos((p) => {
-      try {
-        if (p) localStorage.setItem(PANEL_POS, JSON.stringify(p));
-      } catch {
-        // private mode: it just is not remembered
+    const start = { x: e.clientX, y: e.clientY };
+    let moving = false;
+    const move = (ev: PointerEvent) => {
+      if (!moving && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return;
+      if (!moving) {
+        moving = true;
+        drag.current = { dx: start.x - box.left, dy: start.y - box.top };
+        document.body.classList.add('is-moving-panel');
       }
-      return p;
-    });
+      ev.preventDefault();
+      if (drag.current) setPos(clamp(ev.clientX - drag.current.dx, ev.clientY - drag.current.dy));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.body.classList.remove('is-moving-panel');
+      if (!moving) return;
+      drag.current = null;
+      setPos((p) => {
+        try {
+          if (p) localStorage.setItem(PANEL_POS, JSON.stringify(p));
+        } catch {
+          // private mode: it just is not remembered
+        }
+        return p;
+      });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
   const dock = () => {
     setPos(null);
@@ -375,6 +401,7 @@ export function TurnPanel({
       role="region"
       aria-label={`${actor.name}'s turn`}
       style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}
+      onPointerDown={startDrag}
     >
       {onClose && (
         <button
@@ -393,10 +420,6 @@ export function TurnPanel({
           className="panel-grip"
           title="Drag to move (double-click to dock bottom-right)"
           aria-label="Move the turn panel"
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
           onDoubleClick={dock}
         >
           ⠿

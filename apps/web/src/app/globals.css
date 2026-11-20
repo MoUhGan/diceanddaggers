@@ -6094,3 +6094,14 @@ button.turn-tile:hover {
 .house-rule select {
   max-width: 100%;
 }
+
+/* The turn panel moves from anywhere that is not a control (owner request 2026-11-20). */
+.turn-panel {
+  cursor: move;
+}
+.turn-panel :is(button, a, input, select, textarea, label, [role='tab'], [role='radio']) {
+  cursor: pointer;
+}
+.turn-panel :is(input, textarea) {
+  cursor: text;
+}
