@@ -6233,9 +6233,15 @@ button.turn-tile:hover {
 }
 
 /* Sliding pill */
+/* The pill row is the pill's anchor. Rows that already float (the ☰ Menu list is
+   position: absolute) keep their own positioning: never pull them into the page flow. */
 .has-pill {
-  position: relative;
   isolation: isolate;
+}
+.side-tabs.has-pill,
+.turn-panel-tabs.has-pill,
+.seg.has-pill {
+  position: relative;
 }
 .has-pill > :not(.sliding-pill) {
   position: relative;
