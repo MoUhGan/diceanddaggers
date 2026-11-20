@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { JoinFlow } from './join-flow';
 
-export const metadata: Metadata = { title: 'Join a campaign · Tabletop' };
+export const metadata: Metadata = { title: 'Join a campaign · Dice & Daggers' };
 
 /**
  * Invitation links land here: `/join#<code>`. The code lives in the URL fragment, which

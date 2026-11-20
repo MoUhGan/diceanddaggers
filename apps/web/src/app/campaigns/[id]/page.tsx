@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '../../../lib/session';
 import { CampaignHome } from './campaign-home';
 
-export const metadata: Metadata = { title: 'Campaign · Tabletop' };
+export const metadata: Metadata = { title: 'Campaign · Dice & Daggers' };
 export const dynamic = 'force-dynamic';
 
 export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {

@@ -4,7 +4,7 @@ import { AppShell } from './_components/app-shell';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Tabletop',
+  title: 'Dice & Daggers',
   description: 'A private virtual tabletop for our campaigns.',
 };
 

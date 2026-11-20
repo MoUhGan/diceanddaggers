@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { requireSession } from '../../../lib/session';
 import { NewCampaignForm } from './new-campaign-form';
 
-export const metadata: Metadata = { title: 'New campaign · Tabletop' };
+export const metadata: Metadata = { title: 'New campaign · Dice & Daggers' };
 export const dynamic = 'force-dynamic';
 
 export default async function NewCampaignPage() {

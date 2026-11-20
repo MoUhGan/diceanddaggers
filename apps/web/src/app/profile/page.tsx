@@ -4,7 +4,7 @@ import { ResendVerification } from './account-actions';
 import { ProfileSettings } from './profile-settings';
 import { VerifyWatcher } from './verify-watcher';
 
-export const metadata: Metadata = { title: 'Your account · Tabletop' };
+export const metadata: Metadata = { title: 'Your account · Dice & Daggers' };
 // Personal data: rendered per request, never cached or prerendered.
 export const dynamic = 'force-dynamic';
 

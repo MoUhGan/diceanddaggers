@@ -7100,3 +7100,29 @@ main.home-wide {
   text-transform: none;
   color: var(--text);
 }
+
+/*
+ * No underlines anywhere (owner request 2026-11-20): links and link-style buttons (token and
+ * creature names, "who" hover names …) show they are clickable by colour and a soft hover
+ * instead. Crossed-out text (line-through) is unaffected.
+ */
+a,
+a:hover,
+a:focus-visible,
+.link-button,
+.link-button:hover {
+  text-decoration: none;
+}
+a {
+  transition: color 0.15s ease;
+}
+a:hover {
+  color: color-mix(in srgb, var(--focus) 75%, white);
+}
+.link-button:hover {
+  color: var(--focus);
+}
+.chat-who,
+.party-who {
+  border-bottom: 0;
+}

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { LoginForm } from './login-form';
 
-export const metadata: Metadata = { title: 'Sign in · Tabletop' };
+export const metadata: Metadata = { title: 'Sign in · Dice & Daggers' };
 
 export default function LoginPage() {
   return (

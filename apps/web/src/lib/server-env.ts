@@ -18,7 +18,7 @@ const ServerEnvSchema = z.object({
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASSWORD: z.string().min(1).optional(),
-  MAIL_FROM: z.string().min(3).default('Tabletop <no-reply@localhost>'),
+  MAIL_FROM: z.string().min(3).default('Dice & Daggers <no-reply@localhost>'),
   // Login/sign-up rate limiting. 'off' is accepted ONLY for a local *_test database
   // (browser test suites sign up many accounts from one IP in seconds).
   AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),

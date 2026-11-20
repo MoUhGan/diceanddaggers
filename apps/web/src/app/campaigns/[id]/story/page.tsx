@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '../../../../lib/session';
 import { StoryEditor } from './story-editor';
 
-export const metadata: Metadata = { title: 'Story · Tabletop' };
+export const metadata: Metadata = { title: 'Story · Dice & Daggers' };
 export const dynamic = 'force-dynamic';
 
 export default async function StoryPage({

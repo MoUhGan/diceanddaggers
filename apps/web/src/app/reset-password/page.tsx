@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { ResetForm } from './reset-form';
 
 export const metadata: Metadata = {
-  title: 'Choose a new password · Tabletop',
+  title: 'Choose a new password · Dice & Daggers',
   // The URL carries a one-time token: never leak it through the Referer header.
   referrer: 'no-referrer',
 };

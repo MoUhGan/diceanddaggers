@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { safeNextPath } from '../../lib/safe-next';
 
-export const metadata: Metadata = { title: 'Email verification · Tabletop' };
+export const metadata: Metadata = { title: 'Email verification · Dice & Daggers' };
 
 /**
  * Where an email-verification link lands. The link verifies the address but signs no one

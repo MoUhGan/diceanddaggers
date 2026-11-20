@@ -88,7 +88,7 @@ describe('account email templates (T1.03)', () => {
     expect(v.html).not.toContain('<script>');
     expect(v.html).toContain('&#60;script&#62;');
     expect(v.text).toContain(url);
-    expect(passwordResetEmail('Bob', url).subject).toBe('Reset your Tabletop password');
+    expect(passwordResetEmail('Bob', url).subject).toBe('Reset your Dice & Daggers password');
   });
 });
 

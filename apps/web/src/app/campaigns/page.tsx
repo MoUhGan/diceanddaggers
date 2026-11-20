@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '../../lib/session';
 import { CampaignDashboard } from './campaign-dashboard';
 
-export const metadata: Metadata = { title: 'Campaigns · Tabletop' };
+export const metadata: Metadata = { title: 'Campaigns · Dice & Daggers' };
 // Personal data: rendered per request, never cached or prerendered.
 export const dynamic = 'force-dynamic';
 

@@ -92,7 +92,7 @@ describe('account audit events (T1.17)', () => {
     expect((await events())[1]?.metadata).toEqual({ method: 'sign_up' });
 
     // Confirm the email through the real link (auto sign-in after verification).
-    const verify = await auth.handler(new Request(await linkFor('Confirm your Tabletop email')));
+    const verify = await auth.handler(new Request(await linkFor('Confirm your Dice & Daggers email')));
     expect([200, 302]).toContain(verify.status);
     const afterVerify = (await events()).map((e) => e.action);
     expect(afterVerify).toContain('account.email_verified');
@@ -122,7 +122,7 @@ describe('account audit events (T1.17)', () => {
     // Password reset through the emailed link.
     const resetTo = `Pw-${randomUUID()}`;
     await auth.api.requestPasswordReset({ body: { email, redirectTo: '/reset-password' } });
-    const resetLink = new URL(await linkFor('Reset your Tabletop password'));
+    const resetLink = new URL(await linkFor('Reset your Dice & Daggers password'));
     const token = resetLink.pathname.split('/').pop() ?? '';
     await auth.handler(
       new Request('http://localhost:3000/api/auth/reset-password', {

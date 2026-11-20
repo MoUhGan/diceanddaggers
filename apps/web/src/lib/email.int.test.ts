@@ -99,7 +99,7 @@ describe('email verification (T1.03, NEW-A/NEW-B)', () => {
     await auth.api.signUpEmail({ body: { email, password, name: 'Mail Test' } });
     expect(await emailVerified(email)).toBe(false);
 
-    const text = await waitForEmail(email, 'Confirm your Tabletop email');
+    const text = await waitForEmail(email, 'Confirm your Dice & Daggers email');
     const url = linkIn(text);
     expect(new URL(url).origin).toBe('http://localhost:3000'); // web origin, not game-api
     expect(new URL(url).pathname).toBe('/api/auth/verify-email');
@@ -126,7 +126,7 @@ describe('password reset (T1.03)', () => {
     expect(oldCookie).not.toBe('');
 
     await auth.api.requestPasswordReset({ body: { email, redirectTo: '/reset-password' } });
-    const link = linkIn(await waitForEmail(email, 'Reset your Tabletop password'));
+    const link = linkIn(await waitForEmail(email, 'Reset your Dice & Daggers password'));
     expect(new URL(link).origin).toBe('http://localhost:3000');
 
     // The emailed link redirects to our page with the token in the query string.

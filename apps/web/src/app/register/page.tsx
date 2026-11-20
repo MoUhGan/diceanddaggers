@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { RegisterForm } from './register-form';
 
-export const metadata: Metadata = { title: 'Create account · Tabletop' };
+export const metadata: Metadata = { title: 'Create account · Dice & Daggers' };
 
 export default function RegisterPage() {
   return (

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '../../../../../lib/session';
 import { SceneMapView } from './scene-map-view';
 
-export const metadata: Metadata = { title: 'Map view · Tabletop' };
+export const metadata: Metadata = { title: 'Map view · Dice & Daggers' };
 export const dynamic = 'force-dynamic';
 
 export default async function SceneMapPage({

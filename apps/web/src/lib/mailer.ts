@@ -42,10 +42,10 @@ function layout(heading: string, intro: string, url: string, button: string, out
 }
 
 export function verificationEmail(name: string, url: string): Omit<AccountEmail, 'to'> {
-  const intro = `Hi ${name}, confirm this email address to finish setting up your Tabletop account.`;
+  const intro = `Hi ${name}, confirm this email address to finish setting up your Dice & Daggers account.`;
   const outro = 'If you did not create an account, you can ignore this email.';
   return {
-    subject: 'Confirm your Tabletop email',
+    subject: 'Confirm your Dice & Daggers email',
     text: `${intro}\n\n${url}\n\n${outro}\n`,
     html: layout('Confirm your email', intro, url, 'Confirm email', outro),
   };
@@ -56,7 +56,7 @@ export function passwordResetEmail(name: string, url: string): Omit<AccountEmail
   const outro =
     'If you did not ask for a password reset, you can ignore this email; your password stays the same.';
   return {
-    subject: 'Reset your Tabletop password',
+    subject: 'Reset your Dice & Daggers password',
     text: `${intro}\n\n${url}\n\n${outro}\n`,
     html: layout('Reset your password', intro, url, 'Choose a new password', outro),
   };

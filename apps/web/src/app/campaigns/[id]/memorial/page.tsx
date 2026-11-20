@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '../../../../lib/session';
 import { MemorialList } from './memorial-list';
 
-export const metadata: Metadata = { title: 'Memorial · Tabletop' };
+export const metadata: Metadata = { title: 'Memorial · Dice & Daggers' };
 export const dynamic = 'force-dynamic';
 
 export default async function MemorialPage({ params }: { params: Promise<{ id: string }> }) {

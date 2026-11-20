@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ForgotForm } from './forgot-form';
 
-export const metadata: Metadata = { title: 'Forgot password · Tabletop' };
+export const metadata: Metadata = { title: 'Forgot password · Dice & Daggers' };
 
 export default function ForgotPasswordPage() {
   return (

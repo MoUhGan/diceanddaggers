@@ -56,7 +56,7 @@ export function withVerifiedLanding(url: string): string {
 }
 
 export const auth = betterAuth({
-  appName: 'Tabletop',
+  appName: 'Dice & Daggers',
   baseURL: env.authUrl,
   secret: env.authSecret,
   // CSRF/origin protection: cookie-backed writes are accepted from this origin only.

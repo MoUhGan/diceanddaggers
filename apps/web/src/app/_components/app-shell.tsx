@@ -34,7 +34,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
                 strokeWidth="1.4"
               />
             </svg>
-            <span>Tabletop</span>
+            <span>Dice &amp; Daggers</span>
           </Link>
           {session ? (
             <SiteNav name={name} />

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '../../../../lib/session';
 import { SceneLibrary } from './scene-library';
 
-export const metadata: Metadata = { title: 'Scenes · Tabletop' };
+export const metadata: Metadata = { title: 'Scenes · Dice & Daggers' };
 export const dynamic = 'force-dynamic';
 
 export default async function ScenesPage({ params }: { params: Promise<{ id: string }> }) {

@@ -3,7 +3,7 @@ import { HomebrewGate } from '../../../../../../features/homebrew/homebrew-gate'
 import { requireSession } from '../../../../../../lib/session';
 import { CharacterBuilder } from './character-builder';
 
-export const metadata: Metadata = { title: 'Character builder · Tabletop' };
+export const metadata: Metadata = { title: 'Character builder · Dice & Daggers' };
 export const dynamic = 'force-dynamic';
 
 export default async function BuildPage({
