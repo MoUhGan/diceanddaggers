@@ -1078,7 +1078,6 @@ label.block {
 .step-todo {
   margin: 0;
   padding: 0.6rem 0.9rem 0.6rem 1.9rem;
-  border-left: 3px solid var(--focus);
   border-radius: 0.4rem;
   background: color-mix(in srgb, var(--focus) 8%, transparent);
   color: var(--text);
@@ -1585,7 +1584,6 @@ label.block {
 }
 .milestone-line {
   padding: 0.3rem 0.5rem;
-  border-left: 3px solid var(--ok);
   background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
 .choice-grid.compact {
@@ -1594,8 +1592,9 @@ label.block {
   gap: 0.2rem 0.75rem;
 }
 .hb-feature {
-  padding: 0.5rem;
-  border-left: 3px solid var(--border, #ccc);
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--muted) 8%, transparent);
 }
 /* Animated character art in the builder (features/characters/character-art.tsx). */
 .character-art {
@@ -2369,7 +2368,6 @@ ul.spell-grid {
   gap: 0.6rem;
   padding: 0.4rem 0.6rem;
   border-radius: 0.5rem;
-  border-left: 3px solid var(--focus);
   background: color-mix(in srgb, var(--focus) 8%, transparent);
   animation: choice-detail-fade 0.3s ease both;
 }
@@ -2524,7 +2522,6 @@ ul.bring-grid {
 .next-step {
   margin: 0 0 0.75rem;
   padding: 0.6rem 0.9rem;
-  border-left: 3px solid var(--focus);
   border-radius: 0.4rem;
   background: color-mix(in srgb, var(--focus) 7%, transparent);
 }
@@ -2569,7 +2566,6 @@ ul[data-testid='missing-fields'] li {
   margin: 0.45rem 0;
   padding: 0.55rem 0.8rem 0.65rem;
   border: 1px solid color-mix(in srgb, var(--dm) 65%, transparent);
-  border-left: 4px solid var(--dm);
   border-radius: 0.5rem;
   background: color-mix(in srgb, var(--dm) 11%, var(--surface));
 }
@@ -3118,7 +3114,6 @@ ul[data-testid='missing-fields'] li {
 .hp-note {
   margin: 0;
   padding: 0.3rem 0.5rem;
-  border-left: 3px solid var(--focus);
   border-radius: 0.3rem;
   background: color-mix(in srgb, var(--focus) 10%, transparent);
 }
@@ -3243,7 +3238,6 @@ ul[data-testid='missing-fields'] li {
   margin: 0.3rem 0;
   padding: 0.3rem 0.6rem;
   border-radius: 0.4rem;
-  border-left: 3px solid var(--muted);
   background: color-mix(in srgb, var(--muted) 10%, transparent);
   font-size: 0.85rem;
 }
@@ -3550,7 +3544,6 @@ button:not(:disabled):active {
   border-radius: 0.55rem;
   background: color-mix(in srgb, var(--muted) 8%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
-  border-left: 4px solid color-mix(in srgb, var(--focus) 70%, transparent);
   animation: card-in 0.25s ease-out;
 }
 .roll-card.is-nat20 {
@@ -4051,7 +4044,6 @@ button:not(:disabled):active {
   gap: 0.5rem;
   padding: 0.45rem 0.6rem;
   border-radius: 0.5rem;
-  border-left: 4px solid var(--muted);
   background: color-mix(in srgb, var(--muted) 12%, transparent);
   animation: card-in 0.2s ease-out;
 }
@@ -4128,7 +4120,6 @@ button.eco-pip.used:hover {
   pointer-events: auto;
   padding: 0.55rem 0.7rem;
   border-radius: 0.6rem;
-  border-left: 4px solid var(--focus);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   box-shadow: 0 10px 26px rgb(0 0 0 / 0.45);
   backdrop-filter: blur(6px);
@@ -4184,7 +4175,6 @@ button.eco-pip.used:hover {
   margin: 0 0 0.5rem;
   padding: 0.4rem 0.6rem;
   border-radius: 0.45rem;
-  border-left: 3px solid var(--focus);
   background: color-mix(in srgb, var(--focus) 10%, transparent);
 }
 .ask-roll {
@@ -4297,7 +4287,6 @@ button.eco-pip.used:hover {
   flex-direction: column;
   gap: 0.2rem;
   border-radius: 0.5rem;
-  border-left: 4px solid var(--focus);
   background: color-mix(in srgb, var(--focus) 10%, transparent);
   font-size: 0.82rem;
   animation: card-in 0.2s ease-out;
@@ -5153,7 +5142,6 @@ body:has(main.table-wide) .campaign-bar {
 .table-page .table-side {
   background: color-mix(in srgb, var(--surface) 82%, var(--text) 8%);
   border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
-  border-left: 4px solid var(--focus);
   border-radius: 0.6rem;
   padding: 0.6rem 0.75rem;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
@@ -5502,7 +5490,6 @@ body.is-moving-panel * {
 }
 .campaign-menu-item[aria-current='page'] {
   color: var(--focus);
-  box-shadow: inset 3px 0 0 var(--focus);
 }
 
 /*
@@ -5745,7 +5732,6 @@ button.turn-tile:hover {
   padding: 0.35rem 0.6rem;
   border-radius: 0.45rem;
   font-size: 0.85rem;
-  border-left: 3px solid var(--focus);
   background: color-mix(in srgb, var(--focus) 10%, transparent);
 }
 .turn-coach-done {
@@ -5813,7 +5799,6 @@ button.turn-tile:hover {
   border-radius: 0.7rem;
   background: var(--surface);
   border: 1px solid var(--fail);
-  border-left: 5px solid var(--fail);
   box-shadow: 0 18px 44px rgb(0 0 0 / 0.6);
   animation: toast-pop 0.18s ease-out;
 }
@@ -6217,7 +6202,6 @@ button.turn-tile:hover {
 }
 .site-menu-item[aria-current='page'] {
   color: var(--focus);
-  box-shadow: inset 3px 0 0 var(--focus);
 }
 .site-menu-account {
   display: flex;
@@ -6234,4 +6218,136 @@ button.turn-tile:hover {
 }
 .site-menu-list > button {
   margin: 0.2rem 0.3rem 0.1rem;
+}
+
+/*
+ * ---- Highlights (owner choice 2026-11-20): no edge stripes anywhere ----
+ * Menus and tab rows: the SLIDING PILL (features/ui/sliding-pill.tsx) moves to the chosen
+ * item. Other single highlights: a SOFT GLOW that fades in. Clickable cards: a LIFT on
+ * hover. All three share the same warm gold.
+ */
+:root {
+  --hl-fill: color-mix(in srgb, var(--focus) 16%, transparent);
+  --hl-ring: color-mix(in srgb, var(--focus) 38%, transparent);
+  --hl-glow: 0 0 0 1px var(--hl-ring), 0 0 18px color-mix(in srgb, var(--focus) 18%, transparent);
+}
+
+/* Sliding pill */
+.has-pill {
+  position: relative;
+  isolation: isolate;
+}
+.has-pill > :not(.sliding-pill) {
+  position: relative;
+  z-index: 1;
+}
+.sliding-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 0.5rem;
+  background: var(--hl-fill);
+  box-shadow: var(--hl-glow);
+  transition:
+    transform 0.34s cubic-bezier(0.3, 1.4, 0.5, 1),
+    width 0.34s cubic-bezier(0.3, 1.4, 0.5, 1),
+    height 0.25s ease,
+    opacity 0.2s ease;
+}
+.seg .sliding-pill,
+.turn-panel-tabs .sliding-pill {
+  border-radius: 999px;
+}
+.has-pill > [aria-current='page'],
+.has-pill > [aria-selected='true'],
+.has-pill > [aria-checked='true'],
+.has-pill > .on {
+  color: var(--focus) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.has-pill > a:not([aria-current='page']):hover,
+.has-pill > button:not([aria-selected='true'], [aria-checked='true'], .on):hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+/* Soft glow: one thing that is on, chosen or acting now */
+.combat .combatant.active {
+  outline: none;
+}
+.combatant-line,
+.map-toolbar button,
+.map-tools-icons button,
+.cond-toggle,
+.nav-tab {
+  transition:
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+.combatant.active .combatant-line,
+.combatant.card-open .combatant-line,
+.map-toolbar button[aria-pressed='true'],
+.map-tools-icons button[aria-pressed='true'],
+.cond-toggle.on,
+.nav-tab[aria-current='page'] {
+  outline: none;
+  border-color: transparent;
+  background: var(--hl-fill);
+  box-shadow: var(--hl-glow);
+}
+.link-button[aria-pressed='true'] {
+  border-radius: 0.35rem;
+  background: var(--hl-fill);
+  box-shadow: var(--hl-glow);
+}
+
+/* Lift: cards you click */
+.action-chip,
+.fight-choice,
+button.turn-tile,
+.character-card,
+.campaign-card,
+.spell-card,
+.bring-card,
+.char-tile,
+.join-table {
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+.action-chip:not(:disabled):hover,
+.fight-choice:hover,
+button.turn-tile:hover,
+.character-card:hover,
+.campaign-card:hover,
+.spell-card:hover,
+.bring-card:hover,
+.char-tile:hover,
+.join-table:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.42);
+}
+.action-chip:not(:disabled):active,
+.fight-choice:active,
+button.turn-tile:active {
+  transform: translateY(0) scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sliding-pill,
+  .action-chip,
+  .fight-choice,
+  button.turn-tile,
+  .character-card,
+  .campaign-card {
+    transition: none;
+  }
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { usePlace } from '../../features/live/place-store';
+import { SlidingPill } from '../../features/ui/sliding-pill';
 import { callGameApi } from '../../lib/game-api';
 import { SignOutButton } from './sign-out-button';
 
@@ -168,6 +169,7 @@ export function SiteNav({ name }: { name: string }) {
         </button>
         {open && (
           <nav id="site-menu-list" aria-label="Main" className="site-menu-list">
+            <SlidingPill />
             {campaign && (
               <>
                 <span className="site-menu-heading" title={campaign.name}>

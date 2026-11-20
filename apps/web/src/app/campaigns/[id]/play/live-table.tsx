@@ -51,6 +51,7 @@ import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/toke
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { useTableLayout } from '../../../../features/live/table-layout';
 import { setPlace } from '../../../../features/live/place-store';
+import { SlidingPill } from '../../../../features/ui/sliding-pill';
 import { armDice, diceKinds, DiceOverlay } from '../../../../features/dice/dice-overlay';
 import type { DieKind } from '../../../../features/dice/dice3d/shapes';
 import type { AimRequest } from '../../../../features/map/aim';
@@ -1383,6 +1384,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               </div>
             )}
             <div className="side-tabs" role="tablist" aria-label="Table panels">
+              <SlidingPill />
               {tabs.map((t) => (
                 <button
                   key={t.id}

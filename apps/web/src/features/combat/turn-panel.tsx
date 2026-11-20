@@ -21,6 +21,7 @@ import { callGameApi } from '../../lib/game-api';
 import { CharacterHover, HoverCard } from '../characters/character-card';
 import { canUse, EconomyPips, type Economy, type EconomyKind } from './economy';
 import { MonsterCard } from './monster-card';
+import { SlidingPill } from '../ui/sliding-pill';
 
 /**
  * The turn panel (owner decision 2026-11-18, combat Phase C): one bar under the map for
@@ -483,6 +484,7 @@ export function TurnPanel({
         <EconomyPips e={economy} onRestore={onRestore} />
         {movementLeftFt !== null && <span className="small muted">🥾 {movementLeftFt} ft</span>}
         <span className="seg" role="radiogroup" aria-label="Roll with">
+          <SlidingPill />
           {(['normal', 'adv', 'dis'] as const).map((e) => (
             <button
               key={e}
@@ -669,6 +671,7 @@ export function TurnPanel({
       ) : (
         <>
           <div className="turn-panel-tabs" role="tablist" aria-label="What to do">
+            <SlidingPill />
             {tabs.map((t) => (
               <button
                 key={t}
