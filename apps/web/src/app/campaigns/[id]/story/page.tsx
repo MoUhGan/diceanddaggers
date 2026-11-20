@@ -25,7 +25,7 @@ export default async function StoryPage({
       : null;
   await requireSession(`/campaigns/${encodeURIComponent(id)}/story`);
   return (
-    <main className="wide">
+    <main className="home-wide">
       <StoryEditor campaignId={id} aiStart={aiStart} />
     </main>
   );

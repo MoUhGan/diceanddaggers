@@ -11,6 +11,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChapterView } from '../../../../features/story/chapter-view';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
+import { Popup } from '../../../../features/ui/popup';
+import { SlidingPill } from '../../../../features/ui/sliding-pill';
 
 /**
  * The DM's campaign story (owner request 2026-11-17): overview + chapters (phases), each with
@@ -99,6 +101,8 @@ export function StoryEditor({
   const [expanding, setExpanding] = useState<StoryChapter | null>(null);
   const [expanded, setExpanded] = useState<StoryChapter | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  /** Files and AI open as pop-ups (owner request 2026-11-20); AI starts open from Create Campaign. */
+  const [popup, setPopup] = useState<'files' | 'ai' | null>(aiStart ? 'ai' : null);
 
   const reload = useCallback(async () => {
     try {
@@ -172,7 +176,6 @@ export function StoryEditor({
     }
     const target = story?.chapters.find((c) => c.id === chapterId) ?? null;
     setExpanding(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
       const { json } = await callGameApi(`${url}/expand`, {
         method: 'POST',
@@ -225,16 +228,66 @@ export function StoryEditor({
     if (fileRef.current) fileRef.current.value = '';
   };
 
-  return (
-    <div className="story-page">
-      {back}
-      <div className="story-header">
-        <h1>{story ? story.title : 'Campaign story'}</h1>
+  const fileTools = (
+    <div className="stack">
+      <h2>📁 Story files</h2>
+      <div className="row">
+        <button type="button" onClick={() => download('story-template.json', STORY_TEMPLATE)}>
+          ⬇ Download template
+        </button>
+        <label className="button-link" style={{ position: 'relative', cursor: 'pointer' }}>
+          ⬆ Upload story file
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json,.txt"
+            data-testid="story-upload"
+            style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) {
+                setPopup(null);
+                void onFile(f);
+              }
+            }}
+          />
+        </label>
         {story && (
-          <div className="row">
+          <button type="button" onClick={() => download(`${slug(story.title)}.json`, story)}>
+            ⬇ Download my story
+          </button>
+        )}
+      </div>
+      <p className="small muted">
+        Tip: download the template, give it to ChatGPT with your idea (for example “a steampunk
+        pirate campaign, swashbuckling tone, 4 chapters, levels 1–5”), save its answer as a .json
+        file and upload it here.
+      </p>
+    </div>
+  );
+
+  // A writing workspace on one screen (owner request 2026-11-20): actions in the top strip,
+  // the outline on the left, the open part in the middle, files / AI / previews in pop-ups.
+  return (
+    <div className="home-dash story-dash">
+      <header className="home-top">
+        <div className="home-top-title">
+          <h1>{story ? story.title || 'Untitled story' : 'Campaign story'}</h1>
+          {story && (
             <span className={`chip ${dirty ? 'chip-accent' : 'chip-muted'}`} role="status">
               {dirty ? 'Unsaved changes' : 'Saved'}
             </span>
+          )}
+          <span className="chip chip-muted">DM only</span>
+        </div>
+        <div className="home-top-actions">
+          <button type="button" onClick={() => setPopup('ai')}>
+            ✨ Create with AI
+          </button>
+          <button type="button" onClick={() => setPopup('files')}>
+            📁 Files
+          </button>
+          {story && (
             <button
               type="button"
               className="primary"
@@ -242,68 +295,90 @@ export function StoryEditor({
               onClick={() => void save()}
               data-testid="story-save"
             >
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <section className="card stack" aria-label="Story files">
-        <div className="row">
-          <button type="button" onClick={() => download('story-template.json', STORY_TEMPLATE)}>
-            ⬇ Download template
-          </button>
-          <label className="button-link" style={{ position: 'relative', cursor: 'pointer' }}>
-            ⬆ Upload story file
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json,.txt"
-              data-testid="story-upload"
-              style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void onFile(f);
-              }}
-            />
-          </label>
-          {story && (
-            <button type="button" onClick={() => download(`${slug(story.title)}.json`, story)}>
-              ⬇ Download my story
+              {saving ? 'Saving…' : '💾 Save'}
             </button>
           )}
         </div>
-        <p className="small muted">
-          Tip: download the template, give it to ChatGPT with your idea (for example “a steampunk
-          pirate campaign, swashbuckling tone, 4 chapters, levels 1–5”), save its answer as a .json
-          file and upload it here.
+      </header>
+      {notice && (
+        <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
+          {notice.text}
         </p>
-        {notice && (
-          <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
-            {notice.text}
-          </p>
-        )}
-        {preview && (
+      )}
+      {expanding && (
+        <p className="notice" role="status">
+          ✨ Writing a detailed version of “{expanding.title}”… this usually takes a minute or two.
+        </p>
+      )}
+
+      {!story ? (
+        <div className="story-start">
+          <button type="button" className="story-start-card" onClick={() => setPopup('ai')}>
+            <span className="story-start-icon">✨</span>
+            <strong>Create with AI</strong>
+            <small>Give a theme and a tone; get a full first draft to review.</small>
+          </button>
+          <button type="button" className="story-start-card" onClick={() => setPopup('files')}>
+            <span className="story-start-icon">📁</span>
+            <strong>Upload a story file</strong>
+            <small>Fill in the template yourself or with any AI chat.</small>
+          </button>
+          <button type="button" className="story-start-card" onClick={() => change(blankStory())}>
+            <span className="story-start-icon">✎</span>
+            <strong>Start a blank story</strong>
+            <small>An empty outline to write by hand.</small>
+          </button>
+        </div>
+      ) : (
+        <StoryBody
+          campaignId={campaignId}
+          story={story}
+          onChange={change}
+          onExpand={(id) => void expandChapter(id)}
+        />
+      )}
+
+      {popup === 'files' && (
+        <Popup label="Story files" onClose={() => setPopup(null)}>
+          {fileTools}
+        </Popup>
+      )}
+      {/* Kept mounted while hidden, so a draft that is still being written is not lost. */}
+      <div hidden={popup !== 'ai'}>
+        <Popup label="Create a story with AI" onClose={() => setPopup(null)}>
+          <AiCreate
+            campaignId={campaignId}
+            onDraft={(d) => {
+              setPopup(null);
+              setPreview(d);
+            }}
+            open
+            start={aiStart}
+          />
+        </Popup>
+      </div>
+      {preview && (
+        <Popup label="Story preview" wide onClose={() => setPreview(null)}>
           <div className="stack story-preview" data-testid="story-preview">
-            <p>
-              <strong>{preview.title}</strong> — {preview.chapters.length} chapter
-              {preview.chapters.length === 1 ? '' : 's'}
+            <h2>{preview.title}</h2>
+            <p className="small muted">
+              {preview.chapters.length} chapter{preview.chapters.length === 1 ? '' : 's'}
               {preview.theme ? ` · ${preview.theme}` : ''}
               {preview.tone ? ` · ${preview.tone}` : ''}
             </p>
             {preview.premise && <p className="story-text small">{preview.premise}</p>}
             <div className="stack">
               {preview.chapters.map((c, i) => (
-                <details key={c.id ?? i} className="story-chapter-preview">
+                <details key={c.id ?? i} className="fold story-chapter-preview">
                   <summary>
                     <strong>{c.title}</strong>
-                    <span className="muted small">
-                      {' '}
-                      · {c.scenes.length} scenes · {c.locations.length} locations · {c.npcs.length}{' '}
-                      NPCs
+                    <span className="fold-badge">
+                      {c.scenes.length} scenes · {c.locations.length} places · {c.npcs.length} NPCs
                     </span>
                   </summary>
-                  <ChapterView chapter={c} />
+                  <div className="fold-body">
+                    <ChapterView chapter={c} />
+                  </div>
                 </details>
               ))}
             </div>
@@ -317,70 +392,39 @@ export function StoryEditor({
               </button>
             </div>
           </div>
-        )}
-      </section>
-
-      {!story ? (
-        <>
-          <AiCreate campaignId={campaignId} onDraft={setPreview} open start={aiStart} />
-          <section className="card stack">
-            <h2>Or start by hand</h2>
-            <p>Start from a blank outline, or upload a story file (above).</p>
+        </Popup>
+      )}
+      {expanded && story && (
+        <Popup label="Detailed chapter draft" wide onClose={() => setExpanded(null)}>
+          <div className="stack story-preview" data-testid="chapter-preview">
+            <h2>✨ Detailed draft: {expanded.title}</h2>
+            <p className="small muted">
+              {expanded.scenes.length} scenes · {expanded.locations.length} locations ·{' '}
+              {expanded.npcs.length} NPCs · {expanded.items.length} items ·{' '}
+              {expanded.secrets.length} secrets
+            </p>
+            <ChapterView chapter={expanded} />
             <div className="row">
-              <button type="button" onClick={() => change(blankStory())}>
-                Start a blank story
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  change({
+                    ...story,
+                    chapters: story.chapters.map((x) => (x.id === expanded.id ? expanded : x)),
+                  });
+                  setExpanded(null);
+                  setNotice({ ok: true, text: 'Chapter replaced — review it, then Save.' });
+                }}
+              >
+                Replace this chapter
+              </button>
+              <button type="button" onClick={() => setExpanded(null)}>
+                Cancel
               </button>
             </div>
-          </section>
-        </>
-      ) : (
-        <>
-          <AiCreate campaignId={campaignId} onDraft={setPreview} open start={aiStart} />
-          {expanding && (
-            <section className="card stack story-preview" role="status">
-              <p>
-                <strong>Writing a detailed version of “{expanding.title}”…</strong> this usually
-                takes a minute or two.
-              </p>
-            </section>
-          )}
-          {expanded && (
-            <section className="card stack story-preview" data-testid="chapter-preview">
-              <h2>Detailed draft: {expanded.title}</h2>
-              <p className="small muted">
-                {expanded.scenes.length} scenes · {expanded.locations.length} locations ·{' '}
-                {expanded.npcs.length} NPCs · {expanded.items.length} items ·{' '}
-                {expanded.secrets.length} secrets
-              </p>
-              <ChapterView chapter={expanded} />
-              <div className="row">
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => {
-                    change({
-                      ...story,
-                      chapters: story.chapters.map((x) => (x.id === expanded.id ? expanded : x)),
-                    });
-                    setExpanded(null);
-                    setNotice({ ok: true, text: 'Chapter replaced — review it, then Save.' });
-                  }}
-                >
-                  Replace this chapter
-                </button>
-                <button type="button" onClick={() => setExpanded(null)}>
-                  Cancel
-                </button>
-              </div>
-            </section>
-          )}
-          <StoryBody
-            campaignId={campaignId}
-            story={story}
-            onChange={change}
-            onExpand={(id) => void expandChapter(id)}
-          />
-        </>
+          </div>
+        </Popup>
       )}
     </div>
   );
@@ -422,7 +466,6 @@ function AiCreate({
       const r = parseStoryFile(JSON.stringify((json as { data: { draft: unknown } }).data.draft));
       if (r.ok) {
         onDraft(r.story);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else setError(r.message);
     } catch (err) {
       setError(describeFailure(err));
@@ -442,10 +485,8 @@ function AiCreate({
   }, [start]);
 
   return (
-    <details className="card story-ai" open={open} data-testid="story-ai">
-      <summary>
-        <strong>✨ Create a story with AI</strong>
-      </summary>
+    <section className="story-ai" data-open={open} data-testid="story-ai">
+      <h2>✨ Create a story with AI</h2>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -516,7 +557,7 @@ function AiCreate({
           The draft is yours to edit; nothing is shared with players.
         </p>
       </form>
-    </details>
+    </section>
   );
 }
 
@@ -571,6 +612,8 @@ function StoryBody({
   onExpand: (chapterId: string) => void;
 }) {
   const set = (patch: Partial<StoryDoc>) => onChange({ ...story, ...patch });
+  /** Which part is open: 'overview', 'npcs', 'notes' or a chapter id. Starts on the current chapter. */
+  const [open, setOpen] = useState<string>(story.currentChapterId ?? 'overview');
   // Chapters open as a readable view; Edit switches one to the form.
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const toggleEdit = (id: string) =>
@@ -590,87 +633,164 @@ function StoryBody({
     set({ chapters: next });
   };
 
-  return (
-    <>
-      <section className="card stack" aria-labelledby="overview-heading">
-        <h2 id="overview-heading">Overview</h2>
-        <div className="field-row">
-          <Text label="Title" value={story.title} onChange={(v) => set({ title: v })} max={160} />
-          <Text
-            label="Levels"
-            value={story.levelRange}
-            onChange={(v) => set({ levelRange: v })}
-            max={40}
-          />
-        </div>
-        <div className="field-row">
-          <Text label="Theme" value={story.theme} onChange={(v) => set({ theme: v })} />
-          <Text label="Tone" value={story.tone} onChange={(v) => set({ tone: v })} max={400} />
-        </div>
-        <Text
-          label="Premise"
-          dm
-          value={story.premise}
-          onChange={(v) => set({ premise: v })}
-          multiline
-        />
-        <Text
-          label="Read to the players at the start"
-          value={story.playerIntro}
-          onChange={(v) => set({ playerIntro: v })}
-          multiline
-        />
-      </section>
+  const chapterAt = story.chapters.findIndex((x) => x.id === open);
+  const chapter = chapterAt >= 0 ? story.chapters[chapterAt] : undefined;
+  const pick = (key: string) => setOpen(key);
 
-      <section className="stack" aria-labelledby="chapters-heading">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h2 id="chapters-heading">Chapters</h2>
+  return (
+    <div className="story-work">
+      <nav className="story-outline dash-panel" aria-label="Story outline">
+        <h2 className="dash-panel-title">📖 Outline</h2>
+        <div className="dash-panel-body">
+          <div className="story-outline-list">
+            <SlidingPill />
+            <button
+              type="button"
+              aria-current={open === 'overview' ? 'page' : undefined}
+              onClick={() => pick('overview')}
+            >
+              🧭 Overview
+            </button>
+            <span className="story-outline-heading">Chapters</span>
+            {story.chapters.map((c, i) => (
+              <button
+                key={c.id ?? i}
+                type="button"
+                aria-current={open === c.id ? 'page' : undefined}
+                onClick={() => c.id && pick(c.id)}
+              >
+                <span className="story-outline-num">{i + 1}</span>
+                <span className="story-outline-name">{c.title || 'Untitled chapter'}</span>
+                {c.id === story.currentChapterId && (
+                  <span className="story-outline-now" title="The current chapter">
+                    ★
+                  </span>
+                )}
+              </button>
+            ))}
+            <span className="story-outline-heading">More</span>
+            <button
+              type="button"
+              aria-current={open === 'npcs' ? 'page' : undefined}
+              onClick={() => pick('npcs')}
+            >
+              🎭 Recurring NPCs
+              <span className="fold-badge">{story.npcs.length}</span>
+            </button>
+            <button
+              type="button"
+              aria-current={open === 'notes' ? 'page' : undefined}
+              onClick={() => pick('notes')}
+            >
+              📝 DM notes
+            </button>
+          </div>
           <button
             type="button"
+            className="story-add-chapter"
             disabled={story.chapters.length >= 15}
-            onClick={() =>
-              set({ chapters: [...story.chapters, blankChapter(story.chapters.length + 1)] })
-            }
+            onClick={() => {
+              const next = blankChapter(story.chapters.length + 1);
+              set({ chapters: [...story.chapters, next] });
+              if (next.id) {
+                pick(next.id);
+                setEditing((cur) => new Set(cur).add(next.id as string));
+              }
+            }}
           >
-            + Add chapter
+            ✚ Add chapter
           </button>
         </div>
-        {story.chapters.map((c, i) => (
-          <details key={c.id ?? i} className="card story-chapter">
-            <summary>
-              <strong>{c.title}</strong>
-              {c.id === story.currentChapterId && <span className="chip chip-accent">Current</span>}
-              <span className="muted small">
-                {' '}
-                · {c.locations.length} locations · {c.npcs.length} NPCs · {c.items.length} items
+      </nav>
+
+      <section className="story-main dash-panel" aria-label="Story part">
+        {open === 'overview' && (
+          <>
+            <h2 id="overview-heading" className="dash-panel-title">
+              🧭 Overview
+            </h2>
+            <div className="dash-panel-body stack">
+              <div className="field-row">
+                <Text
+                  label="Title"
+                  value={story.title}
+                  onChange={(v) => set({ title: v })}
+                  max={160}
+                />
+                <Text
+                  label="Levels"
+                  value={story.levelRange}
+                  onChange={(v) => set({ levelRange: v })}
+                  max={40}
+                />
+              </div>
+              <div className="field-row">
+                <Text label="Theme" value={story.theme} onChange={(v) => set({ theme: v })} />
+                <Text
+                  label="Tone"
+                  value={story.tone}
+                  onChange={(v) => set({ tone: v })}
+                  max={400}
+                />
+              </div>
+              <Text
+                label="Premise"
+                dm
+                value={story.premise}
+                onChange={(v) => set({ premise: v })}
+                multiline
+              />
+              <Text
+                label="Read to the players at the start"
+                value={story.playerIntro}
+                onChange={(v) => set({ playerIntro: v })}
+                multiline
+              />
+            </div>
+          </>
+        )}
+        {chapter && (
+          <>
+            <div className="dash-panel-title story-chapter-head">
+              <span>
+                Chapter {chapterAt + 1}
+                {chapter.id === story.currentChapterId && (
+                  <span className="chip chip-accent">★ Current</span>
+                )}
               </span>
-            </summary>
-            <div className="stack">
-              <div className="row">
+              <span className="story-chapter-tools">
                 <button
                   type="button"
-                  disabled={c.id === story.currentChapterId}
-                  onClick={() => set({ currentChapterId: c.id ?? null })}
+                  disabled={chapter.id === story.currentChapterId}
+                  onClick={() => set({ currentChapterId: chapter.id ?? null })}
                 >
-                  Set as current
+                  ★ Set as current
                 </button>
                 <button
                   type="button"
-                  aria-pressed={!!c.id && editing.has(c.id)}
-                  onClick={() => c.id && toggleEdit(c.id)}
+                  aria-pressed={!!chapter.id && editing.has(chapter.id)}
+                  onClick={() => chapter.id && toggleEdit(chapter.id)}
                 >
-                  {c.id && editing.has(c.id) ? 'Done editing' : '✏️ Edit'}
+                  {chapter.id && editing.has(chapter.id) ? '✓ Done editing' : '✏️ Edit'}
                 </button>
-                <button type="button" onClick={() => c.id && onExpand(c.id)}>
+                <button type="button" onClick={() => chapter.id && onExpand(chapter.id)}>
                   ✨ Expand with AI
                 </button>
-                <button type="button" disabled={i === 0} onClick={() => move(i, -1)}>
+                <button
+                  type="button"
+                  title="Move up"
+                  aria-label="Move up"
+                  disabled={chapterAt === 0}
+                  onClick={() => move(chapterAt, -1)}
+                >
                   ↑
                 </button>
                 <button
                   type="button"
-                  disabled={i === story.chapters.length - 1}
-                  onClick={() => move(i, 1)}
+                  title="Move down"
+                  aria-label="Move down"
+                  disabled={chapterAt === story.chapters.length - 1}
+                  onClick={() => move(chapterAt, 1)}
                 >
                   ↓
                 </button>
@@ -679,45 +799,63 @@ function StoryBody({
                   className="danger"
                   disabled={story.chapters.length <= 1}
                   onClick={() => {
-                    if (!window.confirm(`Delete “${c.title}”?`)) return;
-                    const chapters = story.chapters.filter((_, j) => j !== i);
+                    if (!window.confirm(`Delete “${chapter.title}”?`)) return;
+                    const chapters = story.chapters.filter((_, j) => j !== chapterAt);
                     set({
                       chapters,
                       currentChapterId:
-                        story.currentChapterId === c.id
+                        story.currentChapterId === chapter.id
                           ? (chapters[0]?.id ?? null)
                           : story.currentChapterId,
                     });
+                    pick('overview');
                   }}
                 >
-                  Delete chapter
+                  🗑
                 </button>
-              </div>
-              {c.id && editing.has(c.id) ? (
-                <ChapterEditor chapter={c} onChange={(next) => setChapter(i, next)} />
+              </span>
+            </div>
+            <div className="dash-panel-body">
+              <h2 className="story-chapter-title">{chapter.title}</h2>
+              <p className="small muted">
+                {chapter.scenes.length} scenes · {chapter.locations.length} locations ·{' '}
+                {chapter.npcs.length} NPCs · {chapter.items.length} items
+              </p>
+              {chapter.id && editing.has(chapter.id) ? (
+                <ChapterEditor chapter={chapter} onChange={(next) => setChapter(chapterAt, next)} />
               ) : (
-                <ChapterView chapter={c} campaignId={campaignId} />
+                <ChapterView chapter={chapter} campaignId={campaignId} />
               )}
             </div>
-          </details>
-        ))}
+          </>
+        )}
+        {open === 'npcs' && (
+          <>
+            <h2 id="npcs-heading" className="dash-panel-title">
+              🎭 Recurring NPCs
+            </h2>
+            <div className="dash-panel-body stack">
+              <NpcList list={story.npcs} onChange={(npcs) => set({ npcs })} />
+            </div>
+          </>
+        )}
+        {open === 'notes' && (
+          <>
+            <h2 className="dash-panel-title">📝 DM notes</h2>
+            <div className="dash-panel-body stack">
+              <Text
+                label="DM notes"
+                dm
+                value={story.notes}
+                onChange={(v) => set({ notes: v })}
+                multiline
+              />
+              <p className="small muted">The whole story is visible to the DM only.</p>
+            </div>
+          </>
+        )}
       </section>
-
-      <section className="card stack" aria-labelledby="npcs-heading">
-        <h2 id="npcs-heading">Recurring NPCs</h2>
-        <NpcList list={story.npcs} onChange={(npcs) => set({ npcs })} />
-      </section>
-      <section className="card stack">
-        <Text
-          label="DM notes"
-          dm
-          value={story.notes}
-          onChange={(v) => set({ notes: v })}
-          multiline
-        />
-      </section>
-      <p className="small muted">The whole story is visible to the DM only.</p>
-    </>
+    </div>
   );
 }
 

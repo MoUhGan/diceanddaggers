@@ -6939,3 +6939,164 @@ main.home-wide {
 .dash-modal section > h2 {
   margin-top: 0;
 }
+
+/* ---- Story as a writing workspace (owner request 2026-11-20) ---- */
+.story-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 900px) {
+  .story-work {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+.story-outline .dash-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.5rem;
+}
+.story-outline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  position: relative;
+}
+.story-outline-list > button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.88rem;
+  text-align: left;
+}
+.story-outline-heading {
+  margin: 0.5rem 0.6rem 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.story-outline-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.story-outline-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.story-outline-now {
+  margin-left: auto;
+  color: #e0b022;
+}
+.story-outline-list .fold-badge {
+  margin-left: auto;
+}
+.story-add-chapter {
+  margin-top: auto;
+  border-style: dashed;
+}
+.story-chapter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+.story-chapter-head > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.story-chapter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.story-chapter-tools button {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.story-chapter-title {
+  margin: 0.2rem 0 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.5rem;
+}
+.story-main .dash-panel-body {
+  padding: 0.8rem 1.2rem 1.2rem;
+}
+.story-main .dash-panel-body .story-chapter-title + p {
+  margin-top: 0.1rem;
+}
+.story-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  align-content: center;
+  flex: 1;
+  max-width: 60rem;
+  width: 100%;
+  margin: 0 auto;
+}
+.story-start-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1.6rem 1.2rem;
+  border-radius: 0.9rem;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--focus) 22%, transparent);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
+}
+.story-start-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--focus);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
+}
+.story-start-icon {
+  font-size: 2rem;
+}
+.story-start-card small {
+  color: var(--muted);
+}
+.dash-modal-wide {
+  width: min(60rem, calc(100vw - 2rem));
+}
+.dash-modal .story-ai h2,
+.dash-modal .story-preview h2 {
+  margin-top: 0;
+}
+.story-main .dash-panel-body .story-chapter-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
