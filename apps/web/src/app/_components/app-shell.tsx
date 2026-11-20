@@ -1,17 +1,16 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getServerSession } from '../../lib/session';
-import { CampaignMenu } from './campaign-menu';
 import { MainNav } from './main-nav';
-import { SignOutButton } from './sign-out-button';
+import { SiteNav } from './site-nav';
 
 /**
  * Global shell (UI_UX_SPEC.md §3.1): brand, main tabs (Campaigns, Characters, Account) and
  * the account area. Which links show depends on the SERVER-validated session; this is
  * presentation only — every page and API call still checks access itself.
  *
- * On a campaign page the header also carries the campaign menu (Overview, Characters,
- * Table …; campaign-menu.tsx).
+ * Signed in, the header is "where you are" plus one ☰ Menu with everything else
+ * (site-nav.tsx, owner request 2026-11-20).
  */
 export async function AppShell({ children }: { children: ReactNode }) {
   const session = await getServerSession();
@@ -37,19 +36,13 @@ export async function AppShell({ children }: { children: ReactNode }) {
             </svg>
             <span>Tabletop</span>
           </Link>
-          {session && <CampaignMenu />}
-          <nav aria-label="Main" className="app-nav">
-            <MainNav signedIn={!!session} />
-            {session && (
-              <div className="account-chip">
-                <span className="avatar" aria-hidden="true">
-                  {name.charAt(0).toUpperCase() || '?'}
-                </span>
-                <span className="account-name">{name}</span>
-                <SignOutButton />
-              </div>
-            )}
-          </nav>
+          {session ? (
+            <SiteNav name={name} />
+          ) : (
+            <nav aria-label="Main" className="app-nav">
+              <MainNav signedIn={false} />
+            </nav>
+          )}
         </div>
       </header>
       {/* Desktop: the page never scrolls; this area (or panels inside it) does. */}

@@ -1,0 +1,196 @@
+'use client';
+
+import { CampaignDetail } from '@vtt/shared';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { usePlace } from '../../features/live/place-store';
+import { callGameApi } from '../../lib/game-api';
+import { SignOutButton } from './sign-out-button';
+
+/**
+ * The signed-in header (owner request 2026-11-20: "one place"): where you are in the middle
+ * ("Campaign · Scene ●"), and ONE ☰ Menu on the right with everything else: this campaign's
+ * pages, all campaigns, characters, account and sign out. Hover or click opens it.
+ * Role-aware (Scenes for those who manage scenes, Story for the DM side); presentation only:
+ * every page and API still checks access itself.
+ */
+
+type Item = { href: string; label: string; exact?: boolean };
+
+/** Leave time so moving the pointer down into the menu does not close it. */
+const CLOSE_DELAY_MS = 250;
+
+function campaignIdFrom(path: string): string | null {
+  const m = /^\/campaigns\/([^/]+)/.exec(path);
+  const id = m?.[1];
+  return id && id !== 'new' ? decodeURIComponent(id) : null;
+}
+
+export function SiteNav({ name }: { name: string }) {
+  const path = usePathname() ?? '';
+  const campaignId = campaignIdFrom(path);
+  const [c, setC] = useState<CampaignDetail | null>(null);
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const place = usePlace();
+
+  useEffect(() => {
+    if (!campaignId) return;
+    let live = true;
+    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}`)
+      .then(({ json }) => {
+        if (live) setC(CampaignDetail.parse((json as { data: unknown }).data));
+      })
+      .catch(() => {
+        if (live) setC(null); // not a member / gone: the page itself explains
+      });
+    return () => {
+      live = false;
+    };
+  }, [campaignId]);
+
+  // A new page closes the menu.
+  useEffect(() => setOpen(false), [path]);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  const campaign = campaignId && c && c.id === campaignId ? c : null;
+  const base = campaign ? `/campaigns/${campaign.id}` : '';
+  const dmSide = campaign?.myRole === 'dm' || campaign?.myRole === 'co_dm';
+  const campaignItems: Item[] = campaign
+    ? [
+        { href: base, label: 'Overview', exact: true },
+        { href: `${base}/characters`, label: 'Characters' },
+        { href: `${base}/play`, label: 'Table' },
+        ...(campaign.canManageScenes ? [{ href: `${base}/scenes`, label: 'Scenes' }] : []),
+        ...(dmSide ? [{ href: `${base}/story`, label: 'Story' }] : []),
+        { href: `${base}/homebrew`, label: 'Homebrew' },
+        { href: `${base}/memorial`, label: 'Memorial' },
+      ]
+    : [];
+  // One "Characters": inside a campaign it is that campaign's (above); outside, all yours.
+  const general: Item[] = [
+    { href: '/campaigns', label: '⚔ All campaigns', exact: true },
+    ...(campaign ? [] : [{ href: '/characters', label: '🛡 Characters' }]),
+  ];
+  const isActive = (t: Item) => (t.exact ? path === t.href : path.startsWith(t.href));
+  const scene =
+    place && campaign && place.campaignId === campaign.id && path.startsWith(`${base}/play`)
+      ? place
+      : null;
+
+  const show = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setOpen(true);
+  };
+  const hideSoon = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
+  };
+  const link = (t: Item) => (
+    <Link
+      key={t.href}
+      href={t.href}
+      className="site-menu-item"
+      aria-current={isActive(t) ? 'page' : undefined}
+      onClick={() => setOpen(false)}
+    >
+      {t.label}
+    </Link>
+  );
+
+  return (
+    <>
+      <div className="site-place" aria-live="polite">
+        {campaign && (
+          <>
+            <span className="site-place-campaign" title={campaign.name}>
+              {campaign.name}
+            </span>
+            {scene?.sceneName && (
+              <>
+                <span className="site-place-sep" aria-hidden="true">
+                  ·
+                </span>
+                <span className="site-place-scene" data-testid="live-scene-name">
+                  {scene.sceneName}
+                </span>
+              </>
+            )}
+            {scene && (
+              <span
+                className={`site-place-dot${scene.live ? ' live' : ''}`}
+                data-testid="live-status"
+                title={scene.statusText}
+                aria-label={scene.statusText}
+                role="img"
+              />
+            )}
+          </>
+        )}
+      </div>
+      <div
+        ref={boxRef}
+        className={`site-menu${open ? ' is-open' : ''}`}
+        onMouseEnter={show}
+        onMouseLeave={hideSoon}
+      >
+        <button
+          type="button"
+          className="site-menu-button"
+          aria-haspopup="true"
+          aria-expanded={open}
+          aria-controls="site-menu-list"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span aria-hidden="true">☰</span> Menu
+        </button>
+        {open && (
+          <nav id="site-menu-list" aria-label="Main" className="site-menu-list">
+            {campaign && (
+              <>
+                <span className="site-menu-heading" title={campaign.name}>
+                  {campaign.name}
+                </span>
+                {campaignItems.map(link)}
+                <hr />
+              </>
+            )}
+            {general.map(link)}
+            <hr />
+            <div className="site-menu-account">
+              <span className="avatar" aria-hidden="true">
+                {name.charAt(0).toUpperCase() || '?'}
+              </span>
+              <Link href="/profile" className="site-menu-item" onClick={() => setOpen(false)}>
+                {name} · Account
+              </Link>
+            </div>
+            <SignOutButton />
+          </nav>
+        )}
+      </div>
+    </>
+  );
+}

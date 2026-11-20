@@ -50,6 +50,7 @@ import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { useTableLayout } from '../../../../features/live/table-layout';
+import { setPlace } from '../../../../features/live/place-store';
 import { armDice, diceKinds, DiceOverlay } from '../../../../features/dice/dice-overlay';
 import type { DieKind } from '../../../../features/dice/dice3d/shapes';
 import type { AimRequest } from '../../../../features/map/aim';
@@ -412,6 +413,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     if (hadCombat.current === false && hasCombat) openTab('combat');
     hadCombat.current = hasCombat;
   }, [snapshot, hasCombat, openTab]);
+  // The header shows "Campaign · Scene ●" (owner request 2026-11-20); this page tells it.
+  const sceneName = scene?.name ?? null;
+  useEffect(() => {
+    setPlace({
+      campaignId,
+      sceneName,
+      live: status === 'live',
+      statusText: STATUS_TEXT[status],
+    });
+  }, [campaignId, sceneName, status]);
+  useEffect(() => () => setPlace(null), []);
   // Unread counts for Chat and Dice: what arrived while that tab was not open.
   const seen = useRef({ chat: -1, dice: -1 });
   if (seen.current.chat < 0 && messages.length) seen.current.chat = messages.length;
@@ -944,7 +956,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   return (
     <section
       ref={layout.pageRef}
-      aria-labelledby="table-title"
+      aria-label={scene ? `The table: ${scene.name}` : 'The table'}
       className={`table-page${layout.fullscreen ? ' is-fullscreen' : ''}`}
     >
       {combat && (
@@ -1007,17 +1019,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               }
         }
       />
-      <header className="table-header">
-        <Link href={`/campaigns/${encodeURIComponent(campaignId)}`} className="small">
-          ← Campaign
-        </Link>
-        <h1 id="table-title" data-testid="live-scene-name">
-          {scene ? scene.name : 'The table'}
-        </h1>
-        <span className="chip" data-testid="live-status" data-status={status}>
-          {STATUS_TEXT[status]}
-        </span>
-      </header>
       {status === 'error' && (
         <p role="alert" className="alert">
           Could not reach the game. It will retry automatically.
