@@ -5785,3 +5785,14 @@ button.turn-tile:hover {
   color: var(--focus);
   font-weight: 600;
 }
+
+/* Dice always roll on top of everything else: panels, cards, menus (owner request 2026-11-20). */
+.dice-stage {
+  z-index: 2000;
+}
+.dice-overlay {
+  z-index: 2001;
+}
+.dice-armed {
+  z-index: 2002;
+}
