@@ -204,6 +204,8 @@ export async function createMapRenderer(
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
   let viewLocked = false;
+  /** The token under the pointer: only it shows its name (owner request 2026-11-20). */
+  let hoveredId: string | null = null;
 
   const view = (): Viewport => ({ width: app.screen.width, height: app.screen.height });
 
@@ -472,16 +474,18 @@ export async function createMapRenderer(
         badge.position.set(r * 0.45, -r * 0.45);
         c.addChild(badge);
       }
-      if (t.label) {
+      if (t.label && t.id === hoveredId) {
+        // Small and only on hover, so names never clutter the table.
         const label = new Text({
           text: t.label.length > 24 ? `${t.label.slice(0, 23)}…` : t.label,
           style: {
             fontFamily: 'system-ui, sans-serif',
-            fontSize: Math.max(10, cell * 0.26),
+            fontSize: Math.max(9, cell * 0.19),
             fill: 0xffffff,
-            stroke: { color: 0x000000, width: Math.max(2, cell * 0.05) },
+            stroke: { color: 0x000000, width: Math.max(2, cell * 0.04) },
           },
         });
+        label.alpha = 0.92;
         label.anchor.set(0.5, 0);
         label.position.set(0, r + cell * 0.04);
         c.addChild(label);
@@ -617,6 +621,13 @@ export async function createMapRenderer(
       press.last = p;
     }
     callbacks.onPointerCell?.(cellAtViewportPoint(p));
+    const g = gridAt(p);
+    setHovered(g ? (tokenAt(tokens, g)?.id ?? null) : null);
+  };
+  const setHovered = (id: string | null) => {
+    if (id === hoveredId) return;
+    hoveredId = id;
+    drawTokens();
   };
   const onPointerUp = (e: PointerEvent) => {
     if (press?.id !== e.pointerId) return;
@@ -628,7 +639,10 @@ export async function createMapRenderer(
     }
     endDrag(e.type === 'pointerup');
   };
-  const onPointerLeave = () => callbacks.onPointerCell?.(null);
+  const onPointerLeave = () => {
+    callbacks.onPointerCell?.(null);
+    setHovered(null);
+  };
   const onWheel = (e: WheelEvent) => {
     e.preventDefault(); // zoom the map, not the page — only while over the canvas
     if (viewLocked) return;
