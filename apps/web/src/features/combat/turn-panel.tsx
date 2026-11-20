@@ -22,6 +22,7 @@ import { CharacterHover, HoverCard } from '../characters/character-card';
 import { canUse, EconomyPips, type Economy, type EconomyKind } from './economy';
 import { MonsterCard } from './monster-card';
 import { SlidingPill } from '../ui/sliding-pill';
+import { ActionTip, spellTip, type ActionTipInfo } from './action-tip';
 
 /**
  * The turn panel (owner decision 2026-11-18, combat Phase C): one bar under the map for
@@ -132,6 +133,8 @@ type Chip = {
   disabledWhy?: string | undefined;
   /** A feature with no automatic effect: using it marks the bonus action as used. */
   feature?: boolean;
+  /** What it does, shown on hover (owner request 2026-11-20). */
+  tip?: ActionTipInfo;
 };
 type Tab = 'attacks' | 'spells' | 'bonus' | 'actions';
 
@@ -277,6 +280,15 @@ export function TurnPanel({
         name: a.name,
         detail: `${signed(a.bonus)} · ${a.damage}`,
         cost: 'attack',
+        tip: {
+          title: a.name,
+          kind: 'Weapon attack (part of your Attack action)',
+          facts: [
+            ['To hit', signed(a.bonus)],
+            ['Damage', a.damage],
+          ],
+          effect: 'Pick it, then click a target in reach on the map.',
+        },
         choice: {
           use: { kind: 'weapon', name: a.name },
           label: a.name,
@@ -298,6 +310,14 @@ export function TurnPanel({
         name: s.name,
         detail: `${s.level === 0 ? 'cantrip' : `L${s.level} · ${left ?? 0} left`}${fx.damage ? ` · ${fx.damage.dice} ${fx.damage.type}` : fx.heal ? ` · heals ${fx.heal.dice}` : ''}`,
         cost: spellCost(s),
+        tip: spellTip(
+          s,
+          fx.damage
+            ? `Deals ${fx.damage.dice} ${fx.damage.type} damage.`
+            : fx.heal
+              ? `Heals ${fx.heal.dice}.`
+              : undefined,
+        ),
         choice: {
           use: { kind: 'spell', id: s.id },
           label: s.name,
@@ -325,6 +345,14 @@ export function TurnPanel({
           (a.damage.length ? ` · ${a.damage.map((x) => `${x.dice} ${x.type}`).join(' + ')}` : '') +
           (a.section !== 'action' ? ` · ${a.section}` : ''),
         cost: monsterCost(a.section, a.toHit !== null),
+        tip: {
+          title: a.name,
+          kind:
+            a.section === 'action'
+              ? 'Action'
+              : a.section.charAt(0).toUpperCase() + a.section.slice(1),
+          text: a.text,
+        },
         choice: {
           use: { kind: 'monster', name: a.name },
           label: `${actor.name}: ${a.name}`,
@@ -346,6 +374,13 @@ export function TurnPanel({
         detail: short(f.summary),
         cost: 'bonus',
         feature: true,
+        tip: {
+          title: f.name,
+          kind: `Bonus action · ${f.source}`,
+          text: f.summary,
+          effect:
+            'Using it marks your bonus action as used. Apply the effect from your sheet, or ask the DM.',
+        },
         choice: {
           use: { kind: 'weapon', name: f.name },
           label: f.name,
@@ -699,7 +734,7 @@ export function TurnPanel({
                   (c.cost && !canUse(economy, c.cost)
                     ? `${c.cost === 'attack' ? 'No attacks' : `No ${c.cost}`} left this turn`
                     : undefined);
-                return (
+                const chip = (
                   <button
                     key={c.key}
                     type="button"
@@ -707,9 +742,11 @@ export function TurnPanel({
                     disabled={!!blocked}
                     title={
                       blocked ??
-                      (c.feature
-                        ? `${c.name}: uses your bonus action (apply its effect from your sheet, or ask the DM)`
-                        : `${c.name}: choose, then click a target`)
+                      (c.tip
+                        ? undefined
+                        : c.feature
+                          ? `${c.name}: uses your bonus action (apply its effect from your sheet, or ask the DM)`
+                          : `${c.name}: choose, then click a target`)
                     }
                     onClick={() =>
                       c.feature
@@ -725,6 +762,13 @@ export function TurnPanel({
                       <small>{c.detail}</small>
                     </span>
                   </button>
+                );
+                return c.tip ? (
+                  <ActionTip key={c.key} info={c.tip}>
+                    {chip}
+                  </ActionTip>
+                ) : (
+                  chip
                 );
               })}
             {shown === 'actions' && (

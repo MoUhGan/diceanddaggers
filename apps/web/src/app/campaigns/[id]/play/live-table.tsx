@@ -1580,7 +1580,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               )}
               {canManage && (
                 <details className="fold" open={!scene}>
-                  <summary>Scenes</summary>
+                  <summary>
+                    <span className="fold-icon" aria-hidden="true">
+                      🗺
+                    </span>{' '}
+                    Scenes
+                  </summary>
                   <div className="fold-body">
                     <SceneSwitcher
                       base={base}
@@ -1593,7 +1598,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               {canManage && scene && (
                 <>
                   <details className="fold">
-                    <summary>Fog{scene.fog.enabled ? ' (on)' : ''}</summary>
+                    <summary>
+                      <span className="fold-icon" aria-hidden="true">
+                        🌫
+                      </span>{' '}
+                      Fog
+                      {scene.fog.enabled && <span className="fold-badge">on</span>}
+                    </summary>
                     <div className="fold-body">
                       <FogControls
                         scene={scene}
@@ -1606,19 +1617,34 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     </div>
                   </details>
                   <details className="fold">
-                    <summary>Add a token</summary>
+                    <summary>
+                      <span className="fold-icon" aria-hidden="true">
+                        ➕
+                      </span>{' '}
+                      Add a token
+                    </summary>
                     <div className="fold-body">
                       <AddToken scene={scene} command={command} onDone={setNotice} />
                     </div>
                   </details>
                   <details className="fold">
-                    <summary>Add a pin, shape or note</summary>
+                    <summary>
+                      <span className="fold-icon" aria-hidden="true">
+                        📌
+                      </span>{' '}
+                      Add a pin, shape or note
+                    </summary>
                     <div className="fold-body">
                       <AddToMap scene={scene} command={command} onDone={setNotice} />
                     </div>
                   </details>
                   <details className="fold">
-                    <summary>Layers</summary>
+                    <summary>
+                      <span className="fold-icon" aria-hidden="true">
+                        🧱
+                      </span>{' '}
+                      Layers
+                    </summary>
                     <div className="fold-body">
                       <LayerLocks scene={scene} command={command} onDone={setNotice} />
                     </div>
@@ -1628,7 +1654,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               {scene && (
                 <>
                   <details className="fold" open>
-                    <summary>Tokens ({tokens.length})</summary>
+                    <summary>
+                      <span className="fold-icon" aria-hidden="true">
+                        🎭
+                      </span>{' '}
+                      Tokens
+                      <span className="fold-badge">{tokens.length}</span>
+                    </summary>
                     <div className="fold-body">
                       <TokenList
                         tokens={tokens}
@@ -1644,7 +1676,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   </details>
                   {objects.length > 0 && (
                     <details className="fold">
-                      <summary>Pins, shapes and notes ({objects.length})</summary>
+                      <summary>
+                        <span className="fold-icon" aria-hidden="true">
+                          📍
+                        </span>{' '}
+                        Pins, shapes and notes
+                        <span className="fold-badge">{objects.length}</span>
+                      </summary>
                       <div className="fold-body">
                         <ObjectList
                           objects={objects}
