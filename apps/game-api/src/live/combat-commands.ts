@@ -96,7 +96,7 @@ export type CanonicalCombat = {
   /** The decided outcome the DM chose to play on through. */
   outcomeAck: string | null;
   /** How the fight ended (shown until the DM closes it). */
-  aftermath: 'victory' | 'captured' | 'robbed' | 'tpk' | null;
+  aftermath: Aftermath | null;
   /** Rolls a resolved action just made (sent out with the combat). */
   newRolls?: RollEntry[];
   /** The battle log, newest first (both texts; projected per viewer). */
@@ -293,15 +293,25 @@ export async function loadCombat(
     combatants: inOrder(combatants),
     knockdownRule: await knockdownRule(db, campaignId),
     outcomeAck: e.outcome_ack,
-    aftermath:
-      e.aftermath === 'victory' ||
-      e.aftermath === 'captured' ||
-      e.aftermath === 'robbed' ||
-      e.aftermath === 'tpk'
-        ? e.aftermath
-        : null,
+    aftermath: (AFTERMATHS as readonly string[]).includes(e.aftermath ?? '')
+      ? (e.aftermath as Aftermath)
+      : null,
   };
 }
+
+/** How a fight ended (shown to everyone until the DM closes it). */
+const AFTERMATHS = [
+  'victory',
+  'captured',
+  'robbed',
+  'tpk',
+  'enemies_fled',
+  'surrendered',
+  'peace',
+  'heroes_fled',
+  'ended',
+] as const;
+type Aftermath = (typeof AFTERMATHS)[number];
 
 /**
  * Is the fight decided? 'fallen': every hero is at 0 HP (dying, stable or dead), so none can
@@ -911,6 +921,24 @@ async function act(
     }
     case 'outcome': {
       if (!manage) return DM_ONLY;
+      if (combat.aftermath) return reject('VALIDATION_FAILED', 'This fight is already over.');
+      // Endings the DM may choose at any time, with nobody down.
+      const anyTime: Record<string, string> = {
+        enemies_fled: 'The enemies flee! The fight is over.',
+        surrendered: 'The enemies surrender. The fight is over.',
+        peace: 'Weapons are lowered: peace is made.',
+        heroes_fled: 'The heroes escape! The fight is over.',
+        ended: 'The fight is over.',
+      };
+      const said = anyTime[p.choice];
+      if (said) {
+        await tx.query(
+          `UPDATE combat_encounters SET aftermath = $2, active_combatant_id = NULL WHERE id = $1`,
+          [enc.id, p.choice],
+        );
+        await writeLog(tx, enc.id, enc.round, { text: said });
+        break;
+      }
       const outcome = fightOutcome(combat);
       if (outcome === 'none') return reject('VALIDATION_FAILED', 'The fight is not decided yet.');
       const fallen = ['rescue', 'divine', 'captured', 'robbed', 'tpk'];

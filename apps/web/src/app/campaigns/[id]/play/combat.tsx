@@ -26,6 +26,7 @@ import { ASKABLE } from '../../../../features/combat/roll-request';
 import type { OnAim } from '../../../../features/map/aim';
 import { MAP_DROP_TYPE } from '../../../../features/map/map-board';
 import { DmNote } from '../../../../features/story/dm-note';
+import { END_ANY_TIME } from '../../../../features/combat/fate';
 import { StatBlock } from '../../../../features/story/stat-block';
 
 /**
@@ -83,6 +84,7 @@ export function CombatPanel({
   /** The creature card that is open, and the row it pops up beside. */
   const [card, setCard] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [showEnd, setShowEnd] = useState(false);
 
   const roll = async (expression: string, reason: string, rollMode: RollMode) => {
     setError(null);
@@ -358,17 +360,18 @@ export function CombatPanel({
               {balance}
               {houseRule}
               {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
-              <button
-                type="button"
-                className="danger"
-                onClick={() => {
-                  if (window.confirm('End this combat? The tracker will be cleared.'))
-                    void act({ action: 'end' });
-                }}
-              >
-                End combat
+              <button type="button" className="danger" onClick={() => setShowEnd(true)}>
+                🏁 End the fight…
               </button>
             </CombatMenu>
+            <button
+              type="button"
+              className="end-fight-btn"
+              title="End the fight now: they fled, surrendered, made peace…"
+              onClick={() => setShowEnd(true)}
+            >
+              🏁 End
+            </button>
           </>
         )}
         {myInit}
@@ -389,6 +392,48 @@ export function CombatPanel({
         </div>
       )}
       {creatureCard}
+      {showEnd && (
+        <div className="notice-backdrop fate-light" onClick={() => setShowEnd(false)}>
+          <div
+            className="fight-decide"
+            role="dialog"
+            aria-modal="true"
+            aria-label="End the fight"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2>🏁 End the fight</h2>
+            <p className="small muted">
+              How does it end? Everyone sees the ending until you close it.
+            </p>
+            <div className="fight-choices">
+              {END_ANY_TIME.map(([choice, icon, label, detail]) => (
+                <button
+                  key={choice}
+                  type="button"
+                  className="fight-choice"
+                  onClick={() => {
+                    setShowEnd(false);
+                    void act({ action: 'outcome', choice });
+                  }}
+                >
+                  <span className="chip-icon" aria-hidden="true">
+                    {icon}
+                  </span>
+                  <span className="chip-text">
+                    <strong>{label}</strong>
+                    <small>{detail}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="row" style={{ marginTop: '0.7rem' }}>
+              <button type="button" onClick={() => setShowEnd(false)}>
+                Keep fighting
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -6357,3 +6357,10 @@ button.turn-tile:active {
     transition: none;
   }
 }
+
+/* DM: end the fight at any time (combat.tsx). */
+.end-fight-btn {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+  border-color: color-mix(in srgb, var(--fail) 55%, transparent);
+}

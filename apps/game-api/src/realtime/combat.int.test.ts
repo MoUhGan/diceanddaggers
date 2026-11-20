@@ -913,4 +913,26 @@ describe('dying, death and the Memorial (owner request 2026-11-20)', () => {
     expect((await act({ action: 'outcome', choice: 'victory' })).ok).toBe(true);
     expect(must(await view('bob')).aftermath).toBe('victory');
   });
+
+  it('the DM can end a fight at any time with an ending (nobody needs to be down)', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    expect(
+      (await command(dm, A(), 'combat.act', { action: 'start', addSceneTokens: true })).ok,
+    ).toBe(true);
+    expect(
+      await command(bob, A(), 'combat.act', { action: 'outcome', choice: 'peace' }),
+    ).toMatchObject({ ok: false });
+    expect(
+      (await command(dm, A(), 'combat.act', { action: 'outcome', choice: 'enemies_fled' })).ok,
+    ).toBe(true);
+    expect(must(await view('bob')).aftermath).toBe('enemies_fled');
+    const v = String(must(await view('alice')).version);
+    expect(
+      await command(dm, A(), 'combat.act', { action: 'turn', direction: 'next' }, v),
+    ).toMatchObject({ ok: false });
+    expect((await command(dm, A(), 'combat.act', { action: 'end' })).ok).toBe(true);
+  });
 });

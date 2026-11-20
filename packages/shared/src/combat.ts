@@ -230,7 +230,21 @@ export const CombatAction = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('outcome'),
-      choice: z.enum(['keep', 'rescue', 'divine', 'captured', 'robbed', 'tpk', 'victory']),
+      choice: z.enum([
+        'keep',
+        'rescue',
+        'divine',
+        'captured',
+        'robbed',
+        'tpk',
+        'victory',
+        // Any time, nobody needs to be down (owner request 2026-11-20):
+        'enemies_fled',
+        'surrendered',
+        'peace',
+        'heroes_fled',
+        'ended',
+      ]),
     })
     .strict(),
   /** DM: the knockdown house rule for this campaign (see KNOCKDOWN_RULES). */
@@ -367,7 +381,20 @@ export const CombatView = z
      */
     outcome: z.enum(['none', 'victory', 'fallen']).optional(),
     outcomeOpen: z.boolean().optional(),
-    aftermath: z.enum(['victory', 'captured', 'robbed', 'tpk']).nullable().optional(),
+    aftermath: z
+      .enum([
+        'victory',
+        'captured',
+        'robbed',
+        'tpk',
+        'enemies_fled',
+        'surrendered',
+        'peace',
+        'heroes_fled',
+        'ended',
+      ])
+      .nullable()
+      .optional(),
     /** DM: the SRD XP of the defeated creatures (shown on a victory). */
     victoryXp: z.number().int().nullable().optional(),
     /** The campaign's knockdown house rule (everyone may know it). */

@@ -348,6 +348,44 @@ function DeathScreen({
   );
 }
 
+type Aftermath = NonNullable<CombatView['aftermath']>;
+const AFTERMATH_TEXT: Record<Aftermath, { icon: string; title: string; sub: string }> = {
+  victory: { icon: '🏆', title: 'Victory!', sub: 'The enemies are defeated.' },
+  captured: {
+    icon: '⛓',
+    title: 'Captured',
+    sub: 'The heroes wake up in chains, prisoners of their enemies…',
+  },
+  robbed: {
+    icon: '💰',
+    title: 'Robbed and left for dead',
+    sub: 'Hours later the heroes wake, bruised, with their purses empty…',
+  },
+  tpk: {
+    icon: '⚰',
+    title: 'And so the tale ends',
+    sub: 'Here the story of these heroes comes to its close.',
+  },
+  enemies_fled: {
+    icon: '🏃',
+    title: 'The enemies flee!',
+    sub: 'They scatter and run. The fight is over.',
+  },
+  surrendered: { icon: '🏳', title: 'They surrender', sub: 'The enemies throw down their weapons.' },
+  peace: { icon: '🤝', title: 'Peace is made', sub: 'Weapons are lowered. The talking starts.' },
+  heroes_fled: { icon: '💨', title: 'The heroes escape!', sub: 'They live to fight another day.' },
+  ended: { icon: '🏁', title: 'The fight is over', sub: '' },
+};
+
+/** Endings the DM can choose at any time (owner request 2026-11-20). */
+export const END_ANY_TIME = [
+  ['enemies_fled', '🏃', 'The enemies fled', 'They run away; the heroes hold the field.'],
+  ['surrendered', '🏳', 'They surrendered', 'The enemies give up (prisoners, questions…).'],
+  ['peace', '🤝', 'We made peace', 'Both sides stop; time to talk.'],
+  ['heroes_fled', '💨', 'The heroes got away', 'The party escapes the fight.'],
+  ['ended', '🏁', 'Just end it', 'No story moment: the fight is simply over.'],
+] as const;
+
 const FALLEN_CHOICES = [
   ['captured', '⛓', 'Captured', 'The fight ends. The dying wake up in chains with 1 HP.'],
   [
@@ -402,26 +440,7 @@ export function FightEnd({
     const fallenNames = new Set(
       combat.combatants.filter((c) => (c.deathSaves?.failures ?? 0) >= 3).map((c) => c.name),
     );
-    const head =
-      aftermath === 'victory'
-        ? { icon: '🏆', title: 'Victory!', sub: 'The enemies are defeated.' }
-        : aftermath === 'captured'
-          ? {
-              icon: '⛓',
-              title: 'Captured',
-              sub: 'The heroes wake up in chains, prisoners of their enemies…',
-            }
-          : aftermath === 'robbed'
-            ? {
-                icon: '💰',
-                title: 'Robbed and left for dead',
-                sub: 'Hours later the heroes wake, bruised, with their purses empty…',
-              }
-            : {
-                icon: '⚰',
-                title: 'And so the tale ends',
-                sub: 'Here the story of these heroes comes to its close.',
-              };
+    const head = AFTERMATH_TEXT[aftermath];
     return (
       <div
         className={`fight-end${aftermath === 'tpk' ? ' fight-end-tpk' : ''}`}
