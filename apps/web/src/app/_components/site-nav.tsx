@@ -2,7 +2,7 @@
 
 import { CampaignDetail } from '@vtt/shared';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { usePlace } from '../../features/live/place-store';
 import { SlidingPill } from '../../features/ui/sliding-pill';
@@ -21,6 +21,8 @@ type Item = { href: string; label: string; exact?: boolean };
 
 /** Leave time so moving the pointer down into the menu does not close it. */
 const CLOSE_DELAY_MS = 250;
+/** Let the pill finish sliding to the picked page before going there (owner request). */
+const SLIDE_MS = 340;
 
 function campaignIdFrom(path: string): string | null {
   const m = /^\/campaigns\/([^/]+)/.exec(path);
@@ -36,6 +38,10 @@ export function SiteNav({ name }: { name: string }) {
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const place = usePlace();
+  const router = useRouter();
+  /** The page just picked: the pill slides to it, then we go there. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!campaignId) return;
@@ -53,7 +59,10 @@ export function SiteNav({ name }: { name: string }) {
   }, [campaignId]);
 
   // A new page closes the menu.
-  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    setOpen(false);
+    setPicked(null);
+  }, [path]);
 
   useEffect(() => {
     if (!open) return;
@@ -72,6 +81,7 @@ export function SiteNav({ name }: { name: string }) {
   useEffect(
     () => () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
+      if (goTimer.current) clearTimeout(goTimer.current);
     },
     [],
   );
@@ -106,6 +116,7 @@ export function SiteNav({ name }: { name: string }) {
     setOpen(true);
   };
   const hideSoon = () => {
+    if (picked) return; // on its way to the picked page
     if (closeTimer.current) clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
   };
@@ -114,8 +125,21 @@ export function SiteNav({ name }: { name: string }) {
       key={t.href}
       href={t.href}
       className="site-menu-item"
-      aria-current={isActive(t) ? 'page' : undefined}
-      onClick={() => setOpen(false)}
+      aria-current={(picked ? picked === t.href : isActive(t)) ? 'page' : undefined}
+      onClick={(e) => {
+        // New tab / window clicks behave as usual.
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (isActive(t)) {
+          setOpen(false);
+          return;
+        }
+        setPicked(t.href);
+        router.prefetch(t.href);
+        const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (goTimer.current) clearTimeout(goTimer.current);
+        goTimer.current = setTimeout(() => router.push(t.href), calm ? 0 : SLIDE_MS);
+      }}
     >
       {t.label}
     </Link>
