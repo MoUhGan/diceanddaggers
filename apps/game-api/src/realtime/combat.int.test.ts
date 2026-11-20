@@ -876,4 +876,41 @@ describe('dying, death and the Memorial (owner request 2026-11-20)', () => {
     });
     expect((await memorial('erin')).statusCode).toBe(404);
   });
+
+  it('the fight ends: all heroes down stops the turns until the DM chooses; victory too', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown, v?: string) => command(dm, A(), 'combat.act', payload, v);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    const wren = await wrenId();
+    const ghoul = must(await view('alice')).combatants.find((x) => x.name !== 'Wren')?.id ?? '';
+    await act({ action: 'update', combatantId: ghoul, hpMax: 10 });
+    // Wren drops (dying, not dead): the party has fallen.
+    await act({ action: 'hp', combatantId: wren, delta: -20 });
+    let c = must(await view('bob'));
+    expect(c).toMatchObject({ outcome: 'fallen', outcomeOpen: true });
+    const v = String(must(await view('alice')).version);
+    expect(await act({ action: 'turn', direction: 'next' }, v)).toMatchObject({ ok: false });
+    // Players cannot decide it.
+    const bob = await clients.connect('bob');
+    await join(bob, A());
+    expect(
+      await command(bob, A(), 'combat.act', { action: 'outcome', choice: 'keep' }),
+    ).toMatchObject({ ok: false });
+    // Captured: the fight ends and the dying wake with 1 HP.
+    expect((await act({ action: 'outcome', choice: 'captured' })).ok).toBe(true);
+    c = must(await view('bob'));
+    expect(c.aftermath).toBe('captured');
+    expect(c.combatants.find((x) => x.id === wren)?.hp?.current).toBe(1);
+    expect((await act({ action: 'end' })).ok).toBe(true);
+
+    // A new fight: the ghoul goes down → victory, with its XP for the DM.
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    const g2 = must(await view('alice')).combatants.find((x) => x.name !== 'Wren')?.id ?? '';
+    await act({ action: 'update', combatantId: g2, hpMax: 10 });
+    await act({ action: 'hp', combatantId: g2, delta: -10 });
+    expect(must(await view('alice'))).toMatchObject({ outcome: 'victory', outcomeOpen: true });
+    expect((await act({ action: 'outcome', choice: 'victory' })).ok).toBe(true);
+    expect(must(await view('bob')).aftermath).toBe('victory');
+  });
 });

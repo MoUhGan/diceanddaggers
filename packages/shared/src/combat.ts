@@ -222,6 +222,17 @@ export const CombatAction = z.discriminatedUnion('action', [
       how: z.string().trim().max(80).optional(),
     })
     .strict(),
+  /**
+   * DM: what happens now the fight is decided. 'keep' plays on; 'rescue' / 'divine' play on
+   * (help arrives / a revival); 'captured' / 'robbed' end it with the dying waking at 1 HP;
+   * 'tpk' ends the tale; 'victory' ends a won fight.
+   */
+  z
+    .object({
+      action: z.literal('outcome'),
+      choice: z.enum(['keep', 'rescue', 'divine', 'captured', 'robbed', 'tpk', 'victory']),
+    })
+    .strict(),
   /** DM: the knockdown house rule for this campaign (see KNOCKDOWN_RULES). */
   z
     .object({
@@ -349,6 +360,16 @@ export const CombatView = z
     canManage: z.boolean(),
     /** DM: the last resolved action can be undone. */
     canUndo: z.boolean(),
+    /**
+     * End of the fight (owner request 2026-11-20). 'victory': every enemy is down;
+     * 'fallen': no hero can act. `outcomeOpen`: decided, and the DM has not chosen what
+     * happens yet (turns wait). `aftermath`: how it ended, shown until the DM closes it.
+     */
+    outcome: z.enum(['none', 'victory', 'fallen']).optional(),
+    outcomeOpen: z.boolean().optional(),
+    aftermath: z.enum(['victory', 'captured', 'robbed', 'tpk']).nullable().optional(),
+    /** DM: the SRD XP of the defeated creatures (shown on a victory). */
+    victoryXp: z.number().int().nullable().optional(),
     /** The campaign's knockdown house rule (everyone may know it). */
     knockdownRule: z.enum(['none', 'exhaustion', 'rising_dc']).optional(),
     /** DM: auto-balance setting and what it did. */

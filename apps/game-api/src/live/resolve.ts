@@ -138,6 +138,14 @@ export async function applyHp(
       [x.id],
     );
     x.death = { successes: 0, failures: 0, lastRoll: null };
+    // A hero back on their feet: if the party falls again, the DM decides again.
+    if (pc && before === 0) {
+      await tx.query(
+        `UPDATE combat_encounters SET outcome_ack = NULL
+          WHERE id = (SELECT encounter_id FROM combatants WHERE id = $1)`,
+        [x.id],
+      );
+    }
   } else if (pc && delta < 0 && x.death.failures < 3) {
     // Massive damage: what is left after reaching 0 HP is at least the HP maximum.
     const overflow = before > 0 ? -delta - before : -delta;

@@ -93,6 +93,10 @@ export type CanonicalCombat = {
   balance: { target: 'low' | 'moderate' | 'high'; note: string } | null;
   /** The campaign's knockdown house rule. */
   knockdownRule: 'none' | 'exhaustion' | 'rising_dc';
+  /** The decided outcome the DM chose to play on through. */
+  outcomeAck: string | null;
+  /** How the fight ended (shown until the DM closes it). */
+  aftermath: 'victory' | 'captured' | 'robbed' | 'tpk' | null;
   /** Rolls a resolved action just made (sent out with the combat). */
   newRolls?: RollEntry[];
   /** The battle log, newest first (both texts; projected per viewer). */
@@ -131,9 +135,11 @@ export async function loadCombat(
       can_undo: boolean;
       balance: string | null;
       balance_note: string | null;
+      outcome_ack: string | null;
+      aftermath: string | null;
     }>(
       `SELECT id, round, active_combatant_id, version::text, last_undo IS NOT NULL AS can_undo,
-              balance, balance_note
+              balance, balance_note, outcome_ack, aftermath
          FROM combat_encounters WHERE campaign_id = $1`,
       [campaignId],
     )
@@ -286,7 +292,30 @@ export async function loadCombat(
         : null,
     combatants: inOrder(combatants),
     knockdownRule: await knockdownRule(db, campaignId),
+    outcomeAck: e.outcome_ack,
+    aftermath:
+      e.aftermath === 'victory' ||
+      e.aftermath === 'captured' ||
+      e.aftermath === 'robbed' ||
+      e.aftermath === 'tpk'
+        ? e.aftermath
+        : null,
   };
+}
+
+/**
+ * Is the fight decided? 'fallen': every hero is at 0 HP (dying, stable or dead), so none can
+ * act. 'victory': every creature the DM runs that has HP is at 0 (or there are none left).
+ * A fight with no heroes, or no tracked enemies, is never decided.
+ */
+export function fightOutcome(c: CanonicalCombat): 'none' | 'victory' | 'fallen' {
+  const heroes = c.combatants.filter((x) => x.pcOwnerProfileId);
+  const foes = c.combatants.filter((x) => !x.pcOwnerProfileId && x.hpMax !== null);
+  if (heroes.length > 0 && heroes.every((x) => x.hpCurrent === 0)) return 'fallen';
+  if (heroes.length > 0 && foes.length > 0 && foes.every((x) => x.hpCurrent === 0)) {
+    return 'victory';
+  }
+  return 'none';
 }
 
 export function projectCombat(
@@ -356,6 +385,20 @@ export function projectCombat(
     canUndo: manage && c.canUndo,
     balance: manage ? c.balance : null,
     knockdownRule: c.knockdownRule,
+    ...(() => {
+      const outcome = fightOutcome(c);
+      return {
+        outcome,
+        outcomeOpen: outcome !== 'none' && !c.aftermath && c.outcomeAck !== outcome,
+        aftermath: c.aftermath,
+        victoryXp:
+          manage && outcome === 'victory'
+            ? c.combatants
+                .filter((x) => !x.pcOwnerProfileId && x.hpCurrent === 0)
+                .reduce((n, x) => n + (monsterForCombatant(x.statBlock ?? x.name)?.xp ?? 0), 0)
+            : null,
+      };
+    })(),
     log: c.log
       .filter((l) => manage || !l.dmOnly)
       .slice(0, 40)
@@ -857,10 +900,69 @@ async function act(
         [x.id],
       );
       if (wasDead) await markRevived(tx, x.actorId, how);
+      // A hero back up: if the party falls again, the DM decides again.
+      await tx.query(`UPDATE combat_encounters SET outcome_ack = NULL WHERE id = $1`, [enc.id]);
       await writeLog(tx, enc.id, enc.round, {
         text: wasDead
           ? `${x.name} returns from death (${how}) with 1 HP!`
           : `The DM revives ${x.name} with 1 HP.`,
+      });
+      break;
+    }
+    case 'outcome': {
+      if (!manage) return DM_ONLY;
+      const outcome = fightOutcome(combat);
+      if (outcome === 'none') return reject('VALIDATION_FAILED', 'The fight is not decided yet.');
+      const fallen = ['rescue', 'divine', 'captured', 'robbed', 'tpk'];
+      if (fallen.includes(p.choice) && outcome !== 'fallen') {
+        return reject('VALIDATION_FAILED', 'That choice is for when all the heroes have fallen.');
+      }
+      if (p.choice === 'victory' && outcome !== 'victory') {
+        return reject('VALIDATION_FAILED', 'The enemies are not all down.');
+      }
+      if (p.choice === 'keep' || p.choice === 'rescue' || p.choice === 'divine') {
+        await tx.query(`UPDATE combat_encounters SET outcome_ack = $2 WHERE id = $1`, [
+          enc.id,
+          outcome,
+        ]);
+        await writeLog(tx, enc.id, enc.round, {
+          text:
+            p.choice === 'rescue'
+              ? 'Help is on the way!'
+              : p.choice === 'divine'
+                ? 'The gods are watching…'
+                : 'The fight goes on.',
+        });
+        break;
+      }
+      if (p.choice === 'captured' || p.choice === 'robbed') {
+        // Story time passes: the dying (not the dead) wake up with 1 HP.
+        for (const x of combat.combatants) {
+          if (!x.pcOwnerProfileId || !x.actorId || x.hpCurrent !== 0 || x.death.failures >= 3)
+            continue;
+          await tx.query(
+            `UPDATE actors SET hp_current = 1, version = version + 1, updated_at = now() WHERE id = $1`,
+            [x.actorId],
+          );
+          await tx.query(
+            `UPDATE combatants SET death_successes = 0, death_failures = 0, death_last_roll = NULL WHERE id = $1`,
+            [x.id],
+          );
+        }
+      }
+      await tx.query(
+        `UPDATE combat_encounters SET aftermath = $2, active_combatant_id = NULL WHERE id = $1`,
+        [enc.id, p.choice],
+      );
+      await writeLog(tx, enc.id, enc.round, {
+        text:
+          p.choice === 'victory'
+            ? 'Victory! The fight is won.'
+            : p.choice === 'captured'
+              ? 'The heroes wake up in chains, prisoners of their enemies.'
+              : p.choice === 'robbed'
+                ? 'The heroes wake up later, robbed and left for dead.'
+                : 'And so the tale ends.',
       });
       break;
     }
@@ -920,6 +1022,13 @@ async function act(
       }
       if (combat.combatants.length === 0)
         return reject('VALIDATION_FAILED', 'Add someone to the combat first.');
+      if (combat.aftermath) return reject('VALIDATION_FAILED', 'This fight is over.');
+      if (fightOutcome(combat) === 'fallen' && combat.outcomeAck !== 'fallen') {
+        return reject(
+          'VALIDATION_FAILED',
+          'All the heroes have fallen: the DM chooses what happens next.',
+        );
+      }
       await advanceTurn(tx, enc, combat, p.direction);
       break;
     }
@@ -959,6 +1068,10 @@ async function act(
   }
   // Anyone joining or leaving re-balances the monsters (when the DM turned it on).
   if (p.action === 'add' || p.action === 'remove') await rebalance(tx, campaignId, enc.id, false);
+  // Someone new joins the fight: a decided outcome is open for a new decision.
+  if (p.action === 'add') {
+    await tx.query(`UPDATE combat_encounters SET outcome_ack = NULL WHERE id = $1`, [enc.id]);
+  }
   await bump(tx, enc.id);
   return { ok: true, rolls: newRolls };
 }

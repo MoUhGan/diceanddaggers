@@ -35,6 +35,13 @@ export const combatEncounters = pgTable(
     /** Auto-balance target ('low' | 'moderate' | 'high'; null = off) and what it last did. */
     balance: text('balance'),
     balanceNote: text('balance_note'),
+    /**
+     * End of the fight (owner request 2026-11-20). `outcome_ack`: the decided outcome the DM
+     * chose to play on through ('victory' | 'fallen'). `aftermath`: how the fight ended
+     * ('victory' | 'captured' | 'robbed' | 'tpk'), shown to everyone until the DM closes it.
+     */
+    outcomeAck: text('outcome_ack'),
+    aftermath: text('aftermath'),
     version: bigint('version', { mode: 'number' }).notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
