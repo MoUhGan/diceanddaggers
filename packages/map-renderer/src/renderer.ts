@@ -7,7 +7,13 @@
  * selections and drop REQUESTS (callbacks), never game state. Tokens (T2.34) sit above the
  * grid; other people's drags show as ghosts. Objects and fog arrive in later tasks.
  */
-import { templatePolygon, type AoeTemplate, type MoveRange, type RangeRings } from './templates';
+import {
+  clampToRange,
+  templatePolygon,
+  type AoeTemplate,
+  type MoveRange,
+  type RangeRings,
+} from './templates';
 import {
   cellAt,
   gridToPixel,
@@ -608,7 +614,9 @@ export async function createMapRenderer(
         const t = press.token;
         const g = gridAt(p);
         if (t?.draggable && press.grab && g) {
-          const target = dragTarget(press.grab, t.position, g, t.size);
+          const raw = dragTarget(press.grab, t.position, g, t.size);
+          // The acting creature can only be dragged as far as its movement left this turn.
+          const target = moveRange?.tokenId === t.id ? clampToRange(raw, moveRange) : raw;
           if (!dragging || dragging.target.x !== target.x || dragging.target.y !== target.y) {
             dragging = { id: t.id, target };
             drawTokens();

@@ -21,7 +21,25 @@ export type AoeTemplate = {
 };
 
 /** Squares a token can still reach this turn (centre in grid units, size and reach in cells). */
-export type MoveRange = { center: Point; size: number; cells: number };
+/**
+ * Squares a token can still reach this turn. With tokenId set, dragging THAT token stops at
+ * the edge of the range (owner request 2026-11-20): each square is one cell, diagonals too.
+ */
+export type MoveRange = {
+  center: Point;
+  size: number;
+  cells: number;
+  tokenId?: string | undefined;
+};
+
+/** Keep a drag target within the range (Chebyshev distance from the centre). */
+export function clampToRange(target: Point, r: MoveRange): Point {
+  const c = Math.max(0, r.cells);
+  return {
+    x: Math.min(Math.max(target.x, r.center.x - c), r.center.x + c),
+    y: Math.min(Math.max(target.y, r.center.y - c), r.center.y + c),
+  };
+}
 /** Normal (and long) range around a token, in cells. */
 export type RangeRings = { center: Point; cells: number; longCells?: number | undefined };
 
