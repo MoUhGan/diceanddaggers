@@ -1021,9 +1021,30 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         </p>
       )}
       {notice && (
-        <p role="alert" className="alert" data-testid="table-notice">
-          {notice}
-        </p>
+        // A real pop-up over the table (owner request 2026-11-20): it never pushes the page
+        // around, and stays until it is closed.
+        <div className="notice-backdrop" onClick={() => setNotice(null)}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="table-notice-text"
+            className="notice-popup"
+            data-testid="table-notice"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === 'Escape' && setNotice(null)}
+          >
+            <p id="table-notice-text">{notice}</p>
+            <button
+              type="button"
+              className="notice-x"
+              aria-label="Close"
+              autoFocus
+              onClick={() => setNotice(null)}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
       )}
 
       <div

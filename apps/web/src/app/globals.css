@@ -5796,3 +5796,36 @@ button.turn-tile:hover {
 .dice-armed {
   z-index: 2002;
 }
+
+/* Table messages ("out of range" …) as a real pop-up you close (owner request 2026-11-20). */
+.notice-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+}
+.notice-popup {
+  position: relative;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 1rem 2.6rem 1rem 1.1rem;
+  border-radius: 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--fail);
+  border-left: 5px solid var(--fail);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.6);
+  animation: toast-pop 0.18s ease-out;
+}
+.notice-popup p {
+  margin: 0;
+}
+.notice-x {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  min-width: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+}
