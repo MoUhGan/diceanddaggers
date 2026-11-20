@@ -89,9 +89,7 @@ export function Lobby({
   const root = `/campaigns/${encodeURIComponent(c.id)}`;
   return (
     <>
-      {embedded ? (
-        <h2 className="home-section-title">Ready check</h2>
-      ) : (
+      {embedded ? null : (
         <>
           <nav aria-label="Breadcrumb" className="breadcrumbs">
             <Link href="/campaigns">Campaigns</Link> / <Link href={root}>{c.name}</Link> /{' '}
@@ -129,11 +127,13 @@ export function Lobby({
         </section>
       )}
 
-      <p>
-        <Link href={`${root}/play`} className="button-link primary">
-          Go to the table
-        </Link>
-      </p>
+      {!embedded && (
+        <p>
+          <Link href={`${root}/play`} className="button-link primary">
+            Go to the table
+          </Link>
+        </p>
+      )}
     </>
   );
 }

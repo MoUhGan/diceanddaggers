@@ -49,10 +49,29 @@ const CHARACTER_SETTING_LABELS: Record<CharacterToggle, string> = {
 
 const STATUS_TEXT = { draft: 'Draft', active: 'Active', archived: 'Archived' } as const;
 
+/** The same rules in a few words, for the dashboard's About panel. */
+const CHARACTER_SETTING_SHORT: Record<CharacterToggle, string> = {
+  requiredBeforePlay: 'Character needed to play',
+  approvalRequired: 'DM approves characters',
+  creationAllowed: 'Players create characters',
+  allowMultiplePlayerCharacters: 'More than one character each',
+  allowTemporaryIncompleteOverride: 'Unfinished characters may play',
+  allowHomebrewAndManualEntries: 'Homebrew allowed',
+  requireReviewAfterMajorEdit: 'Re-review after big changes',
+};
+
 const parseDetail = (json: unknown) => CampaignDetail.parse((json as { data: unknown }).data);
 
 export function CampaignHome({ campaignId }: { campaignId: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  /** The long forms open as pop-ups so the dashboard fits one screen (owner request). */
+  const [popup, setPopup] = useState<'settings' | 'invites' | null>(null);
+  useEffect(() => {
+    if (!popup) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [popup]);
 
   const load = useCallback(async () => {
     try {
@@ -97,8 +116,8 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
   const c = state.campaign;
   const setCampaign = (next: CampaignDetail) => setState({ kind: 'ready', campaign: next });
   return (
-    // A desktop dashboard (owner request 2026-11-20): a top strip, then panels side by side
-    // that fill the screen; each panel scrolls inside itself, the page never does.
+    // One screen, no scrolling (owner request 2026-11-20): a top strip with the actions,
+    // three short panels, and the long forms (settings, invitations) in pop-ups.
     <div className="home-dash">
       <header className="home-top">
         <div className="home-top-title">
@@ -108,12 +127,17 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
             {STATUS_TEXT[c.status]}
           </span>
         </div>
-        <div className="home-join">
-          <span className="muted small">
-            {c.myRole === 'dm' || c.myRole === 'co_dm'
-              ? 'Open the table to run the session.'
-              : 'The map, your character, dice and chat.'}
-          </span>
+        <div className="home-top-actions">
+          {c.canEdit && (
+            <button type="button" onClick={() => setPopup('settings')}>
+              ⚙ Campaign settings
+            </button>
+          )}
+          {c.canInvite && (
+            <button type="button" onClick={() => setPopup('invites')}>
+              ✉ Invite players
+            </button>
+          )}
           <Link
             href={`/campaigns/${encodeURIComponent(c.id)}/play`}
             className="button-link primary join-table"
@@ -124,8 +148,10 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
       </header>
 
       <div className="home-panels">
-        <section className="dash-panel" aria-label="Tonight">
-          <h2 className="dash-panel-title">Tonight</h2>
+        <section className="dash-panel" aria-labelledby="ready-panel">
+          <h2 id="ready-panel" className="dash-panel-title">
+            🎲 Ready check
+          </h2>
           <div className="dash-panel-body">
             <div className="home-ready">
               <Lobby campaignId={c.id} embedded />
@@ -134,37 +160,70 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
           </div>
         </section>
 
-        <section className="dash-panel" aria-labelledby="overview-heading">
-          <h2 id="overview-heading" className="dash-panel-title">
-            About
+        <section className="dash-panel" aria-labelledby="members-panel">
+          <h2 id="members-panel" className="dash-panel-title">
+            👥 Members
           </h2>
           <div className="dash-panel-body">
-            {c.description ? (
-              <p className="pre-line">{c.description}</p>
-            ) : (
-              <p className="muted">No description yet.</p>
-            )}
-            <h3>Character rules</h3>
-            <ul className="plain">
-              {CHARACTER_TOGGLES.map((k) => (
-                <li key={k}>
-                  {c.settings.characters[k] ? 'Yes' : 'No'} — {CHARACTER_SETTING_LABELS[k]}
-                </li>
-              ))}
-              <li data-testid="readiness-rule">
-                Ready means: {PROFILE_TEXT[c.settings.characters.completenessProfile].needs} (
-                {PROFILE_TEXT[c.settings.characters.completenessProfile].name})
-              </li>
-              <li>Distances in {c.settings.gridDistanceUnit === 'ft' ? 'feet' : 'meters'}</li>
-            </ul>
+            <MemberPanel campaignId={c.id} archived={c.status === 'archived'} />
           </div>
         </section>
 
-        <section className="dash-panel" aria-label="Party">
-          <h2 className="dash-panel-title">Party</h2>
+        <section className="dash-panel" aria-labelledby="overview-heading">
+          <h2 id="overview-heading" className="dash-panel-title">
+            📜 About
+          </h2>
           <div className="dash-panel-body">
-            <MemberPanel campaignId={c.id} archived={c.status === 'archived'} />
-            {c.canInvite && (
+            {c.description ? (
+              <p className="pre-line home-desc">{c.description}</p>
+            ) : (
+              <p className="muted">No description yet.</p>
+            )}
+            <ul className="rule-chips" aria-label="Character rules">
+              {CHARACTER_TOGGLES.map((k) => (
+                <li
+                  key={k}
+                  className={c.settings.characters[k] ? 'on' : 'off'}
+                  title={CHARACTER_SETTING_LABELS[k]}
+                >
+                  <span aria-hidden="true">{c.settings.characters[k] ? '✓' : '✕'}</span>{' '}
+                  {CHARACTER_SETTING_SHORT[k]}
+                  <span className="visually-hidden">
+                    : {c.settings.characters[k] ? 'yes' : 'no'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="small muted" data-testid="readiness-rule">
+              Ready means: {PROFILE_TEXT[c.settings.characters.completenessProfile].needs} (
+              {PROFILE_TEXT[c.settings.characters.completenessProfile].name}). Distances in{' '}
+              {c.settings.gridDistanceUnit === 'ft' ? 'feet' : 'meters'}.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      {popup && (
+        <div className="notice-backdrop fate-light" onClick={() => setPopup(null)}>
+          <div
+            className="dash-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={popup === 'settings' ? 'Campaign settings' : 'Invite players'}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="notice-x"
+              aria-label="Close"
+              onClick={() => setPopup(null)}
+            >
+              ✕
+            </button>
+            {popup === 'settings' && c.canEdit && (
+              <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />
+            )}
+            {popup === 'invites' && c.canInvite && (
               <InvitePanel
                 campaignId={c.id}
                 isOwner={c.isOwner}
@@ -172,17 +231,8 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
               />
             )}
           </div>
-        </section>
-
-        {c.canEdit && (
-          <section className="dash-panel" aria-label="Manage">
-            <h2 className="dash-panel-title">Manage</h2>
-            <div className="dash-panel-body">
-              <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />
-            </div>
-          </section>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
