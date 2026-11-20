@@ -1,0 +1,542 @@
+'use client';
+
+import { obituaryTitle } from '@vtt/game-engine';
+import { MemorialResponse, type CombatView, type DeathRecord } from '@vtt/shared';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { callGameApi, describeFailure } from '../../lib/game-api';
+
+/**
+ * Life and death at the table (owner requests 2026-11-20):
+ * - moments everyone sees when a character dies, becomes stable or gets back up;
+ * - the obituary card (an epic title, funny details) and the Memorial list;
+ * - the end of a fight: the DM's choices when it is decided, and the ending everyone sees.
+ * Everything here shows what the server already sent this viewer.
+ */
+
+type Command = (
+  type: string,
+  payload: unknown,
+  expectedVersion?: number,
+) => Promise<{ ok: boolean; message?: string }>;
+
+/** The campaign's Memorial (newest first); `reload` fetches it again. */
+export function useMemorial(campaignId: string) {
+  const [deaths, setDeaths] = useState<DeathRecord[] | null>(null);
+  const reload = useCallback(async () => {
+    try {
+      const { json } = await callGameApi(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/memorial`,
+      );
+      const list = MemorialResponse.parse(json).data;
+      setDeaths(list);
+      return list;
+    } catch {
+      setDeaths((d) => d ?? []);
+      return null;
+    }
+  }, [campaignId]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  return { deaths, reload, setDeaths };
+}
+
+const causeText = (d: DeathRecord): string => {
+  const by = d.details.killedBy;
+  const hit = [
+    d.details.weapon,
+    d.details.damage ? `${d.details.damage} ${d.details.damageType ?? ''}`.trim() : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  if (d.cause === 'massive')
+    return `Struck down in a single blow${by ? ` by ${by}` : ''}${hit ? ` (${hit})` : ''}.`;
+  if (d.cause === 'damage')
+    return `Struck while down${by ? ` by ${by}` : ''}${hit ? ` (${hit})` : ''}.`;
+  return `Fell${by ? ` to ${by}` : ''}${hit ? ` (${hit})` : ''}, and did not get back up.`;
+};
+
+/** The obituary: parchment, an epic title, the facts and the funny line. */
+export function ObituaryCard({
+  d,
+  canEdit,
+  onSaved,
+}: {
+  d: DeathRecord;
+  /** DM: write the last words. */
+  canEdit?: { campaignId: string } | undefined;
+  onSaved?: ((d: DeathRecord) => void) | undefined;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (!canEdit || editing === null) return;
+    try {
+      const { json } = await callGameApi(
+        `/api/campaigns/${encodeURIComponent(canEdit.campaignId)}/memorial/${d.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ lastWords: editing }),
+        },
+      );
+      onSaved?.((json as { data: DeathRecord }).data);
+      setEditing(null);
+      setError(null);
+    } catch (e) {
+      setError(describeFailure(e));
+    }
+  };
+  return (
+    <article className="obituary" aria-label={`Obituary of ${d.name}`}>
+      <p className="obituary-rip" aria-hidden="true">
+        ✝
+      </p>
+      <h2 className="obituary-title">
+        {obituaryTitle(d.name, d.details.classLabel ?? null, d.details.level ?? null)}
+      </h2>
+      {d.details.round ? (
+        <p className="obituary-meta">Fell in round {d.details.round} of the battle</p>
+      ) : null}
+      <dl className="obituary-facts">
+        <dt>Cause of death</dt>
+        <dd>{causeText(d)}</dd>
+        <dt>In memoriam</dt>
+        <dd className="obituary-funny">{d.funnyLine}</dd>
+        {(d.lastWords || canEdit) && <dt>Last words</dt>}
+        {editing !== null ? (
+          <dd className="row">
+            <input
+              value={editing}
+              maxLength={300}
+              autoFocus
+              aria-label="Last words"
+              onChange={(e) => setEditing(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void save()}
+            />
+            <button type="button" onClick={() => void save()}>
+              Save
+            </button>
+          </dd>
+        ) : d.lastWords ? (
+          <dd>
+            “{d.lastWords}”{' '}
+            {canEdit && (
+              <button
+                type="button"
+                className="link-button small"
+                onClick={() => setEditing(d.lastWords)}
+              >
+                ✎
+              </button>
+            )}
+          </dd>
+        ) : canEdit ? (
+          <dd>
+            <button type="button" className="link-button small" onClick={() => setEditing('')}>
+              ✎ Write their last words
+            </button>
+          </dd>
+        ) : null}
+      </dl>
+      {d.revivedAt && (
+        <p className="obituary-revived">
+          ✨ Came back from death{d.revivedHow ? ` (${d.revivedHow})` : ''}.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="alert small">
+          {error}
+        </p>
+      )}
+    </article>
+  );
+}
+
+type Moment =
+  | { key: number; kind: 'dead'; id: string; name: string; mine: boolean }
+  | {
+      key: number;
+      kind: 'stable' | 'up' | 'returned';
+      id: string;
+      name: string;
+      mine: boolean;
+      hp: number | null;
+      active: boolean;
+    };
+
+/**
+ * Watches the combat for a character dying, becoming stable or getting back up, and shows
+ * the moment to everyone (the first load never triggers one).
+ */
+export function FateMoments({
+  combat,
+  campaignId,
+  canManage,
+}: {
+  combat: CombatView | null;
+  campaignId: string;
+  canManage: boolean;
+}) {
+  const last = useRef<Map<string, { s: number; f: number; down: boolean }> | null>(null);
+  const [queue, setQueue] = useState<Moment[]>([]);
+  const counter = useRef(0);
+  useEffect(() => {
+    const now = new Map<string, { s: number; f: number; down: boolean }>();
+    // Only player characters have death saves; "down" = at 0 HP with saves showing.
+    for (const c of combat?.combatants ?? []) {
+      now.set(c.id, {
+        s: c.deathSaves?.successes ?? 0,
+        f: c.deathSaves?.failures ?? 0,
+        down: c.deathSaves !== null,
+      });
+    }
+    const before = last.current;
+    last.current = now;
+    if (!before || !combat) return;
+    const add: Moment[] = [];
+    for (const c of combat.combatants) {
+      const was = before.get(c.id);
+      const is = now.get(c.id);
+      if (!was || !is) continue;
+      const base = { id: c.id, name: c.name, mine: c.isMine };
+      if (is.f >= 3 && was.f < 3) add.push({ key: ++counter.current, kind: 'dead', ...base });
+      else if (is.s >= 3 && was.s < 3 && is.f < 3)
+        add.push({ key: ++counter.current, kind: 'stable', ...base, hp: null, active: false });
+      else if (was.down && !is.down && c.deathSaves === null) {
+        add.push({
+          key: ++counter.current,
+          kind: was.f >= 3 ? 'returned' : 'up',
+          ...base,
+          hp: c.hp?.current ?? null,
+          active: combat.activeCombatantId === c.id,
+        });
+      }
+    }
+    if (add.length) setQueue((q) => [...q, ...add]);
+  }, [combat]);
+
+  const m = queue[0];
+  const close = () => setQueue((q) => q.slice(1));
+  if (!m) return null;
+  if (m.kind === 'dead') {
+    return (
+      <DeathScreen
+        key={m.key}
+        name={m.name}
+        mine={m.mine}
+        campaignId={campaignId}
+        canManage={canManage}
+        onClose={close}
+      />
+    );
+  }
+  const text =
+    m.kind === 'stable'
+      ? {
+          title: `${m.name} is stable`,
+          sub: 'Unconscious, but no longer dying. They wake with 1 HP after 1d4 hours.',
+          tone: 'calm',
+        }
+      : m.kind === 'returned'
+        ? {
+            title: `${m.name} returns from death!`,
+            sub: `Back with ${m.hp ?? 1} HP.`,
+            tone: 'gold',
+          }
+        : {
+            title: 'BACK FROM THE BRINK!',
+            sub:
+              m.mine && m.active
+                ? "You're alive! It's still your turn. You're on the ground: standing up costs half your movement."
+                : `${m.name} is back up${m.hp !== null ? ` with ${m.hp} HP` : ''}!`,
+            tone: 'gold',
+          };
+  return (
+    <div className="notice-backdrop fate-light" onClick={close}>
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={text.title}
+        className={`fate-moment fate-${text.tone}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <strong className="fate-title">{text.title}</strong>
+        <p>{text.sub}</p>
+        <button type="button" className="notice-x" aria-label="Close" autoFocus onClick={close}>
+          ✕
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A character died: the dark moment, the obituary, and (for its player) what now. */
+function DeathScreen({
+  name,
+  mine,
+  campaignId,
+  canManage,
+  onClose,
+}: {
+  name: string;
+  mine: boolean;
+  campaignId: string;
+  canManage: boolean;
+  onClose: () => void;
+}) {
+  const { reload } = useMemorial(campaignId);
+  const [d, setD] = useState<DeathRecord | null>(null);
+  useEffect(() => {
+    let live = true;
+    let tries = 0;
+    const look = async () => {
+      const list = await reload();
+      const found = list?.find((x) => x.name === name && !x.revivedAt) ?? null;
+      if (!live) return;
+      if (found) setD(found);
+      else if (tries++ < 4) setTimeout(() => void look(), 700);
+    };
+    void look();
+    return () => {
+      live = false;
+    };
+  }, [name, reload]);
+  return (
+    <div
+      className="death-screen"
+      role="alertdialog"
+      aria-modal="true"
+      aria-label={`${name} has died`}
+    >
+      <div className="death-inner">
+        <p className="death-headline">{mine ? 'You have died.' : `${name} has died.`}</p>
+        {d ? (
+          <ObituaryCard d={d} canEdit={canManage ? { campaignId } : undefined} onSaved={setD} />
+        ) : (
+          <p className="muted">The bards are writing…</p>
+        )}
+        {mine ? (
+          <div className="death-next">
+            <strong>What now?</strong>
+            <div className="row">
+              <button type="button" className="primary" onClick={onClose}>
+                👁 Watch the table
+              </button>
+              <Link
+                className="button"
+                href={`/campaigns/${encodeURIComponent(campaignId)}/characters`}
+              >
+                ✚ Roll a new character
+              </Link>
+              <button type="button" onClick={onClose} title="The DM may still bring you back">
+                🙏 Wait for a miracle
+              </button>
+            </div>
+            <p className="small muted">
+              You can keep watching, chatting and cheering. Only the DM can bring you back.
+            </p>
+          </div>
+        ) : (
+          <button type="button" className="primary" onClick={onClose}>
+            Pay respects and continue
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const FALLEN_CHOICES = [
+  ['captured', '⛓', 'Captured', 'The fight ends. The dying wake up in chains with 1 HP.'],
+  [
+    'robbed',
+    '💰',
+    'Robbed and left for dead',
+    'The fight ends. The dying wake later with 1 HP and empty pockets.',
+  ],
+  ['rescue', '🛡', 'Rescue arrives', 'The fight goes on: add a rescuer to the combat.'],
+  [
+    'divine',
+    '✨',
+    'Divine intervention',
+    "The fight goes on: open a fallen hero's card and use Revive.",
+  ],
+  ['tpk', '⚰', 'This is the end', 'The fight ends with an epilogue. The campaign stays saved.'],
+  ['keep', '⚔', 'Keep fighting', 'Turns go on (the enemies may finish off the dying).'],
+] as const;
+
+/**
+ * The fight is decided: the DM chooses what happens (players see that the DM is deciding);
+ * once it ended, everyone sees the ending until the DM closes the fight.
+ */
+export function FightEnd({
+  combat,
+  campaignId,
+  command,
+}: {
+  combat: CombatView | null;
+  campaignId: string;
+  command: Command;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<string | null>(null);
+  const { deaths, reload } = useMemorial(campaignId);
+  const aftermath = combat?.aftermath ?? null;
+  useEffect(() => {
+    if (aftermath === 'tpk') void reload();
+  }, [aftermath, reload]);
+  if (!combat) return null;
+  const manage = combat.canManage;
+  const act = async (payload: unknown) => {
+    const r = await command('combat.act', payload);
+    setError(r.ok ? null : (r.message ?? 'That did not work.'));
+  };
+  const heroes = combat.combatants.filter(
+    (c) => c.deathSaves !== null || c.pc !== null || c.isMine,
+  );
+
+  if (aftermath) {
+    if (!manage && hidden === aftermath) return null;
+    const fallenNames = new Set(
+      combat.combatants.filter((c) => (c.deathSaves?.failures ?? 0) >= 3).map((c) => c.name),
+    );
+    const head =
+      aftermath === 'victory'
+        ? { icon: '🏆', title: 'Victory!', sub: 'The enemies are defeated.' }
+        : aftermath === 'captured'
+          ? {
+              icon: '⛓',
+              title: 'Captured',
+              sub: 'The heroes wake up in chains, prisoners of their enemies…',
+            }
+          : aftermath === 'robbed'
+            ? {
+                icon: '💰',
+                title: 'Robbed and left for dead',
+                sub: 'Hours later the heroes wake, bruised, with their purses empty…',
+              }
+            : {
+                icon: '⚰',
+                title: 'And so the tale ends',
+                sub: 'Here the story of these heroes comes to its close.',
+              };
+    return (
+      <div
+        className={`fight-end${aftermath === 'tpk' ? ' fight-end-tpk' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={head.title}
+      >
+        <div className="fight-end-inner">
+          <p className="fight-end-icon" aria-hidden="true">
+            {head.icon}
+          </p>
+          <h2>{head.title}</h2>
+          <p>{head.sub}</p>
+          {aftermath === 'victory' && manage && combat.victoryXp ? (
+            <p className="small">
+              Worth <strong>{combat.victoryXp} XP</strong> (SRD)
+              {heroes.length > 1
+                ? `: ${Math.floor(combat.victoryXp / heroes.length)} each for ${heroes.length} heroes`
+                : ''}
+              . You level by milestones, so this is for your notes.
+            </p>
+          ) : null}
+          {aftermath === 'tpk' &&
+            (deaths ?? [])
+              .filter((d) => fallenNames.has(d.name) && !d.revivedAt)
+              .map((d) => <ObituaryCard key={d.id} d={d} />)}
+          {error && (
+            <p role="alert" className="alert small">
+              {error}
+            </p>
+          )}
+          {manage ? (
+            <button type="button" className="primary" onClick={() => void act({ action: 'end' })}>
+              Close the fight
+            </button>
+          ) : (
+            <button type="button" className="primary" onClick={() => setHidden(aftermath)}>
+              OK
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (!combat.outcomeOpen) return null;
+  if (!manage) {
+    return (
+      <div className="fight-wait" role="status">
+        {combat.outcome === 'fallen'
+          ? '💀 All the heroes have fallen… the DM decides what happens next.'
+          : '🏆 The enemies are down! Waiting for the DM…'}
+      </div>
+    );
+  }
+  return (
+    <div className="notice-backdrop fate-light">
+      <div
+        className="fight-decide"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="The fight is decided"
+      >
+        {combat.outcome === 'fallen' ? (
+          <>
+            <h2>💀 All the heroes have fallen</h2>
+            <p className="small muted">
+              Turns are paused. What happens now is up to you: the rules leave it to the DM.
+            </p>
+            <div className="fight-choices">
+              {FALLEN_CHOICES.map(([choice, icon, label, detail]) => (
+                <button
+                  key={choice}
+                  type="button"
+                  className="fight-choice"
+                  onClick={() => void act({ action: 'outcome', choice })}
+                >
+                  <span className="chip-icon" aria-hidden="true">
+                    {icon}
+                  </span>
+                  <span className="chip-text">
+                    <strong>{label}</strong>
+                    <small>{detail}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>🏆 Victory!</h2>
+            <p className="small muted">
+              Every enemy is down
+              {combat.victoryXp ? ` (worth ${combat.victoryXp} XP by the SRD)` : ''}.
+            </p>
+            <div className="row">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void act({ action: 'outcome', choice: 'victory' })}
+              >
+                🏆 End the fight
+              </button>
+              <button type="button" onClick={() => void act({ action: 'outcome', choice: 'keep' })}>
+                ⚔ Keep going (more are coming)
+              </button>
+            </div>
+          </>
+        )}
+        {error && (
+          <p role="alert" className="alert small">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

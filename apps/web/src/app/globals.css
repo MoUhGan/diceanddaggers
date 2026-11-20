@@ -5829,3 +5829,268 @@ button.turn-tile:hover {
   height: 1.9rem;
   padding: 0;
 }
+
+/* ---- Life and death at the table (fate.tsx; owner requests 2026-11-20) ---- */
+.obituary {
+  position: relative;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.4rem 1.6rem 1.2rem;
+  border-radius: 0.5rem;
+  color: #2b2116;
+  background:
+    radial-gradient(circle at 20% 15%, rgb(255 255 255 / 0.35), transparent 45%),
+    linear-gradient(180deg, #efe3c4, #e2cf9f);
+  border: 1px solid #a88a52;
+  box-shadow:
+    inset 0 0 40px rgb(120 80 30 / 0.35),
+    0 18px 40px rgb(0 0 0 / 0.55);
+  font-family: Georgia, 'Times New Roman', serif;
+  text-align: center;
+}
+.obituary a,
+.obituary .link-button {
+  color: #6b3f12;
+}
+.obituary-rip {
+  margin: 0;
+  font-size: 1.6rem;
+  color: #6b4a22;
+}
+.obituary-title {
+  margin: 0.2rem 0 0.1rem;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+}
+.obituary-meta {
+  margin: 0 0 0.7rem;
+  font-style: italic;
+  font-size: 0.9rem;
+  color: #5a4426;
+}
+.obituary-facts {
+  margin: 0;
+  text-align: left;
+}
+.obituary-facts dt {
+  margin-top: 0.55rem;
+  font-variant: small-caps;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #6b4a22;
+}
+.obituary-facts dd {
+  margin: 0.1rem 0 0;
+}
+.obituary-funny {
+  font-style: italic;
+}
+.obituary-facts input {
+  flex: 1;
+  min-width: 0;
+}
+.obituary-revived {
+  margin: 0.8rem 0 0;
+  font-weight: 700;
+  color: #2f6b3a;
+}
+.memorial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.2rem;
+  margin-top: 1rem;
+}
+
+/* Death: the dark moment over the whole table. */
+.death-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1800;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 1.5rem;
+  background: radial-gradient(circle at center, rgb(20 10 10 / 0.88), rgb(0 0 0 / 0.97));
+  animation: death-fade 1.4s ease-out;
+}
+@keyframes death-fade {
+  from {
+    opacity: 0;
+  }
+}
+.death-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  max-width: 36rem;
+  text-align: center;
+}
+.death-headline {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 2rem;
+  letter-spacing: 0.06em;
+  color: #e9d7d2;
+  text-shadow: 0 0 18px rgb(200 40 40 / 0.6);
+}
+.death-next {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+}
+.death-next .row {
+  justify-content: center;
+}
+.death-next a.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Stable / back up / returned: a centred moment you close. */
+.fate-light {
+  background: rgb(0 0 0 / 0.45);
+}
+.fate-moment {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: min(30rem, calc(100vw - 2rem));
+  padding: 1.3rem 2.6rem 1.2rem 1.6rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  text-align: center;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.6);
+  animation: toast-pop 0.25s ease-out;
+}
+.fate-moment p {
+  margin: 0;
+}
+.fate-title {
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+}
+.fate-gold {
+  border: 2px solid #e0b022;
+  box-shadow:
+    0 0 30px rgb(224 176 34 / 0.45),
+    0 18px 44px rgb(0 0 0 / 0.6);
+}
+.fate-gold .fate-title {
+  color: #f2c94c;
+}
+.fate-calm {
+  border: 2px solid #6fa8dc;
+}
+.fate-calm .fate-title {
+  color: #8fc1ec;
+}
+
+/* End of the fight. */
+.fight-decide {
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1.2rem 1.3rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--focus);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.6);
+}
+.fight-decide h2 {
+  margin: 0 0 0.3rem;
+}
+.fight-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.fight-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  text-align: left;
+  padding: 0.6rem 0.7rem;
+}
+.fight-choice .chip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.fight-choice small {
+  color: var(--muted);
+}
+.fight-wait {
+  position: fixed;
+  top: calc(var(--header-h) + 0.8rem);
+  left: 50%;
+  z-index: 1400;
+  transform: translateX(-50%);
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--focus);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+  font-weight: 600;
+}
+.fight-end {
+  position: fixed;
+  inset: 0;
+  z-index: 1700;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 1.5rem;
+  background: rgb(0 0 0 / 0.7);
+}
+.fight-end-tpk {
+  background: radial-gradient(circle at center, rgb(20 10 10 / 0.9), rgb(0 0 0 / 0.97));
+}
+.fight-end-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  max-width: 38rem;
+  padding: 1.5rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  text-align: center;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.6);
+}
+.fight-end-tpk .fight-end-inner {
+  background: transparent;
+  box-shadow: none;
+}
+.fight-end-inner h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1.8rem;
+}
+.fight-end-inner p {
+  margin: 0;
+}
+.fight-end-icon {
+  font-size: 2.4rem;
+}
+.revive-box {
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--fail) 60%, transparent);
+  background: color-mix(in srgb, var(--fail) 10%, transparent);
+}
+.house-rule select {
+  max-width: 100%;
+}

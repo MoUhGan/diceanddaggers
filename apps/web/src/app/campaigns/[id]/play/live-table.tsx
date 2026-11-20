@@ -57,6 +57,7 @@ import { EconomyPips } from '../../../../features/combat/economy';
 import { RulePrompts } from '../../../../features/combat/rule-prompts';
 import { RollRequestCard } from '../../../../features/combat/roll-request';
 import { TurnBanner } from '../../../../features/combat/turn-banner';
+import { FateMoments, FightEnd } from '../../../../features/combat/fate';
 import { PlayerReactions } from '../../../../features/combat/player-reactions';
 import { TurnPanel, type Choice, type MenuActor } from '../../../../features/combat/turn-panel';
 import { TurnOrder } from '../../../../features/combat/turn-order';
@@ -963,6 +964,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         />
       )}
       <TurnBanner combat={combat} />
+      <FateMoments combat={combat} campaignId={campaignId} canManage={canManage} />
+      <FightEnd combat={combat} campaignId={campaignId} command={command} />
       {combat && !canManage && (
         <PlayerReactions
           campaignId={campaignId}

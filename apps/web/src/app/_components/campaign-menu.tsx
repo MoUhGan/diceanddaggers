@@ -82,6 +82,7 @@ export function CampaignMenu() {
     ...(c.canManageScenes ? [{ href: `${base}/scenes`, label: 'Scenes' }] : []),
     ...(dmSide ? [{ href: `${base}/story`, label: 'Story' }] : []),
     { href: `${base}/homebrew`, label: 'Homebrew' },
+    { href: `${base}/memorial`, label: 'Memorial' },
   ];
   const isActive = (t: Item) => (t.exact ? path === t.href : path.startsWith(t.href));
   const current = items.find(isActive);

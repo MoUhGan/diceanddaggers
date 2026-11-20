@@ -194,6 +194,22 @@ export function CombatPanel({
       <RerollSelect act={act} />
     </div>
   );
+  const houseRule = manage && (
+    <label
+      className="small house-rule"
+      title="What happens when a character drops to 0 HP again and again"
+    >
+      💀 Knockdowns{' '}
+      <select
+        value={combat.knockdownRule ?? 'none'}
+        onChange={(e) => void act({ action: 'houseRule', knockdownRule: e.target.value })}
+      >
+        <option value="none">Official rules (no limit)</option>
+        <option value="exhaustion">House rule: +1 Exhaustion each time</option>
+        <option value="rising_dc">House rule: death save DC +5 each time</option>
+      </select>
+    </label>
+  );
   const balance = manage && (
     <div className="balance-row small">
       <label>
@@ -242,6 +258,7 @@ export function CombatPanel({
         {myInit}
         {manage && campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
         {balance}
+        {houseRule}
         {errorLine}
         {list}
         {manage && (
@@ -339,6 +356,7 @@ export function CombatPanel({
                 + Add to combat
               </button>
               {balance}
+              {houseRule}
               {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
               <button
                 type="button"
@@ -560,6 +578,43 @@ function Row({
   );
 }
 
+/** DM: bring a dead character back (SRD: Revivify, Raise Dead … or the story). */
+function ReviveDead({ c, act }: { c: CombatantView; act: (payload: unknown) => Promise<boolean> }) {
+  const [how, setHow] = useState('Revivify');
+  return (
+    <div className="revive-box stack">
+      <strong>💀 {c.name} has died.</strong>
+      <span className="muted">
+        Only magic or the story brings them back. Revivify works within 1 minute (300 gp diamond);
+        Raise Dead within 10 days.
+      </span>
+      <div className="row">
+        <select
+          value={how}
+          onChange={(e) => setHow(e.target.value)}
+          aria-label="How they come back"
+        >
+          <option>Revivify</option>
+          <option>Raise Dead</option>
+          <option>Reincarnate</option>
+          <option>Resurrection</option>
+          <option>True Resurrection</option>
+          <option>Divine intervention</option>
+          <option>A deal with a dark power</option>
+          <option>The story</option>
+        </select>
+        <button
+          type="button"
+          className="roll-btn heal"
+          onClick={() => void act({ action: 'revive', combatantId: c.id, how })}
+        >
+          ✨ Revive with 1 HP
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Death saves as one small tag: ✔ successes ✖ failures, or Stable / Dead. */
 function DeathTag({ d }: { d: NonNullable<CombatantView['deathSaves']> }) {
   if (d.failures >= 3) return <span className="tag death-dead">Dead</span>;
@@ -575,6 +630,7 @@ function DeathTag({ d }: { d: NonNullable<CombatantView['deathSaves']> }) {
       title={`Dying: ${d.successes} successes, ${d.failures} failures${d.lastRoll !== null ? ` (last roll ${d.lastRoll})` : ''}`}
     >
       💀 ✔{d.successes} ✖{d.failures}
+      {d.dc && d.dc !== 10 ? ` · DC ${d.dc}` : ''}
     </span>
   );
 }
@@ -750,6 +806,7 @@ function CreatureCard({
             {hpNote}
           </p>
         )}
+        {manage && c.deathSaves && c.deathSaves.failures >= 3 && <ReviveDead c={c} act={act} />}
         {manage && c.deathSaves && c.deathSaves.failures < 3 && (
           <div className="row">
             <DeathTag d={c.deathSaves} />

@@ -159,7 +159,7 @@ export function TurnPanel({
   /** Its HP (numbers for its owner and the DM). */
   hp: { current: number; max: number; temp: number } | null;
   /** At 0 HP: its death saves, and the button to roll one. */
-  deathSaves: { successes: number; failures: number } | null;
+  deathSaves: { successes: number; failures: number; dc?: number | undefined } | null;
   onDeathSave?: (() => void) | undefined;
   campaignId: string;
   refreshKey: unknown;
@@ -610,8 +610,10 @@ export function TurnPanel({
       {!collapsed && deathSaves && deathSaves.successes < 3 && deathSaves.failures < 3 ? (
         <div className="panel-dying" role="status">
           <span>
-            <strong>{actor.name} is dying.</strong> Roll a death saving throw: 10+ succeeds, a 20
-            brings you back with 1 HP, a 1 counts as two failures.
+            <strong>{actor.name} is dying.</strong> Roll a death saving throw: {deathSaves.dc ?? 10}
+            + succeeds, a 20 brings you back with 1 HP, a 1 counts as two failures.
+            {deathSaves.successes === 2 && ' One more success and you are stable.'}
+            {deathSaves.failures === 2 && ' One more failure and you die.'}
           </span>
           <span className="panel-dying-pips">
             ✔{' '}
