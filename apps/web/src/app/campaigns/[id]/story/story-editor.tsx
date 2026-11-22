@@ -91,10 +91,13 @@ const slug = (s: string) =>
 export function StoryEditor({
   campaignId,
   start = null,
+  aiFromUrl = null,
 }: {
   campaignId: string;
   /** From New campaign: how the DM chose to start the story (carried out once, not asked again). */
   start?: StoryStartChoice | null;
+  /** The older ?ai=1&theme=… address (a tab opened before the change). */
+  aiFromUrl?: AiSettings | null;
 }) {
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/story`;
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -157,11 +160,11 @@ export function StoryEditor({
     window.history.replaceState(null, '', window.location.pathname);
     if (story) return;
     if (start === 'ai') {
-      setAiStart(takeStoryStart(campaignId));
+      setAiStart(takeStoryStart(campaignId) ?? aiFromUrl);
       setPopup('ai');
     } else if (start === 'upload') setPopup('files');
     else change(blankStory());
-  }, [start, load.kind, story, campaignId]);
+  }, [start, load.kind, story, campaignId, aiFromUrl]);
 
   const save = async (doc: StoryDoc | null = story) => {
     if (!doc) return;
