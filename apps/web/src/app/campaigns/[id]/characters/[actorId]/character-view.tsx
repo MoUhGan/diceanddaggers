@@ -12,7 +12,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { SheetEditor } from '../../../../../features/characters/sheet-editor';
 import { SheetPdfPanel } from '../../../../../features/characters/sheet-pdf-panel';
-import { BuildSummary } from '../../../../../features/characters/build-summary';
+import { SheetView } from '../../../../../features/characters/sheet-view';
+import { STATUS_TEXT } from '../../../../../features/characters/character-labels';
 import { PortraitUpload } from '../../../../../features/characters/character-portrait';
 import { DeleteCharacter } from '../../../../../features/characters/delete-character';
 import { LevelUpPanel } from '../../../../../features/characters/level-up-panel';
@@ -53,6 +54,8 @@ function lockReason(s: CharacterSheet, me: string, c: CampaignDetail): string | 
 
 export function CharacterView({ campaignId, actorId }: { campaignId: string; actorId: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  /** The latest saved copy (edits, rests) shown by the sheet above the editor. */
+  const [live, setLive] = useState<CharacterSheet | null>(null);
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
   const url = `${base}/actors/${encodeURIComponent(actorId)}`;
   const load = useCallback(async () => {
@@ -78,6 +81,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         campaign,
         players,
       });
+      setLive(null);
     } catch (err) {
       setState(
         err instanceof GameApiError && err.failure.status === 404
@@ -135,22 +139,18 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
     e.sheet.ownerProfileId !== state.me &&
     ['draft', 'changes_requested', 'pending_review'].includes(e.sheet.status) &&
     state.players.has(e.sheet.ownerProfileId); // never for a co-DM's own character
-  return (
-    <>
-      {back}
-      {waivable && (
-        <WaiverPanel
-          campaignId={campaignId}
-          actorId={e.sheet.id}
-          profileId={e.sheet.ownerProfileId}
-          playerName={e.sheet.ownerDisplayName}
-          allowed={state.campaign.settings.characters.allowTemporaryIncompleteOverride}
-        />
-      )}
+  const shown = live && live.id === e.sheet.id ? live : e.sheet;
+  const mine = e.sheet.ownerProfileId === state.me;
+  const active = state.campaign.status !== 'archived';
+  const canChange = active && (mine || state.campaign.isOwner);
+  const editor = (
+    <div className="stack">
       <SheetEditor
         key={e.sheet.version}
         url={url}
         sheet={e.sheet}
+        hideHero
+        onSaved={setLive}
         lockFor={(s) => lockReason(s, state.me, state.campaign)}
         profile={state.campaign.settings.characters.completenessProfile}
         canReview={
@@ -164,9 +164,103 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
               ? 'review'
               : 'ready'
         }
+        tools={
+          <>
+            <LevelUpPanel
+              campaignId={campaignId}
+              sheet={e.sheet}
+              canLevel={canChange}
+              onDone={() => void load()}
+            />
+            {e.sheet.build === null &&
+              lockReason(e.sheet, state.me, state.campaign) === null &&
+              e.sheet.status !== 'retired' &&
+              e.sheet.status !== 'rejected' && (
+                <p>
+                  <Link
+                    href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
+                    className="button-link primary"
+                    data-testid="open-builder"
+                  >
+                    Open the character builder
+                  </Link>
+                </p>
+              )}
+            {e.sheet.build !== null &&
+              e.sheet.levels.length === 0 &&
+              lockReason(e.sheet, state.me, state.campaign) === null &&
+              e.sheet.status !== 'retired' &&
+              e.sheet.status !== 'rejected' && (
+                <p>
+                  <Link
+                    href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
+                    className="button-link"
+                  >
+                    Change in the builder
+                  </Link>
+                </p>
+              )}
+            <SheetPdfPanel
+              campaignId={campaignId}
+              actorId={e.sheet.id}
+              initial={e.sheet.sheetPdf}
+              canChange={
+                active &&
+                (mine
+                  ? e.sheet.status !== 'retired' && e.sheet.status !== 'rejected'
+                  : state.campaign.isOwner)
+              }
+              version={e.sheet.version}
+              canFill={lockReason(e.sheet, state.me, state.campaign) === null}
+              onFilled={() => void load()}
+            />
+          </>
+        }
+      />
+      {canChange && (
+        <DeleteCharacter
+          campaignId={campaignId}
+          actorId={e.sheet.id}
+          name={e.sheet.name}
+          version={e.sheet.version}
+        />
+      )}
+    </div>
+  );
+  return (
+    <>
+      {back}
+      {waivable && (
+        <WaiverPanel
+          campaignId={campaignId}
+          actorId={e.sheet.id}
+          profileId={e.sheet.ownerProfileId}
+          playerName={e.sheet.ownerDisplayName}
+          allowed={state.campaign.settings.characters.allowTemporaryIncompleteOverride}
+        />
+      )}
+      <SheetView
+        sheet={shown}
+        campaignId={campaignId}
+        canEdit={canChange}
+        onSheet={setLive}
+        wishMode={mine && active ? 'owner' : state.campaign.isOwner ? 'dm' : 'read'}
+        badges={
+          <p className="chips">
+            <span className="chip" data-testid="character-status" data-status={shown.status}>
+              {STATUS_TEXT[shown.status]}
+            </span>
+            {shown.isSelected && (
+              <span className="chip chip-accent" data-testid="character-playing">
+                Playing
+              </span>
+            )}
+            <span className="muted small">Played by {shown.ownerDisplayName}</span>
+          </p>
+        }
         portraitAction={
-          state.campaign.status !== 'archived' &&
-          (e.sheet.ownerProfileId === state.me || state.campaign.isOwner) &&
+          active &&
+          (mine || state.campaign.isOwner) &&
           e.sheet.status !== 'retired' &&
           e.sheet.status !== 'rejected' ? (
             <PortraitUpload
@@ -178,52 +272,11 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
             />
           ) : undefined
         }
-        tools={
-          <>
-            <LevelUpPanel
-              campaignId={campaignId}
-              sheet={e.sheet}
-              canLevel={
-                state.campaign.status !== 'archived' &&
-                (e.sheet.ownerProfileId === state.me || state.campaign.isOwner)
-              }
-              onDone={() => void load()}
-            />
-            <BuildSummary
-              sheet={e.sheet}
-              builderHref={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
-              canBuild={
-                lockReason(e.sheet, state.me, state.campaign) === null &&
-                e.sheet.status !== 'retired' &&
-                e.sheet.status !== 'rejected'
-              }
-            />
-            <SheetPdfPanel
-              campaignId={campaignId}
-              actorId={e.sheet.id}
-              initial={e.sheet.sheetPdf}
-              canChange={
-                state.campaign.status !== 'archived' &&
-                (e.sheet.ownerProfileId === state.me
-                  ? e.sheet.status !== 'retired' && e.sheet.status !== 'rejected'
-                  : state.campaign.isOwner)
-              }
-              version={e.sheet.version}
-              canFill={lockReason(e.sheet, state.me, state.campaign) === null}
-              onFilled={() => void load()}
-            />
-          </>
+        extraTabs={[{ id: 'edit', icon: '✏️', label: 'Edit', content: editor }]}
+        startTab={
+          e.sheet.status === 'draft' || e.sheet.status === 'changes_requested' ? 'edit' : undefined
         }
       />
-      {state.campaign.status !== 'archived' &&
-        (e.sheet.ownerProfileId === state.me || state.campaign.isOwner) && (
-          <DeleteCharacter
-            campaignId={campaignId}
-            actorId={e.sheet.id}
-            name={e.sheet.name}
-            version={e.sheet.version}
-          />
-        )}
     </>
   );
 }

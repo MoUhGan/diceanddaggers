@@ -4,6 +4,7 @@ import { Lobby } from './lobby/lobby';
 import {
   CHARACTER_TOGGLES,
   CampaignDetail,
+  StoryResponse,
   type CharacterToggle,
   type CompletenessProfile,
 } from '@vtt/shared';
@@ -146,6 +147,8 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
           </Link>
         </div>
       </header>
+
+      {c.isOwner && c.status !== 'archived' && <StoryStartStrip campaignId={c.id} />}
 
       <div className="home-panels">
         <section className="dash-panel" aria-labelledby="ready-panel">
@@ -499,6 +502,48 @@ function OwnerControls({
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * A campaign without a story yet shows the DM how to start one (owner request 2026-11-22),
+ * the same three ways as the Story page. Gone as soon as a story is saved.
+ */
+function StoryStartStrip({ campaignId }: { campaignId: string }) {
+  const [empty, setEmpty] = useState(false);
+  useEffect(() => {
+    let live = true;
+    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/story`)
+      .then(({ json }) => live && setEmpty(StoryResponse.parse(json).data.story === null))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [campaignId]);
+  if (!empty) return null;
+  const to = (start: string) => `/campaigns/${encodeURIComponent(campaignId)}/story?start=${start}`;
+  return (
+    <section className="home-story-start" aria-labelledby="story-start-heading">
+      <h2 id="story-start-heading">📖 Start your campaign story</h2>
+      <p className="small muted">Only you see the story. Pick one way to begin:</p>
+      <div className="story-start story-start-pick">
+        <Link href={to('ai')} className="story-start-card">
+          <span className="story-start-icon">✨</span>
+          <strong>Create with AI</strong>
+          <small>Give a theme and a tone; the AI writes a first draft for you to review.</small>
+        </Link>
+        <Link href={to('upload')} className="story-start-card">
+          <span className="story-start-icon">📁</span>
+          <strong>Upload a story file</strong>
+          <small>Fill in the template yourself or with any AI chat, then upload it.</small>
+        </Link>
+        <Link href={to('blank')} className="story-start-card">
+          <span className="story-start-icon">✎</span>
+          <strong>Write it myself</strong>
+          <small>Start with an empty outline and write it by hand.</small>
+        </Link>
+      </div>
     </section>
   );
 }

@@ -61,7 +61,13 @@ export function CombatPanel({
   campaignId,
   onAim,
   onPick,
+  focus,
+  addSignal,
 }: {
+  /** A token in the fight was clicked on the map: open its card here (`at` makes each click count). */
+  focus?: { id: string; at: number } | null | undefined;
+  /** Bumped to open "+ Add to combat" (e.g. the DM chose "Rescue arrives"). */
+  addSignal?: number | undefined;
   /** A combatant's name was clicked (the table reopens its turn panel when it is acting). */
   onPick?: ((combatantId: string) => void) | undefined;
   /** Aim a monster's action on the map. */
@@ -85,6 +91,25 @@ export function CombatPanel({
   const [card, setCard] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showEnd, setShowEnd] = useState(false);
+  useEffect(() => {
+    if (addSignal) setShowAdd(true);
+  }, [addSignal]);
+  // Open the clicked token's card beside its row (after the Combat tab is shown).
+  useEffect(() => {
+    if (!focus) return;
+    const frame = requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-combatant-id="${CSS.escape(focus.id)}"] .combatant-line`,
+      );
+      if (!row) return;
+      row.scrollIntoView({ block: 'nearest' });
+      if (!row.hasAttribute('disabled')) {
+        setCard({ id: focus.id, anchor: row.getBoundingClientRect() });
+      }
+      row.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
 
   const roll = async (expression: string, reason: string, rollMode: RollMode) => {
     setError(null);
@@ -521,6 +546,7 @@ function Row({
 
   return (
     <li
+      data-combatant-id={c.id}
       className={`combatant${active ? ' active' : ''}${c.isHidden ? ' hidden-combatant' : ''}${placeable ? ' placeable' : ''}${cardOpen ? ' card-open' : ''}`}
       draggable={placeable}
       onDragStart={(e) => {

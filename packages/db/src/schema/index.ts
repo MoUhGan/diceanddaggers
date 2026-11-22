@@ -11,3 +11,4 @@ export * from './chat';
 export * from './combat';
 export * from './story';
 export * from './homebrew';
+export * from './backpack';

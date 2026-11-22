@@ -10,8 +10,9 @@ import { z } from 'zod';
 /**
  * AI first draft of a campaign story (owner request 2026-11-17), server-side only.
  *
- * - The DM's own words (theme, tone, ideas) are the only input; no player data, sheets or
- *   other campaign content is ever sent.
+ * - The DM's own words (theme, tone, ideas) are the input. Only when the DM ticks "use the
+ *   players' wishes" are the players' magic item wishes added: each wish's text, reason and
+ *   the character's class — never names, accounts, sheets or other campaign content.
  * - The model must answer in exactly the StoryDoc shape (structured output, strict JSON
  *   schema); the answer is then validated like an uploaded file.
  * - It returns a DRAFT: nothing is saved until the DM clicks "Use this story".
@@ -26,8 +27,13 @@ export const GenerateStoryRequest = z
     levelRange: z.string().trim().max(40).default('1-5'),
     players: z.number().int().min(1).max(8).default(4),
     ideas: z.string().trim().max(2000).default(''),
+    /** Build each hero's magic item from the players' wishes (owner request 2026-11-22). */
+    useWishes: z.boolean().default(false),
   })
   .strict();
+
+/** A player's wish as the model sees it: no names, only class, wish and reason. */
+export type StoryWish = { classLabel: string | null; wishes: { wish: string; reason: string }[] };
 export type GenerateStoryRequest = z.infer<typeof GenerateStoryRequest>;
 
 export type AiConfig = { apiKey: string; model: string };
@@ -63,7 +69,17 @@ const CHAPTER = obj({
   npcs: { type: 'array', items: npc },
   items: {
     type: 'array',
-    items: obj({ name: str, description: str, purpose: str, required: { type: 'boolean' } }),
+    items: obj({
+      name: str,
+      description: str,
+      purpose: str,
+      required: { type: 'boolean' },
+      magic: { type: 'boolean' },
+      rarity: str,
+      attunement: { type: 'boolean' },
+      effect: str,
+      foundHow: str,
+    }),
   },
   secrets: { type: 'array', items: obj({ text: str, howToFind: str }) },
   outcomes: obj({ success: str, failure: str }),
@@ -86,6 +102,10 @@ const RULES = [
   'Use creatures from the free 5E System Reference Document 5.2.1 by their EXACT names (e.g. "Bandit", "Bandit Captain", "Goblin Warrior", "Wolf", "Skeleton") so the app can show their stats;',
   'write the monsters of each encounter as a count and name list such as "4 Bandit, 1 Bandit Captain", and give a rough difficulty.',
   'Mark required=true for items the party needs to progress. Plain text only (no markdown).',
+  'Magic items meant for the heroes have magic=true, a rarity (common, uncommon, rare, very rare or legendary) that suits the character levels,',
+  'attunement true or false, an effect written in plain 5th edition game terms that is fair for those levels (original wording, no copied text),',
+  'and foundHow: the exact place, creature, NPC or moment in that chapter where the party finds, loots or earns it. Tie each one to the story.',
+  'Ordinary items have magic=false with an empty rarity, effect and foundHow and attunement=false.',
   'Keep it practical for a game master to run at the table.',
 ].join(' ');
 
@@ -107,18 +127,35 @@ const EXPAND = [
   'do, and how it can go; 3-6 locations, each with vivid read-aloud text (3-5 sentences), and DM notes',
   '(hazards, hidden things, checks with DCs); encounters with monsters, difficulty, tactics and how the',
   'fight can change; NPCs with how they act and talk (a sample line in the description); items',
-  '(what they do and where they are found); secrets/clues and exactly where/how to find each; and',
+  '(what they do and where they are found); keep every magic item of the chapter (same name, rarity, attunement and effect;',
+  'make its foundHow more precise) and do not add new magic items; secrets/clues and exactly where/how to find each; and',
   'detailed success and failure outcomes, including how they lead into the next chapter.',
 ].join(' ');
 
-function userPrompt(r: GenerateStoryRequest): string {
+/** The request as the model sees it (exported for tests). */
+export function userPrompt(r: GenerateStoryRequest, wishes: StoryWish[] = []): string {
+  const wishLines = wishes.map(
+    (h, n) =>
+      `Hero ${n + 1}${h.classLabel ? ` (${h.classLabel})` : ''} would love: ` +
+      h.wishes.map((w) => (w.reason ? `${w.wish} (because ${w.reason})` : w.wish)).join('; or '),
+  );
   return [
     `Theme: ${r.theme}`,
     r.tone ? `Tone: ${r.tone}` : 'Tone: your choice, fitting the theme',
     `Number of chapters: ${r.chapters}`,
     `Character levels: ${r.levelRange}`,
     `Party size: ${r.players} players`,
+    `Magic items: exactly ${r.players} in the whole campaign, one for each player character (magic=true), spread over the chapters,` +
+      ' each found or looted at a memorable story moment (a defeated villain, a hidden shrine, a grateful NPC) and suited to a different kind of hero.',
     r.ideas ? `The game master's ideas to include: ${r.ideas}` : '',
+    wishLines.length
+      ? [
+          "The players asked for these magic items. Make each listed hero's magic item one of their wishes" +
+            ' (or the closest fair fit for the character levels; a vague wish becomes a fitting item), found at a' +
+            ' moment tied to that hero. Do not name the players or heroes in the story.',
+          ...wishLines,
+        ].join('\n')
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -205,8 +242,16 @@ export async function generateStoryDraft(
   req: GenerateStoryRequest,
   newId: () => string,
   fetchImpl: typeof fetch = fetch,
+  wishes: StoryWish[] = [],
 ): Promise<GenerateResult> {
-  const r = await callModel(cfg, OUTLINE, userPrompt(req), 'campaign_story', SCHEMA, fetchImpl);
+  const r = await callModel(
+    cfg,
+    OUTLINE,
+    userPrompt(req, wishes),
+    'campaign_story',
+    SCHEMA,
+    fetchImpl,
+  );
   if (r.kind !== 'ok') return r;
   const parsed = StoryDoc.safeParse({
     ...(r.json as object),

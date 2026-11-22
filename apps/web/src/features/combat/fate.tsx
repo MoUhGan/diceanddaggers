@@ -394,13 +394,8 @@ const FALLEN_CHOICES = [
     'Robbed and left for dead',
     'The fight ends. The dying wake later with 1 HP and empty pockets.',
   ],
-  ['rescue', '🛡', 'Rescue arrives', 'The fight goes on: add a rescuer to the combat.'],
-  [
-    'divine',
-    '✨',
-    'Divine intervention',
-    "The fight goes on: open a fallen hero's card and use Revive.",
-  ],
+  ['rescue', '🛡', 'Rescue arrives', 'The fight goes on: pick who comes to help.'],
+  ['divine', '✨', 'Divine intervention', 'Pick a fallen hero: they rise with 1 HP.'],
   ['tpk', '⚰', 'This is the end', 'The fight ends with an epilogue. The campaign stays saved.'],
   ['keep', '⚔', 'Keep fighting', 'Turns go on (the enemies may finish off the dying).'],
 ] as const;
@@ -413,13 +408,19 @@ export function FightEnd({
   combat,
   campaignId,
   command,
+  onRescue,
 }: {
   combat: CombatView | null;
   campaignId: string;
   command: Command;
+  /** "Rescue arrives": the table opens the Combat tab at "+ Add to combat". */
+  onRescue?: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** "Divine intervention": the DM picks which fallen hero rises. */
+  const [divine, setDivine] = useState(false);
   const { deaths, reload } = useMemorial(campaignId);
   const aftermath = combat?.aftermath ?? null;
   useEffect(() => {
@@ -428,8 +429,23 @@ export function FightEnd({
   if (!combat) return null;
   const manage = combat.canManage;
   const act = async (payload: unknown) => {
-    const r = await command('combat.act', payload);
-    setError(r.ok ? null : (r.message ?? 'That did not work.'));
+    setBusy(true);
+    try {
+      const r = await command('combat.act', payload);
+      setError(r.ok ? null : (r.message ?? 'That did not work.'));
+      return r.ok;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const choose = async (choice: (typeof FALLEN_CHOICES)[number][0]) => {
+    if (choice === 'divine') {
+      setError(null);
+      setDivine(true);
+      return;
+    }
+    const ok = await act({ action: 'outcome', choice });
+    if (ok && choice === 'rescue') onRescue?.();
   };
   const heroes = combat.combatants.filter(
     (c) => c.deathSaves !== null || c.pc !== null || c.isMine,
@@ -510,24 +526,70 @@ export function FightEnd({
             <p className="small muted">
               Turns are paused. What happens now is up to you: the rules leave it to the DM.
             </p>
-            <div className="fight-choices">
-              {FALLEN_CHOICES.map(([choice, icon, label, detail]) => (
+            {divine ? (
+              <div className="fight-divine">
+                <p className="small">✨ The gods are watching. Who rises with 1 HP?</p>
+                <div className="fight-choices">
+                  {combat.combatants
+                    .filter((c) => c.deathSaves !== null && c.hp?.current === 0)
+                    .map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className="fight-choice"
+                        disabled={busy}
+                        onClick={() =>
+                          void act({
+                            action: 'revive',
+                            combatantId: c.id,
+                            how: 'divine intervention',
+                          }).then((ok) => ok && setDivine(false))
+                        }
+                      >
+                        <span className="chip-icon" aria-hidden="true">
+                          {(c.deathSaves?.failures ?? 0) >= 3 ? '🕯' : '✨'}
+                        </span>
+                        <span className="chip-text">
+                          <strong>{c.name}</strong>
+                          <small>
+                            {(c.deathSaves?.failures ?? 0) >= 3
+                              ? 'Dead: brought back from beyond'
+                              : 'Dying: wakes up with 1 HP'}
+                          </small>
+                        </span>
+                      </button>
+                    ))}
+                </div>
                 <button
-                  key={choice}
                   type="button"
-                  className="fight-choice"
-                  onClick={() => void act({ action: 'outcome', choice })}
+                  className="link-button small"
+                  disabled={busy}
+                  onClick={() => setDivine(false)}
                 >
-                  <span className="chip-icon" aria-hidden="true">
-                    {icon}
-                  </span>
-                  <span className="chip-text">
-                    <strong>{label}</strong>
-                    <small>{detail}</small>
-                  </span>
+                  ← Back to the choices
                 </button>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="fight-choices">
+                {FALLEN_CHOICES.map(([choice, icon, label, detail]) => (
+                  <button
+                    key={choice}
+                    type="button"
+                    className="fight-choice"
+                    disabled={busy}
+                    onClick={() => void choose(choice)}
+                  >
+                    <span className="chip-icon" aria-hidden="true">
+                      {icon}
+                    </span>
+                    <span className="chip-text">
+                      <strong>{label}</strong>
+                      <small>{detail}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         ) : (
           <>

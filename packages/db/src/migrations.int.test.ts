@@ -98,6 +98,8 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0024_balance',
       '0025_memorial',
       '0026_fight_end',
+      '0027_backpack',
+      '0028_character_wishes',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -110,6 +112,8 @@ describe('migrations on a fresh database (T0.26)', () => {
     );
     expect(tables.rows.map((r) => r.t)).toEqual([
       'account',
+      'actor_items',
+      'actor_purses',
       'actors',
       'asset_upload_intents',
       'assets',
@@ -123,6 +127,7 @@ describe('migrations on a fresh database (T0.26)', () => {
       'character_deaths',
       'character_reviews',
       'character_waivers',
+      'character_wishes',
       'chat_messages',
       'combat_encounters',
       'combat_log',
@@ -283,6 +288,8 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
       '0024_balance',
       '0025_memorial',
       '0026_fight_end',
+      '0027_backpack',
+      '0028_character_wishes',
     ]);
 
     await withClient(async (c) => {
@@ -373,6 +380,8 @@ describe('upgrade of a populated Phase 2a database to Phase 2b (T2.29)', () => {
       '0024_balance',
       '0025_memorial',
       '0026_fight_end',
+      '0027_backpack',
+      '0028_character_wishes',
     ]);
 
     await withClient(async (c) => {

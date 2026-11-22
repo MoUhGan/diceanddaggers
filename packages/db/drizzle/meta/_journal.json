@@ -190,6 +190,20 @@
       "when": 1795180257154,
       "tag": "0026_fight_end",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795356525925,
+      "tag": "0027_backpack",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795363728314,
+      "tag": "0028_character_wishes",
+      "breakpoints": true
     }
   ]
 }

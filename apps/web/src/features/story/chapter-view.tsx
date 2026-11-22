@@ -1,5 +1,6 @@
 import type { StoryChapter, StoryDoc } from '@vtt/shared';
 import type { ReactNode } from 'react';
+import { GiveLootButton } from '../characters/give-loot';
 import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
 import { EncounterMonsters } from './stat-block';
@@ -26,6 +27,10 @@ export function ChapterView({
   openParts?: boolean;
 }) {
   const npcs = [...c.npcs, ...recurringNpcs];
+  const magic = c.items.filter((it) => it.magic);
+  const plain = c.items.filter((it) => !it.magic);
+  // Magic item names are highlighted wherever the DM text mentions them.
+  const hl = (text: string) => <Highlight text={text} names={magic.map((m) => m.name)} />;
   const empty =
     !c.goal &&
     !c.hook &&
@@ -51,7 +56,58 @@ export function ChapterView({
           <strong>Hook:</strong> {c.hook}
         </p>
       )}
-      {c.summary && <p className="story-text">{c.summary}</p>}
+      {c.summary && <p className="story-text">{hl(c.summary)}</p>}
+
+      {magic.length > 0 && (
+        <section className="story-magic" aria-label="Magic items to find (DM only)">
+          <p className="story-magic-tag">
+            <span aria-hidden="true">✨</span> Magic items to find · DM only
+          </p>
+          <ul className="plain story-magic-list">
+            {magic.map((it) => (
+              <li key={it.id ?? it.name} className="story-magic-item">
+                <div className="story-magic-head">
+                  <strong>{it.name}</strong>
+                  {it.rarity && <span className="chip chip-magic">{it.rarity}</span>}
+                  {it.attunement && <span className="chip">needs attunement</span>}
+                  {campaignId && (
+                    <GiveLootButton
+                      campaignId={campaignId}
+                      className="small story-magic-give"
+                      label="🎁 Give"
+                      title={`Give ${it.name} to a character`}
+                      preset={{
+                        name: it.name,
+                        kind: /^(potion|elixir|oil)\b/i.test(it.name) ? 'potion' : 'magic',
+                        notes: [
+                          [it.rarity, it.attunement ? 'requires attunement' : '']
+                            .filter(Boolean)
+                            .join(', '),
+                          it.effect,
+                        ]
+                          .filter(Boolean)
+                          .join('. '),
+                      }}
+                    />
+                  )}
+                </div>
+                {it.description && <p>{it.description}</p>}
+                {it.effect && (
+                  <p>
+                    <strong>Effect:</strong> {it.effect}
+                  </p>
+                )}
+                {it.foundHow && (
+                  <p className="story-magic-found">
+                    <strong>Found:</strong> {it.foundHow}
+                  </p>
+                )}
+                {it.purpose && <p className="muted">Why it matters: {it.purpose}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {c.scenes.length > 0 && (
         <details className="fold" open>
@@ -60,7 +116,7 @@ export function ChapterView({
             {c.scenes.map((sc) => (
               <li key={sc.id ?? sc.title}>
                 <strong>{sc.title}</strong>
-                {sc.description && <p className="story-text">{sc.description}</p>}
+                {sc.description && <p className="story-text">{hl(sc.description)}</p>}
               </li>
             ))}
           </ol>
@@ -76,7 +132,7 @@ export function ChapterView({
                 <strong>{l.name}</strong>
                 {l.description && <p>{l.description}</p>}
                 {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
-                {l.dmNotes && <DmNote>{l.dmNotes}</DmNote>}
+                {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
                 {l.encounters.map((e) => (
                   <div key={e.id ?? e.name} className="story-encounter">
                     <p>
@@ -85,7 +141,7 @@ export function ChapterView({
                     </p>
                     {e.monsters && <EncounterMonsters text={e.monsters} />}
                     {e.monsters && encounterAction?.(e.monsters)}
-                    {e.notes && <DmNote label="Tactics">{e.notes}</DmNote>}
+                    {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
                   </div>
                 ))}
               </li>
@@ -104,18 +160,18 @@ export function ChapterView({
                 {n.role ? ` — ${n.role}` : ''}
                 {n.description && <p>{n.description}</p>}
                 {n.motive && <p className="muted">Wants: {n.motive}</p>}
-                {n.secret && <DmNote label="Secret">{n.secret}</DmNote>}
+                {n.secret && <DmNote label="Secret">{hl(n.secret)}</DmNote>}
               </li>
             ))}
           </ul>
         </details>
       )}
 
-      {c.items.length > 0 && (
+      {plain.length > 0 && (
         <details className="fold" open={openParts}>
-          <summary>Items ({c.items.length})</summary>
+          <summary>Items ({plain.length})</summary>
           <ul className="plain story-list">
-            {c.items.map((it) => (
+            {plain.map((it) => (
               <li key={it.id ?? it.name}>
                 <strong>{it.name}</strong>
                 {it.required && <span className="chip chip-accent">needed</span>}
@@ -134,8 +190,8 @@ export function ChapterView({
             {c.secrets.map((s) => (
               <li key={s.id ?? s.text}>
                 <DmNote label="Secret">
-                  <p>{s.text}</p>
-                  {s.howToFind && <p className="muted">Found by: {s.howToFind}</p>}
+                  <p>{hl(s.text)}</p>
+                  {s.howToFind && <p className="muted">Found by: {hl(s.howToFind)}</p>}
                 </DmNote>
               </li>
             ))}
@@ -159,5 +215,27 @@ export function ChapterView({
         </details>
       )}
     </div>
+  );
+}
+
+/** The text with each of these names marked (case-insensitive), for the DM's eye. */
+function Highlight({ text, names }: { text: string; names: string[] }) {
+  const wanted = names.map((n) => n.trim()).filter((n) => n.length >= 3);
+  if (!wanted.length) return <>{text}</>;
+  const esc = (n: string) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(${wanted.map(esc).join('|')})`, 'gi');
+  const parts = text.split(re);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <mark key={i} className="story-magic-mark" title="Magic item">
+            ✨{p}
+          </mark>
+        ) : (
+          p
+        ),
+      )}
+    </>
   );
 }

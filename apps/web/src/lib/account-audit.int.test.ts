@@ -92,7 +92,9 @@ describe('account audit events (T1.17)', () => {
     expect((await events())[1]?.metadata).toEqual({ method: 'sign_up' });
 
     // Confirm the email through the real link (auto sign-in after verification).
-    const verify = await auth.handler(new Request(await linkFor('Confirm your Dice & Daggers email')));
+    const verify = await auth.handler(
+      new Request(await linkFor('Confirm your Dice & Daggers email')),
+    );
     expect([200, 302]).toContain(verify.status);
     const afterVerify = (await events()).map((e) => e.action);
     expect(afterVerify).toContain('account.email_verified');

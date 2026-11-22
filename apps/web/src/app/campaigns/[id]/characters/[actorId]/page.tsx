@@ -16,7 +16,7 @@ export default async function CharacterPage({
     `/campaigns/${encodeURIComponent(id)}/characters/${encodeURIComponent(actorId)}`,
   );
   return (
-    <main className="wide">
+    <main className="sheet-wide">
       <HomebrewGate campaignId={id}>
         <CharacterView campaignId={id} actorId={actorId} />
       </HomebrewGate>

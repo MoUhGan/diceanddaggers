@@ -10,23 +10,17 @@ export default async function StoryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ai?: string; theme?: string; tone?: string; chapters?: string }>;
+  searchParams: Promise<{ start?: string }>;
 }) {
   const { id } = await params;
   const q = await searchParams;
-  // Coming from Create Campaign with a theme: pre-fill the AI form and start writing.
-  const aiStart =
-    q.ai === '1' && q.theme
-      ? {
-          theme: q.theme.slice(0, 200),
-          tone: (q.tone ?? '').slice(0, 400),
-          chapters: Math.max(1, Math.min(8, Number(q.chapters) || 4)),
-        }
-      : null;
+  // Coming from New campaign: how the DM chose to start the story (the AI settings themselves
+  // wait in session storage).
+  const start = q.start === 'ai' || q.start === 'upload' || q.start === 'blank' ? q.start : null;
   await requireSession(`/campaigns/${encodeURIComponent(id)}/story`);
   return (
     <main className="home-wide">
-      <StoryEditor campaignId={id} aiStart={aiStart} />
+      <StoryEditor campaignId={id} start={start} />
     </main>
   );
 }

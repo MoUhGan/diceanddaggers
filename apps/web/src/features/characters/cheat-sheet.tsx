@@ -28,6 +28,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { CharacterPortrait } from './character-portrait';
 import { ResourcesPanel } from './resources-panel';
+import { SheetModal } from './sheet-modal';
 import { registerFollowUp } from '../dice/follow-ups';
 import type { OnAim } from '../map/aim';
 import { CHARACTERS_CHANGED } from '../map/token-portraits';
@@ -71,6 +72,8 @@ export function CheatSheet({
   const [rolling, setRolling] = useState(false);
   const [sheet, setSheet] = useState<CharacterSheet | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
+  /** The full sheet as a pop-up over the table (owner request 2026-11-22). */
+  const [full, setFull] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -194,14 +197,24 @@ export function CheatSheet({
             />
           ))}
         </span>
-        <Link
+        <button
+          type="button"
           className="cheat-open small"
-          href={`/campaigns/${campaignId}/characters/${sheet.id}`}
-          title="Open the full character sheet"
+          title="Open your full character sheet here"
+          aria-haspopup="dialog"
+          onClick={() => setFull(true)}
         >
-          Sheet ↗
-        </Link>
+          📜 My sheet
+        </button>
       </header>
+      {full && (
+        <SheetModal
+          sheet={sheet}
+          campaignId={campaignId}
+          onClose={() => setFull(false)}
+          onSheet={(next) => setSheet(next)}
+        />
+      )}
 
       {can && (
         <div className="cheat-rollbar">

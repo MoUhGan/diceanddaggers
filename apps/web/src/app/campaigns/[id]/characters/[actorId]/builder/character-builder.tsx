@@ -35,11 +35,12 @@ import {
 } from '../../../../../../features/characters/character-portrait';
 import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
-import { CharacterResponse } from '@vtt/shared';
+import { CharacterResponse, MAX_WISHES } from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { callGameApi, describeFailure } from '../../../../../../lib/game-api';
+import { WishPicker } from '../../../../../../features/characters/wish-picker';
 
 /**
  * Step-by-step level-1 character builder (SRD 5.2.1). Every number in the preview comes
@@ -85,6 +86,8 @@ const STEPS = [
   },
   { id: 'spells', label: 'Spells', fields: ['cantrips', 'spells', 'spellbook', 'magicInitiate'] },
   { id: 'details', label: 'Languages', fields: ['languages'] },
+  // Optional (owner request 2026-11-22): nothing here is required to save.
+  { id: 'wish', label: 'Magic wish', fields: [] },
   { id: 'review', label: 'Review', fields: [] },
 ] as const;
 const REVIEW = STEPS.length - 1;
@@ -994,6 +997,18 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   ))}
                 </select>
               </label>
+            </>
+          )}
+
+          {STEPS[step]?.id === 'wish' && (
+            <>
+              <p className="lead small">
+                <strong>Optional.</strong> Is there a magic item your character dreams of? Pick up
+                to {MAX_WISHES} from the SRD list, or describe your own idea. Your DM sees your
+                wishes (other players don&rsquo;t) and may weave one into the story for you to find.
+                You can skip this and add wishes later on your character sheet.
+              </p>
+              <WishPicker campaignId={campaignId} actorId={actorId} mode="owner" />
             </>
           )}
 

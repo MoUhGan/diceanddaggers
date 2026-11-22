@@ -26,3 +26,4 @@ export * from './fog';
 export * from './ping';
 export * from './story';
 export * from './homebrew';
+export * from './backpack';

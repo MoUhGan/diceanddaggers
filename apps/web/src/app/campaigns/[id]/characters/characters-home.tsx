@@ -13,6 +13,7 @@ import {
 import { callGameApi, describeFailure } from '../../../../lib/game-api';
 import { BringCharacter } from '../../../../features/characters/bring-character';
 import { CharacterPortrait } from '../../../../features/characters/character-portrait';
+import { GiveLootButton } from '../../../../features/characters/give-loot';
 
 /**
  * My Characters (UI_UX_SPEC.md §6.1) — T2.03. Players see their own characters and can start
@@ -78,6 +79,7 @@ export function CharactersHome({
           </span>
         </div>
         <div className="home-top-actions">
+          {c.isOwner && <GiveLootButton campaignId={c.id} className="" />}
           {role !== 'spectator' && canCreateHere && (
             <>
               <button type="button" onClick={() => setPopup('bring')}>

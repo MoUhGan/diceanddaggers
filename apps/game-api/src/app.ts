@@ -25,6 +25,8 @@ import type { expandChapterDraft, generateStoryDraft } from './story/story-ai.js
 import { registerActorRoutes } from './actors/actor-routes.js';
 import { registerLevelRoutes } from './actors/level-routes.js';
 import { registerResourceRoutes } from './actors/resources-routes.js';
+import { registerBackpackRoutes, type TxPool } from './actors/backpack-routes.js';
+import { registerWishRoutes } from './actors/wish-routes.js';
 import { registerMyCharactersRoutes } from './actors/my-characters-routes.js';
 import { registerHomebrewRoutes } from './homebrew/homebrew-routes.js';
 import type { CharacterStore } from './actors/character-store.js';
@@ -275,6 +277,10 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     registerLevelRoutes(app, opts.accessDb, opts.characterStore);
   if (opts.accessDb && opts.characterStore)
     registerResourceRoutes(app, opts.accessDb, opts.characterStore);
+  // The backpack needs transactions: the access pool is a real pool in the app and tests.
+  if (opts.accessDb && 'connect' in opts.accessDb)
+    registerBackpackRoutes(app, opts.accessDb as TxPool);
+  if (opts.accessDb && 'connect' in opts.accessDb) registerWishRoutes(app, opts.accessDb as TxPool);
   if (opts.accessDb) registerHomebrewRoutes(app, opts.accessDb);
   if (opts.accessDb) registerMyCharactersRoutes(app, opts.accessDb);
   if (opts.waiverStore && opts.accessDb)

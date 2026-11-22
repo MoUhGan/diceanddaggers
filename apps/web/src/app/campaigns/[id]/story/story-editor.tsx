@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  CampaignWishesResponse,
   STORY_TEMPLATE,
   StoryResponse,
   parseStoryFile,
@@ -10,9 +11,16 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChapterView } from '../../../../features/story/chapter-view';
+import { DmNote } from '../../../../features/story/dm-note';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 import { Popup } from '../../../../features/ui/popup';
 import { SlidingPill } from '../../../../features/ui/sliding-pill';
+import { WishPicker } from '../../../../features/characters/wish-picker';
+import {
+  takeStoryStart,
+  type AiSettings,
+  type StoryStartChoice,
+} from '../../../../features/story/story-start';
 
 /**
  * The DM's campaign story (owner request 2026-11-17): overview + chapters (phases), each with
@@ -80,15 +88,13 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 40) || 'story';
 
-export type AiStart = { theme: string; tone: string; chapters: number } | null;
-
 export function StoryEditor({
   campaignId,
-  aiStart = null,
+  start = null,
 }: {
   campaignId: string;
-  /** From Create Campaign: pre-fill the AI form and start writing at once. */
-  aiStart?: AiStart;
+  /** From New campaign: how the DM chose to start the story (carried out once, not asked again). */
+  start?: StoryStartChoice | null;
 }) {
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/story`;
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -102,17 +108,25 @@ export function StoryEditor({
   const [expanded, setExpanded] = useState<StoryChapter | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   /** Files and AI open as pop-ups (owner request 2026-11-20); AI starts open from Create Campaign. */
-  const [popup, setPopup] = useState<'files' | 'ai' | null>(aiStart ? 'ai' : null);
+  const [popup, setPopup] = useState<'files' | 'ai' | null>(null);
+  /** The AI settings given on New campaign: the AI starts writing with them at once. */
+  const [aiStart, setAiStart] = useState<AiSettings | null>(null);
 
+  // Only the latest load counts: a stale one finishing late must not wipe a story the DM has
+  // just started (e.g. "Write it myself" from New campaign).
+  const loadSeq = useRef(0);
   const reload = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const { json } = await callGameApi(url);
+      if (seq !== loadSeq.current) return;
       const d = StoryResponse.parse(json).data;
       setStory(d.story);
       setVersion(d.version);
       setDirty(false);
       setLoad({ kind: 'ready' });
     } catch (err) {
+      if (seq !== loadSeq.current) return;
       if (err instanceof GameApiError && err.failure.status === 403) setLoad({ kind: 'forbidden' });
       else setLoad({ kind: 'error', message: describeFailure(err) });
     }
@@ -133,6 +147,21 @@ export function StoryEditor({
     setStory(next);
     setDirty(true);
   };
+
+  // Carry out the start chosen on New campaign once the (empty) story has loaded, and drop it
+  // from the address bar so a refresh does not repeat it.
+  const startDone = useRef(false);
+  useEffect(() => {
+    if (!start || startDone.current || load.kind !== 'ready') return;
+    startDone.current = true;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (story) return;
+    if (start === 'ai') {
+      setAiStart(takeStoryStart(campaignId));
+      setPopup('ai');
+    } else if (start === 'upload') setPopup('files');
+    else change(blankStory());
+  }, [start, load.kind, story, campaignId]);
 
   const save = async (doc: StoryDoc | null = story) => {
     if (!doc) return;
@@ -281,12 +310,17 @@ export function StoryEditor({
           <span className="chip chip-muted">DM only</span>
         </div>
         <div className="home-top-actions">
-          <button type="button" onClick={() => setPopup('ai')}>
-            ✨ Create with AI
-          </button>
-          <button type="button" onClick={() => setPopup('files')}>
-            📁 Files
-          </button>
+          {/* No story yet: the three start cards below are the only way in. */}
+          {story && (
+            <>
+              <button type="button" onClick={() => setPopup('ai')}>
+                ✨ Create with AI
+              </button>
+              <button type="button" onClick={() => setPopup('files')}>
+                📁 Files
+              </button>
+            </>
+          )}
           {story && (
             <button
               type="button"
@@ -347,8 +381,10 @@ export function StoryEditor({
       <div hidden={popup !== 'ai'}>
         <Popup label="Create a story with AI" onClose={() => setPopup(null)}>
           <AiCreate
+            key={aiStart ? 'start' : 'plain'}
             campaignId={campaignId}
             onDraft={(d) => {
+              setAiStart(null);
               setPopup(null);
               setPreview(d);
             }}
@@ -440,14 +476,35 @@ function AiCreate({
   campaignId: string;
   onDraft: (s: StoryDoc) => void;
   open: boolean;
-  start: AiStart;
+  start: AiSettings | null;
 }) {
   const [theme, setTheme] = useState(start?.theme ?? '');
   const [tone, setTone] = useState(start?.tone ?? '');
   const [chapters, setChapters] = useState(start?.chapters ?? 4);
-  const [levelRange, setLevelRange] = useState('1-5');
-  const [players, setPlayers] = useState(4);
-  const [ideas, setIdeas] = useState('');
+  const [levelRange, setLevelRange] = useState(start?.levelRange ?? '1-5');
+  const [players, setPlayers] = useState(start?.players ?? 4);
+  const [ideas, setIdeas] = useState(start?.ideas ?? '');
+  /** The players' magic item wishes (owner request 2026-11-22), used when the DM ticks it. */
+  const [wishCount, setWishCount] = useState<{ wishes: number; heroes: number } | null>(null);
+  const [useWishes, setUseWishes] = useState(true);
+  useEffect(() => {
+    let live = true;
+    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/wishes`)
+      .then(({ json }) => {
+        if (!live) return;
+        const all = CampaignWishesResponse.parse(json).data.characters.map((c) =>
+          c.wishes.filter((w) => w.status !== 'declined'),
+        );
+        setWishCount({
+          wishes: all.reduce((t, w) => t + w.length, 0),
+          heroes: all.filter((w) => w.length > 0).length,
+        });
+      })
+      .catch(() => live && setWishCount(null));
+    return () => {
+      live = false;
+    };
+  }, [campaignId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -460,7 +517,15 @@ function AiCreate({
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ theme, tone, chapters, levelRange, players, ideas }),
+          body: JSON.stringify({
+            theme,
+            tone,
+            chapters,
+            levelRange,
+            players,
+            ideas,
+            useWishes: useWishes && !!wishCount?.wishes,
+          }),
         },
       );
       const r = parseStoryFile(JSON.stringify((json as { data: { draft: unknown } }).data.draft));
@@ -474,15 +539,31 @@ function AiCreate({
     }
   };
 
-  // Started from Create Campaign: run once, and drop the request from the address bar so a
-  // refresh does not start another draft.
+  // Started from New campaign: the DM already gave the settings there, so write at once and
+  // show only the progress (the form comes back if something goes wrong).
   const started = useRef(false);
   useEffect(() => {
     if (!start || started.current) return;
     started.current = true;
-    window.history.replaceState(null, '', window.location.pathname);
     void run();
   }, [start]);
+
+  if (start && !error) {
+    return (
+      <section className="story-ai story-ai-writing" data-open={open} data-testid="story-ai">
+        <h2>✨ Writing your story…</h2>
+        <p>
+          <strong>{start.theme}</strong>
+          {start.tone ? ` · ${start.tone}` : ''} · {start.chapters} chapter
+          {start.chapters === 1 ? '' : 's'} · levels {start.levelRange} · {start.players} players
+        </p>
+        <div className="story-ai-spinner" aria-hidden="true" />
+        <p className="small muted" role="status">
+          This usually takes about a minute. You can review the draft before anything is saved.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="story-ai" data-open={open} data-testid="story-ai">
@@ -531,6 +612,18 @@ function AiCreate({
           multiline
           max={2000}
         />
+        {wishCount && wishCount.wishes > 0 && (
+          <label className="check small">
+            <input
+              type="checkbox"
+              checked={useWishes}
+              onChange={(e) => setUseWishes(e.target.checked)}
+            />{' '}
+            🎁 Use the players&rsquo; magic item wishes ({wishCount.wishes} from {wishCount.heroes}{' '}
+            character{wishCount.heroes === 1 ? '' : 's'}; ones you marked “not this campaign” are
+            left out)
+          </label>
+        )}
         <div className="row">
           <button
             type="submit"
@@ -553,8 +646,11 @@ function AiCreate({
           </p>
         )}
         <p className="small muted">
-          Only your theme, tone and ideas are sent to the AI service — nothing about your players.
-          The draft is yours to edit; nothing is shared with players.
+          Only your theme, tone and ideas are sent to the AI service
+          {wishCount?.wishes && useWishes
+            ? ', plus each wish with its reason and the character’s class (no names)'
+            : ' — nothing about your players'}
+          . The draft is yours to edit; nothing is shared with players.
         </p>
       </form>
     </section>
@@ -612,7 +708,7 @@ function StoryBody({
   onExpand: (chapterId: string) => void;
 }) {
   const set = (patch: Partial<StoryDoc>) => onChange({ ...story, ...patch });
-  /** Which part is open: 'overview', 'npcs', 'notes' or a chapter id. Starts on the current chapter. */
+  /** Which part is open: 'overview', 'npcs', 'notes', 'wishes' or a chapter id. Starts on the current chapter. */
   const [open, setOpen] = useState<string>(story.currentChapterId ?? 'overview');
   // Chapters open as a readable view; Edit switches one to the form.
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
@@ -625,16 +721,21 @@ function StoryBody({
     });
   const setChapter = (i: number, c: StoryChapter) =>
     set({ chapters: story.chapters.map((x, j) => (j === i ? c : x)) });
-  const move = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= story.chapters.length) return;
+  /** Move the chapter at `from` to position `to` (drag in the outline, or the ⋯ menu). */
+  const moveTo = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= story.chapters.length) return;
     const next = [...story.chapters];
-    [next[i], next[j]] = [next[j] as StoryChapter, next[i] as StoryChapter];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved as StoryChapter);
     set({ chapters: next });
   };
+  // Drag a chapter in the outline to reorder it.
+  const dragFrom = useRef<number | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
 
   const chapterAt = story.chapters.findIndex((x) => x.id === open);
   const chapter = chapterAt >= 0 ? story.chapters[chapterAt] : undefined;
+  const currentAt = story.chapters.findIndex((x) => x.id === story.currentChapterId);
   const pick = (key: string) => setOpen(key);
 
   return (
@@ -652,22 +753,57 @@ function StoryBody({
               🧭 Overview
             </button>
             <span className="story-outline-heading">Chapters</span>
-            {story.chapters.map((c, i) => (
-              <button
-                key={c.id ?? i}
-                type="button"
-                aria-current={open === c.id ? 'page' : undefined}
-                onClick={() => c.id && pick(c.id)}
-              >
-                <span className="story-outline-num">{i + 1}</span>
-                <span className="story-outline-name">{c.title || 'Untitled chapter'}</span>
-                {c.id === story.currentChapterId && (
-                  <span className="story-outline-now" title="The current chapter">
-                    ★
+            {story.chapters.map((c, i) => {
+              // Timeline: chapters before the current one are done, the current one glows.
+              const stage =
+                currentAt < 0 ? '' : i < currentAt ? ' done' : i === currentAt ? ' now' : '';
+              return (
+                <button
+                  key={c.id ?? i}
+                  type="button"
+                  draggable
+                  title="Drag to reorder"
+                  className={`story-outline-chapter${stage}${i === 0 ? ' first' : ''}${
+                    i === story.chapters.length - 1 ? ' last' : ''
+                  }${dropAt === i && dragFrom.current !== i ? ' drop-here' : ''}`}
+                  aria-current={open === c.id ? 'page' : undefined}
+                  onClick={() => c.id && pick(c.id)}
+                  onDragStart={(e) => {
+                    dragFrom.current = i;
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(i));
+                  }}
+                  onDragOver={(e) => {
+                    if (dragFrom.current === null) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dropAt !== i) setDropAt(i);
+                  }}
+                  onDragLeave={() => setDropAt((d) => (d === i ? null : d))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const from = dragFrom.current;
+                    dragFrom.current = null;
+                    setDropAt(null);
+                    if (from !== null) moveTo(from, i);
+                  }}
+                  onDragEnd={() => {
+                    dragFrom.current = null;
+                    setDropAt(null);
+                  }}
+                >
+                  <span className="story-outline-num">
+                    {stage === ' done' ? <span aria-label={`${i + 1}, done`}>✓</span> : i + 1}
                   </span>
-                )}
-              </button>
-            ))}
+                  <span className="story-outline-name">{c.title || 'Untitled chapter'}</span>
+                  {stage === ' now' && (
+                    <span className="story-outline-now" title="The current chapter">
+                      ★
+                    </span>
+                  )}
+                </button>
+              );
+            })}
             <span className="story-outline-heading">More</span>
             <button
               type="button"
@@ -683,6 +819,13 @@ function StoryBody({
               onClick={() => pick('notes')}
             >
               📝 DM notes
+            </button>
+            <button
+              type="button"
+              aria-current={open === 'wishes' ? 'page' : undefined}
+              onClick={() => pick('wishes')}
+            >
+              🎁 Players' wishes
             </button>
           </div>
           <button
@@ -706,47 +849,64 @@ function StoryBody({
       <section className="story-main dash-panel" aria-label="Story part">
         {open === 'overview' && (
           <>
-            <h2 id="overview-heading" className="dash-panel-title">
-              🧭 Overview
-            </h2>
-            <div className="dash-panel-body stack">
-              <div className="field-row">
-                <Text
-                  label="Title"
-                  value={story.title}
-                  onChange={(v) => set({ title: v })}
-                  max={160}
-                />
-                <Text
-                  label="Levels"
-                  value={story.levelRange}
-                  onChange={(v) => set({ levelRange: v })}
-                  max={40}
-                />
-              </div>
-              <div className="field-row">
-                <Text label="Theme" value={story.theme} onChange={(v) => set({ theme: v })} />
-                <Text
-                  label="Tone"
-                  value={story.tone}
-                  onChange={(v) => set({ tone: v })}
-                  max={400}
-                />
-              </div>
-              <Text
-                label="Premise"
-                dm
-                value={story.premise}
-                onChange={(v) => set({ premise: v })}
-                multiline
-              />
-              <Text
-                label="Read to the players at the start"
-                value={story.playerIntro}
-                onChange={(v) => set({ playerIntro: v })}
-                multiline
-              />
+            <div className="dash-panel-title story-chapter-head">
+              <h2 id="overview-heading" className="story-head-label">
+                🧭 Overview
+              </h2>
+              <span className="story-chapter-tools">
+                <button
+                  type="button"
+                  aria-pressed={editing.has('overview')}
+                  onClick={() => toggleEdit('overview')}
+                >
+                  {editing.has('overview') ? '✓ Done editing' : '✏️ Edit'}
+                </button>
+              </span>
             </div>
+            {!editing.has('overview') ? (
+              <div className="dash-panel-body">
+                <StoryCover story={story} />
+              </div>
+            ) : (
+              <div className="dash-panel-body stack">
+                <div className="field-row">
+                  <Text
+                    label="Title"
+                    value={story.title}
+                    onChange={(v) => set({ title: v })}
+                    max={160}
+                  />
+                  <Text
+                    label="Levels"
+                    value={story.levelRange}
+                    onChange={(v) => set({ levelRange: v })}
+                    max={40}
+                  />
+                </div>
+                <div className="field-row">
+                  <Text label="Theme" value={story.theme} onChange={(v) => set({ theme: v })} />
+                  <Text
+                    label="Tone"
+                    value={story.tone}
+                    onChange={(v) => set({ tone: v })}
+                    max={400}
+                  />
+                </div>
+                <Text
+                  label="Premise"
+                  dm
+                  value={story.premise}
+                  onChange={(v) => set({ premise: v })}
+                  multiline
+                />
+                <Text
+                  label="Read to the players at the start"
+                  value={story.playerIntro}
+                  onChange={(v) => set({ playerIntro: v })}
+                  multiline
+                />
+              </div>
+            )}
           </>
         )}
         {chapter && (
@@ -773,46 +933,51 @@ function StoryBody({
                 >
                   {chapter.id && editing.has(chapter.id) ? '✓ Done editing' : '✏️ Edit'}
                 </button>
-                <button type="button" onClick={() => chapter.id && onExpand(chapter.id)}>
-                  ✨ Expand with AI
-                </button>
-                <button
-                  type="button"
-                  title="Move up"
-                  aria-label="Move up"
-                  disabled={chapterAt === 0}
-                  onClick={() => move(chapterAt, -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  title="Move down"
-                  aria-label="Move down"
-                  disabled={chapterAt === story.chapters.length - 1}
-                  onClick={() => move(chapterAt, 1)}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  className="danger"
-                  disabled={story.chapters.length <= 1}
-                  onClick={() => {
-                    if (!window.confirm(`Delete “${chapter.title}”?`)) return;
-                    const chapters = story.chapters.filter((_, j) => j !== chapterAt);
-                    set({
-                      chapters,
-                      currentChapterId:
-                        story.currentChapterId === chapter.id
-                          ? (chapters[0]?.id ?? null)
-                          : story.currentChapterId,
-                    });
-                    pick('overview');
-                  }}
-                >
-                  🗑
-                </button>
+                <MoreMenu label="More chapter actions">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => chapter.id && onExpand(chapter.id)}
+                  >
+                    ✨ Expand with AI
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={chapterAt === 0}
+                    onClick={() => moveTo(chapterAt, chapterAt - 1)}
+                  >
+                    ↑ Move up
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={chapterAt === story.chapters.length - 1}
+                    onClick={() => moveTo(chapterAt, chapterAt + 1)}
+                  >
+                    ↓ Move down
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="more-menu-danger"
+                    disabled={story.chapters.length <= 1}
+                    onClick={() => {
+                      if (!window.confirm(`Delete “${chapter.title}”?`)) return;
+                      const chapters = story.chapters.filter((_, j) => j !== chapterAt);
+                      set({
+                        chapters,
+                        currentChapterId:
+                          story.currentChapterId === chapter.id
+                            ? (chapters[0]?.id ?? null)
+                            : story.currentChapterId,
+                      });
+                      pick('overview');
+                    }}
+                  >
+                    🗑 Delete chapter
+                  </button>
+                </MoreMenu>
               </span>
             </div>
             <div className="dash-panel-body">
@@ -854,7 +1019,119 @@ function StoryBody({
             </div>
           </>
         )}
+        {open === 'wishes' && (
+          <>
+            <h2 className="dash-panel-title">🎁 Players' magic item wishes</h2>
+            <div className="dash-panel-body stack">
+              <CampaignWishes campaignId={campaignId} />
+            </div>
+          </>
+        )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * A small ⋯ menu for the less-used actions (owner request 2026-11-20: a calmer chapter
+ * header). Closes on a pick, a click outside or Escape.
+ */
+function MoreMenu({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', outside);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', outside);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  return (
+    <span className="more-menu" ref={ref}>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen((o) => !o)}
+      >
+        ⋯
+      </button>
+      {open && (
+        <div className="more-menu-list" role="menu" onClick={() => setOpen(false)}>
+          {children}
+        </div>
+      )}
+    </span>
+  );
+}
+
+/** The story's cover page: the Overview as something to read; ✏️ Edit opens the form. */
+function StoryCover({ story }: { story: StoryDoc }) {
+  const current = story.chapters.find((c) => c.id === story.currentChapterId);
+  const n = story.chapters.length;
+  const magicCount = story.chapters.reduce(
+    (t, c) => t + c.items.filter((it) => it.magic).length,
+    0,
+  );
+  return (
+    <div className="story-cover">
+      <p className="story-cover-kicker">Campaign</p>
+      <h2 className="story-cover-title">{story.title || 'Untitled campaign'}</h2>
+      <div className="story-cover-chips">
+        {story.levelRange && <span className="chip">🎲 Levels {story.levelRange}</span>}
+        <span className="chip">
+          📖 {n} chapter{n === 1 ? '' : 's'}
+        </span>
+        {story.npcs.length > 0 && (
+          <span className="chip">
+            🎭 {story.npcs.length} recurring NPC{story.npcs.length === 1 ? '' : 's'}
+          </span>
+        )}
+        {magicCount > 0 && (
+          <span className="chip chip-magic" title="Magic items for the heroes (DM only)">
+            ✨ {magicCount} magic item{magicCount === 1 ? '' : 's'}
+          </span>
+        )}
+        {current && <span className="chip chip-accent">★ Now: {current.title}</span>}
+      </div>
+      {(story.theme || story.tone) && (
+        <div className="story-cover-facts">
+          {story.theme && (
+            <div>
+              <span className="story-cover-label">Theme</span>
+              <p>{story.theme}</p>
+            </div>
+          )}
+          {story.tone && (
+            <div>
+              <span className="story-cover-label">Tone</span>
+              <p>{story.tone}</p>
+            </div>
+          )}
+        </div>
+      )}
+      {story.playerIntro && (
+        <section className="story-cover-intro" aria-label="Read to the players at the start">
+          <span className="story-cover-label">🗣 Read to the players at the start</span>
+          <p className="story-text">{story.playerIntro}</p>
+        </section>
+      )}
+      {story.premise && (
+        <DmNote label="Premise">
+          <p className="story-text">{story.premise}</p>
+        </DmNote>
+      )}
+      {!story.premise && !story.playerIntro && !story.theme && !story.tone && (
+        <p className="muted">Nothing written here yet. Press ✏️ Edit to set the scene.</p>
+      )}
     </div>
   );
 }
@@ -1034,6 +1311,11 @@ function ChapterEditor({
           description: '',
           purpose: '',
           required: false,
+          magic: false,
+          rarity: '',
+          attunement: false,
+          effect: '',
+          foundHow: '',
         })}
         addLabel="+ Item"
         render={(it, put) => (
@@ -1067,6 +1349,56 @@ function ChapterEditor({
               onChange={(v) => put({ ...it, purpose: v })}
               max={1000}
             />
+            <label className="check small">
+              <input
+                type="checkbox"
+                checked={it.magic}
+                onChange={(e) => put({ ...it, magic: e.target.checked })}
+              />{' '}
+              ✨ Magic item for one of the heroes
+            </label>
+            {it.magic && (
+              <div className="story-magic-fields">
+                <div className="field-row">
+                  <label className="field">
+                    <span>Rarity</span>
+                    <select
+                      value={it.rarity}
+                      onChange={(e) => put({ ...it, rarity: e.target.value })}
+                    >
+                      <option value="">—</option>
+                      {['common', 'uncommon', 'rare', 'very rare', 'legendary'].map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Needs attunement?</span>
+                    <input
+                      type="checkbox"
+                      checked={it.attunement}
+                      onChange={(e) => put({ ...it, attunement: e.target.checked })}
+                    />
+                  </label>
+                </div>
+                <Text
+                  label="Effect (what it does)"
+                  dm
+                  value={it.effect}
+                  onChange={(v) => put({ ...it, effect: v })}
+                  multiline
+                />
+                <Text
+                  label="Where and how it is found"
+                  dm
+                  value={it.foundHow}
+                  onChange={(v) => put({ ...it, foundHow: v })}
+                  max={1000}
+                />
+              </div>
+            )}
           </>
         )}
       />
@@ -1187,5 +1519,57 @@ function Rows<T extends { id?: string | undefined }>({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Every character's magic item wishes, for the DM to mark (owner request 2026-11-22). */
+function CampaignWishes({ campaignId }: { campaignId: string }) {
+  const [data, setData] = useState<
+    { actorId: string; name: string; classLabel: string | null; ownerDisplayName: string }[] | null
+  >(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/wishes`)
+      .then(({ json }) => live && setData(CampaignWishesResponse.parse(json).data.characters))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [campaignId]);
+  if (failed) {
+    return (
+      <p className="alert small" role="alert">
+        Could not load the wishes.
+      </p>
+    );
+  }
+  if (!data) return <p className="muted small">Loading…</p>;
+  return (
+    <>
+      <p className="small muted">
+        Players can wish for up to three magic items in the character builder or on their sheet.
+        Mark each one; ✨ Create with AI can build each hero&rsquo;s magic item from them. Other
+        players never see someone&rsquo;s wishes.
+      </p>
+      {data.length === 0 ? (
+        <p className="muted">No wishes yet.</p>
+      ) : (
+        <div className="wish-campaign">
+          {data.map((c) => (
+            <section key={c.actorId} className="wish-character" aria-label={c.name}>
+              <h3 className="small">
+                {c.name}
+                <span className="muted">
+                  {' '}
+                  · {c.classLabel ?? 'no class yet'} · {c.ownerDisplayName}
+                </span>
+              </h3>
+              <WishPicker campaignId={campaignId} actorId={c.actorId} mode="dm" />
+            </section>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

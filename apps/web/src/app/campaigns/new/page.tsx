@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function NewCampaignPage() {
   await requireSession('/campaigns/new');
   return (
-    <main>
+    <main className="new-campaign-page">
       <nav aria-label="Breadcrumb" className="breadcrumbs">
         <Link href="/campaigns">Campaigns</Link> / <span aria-current="page">New campaign</span>
       </nav>

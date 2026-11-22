@@ -19,6 +19,7 @@ import {
   type Queryable,
 } from '../security/campaign-access.js';
 import { can } from '../security/capabilities.js';
+import { campaignWishes } from '../actors/wish-routes.js';
 import {
   GenerateStoryRequest,
   createDailyCap,
@@ -177,7 +178,18 @@ export function registerStoryRoutes(
           'This campaign has used today’s AI drafts. Try again tomorrow.',
         );
       }
-      const r = await generate(ai, parsed.data, shortId);
+      // The players' wishes, only when the DM asked (declined ones are left out).
+      const wishes = parsed.data.useWishes
+        ? (await campaignWishes(db, campaignId))
+            .map((c) => ({
+              classLabel: c.classLabel,
+              wishes: c.wishes
+                .filter((w) => w.status !== 'declined')
+                .map((w) => ({ wish: w.wish, reason: w.reason })),
+            }))
+            .filter((c) => c.wishes.length > 0)
+        : [];
+      const r = await generate(ai, parsed.data, shortId, fetch, wishes);
       if (r.kind === 'unavailable') throw new ApiError(503, 'AI_UNAVAILABLE', r.message);
       if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
       reply.header('cache-control', 'private, no-store');

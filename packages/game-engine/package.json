@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./magic-items": {
+      "types": "./src/srd/magic-items.ts",
+      "default": "./src/srd/magic-items.ts"
     }
   },
   "scripts": {

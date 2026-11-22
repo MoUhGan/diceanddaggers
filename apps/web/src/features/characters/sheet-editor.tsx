@@ -112,7 +112,13 @@ export function SheetEditor({
   canReview = false,
   tools,
   portraitAction,
+  hideHero = false,
+  onSaved,
 }: {
+  /** Inside the sheet's ✏️ Edit tab: the sheet above already shows who they are. */
+  hideHero?: boolean;
+  /** Each saved copy of the sheet (so the sheet view stays current). */
+  onSaved?: (s: CharacterSheet) => void;
   /** Under the picture: the upload button (when this viewer may change it). */
   portraitAction?: ReactNode;
   /** Character tools shown under the header (level-up, builder, PDF). */
@@ -154,6 +160,14 @@ export function SheetEditor({
     // One saver per loaded character; later server copies arrive through the saver itself.
   }, [url, sheet.id]);
 
+  const savedSheet = state?.sheet;
+  const onSavedRef = useRef(onSaved);
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
+  useEffect(() => {
+    if (savedSheet) onSavedRef.current?.(savedSheet);
+  }, [savedSheet]);
   const missing = useMemo(() => (state ? missingNow(profile, state.values) : []), [state, profile]);
   if (!state) return null;
   const s = state.sheet;
@@ -196,48 +210,59 @@ export function SheetEditor({
 
   return (
     <div data-testid="character-sheet" className="character-page">
-      <header className="character-hero">
-        <div className="character-hero-photo">
-          <CharacterPortrait
-            campaignId={s.campaignId}
-            portraitAssetId={s.portraitAssetId}
-            classLabel={state.values.classLabel || s.classLabel}
-            size={128}
-            name={s.name}
-          />
-          {portraitAction}
-        </div>
-        <div className="character-hero-body">
-          <h1 data-testid="character-name">{state.values.name.trim() || s.name}</h1>
-          <p className="character-hero-line">
-            {[
-              state.values.classLabel || s.classLabel,
-              state.values.level.trim() ? `Level ${state.values.level.trim()}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'No class yet'}
-          </p>
-          <p className="chips">
-            <span className="chip" data-testid="character-status" data-status={s.status}>
-              {STATUS_TEXT[s.status]}
-            </span>
-            {s.isSelected && (
-              <span className="chip chip-accent" data-testid="character-playing">
-                Playing
+      {hideHero ? (
+        <p
+          className="save-status"
+          role="status"
+          data-testid="save-status"
+          data-status={state.status}
+        >
+          {SAVE_TEXT[state.status]}
+        </p>
+      ) : (
+        <header className="character-hero">
+          <div className="character-hero-photo">
+            <CharacterPortrait
+              campaignId={s.campaignId}
+              portraitAssetId={s.portraitAssetId}
+              classLabel={state.values.classLabel || s.classLabel}
+              size={128}
+              name={s.name}
+            />
+            {portraitAction}
+          </div>
+          <div className="character-hero-body">
+            <h1 data-testid="character-name">{state.values.name.trim() || s.name}</h1>
+            <p className="character-hero-line">
+              {[
+                state.values.classLabel || s.classLabel,
+                state.values.level.trim() ? `Level ${state.values.level.trim()}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ') || 'No class yet'}
+            </p>
+            <p className="chips">
+              <span className="chip" data-testid="character-status" data-status={s.status}>
+                {STATUS_TEXT[s.status]}
               </span>
-            )}
-            <span className="muted small">Played by {s.ownerDisplayName}</span>
-          </p>
-          <p
-            className="save-status"
-            role="status"
-            data-testid="save-status"
-            data-status={state.status}
-          >
-            {SAVE_TEXT[state.status]}
-          </p>
-        </div>
-      </header>
+              {s.isSelected && (
+                <span className="chip chip-accent" data-testid="character-playing">
+                  Playing
+                </span>
+              )}
+              <span className="muted small">Played by {s.ownerDisplayName}</span>
+            </p>
+            <p
+              className="save-status"
+              role="status"
+              data-testid="save-status"
+              data-status={state.status}
+            >
+              {SAVE_TEXT[state.status]}
+            </p>
+          </div>
+        </header>
+      )}
       {state.notice && (
         <p
           className={state.noticeTone === 'info' ? 'notice' : 'alert'}

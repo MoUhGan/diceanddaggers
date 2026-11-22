@@ -54,6 +54,18 @@ export const StoryItem = z
     purpose: T(1000),
     /** The party needs this to progress. */
     required: z.boolean().default(false),
+    /**
+     * A magic item meant for one of the player characters (owner request 2026-11-22): the AI
+     * writes one per player, each found or looted at a story moment. Highlighted for the DM.
+     */
+    magic: z.boolean().default(false),
+    /** common | uncommon | rare | very rare | legendary (free text, short). */
+    rarity: T(30),
+    attunement: z.boolean().default(false),
+    /** What it does, in plain game terms. */
+    effect: T(2000),
+    /** Where and how the party finds or loots it. */
+    foundHow: T(1000),
   })
   .strict();
 
@@ -220,6 +232,19 @@ export const STORY_TEMPLATE = {
           description: 'A clockwork map that ticks toward the lost engine.',
           purpose: 'Shows the way to Chapter 2.',
           required: true,
+        },
+        {
+          name: 'Gale-Spun Cloak',
+          description: 'A sky-blue cloak that ripples as if in a breeze that is not there.',
+          purpose: 'For one hero: proof that the old crew trusted the party.',
+          required: false,
+          magic: true,
+          rarity: 'uncommon',
+          attunement: true,
+          effect:
+            'While wearing it, you can take the Disengage action as a Bonus Action, and you have Advantage on saves against being knocked Prone.',
+          foundHow:
+            'Folded in the Bandit Captain’s sea chest in the cargo hold, under a false bottom (Investigation DC 13).',
         },
       ],
       secrets: [

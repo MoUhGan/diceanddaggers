@@ -47,6 +47,8 @@ import { FogControls } from './fog';
 import { Party } from './party';
 import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
+import { MySheetButton } from '../../../../features/characters/sheet-modal';
+import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { useTableLayout } from '../../../../features/live/table-layout';
@@ -405,6 +407,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       // private window or blocked storage: the tab simply is not remembered
     }
   }, []);
+  // Clicking a token that is in the fight opens the Combat tab at its card (owner request
+  // 2026-11-22); other tokens open the Map tab's token tools as before.
+  const [combatFocus, setCombatFocus] = useState<{ id: string; at: number } | null>(null);
+  const [addSignal, setAddSignal] = useState(0);
+  const combatRef = useRef(combat);
+  useEffect(() => {
+    combatRef.current = combat;
+  }, [combat]);
   // A fight starting opens everyone's Combat tab (owner decision 2026-11-19). Only on the
   // change from "no fight" to "fight": loading a page mid-fight keeps the remembered tab.
   const hadCombat = useRef<boolean | null>(null);
@@ -874,7 +884,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       onGroupToggle: canManage ? toggleGroup : undefined,
       onSelect: (id) => {
         setSelectedId(id);
-        if (id) openTab('map');
+        if (!id) return;
+        const fighter = combatRef.current?.combatants.find((c) => c.tokenId === id);
+        if (fighter) {
+          openTab('combat');
+          setCombatFocus({ id: fighter.id, at: Date.now() });
+        } else openTab('map');
       },
       onDrag: (id, target) => preview(id, target),
       onDrop: (id, target) => void move(id, target),
@@ -978,7 +993,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       )}
       <TurnBanner combat={combat} />
       <FateMoments combat={combat} campaignId={campaignId} canManage={canManage} />
-      <FightEnd combat={combat} campaignId={campaignId} command={command} />
+      <FightEnd
+        combat={combat}
+        campaignId={campaignId}
+        command={command}
+        onRescue={() => {
+          openTab('combat');
+          setAddSignal((n) => n + 1);
+        }}
+      />
       {combat && !canManage && (
         <PlayerReactions
           campaignId={campaignId}
@@ -1426,7 +1449,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   onDone={setNotice}
                 />
               )}
+              {myCharacter && <MySheetButton campaignId={campaignId} />}
               <Party campaignId={campaignId} presence={presence} />
+              {snapshot.viewer.role === 'dm' && <GiveLootButton campaignId={campaignId} />}
               {isDmSide && (
                 <details className="fold">
                   <summary>Level up the party (milestone)</summary>
@@ -1446,6 +1471,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
             >
               <CombatPanel
                 onPick={pickCombatant}
+                focus={combatFocus}
+                addSignal={addSignal}
                 onAim={scene ? startAim : undefined}
                 campaignId={campaignId}
                 combat={combat}
