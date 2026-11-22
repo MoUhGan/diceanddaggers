@@ -116,6 +116,11 @@ export const CombatAction = z.discriminatedUnion('action', [
       initiative: Init.nullable().default(null),
       hpMax: Hp.nullable().default(null),
       isHidden: z.boolean().default(false),
+      /**
+       * The SRD creature whose stats it uses when its name is not one (a story's invented
+       * creature with a similar stand-in); ignored unless it names an SRD creature.
+       */
+      statBlock: z.string().trim().max(120).nullable().default(null),
     })
     .strict(),
   /** DM: any field. A player: `initiative` of their own character only. */

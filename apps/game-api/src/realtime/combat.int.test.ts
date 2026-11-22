@@ -181,6 +181,28 @@ describe('combat lite (MVP-3)', () => {
     expect(wolf).toBeLessThanOrEqual(22);
     expect(c?.combatants.find((x) => x.name === 'Wren')?.initiative).toBe(wren?.initiative);
     expect(c?.combatants.every((x) => x.initiative !== null)).toBe(true);
+
+    // A story's invented creature keeps its name and uses its stand-in's stats; a made-up
+    // stand-in is ignored. Only the DM sees which stat block it is.
+    expect(
+      (
+        await act(dm, {
+          action: 'add',
+          name: 'Clockwork Hound 1',
+          hpMax: 33,
+          statBlock: 'Animated Armor',
+        })
+      ).ok,
+    ).toBe(true);
+    expect((await act(dm, { action: 'add', name: 'Fog Witch', statBlock: 'Nope' })).ok).toBe(true);
+    c = await view('alice');
+    expect(c?.combatants.find((x) => x.name === 'Clockwork Hound 1')?.statBlock).toBe(
+      'Animated Armor',
+    );
+    expect(c?.combatants.find((x) => x.name === 'Fog Witch')?.statBlock).toBeNull();
+    expect(
+      (await view('bob'))?.combatants.find((x) => x.name === 'Clockwork Hound 1')?.statBlock,
+    ).toBeNull();
   });
 
   it("timed conditions count down at the start of the creature's turn and fall off", async () => {

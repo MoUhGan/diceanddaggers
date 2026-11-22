@@ -78,9 +78,18 @@ export function StatBlock({ monster: m }: { monster: MonsterDef }) {
   );
 }
 
-/** An encounter's monster text with each recognised creature's stats one click away. */
-export function EncounterMonsters({ text }: { text: string }) {
-  const entries = parseMonsterList(text);
+/**
+ * An encounter's monster text with each creature's stats one click away. An invented creature
+ * shows a similar SRD creature's stats, marked as a stand-in (owner request 2026-11-22).
+ */
+export function EncounterMonsters({
+  text,
+  partyLevel,
+}: {
+  text: string;
+  partyLevel?: number | undefined;
+}) {
+  const entries = parseMonsterList(text, partyLevel);
   if (entries.length === 0) return null;
   return (
     <ul className="plain encounter-monsters">
@@ -90,17 +99,25 @@ export function EncounterMonsters({ text }: { text: string }) {
             <details>
               <summary>
                 {e.count > 1 ? `${e.count} × ` : ''}
-                <strong>{e.monster.name}</strong>{' '}
+                <strong>{e.standIn ? e.label : e.monster.name}</strong>{' '}
                 <span className="muted">
                   AC {e.monster.ac} · HP {e.monster.hp} · CR {e.monster.cr}
                 </span>
+                {e.standIn && (
+                  <span
+                    className="chip chip-muted stand-in-chip"
+                    title="Not in the SRD: these are the stats of a similar creature"
+                  >
+                    stats of {e.monster.name}
+                  </span>
+                )}
               </summary>
               <StatBlock monster={e.monster} />
             </details>
           ) : (
             <span>
               {e.count > 1 ? `${e.count} × ` : ''}
-              {e.label} <span className="muted">(custom — no stats)</span>
+              {e.label} <span className="muted">(not a creature — no stats)</span>
             </span>
           )}
         </li>

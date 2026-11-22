@@ -10,7 +10,7 @@ import {
 } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChapterView } from '../../../../features/story/chapter-view';
+import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
 import { DmNote } from '../../../../features/story/dm-note';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 import { Popup } from '../../../../features/ui/popup';
@@ -416,7 +416,7 @@ export function StoryEditor({
                     </span>
                   </summary>
                   <div className="fold-body">
-                    <ChapterView chapter={c} />
+                    <ChapterView chapter={c} partyLevel={chapterPartyLevel(preview, c.id)} />
                   </div>
                 </details>
               ))}
@@ -992,7 +992,11 @@ function StoryBody({
               {chapter.id && editing.has(chapter.id) ? (
                 <ChapterEditor chapter={chapter} onChange={(next) => setChapter(chapterAt, next)} />
               ) : (
-                <ChapterView chapter={chapter} campaignId={campaignId} />
+                <ChapterView
+                  chapter={chapter}
+                  campaignId={campaignId}
+                  partyLevel={chapterPartyLevel(story, chapter.id)}
+                />
               )}
             </div>
           </>

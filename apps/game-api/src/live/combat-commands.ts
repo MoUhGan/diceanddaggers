@@ -9,6 +9,7 @@ import {
   deriveSheet,
   attacksPerAction,
   monsterAttacksPerAction,
+  findMonster,
   monsterForCombatant,
   walkSpeedFt,
   withHomebrew,
@@ -724,7 +725,11 @@ async function act(
           name = `${base.slice(0, 117)} ${letter}`;
         }
       }
-      const stat = actorId ? null : (monsterForCombatant(p.name)?.name ?? null);
+      const stat = actorId
+        ? null
+        : ((p.statBlock ? findMonster(p.statBlock)?.name : null) ??
+          monsterForCombatant(p.name)?.name ??
+          null);
       await tx.query(
         `INSERT INTO combatants (encounter_id, campaign_id, token_id, actor_id, name, initiative, hp_current, hp_max, is_hidden, stat_block)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9)`,

@@ -21,16 +21,19 @@ function d20(): number {
  */
 export function RunEncounterButton({
   monsters,
+  partyLevel,
   command,
   combatRunning,
   onStarted,
 }: {
   monsters: string;
+  /** For invented creatures: picks a stand-in that fits the party. */
+  partyLevel?: number | undefined;
   command: Command;
   combatRunning: boolean;
   onStarted: () => void;
 }) {
-  const list = parseMonsterList(monsters);
+  const list = parseMonsterList(monsters, partyLevel);
   const [hidden, setHidden] = useState(false);
   const [withTokens, setWithTokens] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -48,7 +51,8 @@ export function RunEncounterButton({
       }
       let sent = 0;
       for (const m of list) {
-        const name = m.monster?.name ?? m.label;
+        // An invented creature keeps its own name and fights with its stand-in's stats.
+        const name = m.standIn || !m.monster ? creatureName(m.label) : m.monster.name;
         const dex = m.monster?.abilities.dex ?? 10;
         for (let i = 1; i <= m.count; i++) {
           // Stay under the live rate limit (burst 30, then 10/s) for big hordes.
@@ -58,6 +62,7 @@ export function RunEncounterButton({
             name: m.count > 1 ? `${name} ${i}` : name,
             initiative: d20() + Math.floor((dex - 10) / 2),
             hpMax: m.monster?.hp ?? null,
+            statBlock: m.monster?.name ?? null,
             isHidden: hidden,
           });
           if (!r.ok) throw new Error(r.message);
@@ -101,4 +106,14 @@ export function RunEncounterButton({
       )}
     </div>
   );
+}
+
+/** "flying swords" → "Flying Sword", "scrap wolves" → "Scrap Wolf": one combatant's name. */
+export function creatureName(label: string): string {
+  const one = label
+    .trim()
+    .replace(/ies$/i, 'y')
+    .replace(/(wol|el|dwar|thie)ves$/i, '$1f')
+    .replace(/([^s])s$/i, '$1');
+  return one.replace(/(^|[\s-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
 }

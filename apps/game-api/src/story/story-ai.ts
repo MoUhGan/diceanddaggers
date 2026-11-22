@@ -116,6 +116,8 @@ const RULES = [
   'Everything you write must be ORIGINAL. Do not copy or retell published adventures, settings or characters.',
   'Use creatures from the free 5E System Reference Document 5.2.1 by their EXACT names (e.g. "Bandit", "Bandit Captain", "Goblin Warrior", "Wolf", "Skeleton") so the app can show their stats;',
   'write the monsters of each encounter as a count and name list such as "4 Bandit, 1 Bandit Captain", and give a rough difficulty.',
+  'When you invent a creature that is not in that document, follow its name with the closest SRD creature for its stats in brackets,',
+  'of the same kind and a fitting challenge rating, e.g. "2 Clockwork Hound (as Animated Armor), 1 Fog Witch (as Cultist Fanatic)".',
   'Every chapter has 2-4 encounters (fights or dangerous creatures) placed in its locations, balanced for the party size and character levels.',
   'Each encounter lists its loot: what the defeated enemies drop or guard (coins with an amount such as "3d6 gp", weapons, armor, potions,',
   'useful gear, keys, letters or clues), each with an amount and droppedBy naming which enemy carries it (empty for a shared hoard).',

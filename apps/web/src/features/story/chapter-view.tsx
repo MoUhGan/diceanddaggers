@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { GiveLootButton } from '../characters/give-loot';
 import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
+import { creatureName } from './run-encounter';
 import { EncounterMonsters } from './stat-block';
 
 /**
@@ -16,9 +17,12 @@ export function ChapterView({
   openParts = false,
   campaignId,
   encounterAction,
+  partyLevel,
 }: {
   /** Table view: a control per encounter (e.g. "Run this encounter"), given its monster text. */
-  encounterAction?: (monsters: string) => ReactNode;
+  encounterAction?: (monsters: string, partyLevel: number | undefined) => ReactNode;
+  /** The party's level in this chapter: invented creatures get stand-ins that fit it. */
+  partyLevel?: number | undefined;
   /** Set for the DM: shows the milestone button. */
   campaignId?: string;
   chapter: StoryChapter;
@@ -116,7 +120,7 @@ export function ChapterView({
       {encounters.length > 0 && (
         <details className="fold story-encounters" open>
           <summary>⚔️ Encounters ({encounters.length})</summary>
-          <EnemyRoster texts={encounters.map((e) => e.monsters)} />
+          <EnemyRoster texts={encounters.map((e) => e.monsters)} partyLevel={partyLevel} />
           <ol className="plain story-list">
             {encounters.map((e, n) => (
               <li key={e.id ?? `${e.where}-${n}`} className="story-encounter">
@@ -127,8 +131,8 @@ export function ChapterView({
                   {e.difficulty && <span className="chip">{e.difficulty}</span>}
                   <span className="muted">📍 {e.where}</span>
                 </p>
-                {e.monsters && <EncounterMonsters text={e.monsters} />}
-                {e.monsters && encounterAction?.(e.monsters)}
+                {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
+                {e.monsters && encounterAction?.(e.monsters, partyLevel)}
                 {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
                 {e.loot.length > 0 && (
                   <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
@@ -268,29 +272,23 @@ function Highlight({ text, names }: { text: string; names: string[] }) {
  * The creatures the DM needs for the chapter: each kind once, with the most that fight at the
  * same time and the total, and whether the SRD has its stat block.
  */
-function EnemyRoster({ texts }: { texts: string[] }) {
+function EnemyRoster({ texts, partyLevel }: { texts: string[]; partyLevel?: number | undefined }) {
   const rows = new Map<
     string,
-    { name: string; most: number; total: number; cr: string | null; srd: boolean }
+    { name: string; most: number; total: number; cr: string; standIn: string | null }
   >();
   for (const t of texts) {
-    for (const m of parseMonsterList(t)) {
-      // Free text ("no combat", "use bandits if needed") is not a creature to prepare.
-      if (
-        !m.monster &&
-        (m.label.length > 40 ||
-          m.label.split(/ +/).length > 4 ||
-          /^(no|use|for|skill)( |$)/i.test(m.label))
-      )
-        continue;
-      const name = m.monster?.name ?? m.label;
-      const key = name.toLowerCase().replace(/s$/, '');
+    for (const m of parseMonsterList(t, partyLevel)) {
+      // Hazards, skill challenges and prose are not creatures to prepare.
+      if (!m.monster) continue;
+      const name = m.standIn ? creatureName(m.label) : m.monster.name;
+      const key = name.toLowerCase();
       const row = rows.get(key) ?? {
         name,
         most: 0,
         total: 0,
-        cr: m.monster ? String(m.monster.cr) : null,
-        srd: !!m.monster,
+        cr: String(m.monster.cr),
+        standIn: m.standIn ? m.monster.name : null,
       };
       row.most = Math.max(row.most, m.count);
       row.total += m.count;
@@ -309,11 +307,13 @@ function EnemyRoster({ texts }: { texts: string[] }) {
           <li key={r.name}>
             <strong>{r.name}</strong> ×{r.most}
             {r.total > r.most ? <span className="muted"> · {r.total} in all</span> : null}
-            {r.srd ? (
-              <span className="chip">CR {r.cr}</span>
-            ) : (
-              <span className="chip chip-muted" title="Not in the SRD: no stats in the app">
-                custom
+            <span className="chip">CR {r.cr}</span>
+            {r.standIn && (
+              <span
+                className="chip chip-muted"
+                title="Not in the SRD: it uses the stats of a similar creature"
+              >
+                stats of {r.standIn}
               </span>
             )}
           </li>
@@ -321,6 +321,25 @@ function EnemyRoster({ texts }: { texts: string[] }) {
       </ul>
     </div>
   );
+}
+
+/**
+ * The party's level during a chapter: the previous chapter's milestone, else spread over the
+ * story's level range ("1-5" over 4 chapters → 1, 2, 4, 5).
+ */
+export function chapterPartyLevel(story: StoryDoc, chapterId: string | undefined): number {
+  const i = Math.max(
+    0,
+    story.chapters.findIndex((c) => c.id === chapterId),
+  );
+  for (let j = i - 1; j >= 0; j--) {
+    const m = story.chapters[j]?.milestoneLevel;
+    if (m) return m;
+  }
+  const [lo = 1, hi = lo] = (story.levelRange.match(/\d+/g) ?? []).map(Number);
+  const n = story.chapters.length;
+  const level = n > 1 ? lo + ((hi - lo) * i) / (n - 1) : lo;
+  return Math.max(1, Math.min(20, Math.round(level)));
 }
 
 const COINS = /\b(cp|sp|ep|gp|pp|gold|silver|copper|platinum|coins?)\b/i;

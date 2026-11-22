@@ -4,7 +4,7 @@ import { StoryResponse, type StoryDoc } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
-import { ChapterView } from '../../../../features/story/chapter-view';
+import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
 import { RunEncounterButton } from '../../../../features/story/run-encounter';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 
@@ -131,9 +131,11 @@ export function StoryTab({
         chapter={c}
         recurringNpcs={story.npcs}
         campaignId={campaignId}
-        encounterAction={(monsters) => (
+        partyLevel={chapterPartyLevel(story, c.id)}
+        encounterAction={(monsters, partyLevel) => (
           <RunEncounterButton
             monsters={monsters}
+            partyLevel={partyLevel}
             command={command}
             combatRunning={combatRunning}
             onStarted={onCombatStarted}
