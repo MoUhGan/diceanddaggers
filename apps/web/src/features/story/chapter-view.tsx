@@ -1,4 +1,5 @@
-import type { StoryChapter, StoryDoc } from '@vtt/shared';
+import { parseMonsterList } from '@vtt/game-engine';
+import type { StoryChapter, StoryDoc, StoryLoot } from '@vtt/shared';
 import type { ReactNode } from 'react';
 import { GiveLootButton } from '../characters/give-loot';
 import { DmNote } from './dm-note';
@@ -31,6 +32,9 @@ export function ChapterView({
   const plain = c.items.filter((it) => !it.magic);
   // Magic item names are highlighted wherever the DM text mentions them.
   const hl = (text: string) => <Highlight text={text} names={magic.map((m) => m.name)} />;
+  // Every encounter of the chapter in one list, with the place it happens (owner request
+  // 2026-11-22): the DM sees what to prepare and what each fight drops.
+  const encounters = c.locations.flatMap((l) => l.encounters.map((e) => ({ ...e, where: l.name })));
   const empty =
     !c.goal &&
     !c.hook &&
@@ -109,6 +113,32 @@ export function ChapterView({
         </section>
       )}
 
+      {encounters.length > 0 && (
+        <details className="fold story-encounters" open>
+          <summary>⚔️ Encounters ({encounters.length})</summary>
+          <EnemyRoster texts={encounters.map((e) => e.monsters)} />
+          <ol className="plain story-list">
+            {encounters.map((e, n) => (
+              <li key={e.id ?? `${e.where}-${n}`} className="story-encounter">
+                <p className="story-encounter-head">
+                  <strong>
+                    {n + 1}. {e.name || 'Encounter'}
+                  </strong>
+                  {e.difficulty && <span className="chip">{e.difficulty}</span>}
+                  <span className="muted">📍 {e.where}</span>
+                </p>
+                {e.monsters && <EncounterMonsters text={e.monsters} />}
+                {e.monsters && encounterAction?.(e.monsters)}
+                {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
+                {e.loot.length > 0 && (
+                  <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
       {c.scenes.length > 0 && (
         <details className="fold" open>
           <summary>Scenes ({c.scenes.length})</summary>
@@ -133,17 +163,11 @@ export function ChapterView({
                 {l.description && <p>{l.description}</p>}
                 {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
                 {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
-                {l.encounters.map((e) => (
-                  <div key={e.id ?? e.name} className="story-encounter">
-                    <p>
-                      ⚔ <strong>{e.name}</strong>
-                      {e.difficulty ? ` (${e.difficulty})` : ''}
-                    </p>
-                    {e.monsters && <EncounterMonsters text={e.monsters} />}
-                    {e.monsters && encounterAction?.(e.monsters)}
-                    {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
-                  </div>
-                ))}
+                {l.encounters.length > 0 && (
+                  <p className="muted">
+                    ⚔️ {l.encounters.map((e) => e.name || 'Encounter').join(', ')} (see Encounters)
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -237,5 +261,125 @@ function Highlight({ text, names }: { text: string; names: string[] }) {
         ),
       )}
     </>
+  );
+}
+
+/**
+ * The creatures the DM needs for the chapter: each kind once, with the most that fight at the
+ * same time and the total, and whether the SRD has its stat block.
+ */
+function EnemyRoster({ texts }: { texts: string[] }) {
+  const rows = new Map<
+    string,
+    { name: string; most: number; total: number; cr: string | null; srd: boolean }
+  >();
+  for (const t of texts) {
+    for (const m of parseMonsterList(t)) {
+      // Free text ("no combat", "use bandits if needed") is not a creature to prepare.
+      if (
+        !m.monster &&
+        (m.label.length > 40 ||
+          m.label.split(/ +/).length > 4 ||
+          /^(no|use|for|skill)( |$)/i.test(m.label))
+      )
+        continue;
+      const name = m.monster?.name ?? m.label;
+      const key = name.toLowerCase().replace(/s$/, '');
+      const row = rows.get(key) ?? {
+        name,
+        most: 0,
+        total: 0,
+        cr: m.monster ? String(m.monster.cr) : null,
+        srd: !!m.monster,
+      };
+      row.most = Math.max(row.most, m.count);
+      row.total += m.count;
+      rows.set(key, row);
+    }
+  }
+  if (rows.size === 0) return null;
+  return (
+    <div className="enemy-roster">
+      <p className="enemy-roster-title">
+        <strong>Enemies you&rsquo;ll need</strong>{' '}
+        <span className="muted">(most at once · whole chapter)</span>
+      </p>
+      <ul className="plain enemy-roster-list">
+        {[...rows.values()].map((r) => (
+          <li key={r.name}>
+            <strong>{r.name}</strong> ×{r.most}
+            {r.total > r.most ? <span className="muted"> · {r.total} in all</span> : null}
+            {r.srd ? (
+              <span className="chip">CR {r.cr}</span>
+            ) : (
+              <span className="chip chip-muted" title="Not in the SRD: no stats in the app">
+                custom
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const COINS = /\b(cp|sp|ep|gp|pp|gold|silver|copper|platinum|coins?)\b/i;
+
+/** What an encounter drops; the DM can hand any item straight to a character. */
+function LootList({
+  loot,
+  campaignId,
+  magic,
+}: {
+  loot: StoryLoot[];
+  campaignId?: string | undefined;
+  magic: StoryChapter['items'];
+}) {
+  return (
+    <div className="story-loot">
+      <p className="story-loot-title">
+        <strong>💰 Loot if defeated</strong>
+      </p>
+      <ul className="plain">
+        {loot.map((x, i) => {
+          const item = x.magic
+            ? magic.find((m) => m.name.toLowerCase() === x.name.toLowerCase())
+            : undefined;
+          return (
+            <li key={`${x.name}-${i}`} className={x.magic ? 'story-loot-magic' : undefined}>
+              {x.magic ? <span aria-hidden="true">✨ </span> : null}
+              <strong>{x.name}</strong>
+              {x.amount ? <span> ({x.amount})</span> : null}
+              {x.droppedBy ? <span className="muted"> — from {x.droppedBy}</span> : null}
+              {x.magic && <span className="chip chip-magic">magic item</span>}
+              {campaignId && !COINS.test(`${x.name} ${x.amount}`) && (
+                <GiveLootButton
+                  campaignId={campaignId}
+                  className="small story-loot-give"
+                  label="🎁 Give"
+                  title={`Give ${x.name} to a character`}
+                  preset={{
+                    name: x.name,
+                    kind: x.magic
+                      ? /^(potion|elixir|oil)\b/i.test(x.name)
+                        ? 'potion'
+                        : 'magic'
+                      : /^(potion|elixir)\b/i.test(x.name)
+                        ? 'potion'
+                        : 'gear',
+                    notes: item
+                      ? [item.rarity, item.attunement ? 'requires attunement' : '', item.effect]
+                          .filter(Boolean)
+                          .join('. ')
+                      : x.notes,
+                  }}
+                />
+              )}
+              {x.notes && <p className="muted">{x.notes}</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

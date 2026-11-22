@@ -8534,3 +8534,65 @@ main.new-campaign-page {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* ---- Story: encounters, enemy roster, loot (owner request 2026-11-22) ---- */
+.story-encounters > summary {
+  font-weight: 700;
+}
+.enemy-roster {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  background: color-mix(in srgb, var(--focus) 6%, transparent);
+}
+.enemy-roster-title {
+  margin: 0 0 0.35rem;
+}
+.enemy-roster-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+}
+.enemy-roster-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.story-encounter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.story-loot {
+  margin-top: 0.4rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid color-mix(in srgb, var(--focus) 40%, transparent);
+}
+.story-loot-title {
+  margin: 0 0 0.2rem;
+}
+.story-loot li {
+  margin: 0.15rem 0;
+}
+.story-loot li p {
+  margin: 0.1rem 0 0;
+}
+.story-loot-magic strong {
+  color: var(--focus);
+}
+.story-loot-give {
+  margin-left: 0.5rem;
+}
+.story-loot .chip {
+  margin-left: 0.4rem;
+}
+.story-rows .field-row .field input {
+  width: 100%;
+  min-width: 0;
+}
+.story-encounters > ol {
+  list-style: none;
+  padding-left: 0;
+}

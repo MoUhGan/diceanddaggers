@@ -1263,6 +1263,7 @@ function ChapterEditor({
                 monsters: '',
                 difficulty: '',
                 notes: '',
+                loot: [],
               })}
               addLabel="+ Encounter"
               render={(e, putE) => (
@@ -1282,17 +1283,70 @@ function ChapterEditor({
                     />
                   </div>
                   <Text
-                    label="Monsters"
+                    label="Monsters (e.g. 4 Bandit, 1 Bandit Captain)"
                     value={e.monsters}
                     onChange={(v) => putE({ ...e, monsters: v })}
                     max={500}
                   />
                   <Text
-                    label="Notes"
+                    label="Tactics / notes"
                     dm
                     value={e.notes}
                     onChange={(v) => putE({ ...e, notes: v })}
                     multiline
+                  />
+                  <p className="small">
+                    <strong>💰 Loot if defeated</strong>
+                  </p>
+                  <Rows
+                    items={e.loot}
+                    onChange={(loot) => putE({ ...e, loot })}
+                    blank={() => ({
+                      name: 'New loot',
+                      amount: '',
+                      droppedBy: '',
+                      magic: false,
+                      notes: '',
+                    })}
+                    addLabel="+ Loot"
+                    render={(x, putX) => (
+                      <>
+                        <div className="field-row">
+                          <Text
+                            label="Item"
+                            value={x.name}
+                            onChange={(v) => putX({ ...x, name: v })}
+                            max={120}
+                          />
+                          <Text
+                            label="Amount"
+                            value={x.amount}
+                            onChange={(v) => putX({ ...x, amount: v })}
+                            max={60}
+                          />
+                          <Text
+                            label="Dropped by"
+                            value={x.droppedBy}
+                            onChange={(v) => putX({ ...x, droppedBy: v })}
+                            max={120}
+                          />
+                        </div>
+                        <label className="check small">
+                          <input
+                            type="checkbox"
+                            checked={x.magic}
+                            onChange={(ev) => putX({ ...x, magic: ev.target.checked })}
+                          />{' '}
+                          ✨ One of the heroes&rsquo; magic items (same name as in Items)
+                        </label>
+                        <Text
+                          label="Notes"
+                          value={x.notes}
+                          onChange={(v) => putX({ ...x, notes: v })}
+                          max={500}
+                        />
+                      </>
+                    )}
                   />
                 </>
               )}
@@ -1489,7 +1543,7 @@ function NpcList({
 }
 
 /** A list of small editable cards with add / remove. */
-function Rows<T extends { id?: string | undefined }>({
+function Rows<T extends object>({
   items,
   onChange,
   blank,
@@ -1505,7 +1559,10 @@ function Rows<T extends { id?: string | undefined }>({
   return (
     <div className="stack story-rows">
       {items.map((it, i) => (
-        <div key={it.id ?? i} className="story-row">
+        <div
+          key={('id' in it && typeof it.id === 'string' ? it.id : null) ?? i}
+          className="story-row"
+        >
           {render(it, (next) => onChange(items.map((x, j) => (j === i ? next : x))))}
           <button
             type="button"

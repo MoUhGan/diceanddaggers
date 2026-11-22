@@ -62,7 +62,22 @@ const CHAPTER = obj({
       dmNotes: str,
       encounters: {
         type: 'array',
-        items: obj({ name: str, monsters: str, difficulty: str, notes: str }),
+        items: obj({
+          name: str,
+          monsters: str,
+          difficulty: str,
+          notes: str,
+          loot: {
+            type: 'array',
+            items: obj({
+              name: str,
+              amount: str,
+              droppedBy: str,
+              magic: { type: 'boolean' },
+              notes: str,
+            }),
+          },
+        }),
       },
     }),
   },
@@ -101,6 +116,11 @@ const RULES = [
   'Everything you write must be ORIGINAL. Do not copy or retell published adventures, settings or characters.',
   'Use creatures from the free 5E System Reference Document 5.2.1 by their EXACT names (e.g. "Bandit", "Bandit Captain", "Goblin Warrior", "Wolf", "Skeleton") so the app can show their stats;',
   'write the monsters of each encounter as a count and name list such as "4 Bandit, 1 Bandit Captain", and give a rough difficulty.',
+  'Every chapter has 2-4 encounters (fights or dangerous creatures) placed in its locations, balanced for the party size and character levels.',
+  'Each encounter lists its loot: what the defeated enemies drop or guard (coins with an amount such as "3d6 gp", weapons, armor, potions,',
+  'useful gear, keys, letters or clues), each with an amount and droppedBy naming which enemy carries it (empty for a shared hoard).',
+  "When one of the heroes' magic items is looted from an encounter, also list it in that encounter's loot with magic=true and exactly",
+  'the same name as in the chapter items; all other loot has magic=false.',
   'Mark required=true for items the party needs to progress. Plain text only (no markdown).',
   'Magic items meant for the heroes have magic=true, a rarity (common, uncommon, rare, very rare or legendary) that suits the character levels,',
   'attunement true or false, an effect written in plain 5th edition game terms that is fair for those levels (original wording, no copied text),',
@@ -114,7 +134,7 @@ const OUTLINE = [
   'Write a campaign: a premise (2 paragraphs), a short read-aloud intro for the players, and the',
   'chapters (phases) in order. For each chapter: a goal, a hook, a summary of what happens',
   '(a full paragraph of 5-8 sentences), 2-3 short scenes in play order, 2-4 locations (each with a',
-  'description, 2-3 sentences of read-aloud text and DM notes) with encounters, important NPCs (motive',
+  'description, 2-3 sentences of read-aloud text and DM notes) with 2-4 encounters across them (monsters, difficulty, tactics, loot), important NPCs (motive',
   'and a secret), items, secrets/clues with how players find them, and what happens on success or failure.',
 ].join(' ');
 
@@ -125,7 +145,7 @@ const EXPAND = [
   'keeping its title, purpose and existing names unless they clearly need fixing. Include: a detailed',
   'summary (2-3 paragraphs); 4-8 scenes in play order, each describing what happens, what players can',
   'do, and how it can go; 3-6 locations, each with vivid read-aloud text (3-5 sentences), and DM notes',
-  '(hazards, hidden things, checks with DCs); encounters with monsters, difficulty, tactics and how the',
+  '(hazards, hidden things, checks with DCs); 3-5 encounters with monsters, difficulty, tactics, loot and how the',
   'fight can change; NPCs with how they act and talk (a sample line in the description); items',
   '(what they do and where they are found); keep every magic item of the chapter (same name, rarity, attunement and effect;',
   'make its foundHow more precise) and do not add new magic items; secrets/clues and exactly where/how to find each; and',

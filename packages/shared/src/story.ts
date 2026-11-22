@@ -13,13 +13,33 @@ export const STORY_SCHEMA_VERSION = 1;
 const T = (max: number) => z.string().trim().max(max).default('');
 const Id = z.string().trim().min(1).max(40).optional();
 
+/**
+ * What defeated enemies drop or guard (owner request 2026-11-22): coins, gear, potions, clues,
+ * and the heroes' magic items when one is looted in a fight.
+ */
+export const StoryLoot = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    /** How many or how much: "3", "2d6 gp", "a pouch". */
+    amount: T(60),
+    /** Which enemy carries it ("the Bandit Captain"); empty means the encounter's hoard. */
+    droppedBy: T(120),
+    /** One of the chapter's magic items for the heroes (the same name as in Items). */
+    magic: z.boolean().default(false),
+    notes: T(500),
+  })
+  .strict();
+export type StoryLoot = z.infer<typeof StoryLoot>;
+
 export const StoryEncounter = z
   .object({
     id: Id,
     name: T(120),
+    /** "4 Bandit, 1 Bandit Captain": SRD names get stat blocks and the Run button. */
     monsters: T(500),
     difficulty: T(60),
     notes: T(2000),
+    loot: z.array(StoryLoot).max(12).default([]),
   })
   .strict();
 
@@ -183,6 +203,7 @@ export const STORY_TEMPLATE = {
     'This is a campaign story template for our D&D virtual tabletop.',
     'Fill it in (or ask an AI chat: "Using this template, write a <theme> campaign with a <tone> tone, N chapters, for levels X-Y. Reply with ONLY the JSON.").',
     'Keep exactly these field names. Text fields are plain text. "required": true marks items the party needs to progress.',
+    'Each chapter has encounters inside its locations: "monsters" is a count and name list ("4 Bandit, 1 Bandit Captain"; SRD names show their stats) and "loot" lists what the defeated enemies drop (name, amount, droppedBy; "magic": true for a magic item for a hero).',
     'Use your own original story; do not copy published adventures. Delete this _instructions field or leave it — it is ignored on upload.',
   ],
   schemaVersion: STORY_SCHEMA_VERSION,
@@ -221,6 +242,22 @@ export const STORY_TEMPLATE = {
               monsters: '4 Bandits, 1 Bandit Captain',
               difficulty: 'Medium',
               notes: 'They retreat if the captain falls.',
+              loot: [
+                { name: 'Gold pieces', amount: '3d6 gp', droppedBy: 'the Bandits' },
+                { name: 'Scimitar', amount: '4', droppedBy: 'the Bandits' },
+                {
+                  name: 'Potion of Healing',
+                  amount: '1',
+                  droppedBy: 'the Bandit Captain',
+                  notes: 'Drinks it when below half HP if the party lets him.',
+                },
+                {
+                  name: 'Cargo-hold key',
+                  amount: '1',
+                  droppedBy: 'the Bandit Captain',
+                  notes: 'Opens the hold where the sea chest (and the Gale-Spun Cloak) waits.',
+                },
+              ],
             },
           ],
         },

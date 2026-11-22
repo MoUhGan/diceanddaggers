@@ -36,4 +36,34 @@ describe('story magic items', () => {
     expect(plain).toMatchObject({ magic: false, rarity: '', attunement: false, effect: '' });
     expect(magic).toMatchObject({ magic: true, rarity: 'uncommon', attunement: true });
   });
+
+  it('encounters carry their loot; older encounters without loot still load', () => {
+    const doc = StoryDoc.parse({
+      title: 'T',
+      chapters: [
+        {
+          title: 'One',
+          locations: [
+            {
+              name: 'Deck',
+              encounters: [
+                { name: 'Old fight', monsters: '2 Wolf' },
+                {
+                  name: 'Boarders',
+                  monsters: '4 Bandit, 1 Bandit Captain',
+                  loot: [
+                    { name: 'Gold pieces', amount: '3d6 gp', droppedBy: 'the Bandits' },
+                    { name: 'Cloak of Gusts', droppedBy: 'the Bandit Captain', magic: true },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const [old, boarders] = doc.chapters[0]?.locations[0]?.encounters ?? [];
+    expect(old?.loot).toEqual([]);
+    expect(boarders?.loot[1]).toMatchObject({ name: 'Cloak of Gusts', magic: true, amount: '' });
+  });
 });
