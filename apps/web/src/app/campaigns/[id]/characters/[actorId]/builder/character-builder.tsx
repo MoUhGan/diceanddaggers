@@ -39,6 +39,7 @@ import {
   PortraitUpload,
 } from '../../../../../../features/characters/character-portrait';
 import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
+import { SpeciesPortrait } from '../../../../../../features/characters/species-portraits/SpeciesPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse, MAX_WISHES } from '@vtt/shared';
 import Link from 'next/link';
@@ -483,11 +484,10 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         })
                       }
                     />
-                    <CharacterArt
+                    <SpeciesPortrait
                       speciesId={s.id}
-                      bareHead
-                      outfitId={b.classId || undefined}
                       name={s.name}
+                      outfitId={b.classId || undefined}
                     />
                     <strong>{s.name}</strong>
                     <span className="small muted">

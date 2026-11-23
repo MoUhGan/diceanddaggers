@@ -2,15 +2,15 @@
  * Class → portrait image mapping (owner request 2026-11-18).
  *
  * Each class tries, in order:
- *   1. the owner's portrait art: /public/assets/class-portraits/<class>.webp
+ *   1. the owner's portrait art: /public/assets/class/<class>.webp
  *      (imported from the owner's PNGs by scripts/art/import-class-portraits.mjs)
- *   2. our generated portrait:   /public/assets/classes/<class>.webp (scripts/art/class-icons.mjs)
- *   3. the default portrait:     /public/assets/classes/placeholder.webp
+ *   2. our generated portrait:   /public/assets/class/drawn/<class>.webp (scripts/art/class-icons.mjs)
+ *   3. the default portrait:     /public/assets/class/drawn/placeholder.webp
  * New or updated art: put the PNGs in a folder and run the import script.
  */
 
-export const CLASS_PORTRAIT_DIR = '/assets/class-portraits';
-const GENERATED_DIR = '/assets/classes';
+export const CLASS_PORTRAIT_DIR = '/assets/class';
+const GENERATED_DIR = '/assets/class/drawn';
 export const DEFAULT_PORTRAIT = `${GENERATED_DIR}/placeholder.webp`;
 
 /** Classes with owner art (others use the generated portrait directly). */

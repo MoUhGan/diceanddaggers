@@ -1,4 +1,4 @@
-// Generates the class portrait icons: apps/web/public/assets/classes/<class>.webp (128×128,
+// Generates the class portrait icons: apps/web/public/assets/class/drawn/<class>.webp (128×128,
 // transparent) + placeholder.webp. ORIGINAL artwork drawn as SVG for this project (owner
 // request 2026-11-18) — not traced or copied from any published art.
 //
@@ -16,7 +16,7 @@ const require = createRequire(path.join(root, 'apps/web/package.json'));
 const sharp = require(
   require.resolve('sharp', { paths: [path.dirname(require.resolve('next/package.json'))] }),
 );
-const OUT = path.join(root, 'apps/web/public/assets/classes');
+const OUT = path.join(root, 'apps/web/public/assets/class/drawn');
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---- shared drawing helpers (viewBox 0 0 128 128; head centred at 64,50) ----------------

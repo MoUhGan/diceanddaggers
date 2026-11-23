@@ -1,5 +1,5 @@
 // Imports the owner's class portrait art (owner request 2026-11-18) into the web app:
-// each <class>.png in the source folder → apps/web/public/assets/class-portraits/<class>.webp,
+// each <class>.png in the source folder → apps/web/public/assets/class/<class>.webp,
 // 512×512 (enough for the 256 px display on 2× screens), cut to a circle with transparent
 // corners (the art is painted as a circle on white), WebP for fast loading.
 // The large originals stay where they are (not committed).
@@ -25,7 +25,7 @@ const require = createRequire(path.join(root, 'apps/web/package.json'));
 const sharp = require(
   require.resolve('sharp', { paths: [path.dirname(require.resolve('next/package.json'))] }),
 );
-const OUT = path.join(root, 'apps/web/public/assets/class-portraits');
+const OUT = path.join(root, 'apps/web/public/assets/class');
 fs.mkdirSync(OUT, { recursive: true });
 
 const CLASSES = [
