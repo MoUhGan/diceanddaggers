@@ -9126,3 +9126,68 @@ main.home-screen-main {
     animation: none;
   }
 }
+
+/* Home screen fits one screen without scrolling (owner request 2026-11-23): smaller and
+   scaled by the window height. */
+main.home-screen-main {
+  max-width: 56rem;
+  padding-top: clamp(0.6rem, 2.5vh, 1.6rem);
+  padding-bottom: clamp(0.6rem, 2vh, 1.2rem);
+}
+.home-screen {
+  gap: clamp(0.6rem, 2.2vh, 1.1rem);
+}
+.home-hero {
+  padding: 0;
+}
+.home-hero-mark {
+  font-size: clamp(1rem, 3vh, 1.3rem);
+}
+.home-hero-title {
+  font-size: clamp(1.7rem, 6vh, 2.7rem);
+  margin: 0;
+}
+.home-hero-welcome {
+  margin: 0.15rem 0 0;
+  font-size: 0.95rem;
+}
+.home-hero::after {
+  margin-top: clamp(0.4rem, 1.5vh, 0.8rem);
+}
+.home-continue {
+  padding: clamp(0.7rem, 2vh, 1.1rem) 1.2rem;
+  gap: 1rem;
+}
+.home-continue-icon {
+  width: clamp(2.8rem, 8vh, 3.6rem);
+  height: clamp(2.8rem, 8vh, 3.6rem);
+  font-size: clamp(1.3rem, 4vh, 1.7rem);
+}
+.home-continue-text h2 {
+  font-size: clamp(1.15rem, 3.4vh, 1.4rem);
+}
+.home-continue-kicker {
+  font-size: 0.72rem;
+}
+.home-continue-actions {
+  gap: 0.4rem;
+}
+.home-doors {
+  gap: 0.75rem;
+}
+.home-door {
+  padding: clamp(0.6rem, 1.8vh, 0.95rem) 0.9rem;
+  gap: 0.15rem;
+}
+.home-door-icon {
+  font-size: clamp(1.1rem, 3.2vh, 1.4rem);
+}
+.home-door strong {
+  font-size: 0.98rem;
+}
+.home-door small {
+  font-size: 0.8rem;
+}
+.home-footer {
+  font-size: 0.9rem;
+}
