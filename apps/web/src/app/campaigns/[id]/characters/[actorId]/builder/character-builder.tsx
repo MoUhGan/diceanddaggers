@@ -39,7 +39,6 @@ import {
   PortraitUpload,
 } from '../../../../../../features/characters/character-portrait';
 import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
-import { BackgroundPortrait } from '../../../../../../features/characters/background-portraits/BackgroundPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse, MAX_WISHES } from '@vtt/shared';
 import Link from 'next/link';
@@ -362,7 +361,11 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         })
                       }
                     />
-                    <BackgroundPortrait backgroundId={g.id} size={128} />
+                    <CharacterArt
+                      outfitId={g.id}
+                      speciesId={b.speciesId || undefined}
+                      name={g.name}
+                    />
                     <strong>{g.name}</strong>
                     <span className="small muted">
                       {g.feat.label} · {g.skills.map(skillName).join(', ')}
