@@ -2,7 +2,12 @@
 
 import {
   ABILITIES,
+  ABILITY_INFO,
   ABILITY_NAMES,
+  STANDARD_ARRAY_BY_CLASS,
+  abilityPriority,
+  suggestedScores,
+  type AbilityPriority,
   ALIGNMENTS,
   BACKGROUNDS,
   allClasses,
@@ -610,6 +615,48 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   {rolled.length > 0 && <span>Rolled: {rolled.join(', ')}</span>}
                 </div>
               )}
+              {cls &&
+                STANDARD_ARRAY_BY_CLASS[cls.id] &&
+                (() => {
+                  // The SRD's suggestion for the class, fitted to the scores in play.
+                  const want =
+                    b.abilityMethod === 'rolled'
+                      ? suggestedScores(cls.id, rolled)
+                      : (STANDARD_ARRAY_BY_CLASS[cls.id] ?? null);
+                  return (
+                    <div className="ability-suggest" role="note">
+                      <p>
+                        💡 <strong>Suggested for a {cls.name}</strong>{' '}
+                        <span className="muted">· main ability: {cls.primary}</span>
+                      </p>
+                      {want ? (
+                        <p className="ability-suggest-line">
+                          {[...ABILITIES]
+                            .sort((x, y) => want[y] - want[x])
+                            .map((a) => (
+                              <span
+                                key={a}
+                                className={`ability-suggest-chip prio-${abilityPriority(cls.id, a) ?? 'useful'}`}
+                              >
+                                {ABILITY_NAMES[a].slice(0, 3)} <strong>{want[a]}</strong>
+                              </span>
+                            ))}
+                        </p>
+                      ) : (
+                        <p className="small muted">Roll your six scores first.</p>
+                      )}
+                      {want && (
+                        <button
+                          type="button"
+                          className="small"
+                          onClick={() => set({ baseScores: { ...want } })}
+                        >
+                          ✨ Use this suggestion
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               {b.abilityMethod !== 'point-buy' &&
                 (() => {
                   const pool: number[] =
@@ -638,83 +685,104 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     </p>
                   );
                 })()}
-              <table className="ability-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Ability</th>
-                    <th scope="col">Score</th>
-                    <th scope="col">With background</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ABILITIES.map((a) => {
-                    const base = b.baseScores[a];
-                    const final = preview?.scores[a];
-                    const pool: number[] =
-                      b.abilityMethod === 'standard' ? [...STANDARD_ARRAY] : rolled;
-                    return (
-                      <tr key={a}>
-                        <th scope="row">{ABILITY_NAMES[a]}</th>
-                        <td>
-                          {b.abilityMethod === 'point-buy' ? (
-                            <span className="row">
-                              <button
-                                type="button"
-                                aria-label={`Lower ${ABILITY_NAMES[a]}`}
-                                disabled={base <= 8}
-                                onClick={() =>
-                                  set({ baseScores: { ...b.baseScores, [a]: base - 1 } })
+              <div className="ability-table-wrap">
+                <table className="ability-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Ability</th>
+                      <th scope="col">Score</th>
+                      <th scope="col">With background</th>
+                      {cls && STANDARD_ARRAY_BY_CLASS[cls.id] && (
+                        <th scope="col">For a {cls.name}</th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ABILITIES.map((a) => {
+                      const base = b.baseScores[a];
+                      const final = preview?.scores[a];
+                      const pool: number[] =
+                        b.abilityMethod === 'standard' ? [...STANDARD_ARRAY] : rolled;
+                      return (
+                        <tr key={a}>
+                          <th scope="row">
+                            <AbilityTip
+                              ability={a}
+                              classId={cls?.id}
+                              className={cls?.name}
+                              saves={cls?.saves}
+                            />
+                          </th>
+                          <td>
+                            {b.abilityMethod === 'point-buy' ? (
+                              <span className="row">
+                                <button
+                                  type="button"
+                                  aria-label={`Lower ${ABILITY_NAMES[a]}`}
+                                  disabled={base <= 8}
+                                  onClick={() =>
+                                    set({ baseScores: { ...b.baseScores, [a]: base - 1 } })
+                                  }
+                                >
+                                  −
+                                </button>
+                                <strong>{base}</strong>
+                                <button
+                                  type="button"
+                                  aria-label={`Raise ${ABILITY_NAMES[a]}`}
+                                  disabled={base >= 15}
+                                  onClick={() =>
+                                    set({ baseScores: { ...b.baseScores, [a]: base + 1 } })
+                                  }
+                                >
+                                  +
+                                </button>
+                              </span>
+                            ) : (
+                              <select
+                                aria-label={ABILITY_NAMES[a]}
+                                value={base || ''}
+                                onChange={(e) =>
+                                  set({
+                                    baseScores: {
+                                      ...b.baseScores,
+                                      [a]: Number(e.target.value) || 0,
+                                    },
+                                  })
                                 }
                               >
-                                −
-                              </button>
-                              <strong>{base}</strong>
-                              <button
-                                type="button"
-                                aria-label={`Raise ${ABILITY_NAMES[a]}`}
-                                disabled={base >= 15}
-                                onClick={() =>
-                                  set({ baseScores: { ...b.baseScores, [a]: base + 1 } })
-                                }
-                              >
-                                +
-                              </button>
-                            </span>
-                          ) : (
-                            <select
-                              aria-label={ABILITY_NAMES[a]}
-                              value={base || ''}
-                              onChange={(e) =>
-                                set({
-                                  baseScores: { ...b.baseScores, [a]: Number(e.target.value) || 0 },
-                                })
-                              }
-                            >
-                              <option value="">—</option>
-                              {[...new Set(pool)]
-                                .sort((x, y) => y - x)
-                                .map((v) => {
-                                  // How many of this score are still free for THIS ability.
-                                  const elsewhere = ABILITIES.filter(
-                                    (o) => o !== a && b.baseScores[o] === v,
-                                  ).length;
-                                  const used = pool.filter((p) => p === v).length - elsewhere <= 0;
-                                  return (
-                                    <option key={v} value={v} disabled={used}>
-                                      {v}
-                                      {used ? ' (used)' : ''}
-                                    </option>
-                                  );
-                                })}
-                            </select>
+                                <option value="">—</option>
+                                {[...new Set(pool)]
+                                  .sort((x, y) => y - x)
+                                  .map((v) => {
+                                    // How many of this score are still free for THIS ability.
+                                    const elsewhere = ABILITIES.filter(
+                                      (o) => o !== a && b.baseScores[o] === v,
+                                    ).length;
+                                    const used =
+                                      pool.filter((p) => p === v).length - elsewhere <= 0;
+                                    return (
+                                      <option key={v} value={v} disabled={used}>
+                                        {v}
+                                        {used ? ' (used)' : ''}
+                                      </option>
+                                    );
+                                  })}
+                              </select>
+                            )}
+                          </td>
+                          <td>{final !== undefined ? `${final} (${signed(mod(final))})` : '—'}</td>
+                          {cls && STANDARD_ARRAY_BY_CLASS[cls.id] && (
+                            <td>
+                              <PriorityBadge p={abilityPriority(cls.id, a)} />
+                            </td>
                           )}
-                        </td>
-                        <td>{final !== undefined ? `${final} (${signed(mod(final))})` : '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
 
@@ -1193,5 +1261,62 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
         </aside>
       </div>
     </div>
+  );
+}
+
+const PRIORITY_TEXT: Record<AbilityPriority, string> = {
+  main: '★ Main',
+  good: 'Important',
+  useful: 'Useful',
+  low: 'Least needed',
+};
+
+const PRIORITY_SENTENCE: Record<AbilityPriority, string> = {
+  main: 'your main ability',
+  good: 'an important ability',
+  useful: 'a useful ability',
+  low: 'the least needed ability',
+};
+
+function PriorityBadge({ p }: { p: AbilityPriority | null }) {
+  if (!p) return null;
+  return <span className={`ability-prio prio-${p}`}>{PRIORITY_TEXT[p]}</span>;
+}
+
+/** An ability's name with a pop-up (hover or keyboard focus) explaining what it does. */
+function AbilityTip({
+  ability: a,
+  classId,
+  className,
+  saves,
+}: {
+  ability: Ability;
+  classId?: string | undefined;
+  className?: string | undefined;
+  saves?: readonly Ability[] | undefined;
+}) {
+  const info = ABILITY_INFO[a];
+  const p = classId ? abilityPriority(classId, a) : null;
+  const id = `ability-tip-${a}`;
+  return (
+    <span className="ability-tip" tabIndex={0} aria-describedby={id}>
+      {info.name}{' '}
+      <span className="ability-tip-i" aria-hidden="true">
+        ⓘ
+      </span>
+      <span role="tooltip" id={id} className="ability-tip-pop">
+        <strong>{info.name}</strong> <em>· {info.measures}</em>
+        <span>{info.uses}</span>
+        <span className="muted">
+          {info.skills.length ? `Skills: ${info.skills.join(', ')}.` : 'No skills use it.'}
+        </span>
+        {className && p && (
+          <span className={`ability-tip-class prio-${p}`}>
+            For a {className} this is {PRIORITY_SENTENCE[p]}
+            {saves?.includes(a) ? ', and you are trained in its saving throws' : ''}.
+          </span>
+        )}
+      </span>
+    </span>
   );
 }

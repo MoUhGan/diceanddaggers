@@ -16,3 +16,4 @@ export * from './srd/spell-actions';
 export * from './srd/action-economy';
 export * from './obituary';
 export * from './srd/backpack';
+export * from './srd/ability-guide';
