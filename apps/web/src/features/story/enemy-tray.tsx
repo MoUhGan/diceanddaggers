@@ -59,7 +59,10 @@ export function EnemyTray({
   campaignId,
   labels,
   onPlace,
+  defaultOpen = true,
 }: {
+  /** Folded while a fight is running. */
+  defaultOpen?: boolean;
   campaignId: string;
   /** Token labels on the scene in play. */
   labels: readonly string[];
@@ -146,18 +149,25 @@ export function EnemyTray({
   };
 
   return (
-    <section className="enemy-tray" aria-labelledby="enemy-tray-title">
-      <div className="enemy-tray-head">
-        <h3 id="enemy-tray-title">🧌 Enemies to place</h3>
+    <details className="enemy-tray" open={defaultOpen}>
+      <summary className="enemy-tray-head">
+        <span>
+          🧌 <strong>Enemies</strong>
+          {chapter ? <span className="muted"> · {chapter.title}</span> : null}
+        </span>
+      </summary>
+      <div className="enemy-tray-tools">
+        <span
+          className="small muted"
+          title="The token goes where you drop it and joins the fight with its stats and a rolled initiative. A fight starts if none is running."
+        >
+          Drag onto the map, or ＋
+        </span>
         <label className="small">
           <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{' '}
-          hidden from players
+          hidden
         </label>
       </div>
-      <p className="small muted">
-        Drag onto the map: the token goes there and joins the fight with its stats and a rolled
-        initiative (a fight starts if none is running).
-      </p>
       {story === undefined ? (
         <p className="small muted">Loading the story…</p>
       ) : encounters.length === 0 ? (
@@ -168,16 +178,14 @@ export function EnemyTray({
         </p>
       ) : (
         <div className="stack">
-          <p className="small">
-            <strong>{chapter?.title}</strong>
-            {level ? <span className="muted"> · party level {level}</span> : null}
-          </p>
           {encounters.map((e, i) => (
             <details key={`${e.where}-${i}`} className="enemy-tray-encounter" open={i === 0}>
               <summary>
-                {i + 1}. {e.name}
-                {e.difficulty ? <span className="muted"> · {e.difficulty}</span> : null}
-                <span className="muted"> · 📍 {e.where}</span>
+                <strong>
+                  Encounter {i + 1}: {e.name}
+                </strong>
+                {e.difficulty ? <span className="muted"> ({e.difficulty})</span> : null}
+                <span className="enemy-tray-where muted">📍 {e.where}</span>
               </summary>
               <ul className="plain enemy-tray-list">
                 {e.creatures.map((m, j) => row(m, `${i}-${j}`, m.count))}
@@ -187,11 +195,11 @@ export function EnemyTray({
         </div>
       )}
       <label className="field small enemy-tray-other">
-        <span>Any other creature</span>
+        <span className="visually-hidden">Any other creature</span>
         <input
           value={other}
           maxLength={80}
-          placeholder="Goblin, Owlbear, Clockwork Hound…"
+          placeholder="Other creature: Goblin, Owlbear…"
           onChange={(e) => setOther(e.target.value)}
         />
       </label>
@@ -201,7 +209,7 @@ export function EnemyTray({
       {otherEntry && !otherEntry.monster && (
         <p className="small muted">Not a creature the app knows; it will be added without stats.</p>
       )}
-    </section>
+    </details>
   );
 }
 

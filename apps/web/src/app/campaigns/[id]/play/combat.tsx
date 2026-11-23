@@ -271,26 +271,33 @@ export function CombatPanel({
       <section aria-labelledby="combat-heading" className="combat combat-setup">
         <div className="combat-head">
           <h2 id="combat-heading" className="small">
-            {manage ? 'Setting up the fight' : 'A fight is starting'}
+            {manage ? '⚔ New fight' : 'A fight is starting'}
           </h2>
         </div>
-        <p className="small muted combat-hint">
-          {manage
-            ? 'Add creatures, roll initiative, then start round 1.'
-            : myMissing
+        {!manage && (
+          <p className="small muted combat-hint">
+            {myMissing
               ? 'Roll your initiative. The DM starts the fight when everyone is ready.'
               : 'The DM is setting up the fight.'}
-        </p>
+          </p>
+        )}
         {rollInit}
         {myInit}
-        {manage && campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
-        {balance}
-        {houseRule}
         {errorLine}
         {list}
         {manage && (
-          <details className="fold" open>
-            <summary>+ Add to combat</summary>
+          <details className="fold combat-settings">
+            <summary>⚙ Fight settings</summary>
+            <div className="fold-body stack">
+              {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
+              {balance}
+              {houseRule}
+            </div>
+          </details>
+        )}
+        {manage && (
+          <details className="fold">
+            <summary>+ Add by name</summary>
             <div className="fold-body">
               <AddCombatant act={act} />
             </div>

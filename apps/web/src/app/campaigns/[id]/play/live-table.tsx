@@ -1541,6 +1541,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     campaignId={campaignId}
                     labels={tokenLabels}
                     onPlace={(d) => void placeEnemy(d, null)}
+                    defaultOpen={!combat || combat.activeCombatantId === null}
                   />
                 )}
               <CombatPanel

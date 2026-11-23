@@ -8983,3 +8983,34 @@ main.home-screen-main {
     padding: 0.3rem 0.3rem;
   }
 }
+/* Tray as a fold; tools on one line (owner request 2026-11-22: a calmer Combat tab). */
+.enemy-tray > summary.enemy-tray-head {
+  cursor: pointer;
+  list-style: none;
+}
+.enemy-tray > summary.enemy-tray-head::-webkit-details-marker {
+  display: none;
+}
+.enemy-tray > summary.enemy-tray-head::after {
+  content: '▾';
+  color: var(--focus);
+  transition: transform 0.15s ease;
+}
+.enemy-tray:not([open]) > summary.enemy-tray-head::after {
+  transform: rotate(-90deg);
+}
+.enemy-tray-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+.enemy-tray-where {
+  display: block;
+  font-size: 0.8rem;
+  margin-left: 1.1rem;
+}
+.combat-settings > summary {
+  font-size: 0.9rem;
+}
