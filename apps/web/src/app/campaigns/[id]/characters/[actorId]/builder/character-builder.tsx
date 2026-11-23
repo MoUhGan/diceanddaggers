@@ -189,6 +189,16 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
   const toggle = (list: SkillId[], id: SkillId, max: number) =>
     list.includes(id) ? list.filter((x) => x !== id) : list.length < max ? [...list, id] : list;
   const bgSkills: SkillId[] = bg ? [...bg.skills] : [];
+  // Only the class skills shown as picks count: drop repeats, skills off the class list and
+  // ones the background already gives, so a stale entry can never block a free slot.
+  const classFrom: readonly string[] = !cls
+    ? []
+    : cls.skills.from === 'any'
+      ? SKILLS.map((s) => s.id)
+      : cls.skills.from;
+  const ownClassSkills = b.classSkills.filter(
+    (s, i, all) => all.indexOf(s) === i && classFrom.includes(s) && !bgSkills.includes(s),
+  );
   const skilledFeat = bg?.feat.id === 'skilled' || (sp?.originFeat && b.speciesFeat === 'skilled');
 
   return (
@@ -806,11 +816,11 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                               <input
                                 type="checkbox"
                                 disabled={fromBg}
-                                checked={fromBg || b.classSkills.includes(id as SkillId)}
+                                checked={fromBg || ownClassSkills.includes(id as SkillId)}
                                 onChange={() =>
                                   set({
                                     classSkills: toggle(
-                                      b.classSkills,
+                                      ownClassSkills,
                                       id as SkillId,
                                       cls.skills.count,
                                     ),
@@ -873,7 +883,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                       <div className="toggle-grid">
                         {[
                           ...bgSkills,
-                          ...b.classSkills,
+                          ...ownClassSkills,
                           ...(b.speciesSkill ? [b.speciesSkill] : []),
                           ...(b.skilledSkills ?? []),
                         ].map((id) => (
