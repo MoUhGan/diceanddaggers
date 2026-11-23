@@ -182,6 +182,23 @@ describe('combat lite (MVP-3)', () => {
     expect(c?.combatants.find((x) => x.name === 'Wren')?.initiative).toBe(wren?.initiative);
     expect(c?.combatants.every((x) => x.initiative !== null)).toBe(true);
 
+    // Own physical dice (owner request 2026-11-23): the player types the d20 face and the
+    // server adds the same bonus; only for their own character.
+    expect(await act(dm, { action: 'rollInitiative', scope: 'mine', natural: 12 })).toMatchObject({
+      ok: false,
+    });
+    expect((await act(bob, { action: 'rollInitiative', scope: 'mine', natural: 1 })).ok).toBe(true);
+    const one = (await view('alice'))?.combatants.find((x) => x.name === 'Wren')?.initiative ?? 0;
+    expect((await act(bob, { action: 'rollInitiative', scope: 'mine', natural: 20 })).ok).toBe(
+      true,
+    );
+    const twenty =
+      (await view('alice'))?.combatants.find((x) => x.name === 'Wren')?.initiative ?? 0;
+    expect(twenty - one).toBe(19);
+    expect((await act(bob, { action: 'rollInitiative', scope: 'mine', natural: 21 })).ok).toBe(
+      false,
+    );
+
     // A story's invented creature keeps its name and uses its stand-in's stats; a made-up
     // stand-in is ignored. Only the DM sees which stat block it is.
     expect(

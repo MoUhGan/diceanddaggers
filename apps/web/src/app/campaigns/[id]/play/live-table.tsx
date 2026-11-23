@@ -60,6 +60,7 @@ import type { AimRequest } from '../../../../features/map/aim';
 import { EconomyPips } from '../../../../features/combat/economy';
 import { RulePrompts } from '../../../../features/combat/rule-prompts';
 import { RollRequestCard } from '../../../../features/combat/roll-request';
+import { InitiativePrompt } from '../../../../features/combat/initiative-prompt';
 import { TurnBanner } from '../../../../features/combat/turn-banner';
 import { FateMoments, FightEnd } from '../../../../features/combat/fate';
 import { PlayerReactions } from '../../../../features/combat/player-reactions';
@@ -165,6 +166,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         expression?: string;
         reason?: string;
         use?: { name?: string; id?: string };
+        scope?: string;
+        natural?: number;
       };
       let kinds: DieKind[] | null = null;
       let label = '';
@@ -177,6 +180,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       } else if (type === 'combat.act' && p.action === 'deathSave') {
         kinds = ['d20'];
         label = 'Death saving throw';
+      } else if (
+        type === 'combat.act' &&
+        p.action === 'rollInitiative' &&
+        p.scope === 'mine' &&
+        p.natural === undefined
+      ) {
+        kinds = ['d20'];
+        label = 'Initiative';
       }
       if (kinds && !(await armDice(label, kinds))) {
         return { ok: false, code: 'VALIDATION_FAILED', message: 'Roll cancelled.' };
@@ -476,6 +487,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // 2026-11-22); other tokens open the Map tab's token tools as before.
   const [combatFocus, setCombatFocus] = useState<{ id: string; at: number } | null>(null);
   const [addSignal, setAddSignal] = useState(0);
+  /** Combatants whose initiative pop-up this player skipped (rolling their own way). */
+  const [initSkipped, setInitSkipped] = useState<ReadonlySet<string>>(new Set());
   const combatRef = useRef(combat);
   useEffect(() => {
     combatRef.current = combat;
@@ -1040,6 +1053,36 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       aria-label={scene ? `The table: ${scene.name}` : 'The table'}
       className={`table-page${layout.fullscreen ? ' is-fullscreen' : ''}`}
     >
+      {combat &&
+        !isDmSide &&
+        (() => {
+          // A fight is starting: my characters still without initiative (owner request
+          // 2026-11-23). Skipped ones stay with the DM.
+          const mine = combat.combatants.filter(
+            (c) => c.isMine && c.initiative === null && !initSkipped.has(c.id),
+          );
+          return (
+            <InitiativePrompt
+              campaignId={campaignId}
+              names={mine.map((c) => c.name)}
+              onRoll={async () => {
+                const r = await command('combat.act', { action: 'rollInitiative', scope: 'mine' });
+                if (!r.ok && r.message !== 'Roll cancelled.') setNotice(r.message);
+                return r.ok || r.message === 'Roll cancelled.';
+              }}
+              onOwnDice={async (natural) => {
+                const r = await command('combat.act', {
+                  action: 'rollInitiative',
+                  scope: 'mine',
+                  natural,
+                });
+                if (!r.ok) setNotice(r.message);
+                return r.ok;
+              }}
+              onSkip={() => setInitSkipped((s) => new Set([...s, ...mine.map((c) => c.id)]))}
+            />
+          );
+        })()}
       {combat && (
         <RollRequestCard
           campaignId={campaignId}

@@ -1086,9 +1086,35 @@ async function act(
                 : x.initiative === null,
       );
       if (targets.length === 0) break;
+      if (p.natural !== undefined && p.scope !== 'mine') {
+        return reject('VALIDATION_FAILED', 'Only your own initiative can be entered by hand.');
+      }
       const bonuses = await initiativeBonuses(tx, campaignId, targets);
       for (const x of targets) {
-        const value = randomInt(1, 21) + (bonuses.get(x.id) ?? 0);
+        const bonus = bonuses.get(x.id) ?? 0;
+        let value: number;
+        if (p.scope !== 'mine') {
+          value = randomInt(1, 21) + bonus;
+        } else if (p.natural !== undefined) {
+          // Rolled on the player's own dice (owner request 2026-11-23).
+          value = p.natural + bonus;
+          await writeLog(tx, enc.id, enc.round, {
+            text: `${x.name} rolled ${p.natural} on their own dice: initiative ${value}.`,
+          });
+        } else {
+          // A player's own roll is a real roll: 3D dice and a result card for everyone.
+          const expr = bonus ? `1d20${bonus > 0 ? '+' : ''}${bonus}` : '1d20';
+          const rolled = await recordRoll(
+            tx,
+            campaignId,
+            access.profileId,
+            expr,
+            `${x.name}: Initiative`,
+            'public',
+          );
+          newRolls.push(rolled.entry);
+          value = rolled.total;
+        }
         await tx.query(`UPDATE combatants SET initiative = $2 WHERE id = $1`, [x.id, value]);
       }
       break;

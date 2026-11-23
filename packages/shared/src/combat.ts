@@ -282,6 +282,11 @@ export const CombatAction = z.discriminatedUnion('action', [
     .object({
       action: z.literal('rollInitiative'),
       scope: z.enum(['missing', 'all', 'monsters', 'party', 'mine']).default('missing'),
+      /**
+       * Scope 'mine' only: the d20 the player rolled on their own physical dice (owner request
+       * 2026-11-23); the server adds their initiative bonus. Without it the server rolls.
+       */
+      natural: z.number().int().min(1).max(20).optional(),
     })
     .strict(),
 ]);

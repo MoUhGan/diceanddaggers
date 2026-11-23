@@ -9061,3 +9061,68 @@ main.home-screen-main {
   text-transform: uppercase;
   color: var(--muted);
 }
+
+/* ---- Initiative pop-up for players when a fight starts (owner request 2026-11-23) ---- */
+.initiative-prompt {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.4rem 1.5rem 1rem;
+  border-radius: 1rem;
+  border: 1.5px solid var(--focus);
+  background: var(--surface);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  animation: init-pop 0.25s ease-out;
+}
+.initiative-prompt h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: var(--focus);
+}
+.initiative-prompt p {
+  margin: 0;
+}
+.initiative-prompt-icon {
+  font-size: 2rem;
+}
+.initiative-prompt-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+.initiative-roll-btn {
+  font-size: 1.1rem;
+  padding: 0.7rem 1rem;
+}
+.initiative-own {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+.initiative-own label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.initiative-own input {
+  font-size: 1.6rem;
+  text-align: center;
+  width: 6rem;
+  align-self: center;
+}
+@keyframes init-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .initiative-prompt {
+    animation: none;
+  }
+}
