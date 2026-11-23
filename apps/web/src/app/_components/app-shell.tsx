@@ -19,7 +19,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
     <>
       <header className="site-header">
         <div className="app-header">
-          <Link href={session ? '/campaigns' : '/'} className="brand">
+          <Link href="/" className="brand" aria-label="Dice and Daggers, home">
             <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
               <path
                 d="M16 2 L29 9.5 V22.5 L16 30 L3 22.5 V9.5 Z"
