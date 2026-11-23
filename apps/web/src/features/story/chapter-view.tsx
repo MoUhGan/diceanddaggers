@@ -39,12 +39,24 @@ export function ChapterView({
   // Every encounter of the chapter in one list, with the place it happens (owner request
   // 2026-11-22): the DM sees what to prepare and what each fight drops.
   const encounters = c.locations.flatMap((l) => l.encounters.map((e) => ({ ...e, where: l.name })));
+  // A battle has creatures; an old "encounter" without any (a crowd, a skill challenge) goes
+  // under More details instead.
+  const battles = encounters.filter((e) =>
+    parseMonsterList(e.monsters, partyLevel).some((m) => m.monster),
+  );
+  const calm = encounters.filter((e) => !battles.includes(e));
   const empty =
     !c.goal &&
     !c.hook &&
     !c.summary &&
+    !c.meeting.npc &&
     c.scenes.length + c.locations.length + npcs.length + c.items.length + c.secrets.length === 0;
   if (empty) return <p className="muted small">Nothing written for this chapter yet.</p>;
+  const hasMore =
+    c.scenes.length + c.locations.length + npcs.length + plain.length + c.secrets.length > 0 ||
+    calm.length > 0 ||
+    !!c.outcomes.success ||
+    !!c.outcomes.failure;
 
   return (
     <div className="chapter-view stack small">
@@ -117,129 +129,187 @@ export function ChapterView({
         </section>
       )}
 
-      {encounters.length > 0 && (
-        <details className="fold story-encounters" open>
-          <summary>⚔️ Encounters ({encounters.length})</summary>
-          <EnemyRoster texts={encounters.map((e) => e.monsters)} partyLevel={partyLevel} />
-          <ol className="plain story-list">
-            {encounters.map((e, n) => (
-              <li key={e.id ?? `${e.where}-${n}`} className="story-encounter">
-                <p className="story-encounter-head">
-                  <strong>
-                    {n + 1}. {e.name || 'Encounter'}
-                  </strong>
-                  {e.difficulty && <span className="chip">{e.difficulty}</span>}
-                  <span className="muted">📍 {e.where}</span>
-                </p>
-                {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
-                {e.monsters && encounterAction?.(e.monsters, partyLevel)}
-                {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
-                {e.loot.length > 0 && (
-                  <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
-                )}
-              </li>
-            ))}
-          </ol>
-        </details>
+      {battles.length > 0 && (
+        <section className="story-card story-battle" aria-label="The battle">
+          <p className="story-card-tag">
+            🗡 {battles.length === 1 ? 'The battle' : `Battles (${battles.length})`}
+          </p>
+          {battles.length > 1 && (
+            <EnemyRoster texts={battles.map((e) => e.monsters)} partyLevel={partyLevel} />
+          )}
+          {battles.map((e, n) => (
+            <div key={e.id ?? `${e.where}-${n}`} className="story-encounter">
+              <p className="story-encounter-head">
+                <strong>
+                  {battles.length > 1 ? `${n + 1}. ` : ''}
+                  {e.name || 'Battle'}
+                </strong>
+                {e.difficulty && <span className="chip">{e.difficulty}</span>}
+                <span className="muted">📍 {e.where}</span>
+              </p>
+              {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
+              {e.monsters && encounterAction?.(e.monsters, partyLevel)}
+              {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
+              {e.loot.length > 0 && (
+                <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
+              )}
+            </div>
+          ))}
+        </section>
       )}
 
-      {c.scenes.length > 0 && (
-        <details className="fold" open>
-          <summary>Scenes ({c.scenes.length})</summary>
-          <ol className="story-list story-scenes">
-            {c.scenes.map((sc) => (
-              <li key={sc.id ?? sc.title}>
-                <strong>{sc.title}</strong>
-                {sc.description && <p className="story-text">{hl(sc.description)}</p>}
-              </li>
-            ))}
-          </ol>
-        </details>
+      {c.meeting.npc && (
+        <section className="story-card story-meeting" aria-label="The meeting">
+          <p className="story-card-tag">🗣 The meeting</p>
+          <p className="story-encounter-head">
+            <strong>{c.meeting.npc}</strong>
+            {c.meeting.where && <span className="muted">📍 {c.meeting.where}</span>}
+          </p>
+          {c.meeting.setup && <blockquote className="read-aloud">{c.meeting.setup}</blockquote>}
+          <dl className="meeting-facts">
+            {c.meeting.wants && (
+              <>
+                <dt>Wants</dt>
+                <dd>{c.meeting.wants}</dd>
+              </>
+            )}
+            {c.meeting.knows && (
+              <>
+                <dt>Knows</dt>
+                <dd>{hl(c.meeting.knows)}</dd>
+              </>
+            )}
+            {c.meeting.gives && (
+              <>
+                <dt>Can give</dt>
+                <dd>{hl(c.meeting.gives)}</dd>
+              </>
+            )}
+            {c.meeting.howToGet && (
+              <>
+                <dt>How to get it</dt>
+                <dd>{c.meeting.howToGet}</dd>
+              </>
+            )}
+          </dl>
+        </section>
       )}
 
-      {c.locations.length > 0 && (
-        <details className="fold" open={openParts}>
-          <summary>Locations ({c.locations.length})</summary>
-          <ul className="plain story-list">
-            {c.locations.map((l) => (
-              <li key={l.id ?? l.name}>
-                <strong>{l.name}</strong>
-                {l.description && <p>{l.description}</p>}
-                {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
-                {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
-                {l.encounters.length > 0 && (
-                  <p className="muted">
-                    ⚔️ {l.encounters.map((e) => e.name || 'Encounter').join(', ')} (see Encounters)
+      {hasMore && (
+        <details className="fold story-more" open={openParts}>
+          <summary>📖 More details</summary>
+          <div className="fold-body stack">
+            {c.scenes.length > 0 && (
+              <section>
+                <h4 className="story-more-title">Scenes</h4>
+                <ol className="story-list story-scenes">
+                  {c.scenes.map((sc) => (
+                    <li key={sc.id ?? sc.title}>
+                      <strong>{sc.title}</strong>
+                      {sc.description && <p className="story-text">{hl(sc.description)}</p>}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {calm.length > 0 && (
+              <section>
+                <h4 className="story-more-title">Other encounters</h4>
+                <ul className="plain story-list">
+                  {calm.map((e, n) => (
+                    <li key={e.id ?? `calm-${n}`}>
+                      <strong>{e.name || 'Encounter'}</strong>
+                      <span className="muted"> · 📍 {e.where}</span>
+                      {e.monsters && <p className="muted">{e.monsters}</p>}
+                      {e.notes && <DmNote label="Notes">{hl(e.notes)}</DmNote>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {c.locations.length > 0 && (
+              <section>
+                <h4 className="story-more-title">Places</h4>
+                <ul className="plain story-list">
+                  {c.locations.map((l) => (
+                    <li key={l.id ?? l.name}>
+                      <strong>{l.name}</strong>
+                      {l.description && <p>{l.description}</p>}
+                      {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
+                      {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {npcs.length > 0 && (
+              <section>
+                <h4 className="story-more-title">NPCs</h4>
+                <ul className="plain story-list">
+                  {npcs.map((n) => (
+                    <li key={n.id ?? n.name}>
+                      <strong>{n.name}</strong>
+                      {n.role ? ` — ${n.role}` : ''}
+                      {n.description && <p>{n.description}</p>}
+                      {n.motive && <p className="muted">Wants: {n.motive}</p>}
+                      {n.secret && <DmNote label="Secret">{hl(n.secret)}</DmNote>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {plain.length > 0 && (
+              <section>
+                <h4 className="story-more-title">Items</h4>
+                <ul className="plain story-list">
+                  {plain.map((it) => (
+                    <li key={it.id ?? it.name}>
+                      <strong>{it.name}</strong>
+                      {it.required && <span className="chip chip-accent">needed</span>}
+                      {it.description && <p>{it.description}</p>}
+                      {it.purpose && <DmNote label="Purpose">{it.purpose}</DmNote>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {c.secrets.length > 0 && (
+              <section>
+                <h4 className="story-more-title">Secrets &amp; clues</h4>
+                <ul className="plain story-list">
+                  {c.secrets.map((x) => (
+                    <li key={x.id ?? x.text}>
+                      <DmNote label="Secret">
+                        <p>{hl(x.text)}</p>
+                        {x.howToFind && <p className="muted">Found by: {hl(x.howToFind)}</p>}
+                      </DmNote>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {(c.outcomes.success || c.outcomes.failure) && (
+              <section>
+                <h4 className="story-more-title">Outcomes</h4>
+                {c.outcomes.success && (
+                  <p>
+                    <strong>Success:</strong> {c.outcomes.success}
                   </p>
                 )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {npcs.length > 0 && (
-        <details className="fold" open={openParts}>
-          <summary>NPCs ({npcs.length})</summary>
-          <ul className="plain story-list">
-            {npcs.map((n) => (
-              <li key={n.id ?? n.name}>
-                <strong>{n.name}</strong>
-                {n.role ? ` — ${n.role}` : ''}
-                {n.description && <p>{n.description}</p>}
-                {n.motive && <p className="muted">Wants: {n.motive}</p>}
-                {n.secret && <DmNote label="Secret">{hl(n.secret)}</DmNote>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {plain.length > 0 && (
-        <details className="fold" open={openParts}>
-          <summary>Items ({plain.length})</summary>
-          <ul className="plain story-list">
-            {plain.map((it) => (
-              <li key={it.id ?? it.name}>
-                <strong>{it.name}</strong>
-                {it.required && <span className="chip chip-accent">needed</span>}
-                {it.description && <p>{it.description}</p>}
-                {it.purpose && <DmNote label="Purpose">{it.purpose}</DmNote>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {c.secrets.length > 0 && (
-        <details className="fold" open={openParts}>
-          <summary>Secrets &amp; clues ({c.secrets.length})</summary>
-          <ul className="plain story-list">
-            {c.secrets.map((s) => (
-              <li key={s.id ?? s.text}>
-                <DmNote label="Secret">
-                  <p>{hl(s.text)}</p>
-                  {s.howToFind && <p className="muted">Found by: {hl(s.howToFind)}</p>}
-                </DmNote>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {(c.outcomes.success || c.outcomes.failure) && (
-        <details className="fold" open={openParts}>
-          <summary>Outcomes</summary>
-          {c.outcomes.success && (
-            <p>
-              <strong>Success:</strong> {c.outcomes.success}
-            </p>
-          )}
-          {c.outcomes.failure && (
-            <p>
-              <strong>Failure:</strong> {c.outcomes.failure}
-            </p>
-          )}
+                {c.outcomes.failure && (
+                  <p>
+                    <strong>Failure:</strong> {c.outcomes.failure}
+                  </p>
+                )}
+              </section>
+            )}
+          </div>
         </details>
       )}
     </div>

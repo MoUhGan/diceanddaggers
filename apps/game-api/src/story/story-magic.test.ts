@@ -1,5 +1,5 @@
 /** Magic items in AI stories (owner request 2026-11-22): one per player, kept by old files. */
-import { StoryDoc } from '@vtt/shared';
+import { STORY_TEMPLATE, StoryDoc } from '@vtt/shared';
 import { describe, expect, it } from 'vitest';
 import { GenerateStoryRequest, userPrompt } from './story-ai.js';
 
@@ -65,5 +65,23 @@ describe('story magic items', () => {
     const [old, boarders] = doc.chapters[0]?.locations[0]?.encounters ?? [];
     expect(old?.loot).toEqual([]);
     expect(boarders?.loot[1]).toMatchObject({ name: 'Cloak of Gusts', magic: true, amount: '' });
+  });
+
+  it('chapters have one meeting; older chapters load without one', () => {
+    const old = StoryDoc.parse({ title: 'T', chapters: [{ title: 'One' }] });
+    expect(old.chapters[0]?.meeting).toEqual({
+      npc: '',
+      where: '',
+      setup: '',
+      wants: '',
+      knows: '',
+      gives: '',
+      howToGet: '',
+    });
+    const { _instructions, ...doc } = STORY_TEMPLATE;
+    expect(_instructions.length).toBeGreaterThan(0);
+    const tpl = StoryDoc.parse(doc);
+    expect(tpl.chapters[0]?.meeting.npc).toBe('Old Mags');
+    expect(tpl.chapters[0]?.locations.flatMap((l) => l.encounters)).toHaveLength(1);
   });
 });

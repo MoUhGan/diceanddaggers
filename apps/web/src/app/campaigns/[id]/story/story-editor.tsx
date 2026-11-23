@@ -50,6 +50,7 @@ function blankChapter(n: number): StoryChapter {
     npcs: [],
     items: [],
     secrets: [],
+    meeting: { npc: '', where: '', setup: '', wants: '', knows: '', gives: '', howToGet: '' },
     outcomes: { success: '', failure: '' },
   };
 }
@@ -1220,7 +1221,56 @@ function ChapterEditor({
         />
       </div>
 
-      <h3 className="small">Locations</h3>
+      <h3 className="small">🗣 The meeting (an NPC to question or investigate)</h3>
+      <div className="field-row">
+        <Text
+          label="Who"
+          value={c.meeting.npc}
+          onChange={(v) => set({ meeting: { ...c.meeting, npc: v } })}
+          max={120}
+        />
+        <Text
+          label="Where"
+          value={c.meeting.where}
+          onChange={(v) => set({ meeting: { ...c.meeting, where: v } })}
+          max={120}
+        />
+      </div>
+      <Text
+        label="How it starts (what the players see)"
+        value={c.meeting.setup}
+        onChange={(v) => set({ meeting: { ...c.meeting, setup: v } })}
+        multiline
+      />
+      <div className="field-row">
+        <Text
+          label="What they want"
+          value={c.meeting.wants}
+          onChange={(v) => set({ meeting: { ...c.meeting, wants: v } })}
+          max={1000}
+        />
+        <Text
+          label="Can give (a clue, an item, a magic item)"
+          value={c.meeting.gives}
+          onChange={(v) => set({ meeting: { ...c.meeting, gives: v } })}
+          max={1000}
+        />
+      </div>
+      <Text
+        label="What they know"
+        dm
+        value={c.meeting.knows}
+        onChange={(v) => set({ meeting: { ...c.meeting, knows: v } })}
+        multiline
+      />
+      <Text
+        label="How to get it (persuade, trick, a favour, checks with DCs)"
+        value={c.meeting.howToGet}
+        onChange={(v) => set({ meeting: { ...c.meeting, howToGet: v } })}
+        max={1000}
+      />
+
+      <h3 className="small">Locations (the battle goes in one of them)</h3>
       <Rows
         items={c.locations}
         onChange={(locations) => set({ locations })}

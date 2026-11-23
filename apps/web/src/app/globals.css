@@ -9014,3 +9014,50 @@ main.home-screen-main {
 .combat-settings > summary {
   font-size: 0.9rem;
 }
+
+/* ---- Story chapter: one battle, one meeting, the rest under More details (2026-11-22) ---- */
+.story-card {
+  padding: 0.8rem 1rem;
+  border-radius: 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  background: color-mix(in srgb, var(--focus) 4%, var(--surface));
+}
+.story-card-tag {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--focus);
+  font-weight: 700;
+}
+.story-battle {
+  border-left: 4px solid #d9705f;
+}
+.story-meeting {
+  border-left: 4px solid #7fa7d9;
+}
+.meeting-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 0.8rem;
+  margin: 0.5rem 0 0;
+}
+.meeting-facts dt {
+  font-weight: 700;
+  color: var(--focus);
+}
+.meeting-facts dd {
+  margin: 0;
+}
+@media (max-width: 30rem) {
+  .meeting-facts {
+    grid-template-columns: 1fr;
+  }
+}
+.story-more-title {
+  margin: 0.2rem 0 0.3rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}

@@ -97,6 +97,30 @@ export const StorySecret = z
   })
   .strict();
 
+/**
+ * The chapter's one meeting (owner request 2026-11-22): an NPC the party questions or
+ * investigates to get information or a magic item. Empty in older stories.
+ */
+export const StoryMeeting = z
+  .object({
+    /** Who they meet. */
+    npc: T(120),
+    where: T(120),
+    /** How it starts: what the players see (can be read aloud). */
+    setup: T(2000),
+    /** What the NPC wants. */
+    wants: T(1000),
+    /** What they know: the information the party can learn. */
+    knows: T(2000),
+    /** What they can hand over: a clue, an item, a magic item. */
+    gives: T(1000),
+    /** How the party gets it: persuade, trick, a favour, checks with DCs. */
+    howToGet: T(1000),
+  })
+  .strict();
+export type StoryMeeting = z.infer<typeof StoryMeeting>;
+const NO_MEETING = { npc: '', where: '', setup: '', wants: '', knows: '', gives: '', howToGet: '' };
+
 /** One step of a chapter, in play order. */
 export const StoryScene = z
   .object({
@@ -122,6 +146,7 @@ export const StoryChapter = z
     npcs: z.array(StoryNpc).max(30).default([]),
     items: z.array(StoryItem).max(30).default([]),
     secrets: z.array(StorySecret).max(30).default([]),
+    meeting: StoryMeeting.default(NO_MEETING),
     outcomes: z
       .object({ success: T(2000), failure: T(2000) })
       .strict()
@@ -284,6 +309,15 @@ export const STORY_TEMPLATE = {
             'Folded in the Bandit Captain’s sea chest in the cargo hold, under a false bottom (Investigation DC 13).',
         },
       ],
+      meeting: {
+        npc: 'Old Mags',
+        where: 'The galley',
+        setup: 'A one-eyed cook hums over a pot and pretends not to notice the boarders’ blood.',
+        wants: 'Passage off the ship before the guild returns.',
+        knows: 'The guild captain hid something in the cargo hold under a false bottom.',
+        gives: 'The hold’s combination, and where to look for the Gale-Spun Cloak.',
+        howToGet: 'Promise her passage (Persuasion DC 12) or catch her lying (Insight DC 14).',
+      },
       secrets: [
         {
           text: 'The officer carries orders signed by Captain Voss’s old name.',

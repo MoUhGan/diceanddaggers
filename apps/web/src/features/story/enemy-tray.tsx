@@ -182,7 +182,7 @@ export function EnemyTray({
             <details key={`${e.where}-${i}`} className="enemy-tray-encounter" open={i === 0}>
               <summary>
                 <strong>
-                  Encounter {i + 1}: {e.name}
+                  {encounters.length > 1 ? `Battle ${i + 1}` : 'The battle'}: {e.name}
                 </strong>
                 {e.difficulty ? <span className="muted"> ({e.difficulty})</span> : null}
                 <span className="enemy-tray-where muted">📍 {e.where}</span>
