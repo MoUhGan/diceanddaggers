@@ -31,6 +31,7 @@ export function CharactersHome({
   /** Arrived from "New character" / "Bring a character" elsewhere: open that pop-up. */
   start?: 'create' | 'bring' | null;
 }) {
+  const router = useRouter();
   const { state, reload } = useCampaignCharacters(campaignId);
   /** The forms open as pop-ups so the page fits one screen (owner request 2026-11-20). */
   const [popup, setPopup] = useState<'create' | 'bring' | null>(start);
@@ -41,7 +42,13 @@ export function CharactersHome({
     return () => document.removeEventListener('keydown', esc);
   }, [popup]);
 
-  if (state.kind === 'loading') return <p className="muted">Loading characters…</p>;
+  // The character library is not a table: its characters live on Your characters.
+  const isLibrary = state.kind === 'ready' && state.data.campaign.isLibrary;
+  useEffect(() => {
+    if (isLibrary) router.replace('/characters');
+  }, [isLibrary, router]);
+
+  if (state.kind === 'loading' || isLibrary) return <p className="muted">Loading characters…</p>;
   if (state.kind === 'missing') {
     return (
       <div>

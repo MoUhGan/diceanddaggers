@@ -477,7 +477,14 @@ export const MyCharacter = z
     isSelected: z.boolean(),
     portraitAssetId: z.uuid().nullable(),
     campaign: z
-      .object({ id: z.uuid(), name: z.string(), status: z.string(), myRole: z.string() })
+      .object({
+        id: z.uuid(),
+        name: z.string(),
+        status: z.string(),
+        myRole: z.string(),
+        /** In the player's own character library: not at any table yet. */
+        isLibrary: z.boolean(),
+      })
       .strict(),
     updatedAt: z.string(),
   })
@@ -487,6 +494,14 @@ export const MyCharactersResponse = z
   .object({ data: z.array(MyCharacter), meta: z.object({ requestId: z.string() }).strict() })
   .strict();
 export type MyCharactersResponse = z.infer<typeof MyCharactersResponse>;
+
+/** `POST /api/me/library`: the player's character library (made on first use). */
+export const MyLibraryResponse = z
+  .object({
+    data: z.object({ campaignId: z.uuid() }).strict(),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
 
 /** `POST …/actors/import` (owner request 2026-11-18): copy one of my characters into this campaign. */
 export const ImportCharacterRequest = z.object({ sourceActorId: z.uuid() }).strict();

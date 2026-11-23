@@ -53,8 +53,8 @@ export function MyCharacters() {
         <h2>No characters yet</h2>
         <p className="muted">
           Press <strong>✚ New character</strong> above: the character builder walks you through it
-          step by step. Or <strong>⇪ Bring a character</strong> you already made in another
-          campaign.
+          step by step. You can make one before joining any table, then bring it along when you
+          join.
         </p>
       </section>
     );
@@ -87,12 +87,23 @@ export function MyCharacters() {
                   <span className="chip">{STATUS[c.status]}</span>
                   {c.isSelected && <span className="chip chip-accent">Playing</span>}
                   {archived && <span className="chip chip-muted">Archived campaign</span>}
+                  {c.campaign.isLibrary && (
+                    <span className="chip chip-muted">Not at a table yet</span>
+                  )}
                 </span>
               </span>
             </Link>
-            <Link href={`/campaigns/${c.campaign.id}`} className="character-card-campaign small">
-              ⚔ {c.campaign.name}
-            </Link>
+            {c.campaign.isLibrary ? (
+              // Made before joining a table (owner request 2026-11-23): join one, then bring
+              // this character from that campaign's Characters page.
+              <Link href="/join" className="character-card-campaign small">
+                🎟 Join a table, then ⇪ bring {c.name}
+              </Link>
+            ) : (
+              <Link href={`/campaigns/${c.campaign.id}`} className="character-card-campaign small">
+                ⚔ {c.campaign.name}
+              </Link>
+            )}
           </li>
         );
       })}

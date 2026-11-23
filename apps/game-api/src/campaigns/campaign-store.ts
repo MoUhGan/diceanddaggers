@@ -58,6 +58,7 @@ type DetailRow = {
   updated_at: Date;
   archived_at: Date | null;
   deleted_at: Date | null;
+  is_library: boolean;
   member_role: CampaignRole | null;
   member_permissions: unknown;
 };
@@ -69,7 +70,7 @@ const RESTORE_INTERVAL = `interval '${RESTORE_WINDOW_DAYS} days'`;
 const DETAIL_SELECT = `
   SELECT c.id, c.owner_profile_id, c.name, c.description, c.status, c.ruleset_id,
          c.settings, c.version::text AS version, c.created_at, c.updated_at,
-         c.archived_at, c.deleted_at, m.role AS member_role, m.permissions AS member_permissions
+         c.archived_at, c.deleted_at, c.is_library, m.role AS member_role, m.permissions AS member_permissions
     FROM campaigns c
     LEFT JOIN campaign_members m
       ON m.campaign_id = c.id AND m.profile_id = $2 AND m.is_active`;
@@ -95,6 +96,7 @@ function toRecord(r: DetailRow, profileId: string): CampaignRecord | null {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     archivedAt: r.archived_at,
+    isLibrary: r.is_library,
     myRole: access.role,
     isOwner: access.isOwner,
     access,
@@ -166,6 +168,7 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
                  AND c.deleted_at > now() - ${RESTORE_INTERVAL}`
               : `c.deleted_at IS NULL AND (c.owner_profile_id = $1 OR m.profile_id IS NOT NULL)`
           }
+            AND NOT c.is_library
             AND ($2::text IS NULL OR c.status = $2::text)
             AND ($3::bigint IS NULL OR (${MICROS}, c.id) < ($3::bigint, $4::uuid))
           ORDER BY ${MICROS} DESC, c.id DESC

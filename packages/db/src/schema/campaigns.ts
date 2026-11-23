@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -9,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { profiles, rulesets } from './core';
@@ -38,6 +40,11 @@ export const campaigns = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     version: bigint('version', { mode: 'number' }).notNull().default(0),
+    /**
+     * A player's private character library (owner request 2026-11-23): characters made before
+     * joining any table live here. Never listed as a campaign; one per owner.
+     */
+    isLibrary: boolean('is_library').notNull().default(false),
     archivedAt: ts('archived_at'),
     deletedAt: ts('deleted_at'),
     createdAt: ts('created_at').notNull().defaultNow(),
@@ -49,6 +56,9 @@ export const campaigns = pgTable(
     check('campaigns_status', sql`${t.status} IN ('draft', 'active', 'archived')`),
     check('campaigns_version_nonnegative', sql`${t.version} >= 0`),
     index('campaigns_owner_idx').on(t.ownerProfileId),
+    uniqueIndex('campaigns_one_library_per_owner')
+      .on(t.ownerProfileId)
+      .where(sql`${t.isLibrary} AND ${t.deletedAt} IS NULL`),
   ],
 );
 

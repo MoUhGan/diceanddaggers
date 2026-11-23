@@ -89,17 +89,20 @@ export function SiteNav({ name }: { name: string }) {
   const campaign = campaignId && c && c.id === campaignId ? c : null;
   const base = campaign ? `/campaigns/${campaign.id}` : '';
   const dmSide = campaign?.myRole === 'dm' || campaign?.myRole === 'co_dm';
-  const campaignItems: Item[] = campaign
-    ? [
-        { href: base, label: 'Overview', exact: true },
-        { href: `${base}/characters`, label: 'Characters' },
-        { href: `${base}/play`, label: 'Table' },
-        ...(campaign.canManageScenes ? [{ href: `${base}/scenes`, label: 'Scenes' }] : []),
-        ...(dmSide ? [{ href: `${base}/story`, label: 'Story' }] : []),
-        { href: `${base}/homebrew`, label: 'Homebrew' },
-        { href: `${base}/memorial`, label: 'Memorial' },
-      ]
-    : [];
+  // The character library is not a table: no campaign tabs, just back to Your characters.
+  const campaignItems: Item[] = campaign?.isLibrary
+    ? [{ href: '/characters', label: '🛡 Your characters' }]
+    : campaign
+      ? [
+          { href: base, label: 'Overview', exact: true },
+          { href: `${base}/characters`, label: 'Characters' },
+          { href: `${base}/play`, label: 'Table' },
+          ...(campaign.canManageScenes ? [{ href: `${base}/scenes`, label: 'Scenes' }] : []),
+          ...(dmSide ? [{ href: `${base}/story`, label: 'Story' }] : []),
+          { href: `${base}/homebrew`, label: 'Homebrew' },
+          { href: `${base}/memorial`, label: 'Memorial' },
+        ]
+      : [];
   // One "Characters": inside a campaign it is that campaign's (above); outside, all yours.
   const general: Item[] = [
     { href: '/campaigns', label: '⚔ All campaigns', exact: true },

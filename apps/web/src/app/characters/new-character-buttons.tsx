@@ -1,21 +1,30 @@
 'use client';
 
-import { CampaignListResponse, type CampaignSummary } from '@vtt/shared';
+import {
+  CampaignListResponse,
+  CharacterResponse,
+  MyLibraryResponse,
+  type CampaignSummary,
+} from '@vtt/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { callGameApi } from '../../lib/game-api';
-
-type Kind = 'new' | 'bring';
+import { callGameApi, describeFailure } from '../../lib/game-api';
 
 /**
  * "✚ New character" and "⇪ Bring a character" from Your characters (owner request
- * 2026-11-23). A character belongs to a campaign, so this asks which one (or goes straight
- * there when there is only one) and opens that campaign's builder / import pop-up.
+ * 2026-11-23). A new character needs no campaign: it is made in the player's own character
+ * library and goes straight into the builder; they bring it to a table after joining one.
+ * Bringing a character needs the table, so that one asks which campaign.
  */
 export function NewCharacterButtons() {
   const router = useRouter();
   const [campaigns, setCampaigns] = useState<CampaignSummary[] | null>(null);
-  const [asking, setAsking] = useState<Kind | null>(null);
+  const [popup, setPopup] = useState<'new' | 'bring' | null>(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // One key per intent: a retried click cannot make a second character.
+  const [idem, setIdem] = useState(() => crypto.randomUUID());
   useEffect(() => {
     let live = true;
     callGameApi('/api/campaigns')
@@ -32,71 +41,124 @@ export function NewCharacterButtons() {
     };
   }, []);
   useEffect(() => {
-    if (!asking) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAsking(null);
+    if (!popup) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null);
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [asking]);
+  }, [popup]);
 
-  const go = (id: string, kind: Kind) =>
-    router.push(`/campaigns/${encodeURIComponent(id)}/characters?start=${kind}`);
-  const pick = (kind: Kind) => {
+  const bringTo = (id: string) =>
+    router.push(`/campaigns/${encodeURIComponent(id)}/characters?start=bring`);
+  const bring = () => {
     if (!campaigns) return;
     const only = campaigns.length === 1 ? campaigns[0] : undefined;
-    if (only) go(only.id, kind);
-    else setAsking(kind);
+    if (only) bringTo(only.id);
+    else setPopup('bring');
+  };
+
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const lib = MyLibraryResponse.parse(
+        (await callGameApi('/api/me/library', { method: 'POST' })).json,
+      ).data.campaignId;
+      const { json } = await callGameApi(`/api/campaigns/${encodeURIComponent(lib)}/actors`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': idem },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      const d = CharacterResponse.parse(json).data;
+      const id = d.view === 'full' ? d.sheet.id : d.summary.id;
+      router.push(`/campaigns/${encodeURIComponent(lib)}/characters/${id}/builder`);
+    } catch (err) {
+      setError(describeFailure(err));
+      setIdem(crypto.randomUUID());
+      setBusy(false);
+    }
   };
 
   return (
     <>
       <div className="row new-character-buttons">
-        <button type="button" disabled={!campaigns} onClick={() => pick('bring')}>
+        <button type="button" disabled={!campaigns} onClick={bring}>
           ⇪ Bring a character
         </button>
-        <button type="button" className="primary" disabled={!campaigns} onClick={() => pick('new')}>
+        <button type="button" className="primary" onClick={() => setPopup('new')}>
           ✚ New character
         </button>
       </div>
-      {asking && (
-        <div className="notice-backdrop fate-light" onClick={() => setAsking(null)}>
+      {popup && (
+        <div className="notice-backdrop fate-light" onClick={() => setPopup(null)}>
           <div
             className="dash-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Which campaign?"
+            aria-label={popup === 'new' ? 'New character' : 'Bring a character'}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               className="notice-x"
               aria-label="Close"
-              onClick={() => setAsking(null)}
+              onClick={() => setPopup(null)}
             >
               ✕
             </button>
-            <h2>{asking === 'new' ? '✚ New character' : '⇪ Bring a character'}</h2>
-            {campaigns && campaigns.length > 0 ? (
-              <>
-                <p className="muted small">
-                  Characters belong to a campaign. Which one is this character for?
+            {popup === 'new' ? (
+              <form
+                className="stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (name.trim() && !busy) void create();
+                }}
+              >
+                <h2>✚ New character</h2>
+                <label className="field">
+                  <span>Character name</span>
+                  <input
+                    value={name}
+                    maxLength={120}
+                    autoFocus
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <p className="small muted">
+                  Next, the character builder walks you through class, background, species and
+                  abilities. When you join a table, bring this character along.
                 </p>
-                <ul className="plain stack pick-campaign">
-                  {campaigns.map((c) => (
-                    <li key={c.id}>
-                      <button type="button" onClick={() => go(c.id, asking)}>
-                        <strong>{c.name}</strong>
-                        <span className="muted small">
-                          {c.myRole === 'dm' || c.myRole === 'co_dm' ? ' · you are the DM' : ''}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
+                {error && (
+                  <p role="alert" className="alert">
+                    {error}
+                  </p>
+                )}
+                <button type="submit" className="primary" disabled={!name.trim() || busy}>
+                  {busy ? 'Creating…' : 'Start building'}
+                </button>
+              </form>
             ) : (
-              <p className="muted">
-                Join a campaign first (with the invite link from your DM), or create your own.
-              </p>
+              <>
+                <h2>⇪ Bring a character</h2>
+                {campaigns && campaigns.length > 0 ? (
+                  <>
+                    <p className="muted small">Which table are you bringing a character to?</p>
+                    <ul className="plain stack pick-campaign">
+                      {campaigns.map((c) => (
+                        <li key={c.id}>
+                          <button type="button" onClick={() => bringTo(c.id)}>
+                            <strong>{c.name}</strong>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="muted">
+                    Join a table first with the invite link from your DM, then bring your character
+                    there.
+                  </p>
+                )}
+              </>
             )}
           </div>
         </div>

@@ -60,6 +60,8 @@ export type CampaignRecord = {
   createdAt: Date;
   updatedAt: Date;
   archivedAt: Date | null;
+  /** A player's private character library (not a real table). */
+  isLibrary: boolean;
   myRole: CampaignRole;
   isOwner: boolean;
   /** The caller's resolved standing; projections ask `can(access, …)`. */
@@ -198,6 +200,7 @@ export function toDetail(r: CampaignRecord): CampaignDetail {
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
     archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
+    isLibrary: r.isLibrary,
   });
 }
 

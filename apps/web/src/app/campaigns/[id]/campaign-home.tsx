@@ -115,6 +115,14 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
   }
 
   const c = state.campaign;
+  // The character library is not a table (owner request 2026-11-23).
+  if (c.isLibrary) {
+    return (
+      <p className="muted">
+        This is your character library. <Link href="/characters">Go to Your characters</Link>.
+      </p>
+    );
+  }
   const setCampaign = (next: CampaignDetail) => setState({ kind: 'ready', campaign: next });
   return (
     // One screen, no scrolling (owner request 2026-11-20): a top strip with the actions,

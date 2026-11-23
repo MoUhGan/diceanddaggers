@@ -1,0 +1,2 @@
+ALTER TABLE "campaigns" ADD COLUMN "is_library" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "campaigns_one_library_per_owner" ON "campaigns" USING btree ("owner_profile_id") WHERE "campaigns"."is_library" AND "campaigns"."deleted_at" IS NULL;

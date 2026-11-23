@@ -292,6 +292,8 @@ export const CampaignDetail = z
     createdAt: z.string(),
     updatedAt: z.string(),
     archivedAt: z.string().nullable(),
+    /** The player's own character library (owner request 2026-11-23), not a real table. */
+    isLibrary: z.boolean().default(false),
   })
   .strict();
 export type CampaignDetail = z.infer<typeof CampaignDetail>;
