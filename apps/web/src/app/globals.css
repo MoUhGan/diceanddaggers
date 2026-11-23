@@ -9191,3 +9191,27 @@ main.home-screen-main {
 .home-footer {
   font-size: 0.9rem;
 }
+
+/* ---- Your characters: create / bring buttons (owner request 2026-11-23) ---- */
+.characters-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.characters-top h1,
+.characters-top p {
+  margin-bottom: 0.2rem;
+}
+.pick-campaign button {
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.9rem;
+}
+ul.pick-campaign {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}

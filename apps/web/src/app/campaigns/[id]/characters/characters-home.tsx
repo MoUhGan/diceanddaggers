@@ -23,14 +23,17 @@ import { GiveLootButton } from '../../../../features/characters/give-loot';
 export function CharactersHome({
   campaignId,
   deleted = false,
+  start = null,
 }: {
   campaignId: string;
   /** Just deleted a character (shows a notice). */
   deleted?: boolean;
+  /** Arrived from "New character" / "Bring a character" elsewhere: open that pop-up. */
+  start?: 'create' | 'bring' | null;
 }) {
   const { state, reload } = useCampaignCharacters(campaignId);
   /** The forms open as pop-ups so the page fits one screen (owner request 2026-11-20). */
-  const [popup, setPopup] = useState<'create' | 'bring' | null>(null);
+  const [popup, setPopup] = useState<'create' | 'bring' | null>(start);
   useEffect(() => {
     if (!popup) return;
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null);
@@ -283,7 +286,8 @@ function CreateCharacter({ campaignId, first }: { campaignId: string; first: boo
       );
       const d = CharacterResponse.parse(json).data;
       const id = d.view === 'full' ? d.sheet.id : d.summary.id;
-      router.push(`/campaigns/${campaignId}/characters/${id}`);
+      // A new character goes straight into the step-by-step builder (owner request 2026-11-23).
+      router.push(`/campaigns/${campaignId}/characters/${id}/builder`);
     } catch (err) {
       setError(describeFailure(err));
       setIdem(crypto.randomUUID());
@@ -298,7 +302,7 @@ function CreateCharacter({ campaignId, first }: { campaignId: string; first: boo
       <Field
         id="new-character-name"
         label="Character name"
-        hint="You can fill in everything else on the next page. It saves as a draft."
+        hint="Next, the character builder walks you through class, background, species and abilities. It saves as a draft."
         value={name}
         maxLength={80}
         required

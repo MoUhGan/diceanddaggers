@@ -52,12 +52,10 @@ export function MyCharacters() {
       <section className="card empty-state">
         <h2>No characters yet</h2>
         <p className="muted">
-          Characters belong to a campaign. Open a campaign you play in, go to{' '}
-          <strong>Characters</strong>, and create one — the character builder walks you through it.
+          Press <strong>✚ New character</strong> above: the character builder walks you through it
+          step by step. Or <strong>⇪ Bring a character</strong> you already made in another
+          campaign.
         </p>
-        <Link href="/campaigns" className="button-link primary">
-          Go to your campaigns
-        </Link>
       </section>
     );
   }
