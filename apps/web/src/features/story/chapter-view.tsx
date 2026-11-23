@@ -1,4 +1,4 @@
-import { parseMonsterList } from '@vtt/game-engine';
+import { crValue, parseMonsterList } from '@vtt/game-engine';
 import type { StoryChapter, StoryDoc, StoryLoot } from '@vtt/shared';
 import type { ReactNode } from 'react';
 import { GiveLootButton } from '../characters/give-loot';
@@ -269,56 +269,79 @@ function Highlight({ text, names }: { text: string; names: string[] }) {
 }
 
 /**
- * The creatures the DM needs for the chapter: each kind once, with the most that fight at the
- * same time and the total, and whether the SRD has its stat block.
+ * The creatures the DM needs for the chapter, one row each (owner request 2026-11-22): how
+ * many fight at once, how many in all, their key numbers and which encounters use them.
  */
 function EnemyRoster({ texts, partyLevel }: { texts: string[]; partyLevel?: number | undefined }) {
-  const rows = new Map<
-    string,
-    { name: string; most: number; total: number; cr: string; standIn: string | null }
-  >();
-  for (const t of texts) {
-    for (const m of parseMonsterList(t, partyLevel)) {
+  type Row = {
+    name: string;
+    most: number;
+    total: number;
+    m: NonNullable<ReturnType<typeof parseMonsterList>[number]['monster']>;
+    standIn: boolean;
+    in: number[];
+  };
+  const rows = new Map<string, Row>();
+  texts.forEach((t, i) => {
+    for (const e of parseMonsterList(t, partyLevel)) {
       // Hazards, skill challenges and prose are not creatures to prepare.
-      if (!m.monster) continue;
-      const name = m.standIn ? creatureName(m.label) : m.monster.name;
+      if (!e.monster) continue;
+      const name = e.standIn ? creatureName(e.label) : e.monster.name;
       const key = name.toLowerCase();
       const row = rows.get(key) ?? {
         name,
         most: 0,
         total: 0,
-        cr: String(m.monster.cr),
-        standIn: m.standIn ? m.monster.name : null,
+        m: e.monster,
+        standIn: e.standIn,
+        in: [],
       };
-      row.most = Math.max(row.most, m.count);
-      row.total += m.count;
+      row.most = Math.max(row.most, e.count);
+      row.total += e.count;
+      if (!row.in.includes(i + 1)) row.in.push(i + 1);
       rows.set(key, row);
     }
-  }
+  });
   if (rows.size === 0) return null;
+  const list = [...rows.values()].sort((a, b) => crValue(b.m.cr) - crValue(a.m.cr));
   return (
     <div className="enemy-roster">
       <p className="enemy-roster-title">
-        <strong>Enemies you&rsquo;ll need</strong>{' '}
-        <span className="muted">(most at once · whole chapter)</span>
+        <strong>Enemies you&rsquo;ll need</strong>
       </p>
-      <ul className="plain enemy-roster-list">
-        {[...rows.values()].map((r) => (
-          <li key={r.name}>
-            <strong>{r.name}</strong> ×{r.most}
-            {r.total > r.most ? <span className="muted"> · {r.total} in all</span> : null}
-            <span className="chip">CR {r.cr}</span>
-            {r.standIn && (
-              <span
-                className="chip chip-muted"
-                title="Not in the SRD: it uses the stats of a similar creature"
-              >
-                stats of {r.standIn}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <table className="enemy-table">
+        <thead>
+          <tr>
+            <th scope="col">Creature</th>
+            <th scope="col" title="The most in one fight">
+              At once
+            </th>
+            <th scope="col" title="In the whole chapter">
+              Total
+            </th>
+            <th scope="col">CR</th>
+            <th scope="col">AC</th>
+            <th scope="col">HP</th>
+            <th scope="col">Encounters</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((r) => (
+            <tr key={r.name}>
+              <th scope="row">
+                {r.name}
+                {r.standIn && <small className="muted"> as {r.m.name}</small>}
+              </th>
+              <td>{r.most}</td>
+              <td>{r.total}</td>
+              <td>{r.m.cr}</td>
+              <td>{r.m.ac}</td>
+              <td>{r.m.hp}</td>
+              <td className="muted">{r.in.map((n) => `#${n}`).join(' ')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

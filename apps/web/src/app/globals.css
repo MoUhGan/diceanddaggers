@@ -8765,3 +8765,101 @@ main.home-screen-main {
     transform: none;
   }
 }
+
+/* ---- Enemy table (story) and enemy tray (table) — owner request 2026-11-22 ---- */
+.enemy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.enemy-table th,
+.enemy-table td {
+  padding: 0.3rem 0.5rem;
+  text-align: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--focus) 15%, transparent);
+  white-space: nowrap;
+}
+.enemy-table thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--focus);
+}
+.enemy-table tbody th {
+  text-align: left;
+  font-weight: 600;
+  white-space: normal;
+}
+.enemy-table tbody tr:last-child > * {
+  border-bottom: none;
+}
+.enemy-tray {
+  margin-bottom: 0.9rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  background: color-mix(in srgb, var(--focus) 5%, var(--surface));
+}
+.enemy-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.enemy-tray-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.enemy-tray p {
+  margin: 0.3rem 0;
+}
+.enemy-tray-encounter > summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0.2rem 0;
+}
+.enemy-tray-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.3rem 0;
+}
+.enemy-tray-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--focus) 20%, transparent);
+  cursor: grab;
+}
+.enemy-tray-row:hover {
+  border-color: var(--focus);
+}
+.enemy-tray-row:active {
+  cursor: grabbing;
+}
+.enemy-tray-row.done {
+  opacity: 0.6;
+}
+.enemy-tray-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.enemy-tray-name small {
+  font-size: 0.75rem;
+}
+.enemy-tray-other {
+  margin-top: 0.4rem;
+}
+.chip-ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.enemy-roster {
+  overflow-x: auto;
+}

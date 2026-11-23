@@ -37,7 +37,7 @@ import { StatBlock } from '../../../../features/story/stat-block';
 type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
 
 /** SRD size → token footprint in squares. */
-function monsterSize(size: string | undefined): number {
+export function monsterSize(size: string | undefined): number {
   const s = (size ?? '').toLowerCase();
   if (s.startsWith('large')) return 2;
   if (s.startsWith('huge')) return 3;

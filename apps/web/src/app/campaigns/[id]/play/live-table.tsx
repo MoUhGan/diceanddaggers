@@ -66,6 +66,7 @@ import { PlayerReactions } from '../../../../features/combat/player-reactions';
 import { TurnPanel, type Choice, type MenuActor } from '../../../../features/combat/turn-panel';
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
+import { EnemyTray, type EnemyDrop } from '../../../../features/story/enemy-tray';
 
 /**
  * The live table (T2.32; tokens T2.34; map objects and layer locks T2.35). Everyone sees
@@ -338,16 +339,80 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
 
   // DM: tokens already on the scene (by label), and dropping a combatant onto the map.
   const onMapNames = useMemo(() => new Set(tokens.map((t) => t.label)), [tokens]);
+  const tokenLabels = useMemo(() => tokens.map((t) => t.label), [tokens]);
+  const tokensRef = useRef(tokens);
+  useEffect(() => {
+    tokensRef.current = tokens;
+  }, [tokens]);
+
+  // DM: an enemy from the story's tray (owner request 2026-11-22). Its token goes on the map,
+  // then it joins the fight linked to that token, with its (stand-in's) stats and initiative;
+  // a fight starts first if none is running (with everyone already on the scene).
+  const placeEnemy = useCallback(
+    async (d: EnemyDrop, cell: Cell | null) => {
+      if (!scene || !canManage) return;
+      const size = [1, 2, 3, 4].includes(d.size) ? d.size : 1;
+      const taken = new Set([
+        ...tokensRef.current.map((t) => t.label.toLowerCase()),
+        ...(combatRef.current?.combatants.map((c) => c.name.toLowerCase()) ?? []),
+      ]);
+      let name = d.name;
+      for (let n = 2; taken.has(name.toLowerCase()) && n < 200; n++) name = `${d.name} ${n}`;
+      let at: Point;
+      if (cell) at = { x: cell.col + size / 2, y: cell.row + size / 2 };
+      else {
+        const b = sceneGridBounds(scene.dimensions, {
+          cellPixels: scene.grid.cellPixels,
+          originX: scene.grid.originX,
+          originY: scene.grid.originY,
+        });
+        at = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+      }
+      if (!combatRef.current) {
+        const s = await command('combat.act', { action: 'start', addSceneTokens: true });
+        if (!s.ok) return setNotice(s.message);
+      }
+      const r = await command('token.create', {
+        sceneId: scene.id,
+        label: name,
+        position: snapCenter(at, { width: size, height: size }),
+        size: { width: size, height: size },
+        visibility: d.hidden ? 'dm' : 'party',
+      });
+      if (!r.ok) return setNotice(r.message);
+      // The new token arrives over the live connection; link the fighter to it.
+      let tokenId: string | null = null;
+      for (let i = 0; i < 30 && !tokenId; i++) {
+        tokenId = tokensRef.current.find((t) => t.label === name)?.id ?? null;
+        if (!tokenId) await new Promise((ok) => setTimeout(ok, 100));
+      }
+      const roll = new Uint32Array(1);
+      crypto.getRandomValues(roll);
+      const a = await command('combat.act', {
+        action: 'add',
+        name,
+        tokenId,
+        initiative: ((roll[0] ?? 0) % 20) + 1 + Math.floor((d.dex - 10) / 2),
+        hpMax: d.hp,
+        statBlock: d.statBlock,
+        isHidden: d.hidden,
+      });
+      setNotice(a.ok ? null : a.message);
+    },
+    [scene, canManage, command],
+  );
+
   const dropCombatant = useCallback(
     async (payload: string, cell: Cell) => {
       if (!scene || !canManage) return;
-      let d: { name?: unknown; hidden?: unknown; size?: unknown };
+      let d: { name?: unknown; hidden?: unknown; size?: unknown; kind?: unknown };
       try {
         d = JSON.parse(payload) as typeof d;
       } catch {
         return;
       }
       if (typeof d.name !== 'string' || !d.name) return;
+      if (d.kind === 'enemy') return void placeEnemy(d as EnemyDrop, cell);
       const size = [1, 2, 3, 4].includes(Number(d.size)) ? Number(d.size) : 1;
       const position = snapCenter(
         { x: cell.col + size / 2, y: cell.row + size / 2 },
@@ -362,7 +427,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       });
       setNotice(r.ok ? null : r.message);
     },
-    [scene, canManage, command],
+    [scene, canManage, command, placeEnemy],
   );
 
   const renderObjects = useMemo<RenderObject[]>(
@@ -1469,6 +1534,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               hidden={tab !== 'combat'}
               className="side-panel"
             >
+              {canManage &&
+                scene &&
+                (snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm') && (
+                  <EnemyTray
+                    campaignId={campaignId}
+                    labels={tokenLabels}
+                    onPlace={(d) => void placeEnemy(d, null)}
+                  />
+                )}
               <CombatPanel
                 onPick={pickCombatant}
                 focus={combatFocus}

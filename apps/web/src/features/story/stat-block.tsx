@@ -117,7 +117,7 @@ export function EncounterMonsters({
           ) : (
             <span>
               {e.count > 1 ? `${e.count} × ` : ''}
-              {e.label} <span className="muted">(not a creature — no stats)</span>
+              <span className="muted">{e.label}</span>
             </span>
           )}
         </li>
