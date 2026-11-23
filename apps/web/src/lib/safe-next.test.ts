@@ -18,7 +18,7 @@ describe('post-login redirect sanitizer (open-redirect protection)', () => {
       'evil.example/path',
       '/ok\n//evil',
     ]) {
-      expect(safeNextPath(bad), String(bad)).toBe('/profile');
+      expect(safeNextPath(bad), String(bad)).toBe('/');
     }
   });
 });
