@@ -54,3 +54,4 @@ next-env.d.ts
 
 # Owner art originals (imported as WebP into apps/web/public/assets; owner request 2026-11-23)
 /Species_Images/
+/Background_Images/

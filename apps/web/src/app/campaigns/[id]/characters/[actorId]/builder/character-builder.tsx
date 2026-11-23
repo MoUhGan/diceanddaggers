@@ -32,13 +32,13 @@ import {
   type CharacterBuild,
   type SkillId,
 } from '@vtt/game-engine';
-import { CharacterArt } from '../../../../../../features/characters/character-art';
 import { ChoiceDetail, ChoiceGrid } from '../../../../../../features/characters/choice-grid';
 import {
   CharacterPortrait,
   PortraitUpload,
 } from '../../../../../../features/characters/character-portrait';
 import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
+import { BackgroundArt } from '../../../../../../features/characters/background-art/BackgroundArt';
 import { SpeciesPortrait } from '../../../../../../features/characters/species-portraits/SpeciesPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
 import { CharacterResponse, MAX_WISHES } from '@vtt/shared';
@@ -343,6 +343,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
           {step === 1 && (
             <>
               <ChoiceGrid
+                columns={BACKGROUNDS.length === 4 ? 2 : undefined}
                 selectedIndex={BACKGROUNDS.findIndex((g) => g.id === b.backgroundId)}
                 label={bg ? `${bg.name} details` : undefined}
               >
@@ -362,10 +363,10 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         })
                       }
                     />
-                    <CharacterArt
-                      outfitId={g.id}
-                      speciesId={b.speciesId || undefined}
+                    <BackgroundArt
+                      backgroundId={g.id}
                       name={g.name}
+                      speciesId={b.speciesId || undefined}
                     />
                     <strong>{g.name}</strong>
                     <span className="small muted">

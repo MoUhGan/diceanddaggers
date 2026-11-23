@@ -25,7 +25,10 @@ export function ChoiceGrid({
   selectedIndex,
   label,
   children,
+  columns,
 }: {
+  /** A fixed number of columns (e.g. 2 for four cards, so the rows are even). */
+  columns?: number | undefined;
   /** Index of the picked card among the cards, or -1. */
   selectedIndex: number;
   /** Accessible name for the detail panel ("Barbarian details"). */
@@ -60,7 +63,18 @@ export function ChoiceGrid({
   const col = selectedIndex % cols;
 
   return (
-    <div className="choice-grid" ref={grid}>
+    <div
+      className="choice-grid"
+      ref={grid}
+      style={
+        columns
+          ? {
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+              maxWidth: `${columns * 17}rem`,
+            }
+          : undefined
+      }
+    >
       {cards.flatMap((card, i) =>
         i === rowEnd
           ? [
