@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getServerSession } from '../lib/session';
 import { HomeScreen } from './home-screen';
+import { GameLogo } from './_components/game-logo';
 
 export const metadata: Metadata = { title: 'Dice & Daggers' };
 // Personal data when signed in: rendered per request, never cached.
@@ -21,10 +22,9 @@ export default async function HomePage() {
     <main className="home-screen-main">
       <div className="home-screen">
         <header className="home-hero">
-          <span className="home-hero-mark" aria-hidden="true">
-            ⚔
-          </span>
-          <h1 className="home-hero-title">Dice &amp; Daggers</h1>
+          <h1 className="home-hero-title">
+            <GameLogo variant="hero" />
+          </h1>
           <p className="home-hero-welcome">A private tabletop for you and your party</p>
         </header>
         <div className="home-front-actions">

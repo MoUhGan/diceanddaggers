@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getServerSession } from '../../lib/session';
+import { GameLogo } from './game-logo';
 import { MainNav } from './main-nav';
 import { SiteNav } from './site-nav';
 
@@ -20,21 +21,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="app-header">
           <Link href="/" className="brand" aria-label="Dice and Daggers, home">
-            <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-              <path
-                d="M16 2 L29 9.5 V22.5 L16 30 L3 22.5 V9.5 Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-              <path
-                d="M16 2 L16 11 M3 9.5 L9 13 M29 9.5 L23 13 M9 13 L16 11 L23 13 L20 22 L12 22 Z M12 22 L3 22.5 M20 22 L29 22.5 M12 22 L16 30 M20 22 L16 30"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-            </svg>
-            <span>Dice &amp; Daggers</span>
+            <GameLogo variant="header" />
           </Link>
           {session ? (
             <SiteNav name={name} />

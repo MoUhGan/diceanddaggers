@@ -9,6 +9,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { callGameApi } from '../lib/game-api';
+import { GameLogo } from './_components/game-logo';
 
 const ROLE_TEXT: Record<CampaignSummary['myRole'], string> = {
   dm: 'You are the DM',
@@ -60,10 +61,9 @@ export function HomeScreen({ name }: { name: string }) {
   return (
     <div className="home-screen">
       <header className="home-hero">
-        <span className="home-hero-mark" aria-hidden="true">
-          ⚔
-        </span>
-        <h1 className="home-hero-title">Dice &amp; Daggers</h1>
+        <h1 className="home-hero-title">
+          <GameLogo variant="hero" />
+        </h1>
         <p className="home-hero-welcome">Welcome back, {name}</p>
       </header>
 
