@@ -240,7 +240,13 @@ export async function createMapRenderer(
     const width = 1 / camera.zoom;
     for (const x of lines.vertical) gridLayer.moveTo(x, 0).lineTo(x, scene.heightPixels);
     for (const y of lines.horizontal) gridLayer.moveTo(0, y).lineTo(scene.widthPixels, y);
-    gridLayer.stroke({ width, color: 0xffffff, alpha: 0.45 });
+    // Quiet lines (owner request 2026-11-24: the white grid was too bright): faint dark lines
+    // over a map picture, faint light ones on an empty scene.
+    gridLayer.stroke(
+      backgroundTexture
+        ? { width, color: 0x000000, alpha: 0.28 }
+        : { width, color: 0xffffff, alpha: 0.16 },
+    );
   }
 
   function clearBackground(): void {
@@ -709,6 +715,7 @@ export async function createMapRenderer(
         sprite.width = next.widthPixels;
         sprite.height = next.heightPixels;
         backgroundLayer.addChild(sprite);
+        drawGrid();
       } catch {
         if (!destroyed && token === sceneToken) callbacks.onProblem?.('background');
       }
