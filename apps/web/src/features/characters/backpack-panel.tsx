@@ -39,6 +39,23 @@ const COIN_TEXT: Record<CoinKind, string> = {
   pp: 'Platinum',
 };
 
+/**
+ * The last backpack seen per character (browser memory only), so opening the tab is as
+ * instant as the others; it is fetched again in the background each time (owner request
+ * 2026-11-24).
+ */
+const seen = new Map<string, Backpack>();
+const backpackUrl = (campaignId: string, actorId: string) =>
+  `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(actorId)}/backpack`;
+
+/** Fetch a character's backpack ahead of time (when its sheet opens). */
+export function prefetchBackpack(campaignId: string, actorId: string): void {
+  const url = backpackUrl(campaignId, actorId);
+  callGameApi(url)
+    .then(({ json }) => seen.set(url, BackpackResponse.parse(json).data.backpack))
+    .catch(() => undefined);
+}
+
 export function BackpackPanel({
   campaignId,
   actorId,
@@ -48,8 +65,16 @@ export function BackpackPanel({
   actorId: string;
   canEdit: boolean;
 }) {
-  const url = `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(actorId)}/backpack`;
-  const [bag, setBag] = useState<Backpack | null | undefined>(undefined);
+  const url = backpackUrl(campaignId, actorId);
+  const [bag, setBagState] = useState<Backpack | null | undefined>(() => seen.get(url));
+  const setBag = useCallback(
+    (b: Backpack | null) => {
+      if (b) seen.set(url, b);
+      // A failed refresh keeps the copy already shown.
+      setBagState((cur) => (b === null && cur ? cur : b));
+    },
+    [url],
+  );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -63,7 +88,7 @@ export function BackpackPanel({
     return () => {
       live = false;
     };
-  }, [url]);
+  }, [url, setBag]);
 
   const send = useCallback(
     async (body: BackpackRequest): Promise<boolean> => {
@@ -85,7 +110,7 @@ export function BackpackPanel({
         setBusy(false);
       }
     },
-    [url],
+    [url, setBag],
   );
 
   if (bag === undefined) return <p className="muted small">Opening the backpack…</p>;

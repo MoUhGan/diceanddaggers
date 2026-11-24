@@ -13,8 +13,8 @@ import {
   type SpellDef,
 } from '@vtt/game-engine';
 import type { CharacterSheet } from '@vtt/shared';
-import { useMemo, useState, type ReactNode } from 'react';
-import { BackpackPanel } from './backpack-panel';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BackpackPanel, prefetchBackpack } from './backpack-panel';
 import { ChangeSpells } from './change-spells';
 import { CharacterPortrait } from './character-portrait';
 import { ResourcesPanel } from './resources-panel';
@@ -86,6 +86,10 @@ export function SheetView({
   startTab?: string | undefined;
 }) {
   const d = useDerived(sheet);
+  // The backpack is the one tab with its own data: fetch it now so it opens instantly.
+  useEffect(() => {
+    prefetchBackpack(campaignId, sheet.id);
+  }, [campaignId, sheet.id]);
   const scores: Record<Ability, number> = Object.fromEntries(
     ABILITIES.map((a) => [a, d?.scores[a] ?? sheet.abilityScores[a] ?? 10]),
   ) as Record<Ability, number>;

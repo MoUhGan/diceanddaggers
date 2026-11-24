@@ -144,7 +144,17 @@ export function SheetEditor({
   /** This viewer may review this character (T2.11). */
   canReview?: boolean;
 }) {
-  const [state, setState] = useState<SaverState | null>(null);
+  // The first frame already shows the form (no blank flash when the Edit tab opens): the
+  // saver's starting state is plain data, so it is built here and the real saver takes over.
+  const [state, setState] = useState<SaverState | null>(
+    () =>
+      new SheetSaver({
+        sheet,
+        transport: transport(url),
+        onChange: () => undefined,
+        locked: lockFor(sheet),
+      }).state,
+  );
   const [formOpen, setFormOpen] = useState(!formBehindButton);
   const saverRef = useRef<SheetSaver | null>(null);
 
