@@ -237,3 +237,7 @@ export const CampaignWishesResponse = z
     meta: z.object({ requestId: z.string() }).strict(),
   })
   .strict();
+
+/** One backpack item's own fields (no ids): used by character files. */
+export const BackpackItemFields = z.object(itemFields).strict();
+export type BackpackItemFields = z.infer<typeof BackpackItemFields>;

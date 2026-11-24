@@ -16,6 +16,7 @@ import { SheetView } from '../../../../../features/characters/sheet-view';
 import { STATUS_TEXT } from '../../../../../features/characters/character-labels';
 import { PortraitUpload } from '../../../../../features/characters/character-portrait';
 import { DeleteCharacter } from '../../../../../features/characters/delete-character';
+import { DownloadCharacter } from '../../../../../features/characters/download-character';
 import { LevelUpPanel } from '../../../../../features/characters/level-up-panel';
 import { WaiverPanel } from '../../../../../features/characters/waiver-panel';
 import { callGameApi, GameApiError } from '../../../../../lib/game-api';
@@ -217,6 +218,9 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
           </>
         }
       />
+      {(mine || state.campaign.isOwner) && (
+        <DownloadCharacter campaignId={campaignId} actorId={e.sheet.id} name={e.sheet.name} />
+      )}
       {canChange && (
         <DeleteCharacter
           campaignId={campaignId}

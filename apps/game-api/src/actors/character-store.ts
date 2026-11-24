@@ -16,6 +16,9 @@ import {
   LevelEntrySchema,
   CharacterResources,
   EMPTY_RESOURCES,
+  CHARACTER_FILE_FORMAT,
+  type BackpackItemFields,
+  type CharacterFile,
 } from '@vtt/shared';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -43,6 +46,15 @@ export type CharacterFail =
   | { kind: 'invalid'; details: Field[] }
   | { kind: 'stale' }
   | { kind: 'precondition_required' };
+
+/** The numbers an imported character is stored with (derived from its build when it has one). */
+export type ImportedNumbers = {
+  level: number | null;
+  abilityScores: Record<string, unknown>;
+  hpMax: number;
+  armorClass: number | null;
+  speed: Record<string, unknown>;
+};
 
 export type CharacterResult =
   | {
@@ -89,6 +101,27 @@ export interface CharacterStore {
     campaignId: string,
     profileId: string,
     sourceActorId: string,
+    requestId: string,
+  ): Promise<{ kind: 'ok'; actorId: string } | CharacterFail>;
+  /**
+   * The character as a file (owner request 2026-11-24): its owner or the DM side with
+   * characters.manage_all. Sheet, builder choices, level-ups, backpack and coins; no
+   * uploads (portrait, sheet PDF) and nothing about the campaign.
+   */
+  exportFile(
+    campaignId: string,
+    profileId: string,
+    actorId: string,
+  ): Promise<{ kind: 'ok'; file: CharacterFile } | CharacterFail>;
+  /**
+   * A character from a file, as a new draft in the caller's own library. The caller has
+   * already checked the file (schema, builder rules, level-ups) and derived its numbers.
+   */
+  importFile(
+    libraryId: string,
+    profileId: string,
+    file: CharacterFile['character'],
+    derived: ImportedNumbers,
     requestId: string,
   ): Promise<{ kind: 'ok'; actorId: string } | CharacterFail>;
   /**
@@ -861,6 +894,174 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           action: 'character.import',
           target: actorId,
           requestId,
+        });
+        return { kind: 'ok' as const, actorId };
+      });
+    },
+
+    async exportFile(campaignId, profileId, actorId) {
+      return inTransaction(pool, async (c) => {
+        const a = await loadCampaignAccess(c, campaignId, profileId);
+        if (!a) return { kind: 'not_found' as const };
+        const row = await readRow(c, campaignId, actorId);
+        if (!row) return { kind: 'not_found' as const };
+        if (row.owner_profile_id !== profileId && !can(a, 'characters.manage_all')) {
+          return { kind: 'not_found' as const };
+        }
+        const sheet = toSheet(row, a);
+        const sd = obj(row.sheet_data);
+        const build = CharacterBuildSchema.safeParse(sd.build);
+        const levels = LevelEntrySchema.array().safeParse(sd.levels ?? []);
+        const items = await c.query<{
+          name: string;
+          kind: BackpackItemFields['kind'];
+          quantity: number;
+          weight_lb: string | null;
+          value_cp: string | null;
+          equipped: boolean;
+          attuned: boolean;
+          notes: string;
+        }>(
+          `SELECT name, kind, quantity, weight_lb::text, value_cp::text, equipped, attuned, notes
+             FROM actor_items WHERE actor_id = $1 ORDER BY sort_order, created_at LIMIT 300`,
+          [actorId],
+        );
+        const purse = (
+          await c.query<{ cp: string; sp: string; ep: string; gp: string; pp: string }>(
+            `SELECT cp::text, sp::text, ep::text, gp::text, pp::text FROM actor_purses WHERE actor_id = $1`,
+            [actorId],
+          )
+        ).rows[0];
+        const file: CharacterFile = {
+          format: CHARACTER_FILE_FORMAT,
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          character: {
+            fields: {
+              name: sheet.name,
+              classLabel: sheet.classLabel,
+              speciesLabel: sheet.speciesLabel,
+              backgroundLabel: sheet.backgroundLabel,
+              level: sheet.level,
+              abilityScores: sheet.abilityScores,
+              hpMax: sheet.hpMax,
+              armorClass: sheet.armorClass,
+              speed: sheet.speed,
+              size: sheet.size,
+              appearance: sheet.appearance,
+              backstory: sheet.backstory,
+            },
+            ...(build.success ? { build: build.data } : {}),
+            ...(build.success && levels.success && levels.data.length > 0
+              ? { levels: levels.data }
+              : {}),
+            items: items.rows.map((i) => ({
+              name: i.name,
+              kind: i.kind,
+              quantity: i.quantity,
+              weightLb: i.weight_lb === null ? null : Number(i.weight_lb),
+              valueCp: i.value_cp === null ? null : Number(i.value_cp),
+              equipped: i.equipped,
+              attuned: i.attuned,
+              notes: i.notes,
+            })),
+            ...(purse
+              ? {
+                  coins: {
+                    cp: Number(purse.cp),
+                    sp: Number(purse.sp),
+                    ep: Number(purse.ep),
+                    gp: Number(purse.gp),
+                    pp: Number(purse.pp),
+                  },
+                }
+              : {}),
+          },
+        };
+        return { kind: 'ok' as const, file };
+      });
+    },
+
+    async importFile(libraryId, profileId, file, n, requestId) {
+      return inTransaction(pool, async (c) => {
+        const a = await loadCampaignAccess(c, libraryId, profileId, 'share');
+        if (!a || !a.isOwner) return { kind: 'not_found' as const };
+        const settings = sanitizeCampaignSettings(
+          (
+            await c.query<{ settings: unknown }>(`SELECT settings FROM campaigns WHERE id = $1`, [
+              libraryId,
+            ])
+          ).rows[0]?.settings,
+        ).characters;
+        const f = file.fields;
+        const sheetData: Record<string, unknown> = {
+          identity: {
+            classLabel: f.classLabel || null,
+            speciesLabel: f.speciesLabel || null,
+            backgroundLabel: f.backgroundLabel || null,
+          },
+          profile: { appearance: f.appearance ?? '', backstory: f.backstory ?? '' },
+          combat: { size: f.size ?? null },
+          ...(file.build ? { build: file.build } : {}),
+          ...(file.build && file.levels ? { levels: file.levels } : {}),
+          importedFrom: { file: true, at: new Date().toISOString() },
+        };
+        const ins = await c.query<{ id: string }>(
+          `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, level, ability_scores, hp_max, hp_current,
+                               temp_hp, armor_class, speed, sheet_data, creation_status, creation_profile)
+           VALUES ($1, $2, 'pc', $3, $4, $5, $6, $6, 0, $7, $8, $9, 'draft', $10) RETURNING id`,
+          [
+            libraryId,
+            profileId,
+            f.name,
+            n.level,
+            JSON.stringify(n.abilityScores),
+            n.hpMax,
+            n.armorClass,
+            JSON.stringify(n.speed),
+            JSON.stringify(sheetData),
+            settings.completenessProfile,
+          ],
+        );
+        const actorId = ins.rows[0]?.id;
+        if (!actorId) throw new Error('import insert returned nothing');
+        // A file with a backpack replaces the builder's starting gear (seeded = done).
+        if (file.items || file.coins) {
+          let order = 0;
+          for (const i of file.items ?? []) {
+            await c.query(
+              `INSERT INTO actor_items (campaign_id, actor_id, name, kind, quantity, weight_lb, value_cp,
+                                        equipped, attuned, notes, sort_order)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+              [
+                libraryId,
+                actorId,
+                i.name,
+                i.kind,
+                i.quantity,
+                i.weightLb,
+                i.valueCp,
+                i.equipped,
+                i.attuned,
+                i.notes,
+                order++,
+              ],
+            );
+          }
+          const coins = file.coins ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+          await c.query(
+            `INSERT INTO actor_purses (actor_id, campaign_id, cp, sp, ep, gp, pp, seeded_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, now())`,
+            [actorId, libraryId, coins.cp, coins.sp, coins.ep, coins.gp, coins.pp],
+          );
+        }
+        await audit(c, {
+          actor: profileId,
+          campaignId: libraryId,
+          action: 'character.import_file',
+          target: actorId,
+          requestId,
+          outcome: 'success',
         });
         return { kind: 'ok' as const, actorId };
       });

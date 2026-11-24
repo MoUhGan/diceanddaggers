@@ -76,35 +76,40 @@ export function registerMyCharactersRoutes(app: FastifyInstance, db: Queryable):
    * step is safe to repeat (one library per owner, enforced by a unique index).
    */
   app.post('/api/me/library', { config: { access: 'self' } }, async (req, reply) => {
-    const { profileId } = requirePrincipal(req.principal);
-    const find = async () =>
-      (
-        await db.query<{ id: string }>(
-          `SELECT id FROM campaigns
-            WHERE owner_profile_id = $1 AND is_library AND deleted_at IS NULL`,
-          [profileId],
-        )
-      ).rows[0]?.id ?? null;
-    let id = await find();
-    if (!id) {
-      await db.query(
-        `INSERT INTO campaigns (owner_profile_id, name, description, settings, is_library)
-         VALUES ($1, 'My characters', '', $2, true)
-         ON CONFLICT (owner_profile_id) WHERE is_library AND deleted_at IS NULL DO NOTHING`,
-        [profileId, JSON.stringify(sanitizeCampaignSettings({}))],
-      );
-      id = await find();
-    }
-    if (!id) throw new Error('character library not created');
-    await db.query(
-      `INSERT INTO campaign_members (campaign_id, profile_id, role, is_active)
-       VALUES ($1, $2, 'dm', true) ON CONFLICT DO NOTHING`,
-      [id, profileId],
-    );
-    await db.query(`INSERT INTO campaign_state (campaign_id) VALUES ($1) ON CONFLICT DO NOTHING`, [
-      id,
-    ]);
+    const id = await ensureLibrary(db, requirePrincipal(req.principal).profileId);
     reply.header('cache-control', 'private, no-store');
     return { data: { campaignId: id }, meta: { requestId: req.id } };
   });
+}
+
+/** The player's own character library (made on first use; safe to repeat). Returns its id. */
+export async function ensureLibrary(db: Queryable, profileId: string): Promise<string> {
+  const find = async () =>
+    (
+      await db.query<{ id: string }>(
+        `SELECT id FROM campaigns
+          WHERE owner_profile_id = $1 AND is_library AND deleted_at IS NULL`,
+        [profileId],
+      )
+    ).rows[0]?.id ?? null;
+  let id = await find();
+  if (!id) {
+    await db.query(
+      `INSERT INTO campaigns (owner_profile_id, name, description, settings, is_library)
+       VALUES ($1, 'My characters', '', $2, true)
+       ON CONFLICT (owner_profile_id) WHERE is_library AND deleted_at IS NULL DO NOTHING`,
+      [profileId, JSON.stringify(sanitizeCampaignSettings({}))],
+    );
+    id = await find();
+  }
+  if (!id) throw new Error('character library not created');
+  await db.query(
+    `INSERT INTO campaign_members (campaign_id, profile_id, role, is_active)
+     VALUES ($1, $2, 'dm', true) ON CONFLICT DO NOTHING`,
+    [id, profileId],
+  );
+  await db.query(`INSERT INTO campaign_state (campaign_id) VALUES ($1) ON CONFLICT DO NOTHING`, [
+    id,
+  ]);
+  return id;
 }

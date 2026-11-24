@@ -27,3 +27,4 @@ export * from './ping';
 export * from './story';
 export * from './homebrew';
 export * from './backpack';
+export * from './character-file';

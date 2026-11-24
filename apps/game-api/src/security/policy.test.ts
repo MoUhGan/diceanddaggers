@@ -187,6 +187,10 @@ describe('every /api route declares its access policy — T1.16', () => {
         'GET /api/me/characters → self',
         // The signed-in user's private character library (characters made before joining).
         'POST /api/me/library → self',
+        // Characters as files (owner request 2026-11-24): import into my own library; export
+        // checks owner or DM in the store.
+        'POST /api/me/library/import → self',
+        'GET /api/campaigns/:campaignId/actors/:actorId/export → campaign.read',
         'PATCH /api/me → self',
         'GET /api/campaigns → account',
         'POST /api/campaigns → account',

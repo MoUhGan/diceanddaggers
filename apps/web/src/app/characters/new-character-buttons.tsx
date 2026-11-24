@@ -8,6 +8,7 @@ import {
 } from '@vtt/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ImportCharacter } from '../../features/characters/import-character';
 import { callGameApi, describeFailure } from '../../lib/game-api';
 
 /**
@@ -19,7 +20,7 @@ import { callGameApi, describeFailure } from '../../lib/game-api';
 export function NewCharacterButtons() {
   const router = useRouter();
   const [campaigns, setCampaigns] = useState<CampaignSummary[] | null>(null);
-  const [popup, setPopup] = useState<'new' | 'bring' | null>(null);
+  const [popup, setPopup] = useState<'new' | 'bring' | 'import' | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +82,9 @@ export function NewCharacterButtons() {
   return (
     <>
       <div className="row new-character-buttons">
+        <button type="button" onClick={() => setPopup('import')}>
+          ⇪ Import
+        </button>
         <button type="button" disabled={!campaigns} onClick={bring}>
           ⇪ Bring a character
         </button>
@@ -94,7 +98,13 @@ export function NewCharacterButtons() {
             className="dash-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={popup === 'new' ? 'New character' : 'Bring a character'}
+            aria-label={
+              popup === 'new'
+                ? 'New character'
+                : popup === 'import'
+                  ? 'Import a character'
+                  : 'Bring a character'
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -105,7 +115,9 @@ export function NewCharacterButtons() {
             >
               ✕
             </button>
-            {popup === 'new' ? (
+            {popup === 'import' ? (
+              <ImportCharacter />
+            ) : popup === 'new' ? (
               <form
                 className="stack"
                 onSubmit={(e) => {
