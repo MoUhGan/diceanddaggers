@@ -11,7 +11,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
 }
 
 const card = (page: Page) => page.getByRole('region', { name: 'Table profile' });
@@ -19,6 +19,7 @@ const card = (page: Page) => page.getByRole('region', { name: 'Table profile' })
 test('edit display name and preferences; changes persist across reloads', async ({ page }) => {
   const name = `Player ${randomUUID().slice(0, 8)}`;
   await register(page, name);
+  await page.goto('/profile');
   const c = card(page);
   await expect(c.getByLabel('Display name')).toHaveValue(name);
   await expect(c.getByLabel('Animate dice rolls')).toBeChecked();
@@ -38,6 +39,7 @@ test('edit display name and preferences; changes persist across reloads', async 
 
 test('invalid name is refused with a readable message', async ({ page }) => {
   await register(page, `Player ${randomUUID().slice(0, 8)}`);
+  await page.goto('/profile');
   const c = card(page);
   await expect(c.getByLabel('Display name')).not.toHaveValue('');
   await c.getByLabel('Display name').fill('    ');
@@ -50,6 +52,7 @@ test('a save from a stale tab is refused and reloads the latest version', async 
   context,
 }) => {
   await register(page, `Player ${randomUUID().slice(0, 8)}`);
+  await page.goto('/profile');
   const other = await context.newPage();
   await other.goto('/profile');
   await expect(card(other).getByLabel('Display name')).not.toHaveValue('');

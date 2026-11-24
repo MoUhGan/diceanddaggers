@@ -18,7 +18,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -29,6 +29,9 @@ async function addScene(
   rgb: [number, number, number],
 ) {
   await page.goto(`/campaigns/${campaignId}/scenes`);
+  if (!(await page.getByLabel('Scene name').isVisible())) {
+    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+  }
   await page.getByLabel('Scene name').fill(name);
   await page
     .getByLabel(/Map image/)

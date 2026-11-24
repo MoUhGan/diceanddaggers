@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { getServerSession } from '../lib/session';
 import { HomeScreen } from './home-screen';
 import { GameLogo } from './_components/game-logo';
+import { ApiStatus } from './api-status';
+import { RealtimeStatus } from './realtime-status';
 
 export const metadata: Metadata = { title: 'Dice & Daggers' };
 // Personal data when signed in: rendered per request, never cached.
@@ -15,6 +17,7 @@ export default async function HomePage() {
     return (
       <main className="home-screen-main">
         <HomeScreen name={session.user.name} />
+        <ServerStatus />
       </main>
     );
   }
@@ -36,6 +39,17 @@ export default async function HomePage() {
           </Link>
         </div>
       </div>
+      <ServerStatus />
     </main>
+  );
+}
+
+/** A quiet line so a down game server says so instead of loading forever. */
+function ServerStatus() {
+  return (
+    <footer className="server-status muted">
+      <ApiStatus />
+      <RealtimeStatus />
+    </footer>
   );
 }

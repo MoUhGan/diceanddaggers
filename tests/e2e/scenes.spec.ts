@@ -13,7 +13,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -24,8 +24,9 @@ async function campaignWithScenesPage(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Create Campaign' }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').pop() ?? '';
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page
-    .getByRole('navigation', { name: 'Campaign' })
+    .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Scenes' })
     .click();
   await expect(page).toHaveURL(new RegExp(`/campaigns/${id}/scenes$`));
@@ -38,6 +39,10 @@ test('DM uploads a map, sees it with the grid, adjusts the grid, archives and re
   await campaignWithScenesPage(page);
   await expect(page.getByTestId('scenes-empty')).toBeVisible();
   await expect(page.getByTestId('spoiler-notice')).toContainText('whole image');
+
+  if (!(await page.getByLabel('Scene name').isVisible())) {
+    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+  }
 
   await page.getByLabel('Scene name').fill('Goblin Cave');
   await page
@@ -80,6 +85,9 @@ test('a blank-grid scene needs no image; a disguised file is refused with a clea
   page,
 }) => {
   await campaignWithScenesPage(page);
+  if (!(await page.getByLabel('Scene name').isVisible())) {
+    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+  }
   await page.getByLabel('Scene name').fill('Open Field');
   await page.getByLabel('Width (px)').fill('900');
   await page.getByLabel('Height (px)').fill('600');
@@ -87,6 +95,10 @@ test('a blank-grid scene needs no image; a disguised file is refused with a clea
   await expect(page.getByTestId('scene-card').filter({ hasText: 'Open Field' })).toContainText(
     '900×600 px',
   );
+
+  if (!(await page.getByLabel('Scene name').isVisible())) {
+    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+  }
 
   await page.getByLabel('Scene name').fill('Trap');
   await page.getByLabel(/Map image/).setInputFiles({
@@ -110,7 +122,7 @@ test('players get no Scenes link, and the page tells them it is for the DM', asy
   await withTestDb(async (db) => seedMember(db, id, await profileIdForEmail(db, email), 'player'));
   await player.goto(`/campaigns/${id}`);
   await expect(
-    player.getByRole('navigation', { name: 'Campaign' }).getByRole('link', { name: 'Scenes' }),
+    player.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Scenes' }),
   ).toHaveCount(0);
   await player.goto(`/campaigns/${id}/scenes`);
   await expect(player.getByTestId('scenes-not-allowed')).toBeVisible();

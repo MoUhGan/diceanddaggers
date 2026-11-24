@@ -12,7 +12,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -48,6 +48,7 @@ test('owner: create (double click = one), activate, edit, archive read-only, una
   await expect(page.getByText(name, { exact: true })).toHaveCount(1); // not two
 
   await page.goto(`/campaigns/${id}`);
+  await page.getByRole('button', { name: '⚙ Campaign settings' }).click();
   const manage = page.getByRole('region', { name: 'Manage campaign' });
   await manage.getByRole('button', { name: 'Activate campaign' }).click();
   await expect(page.getByTestId('campaign-status')).toHaveText('Active');
@@ -86,6 +87,8 @@ test('delete needs confirmation; deleted campaign disappears for members; owner 
   await player.page.goto(`/campaigns/${id}`);
   await expect(player.page.getByTestId('campaign-title')).toHaveText(name);
   await expect(player.page.getByRole('region', { name: 'Manage campaign' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '⚙ Campaign settings' }).click();
 
   const manage = page.getByRole('region', { name: 'Manage campaign' });
   await manage.getByRole('button', { name: 'Delete campaign…' }).click();

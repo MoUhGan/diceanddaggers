@@ -17,7 +17,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return { email, password };
 }
 
@@ -49,9 +49,11 @@ test('a draft survives sign-out right after typing, and closing the browser', as
   );
 
   await player.goto(`/campaigns/${campaignId}/characters`);
+  await player.getByRole('button', { name: '✚ New character' }).click();
   await player.getByLabel('Character name').fill('Wren');
   await player.getByRole('button', { name: 'Create character' }).click();
-  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}$/);
+  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await player.goto(player.url().replace(/\/builder$/, ''));
   const sheetPath = new URL(player.url()).pathname;
   await player.getByLabel('Class or role').fill('Ranger');
   await player.getByLabel('Level').fill('3');
@@ -61,6 +63,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
 
   // 1. Type, then sign out at once — before the autosave delay has run.
   await player.getByLabel('Backstory & personality').fill('Typed just before signing out.');
+  await player.getByRole('button', { name: 'Menu' }).click();
   await player.getByRole('button', { name: 'Sign out' }).click();
   await expect(player).toHaveURL(/\/login/);
 

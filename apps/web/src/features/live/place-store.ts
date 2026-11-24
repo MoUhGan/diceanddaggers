@@ -14,6 +14,8 @@ export type Place = {
   live: boolean;
   /** Short words for the connection ("Live", "Reconnecting…"). */
   statusText: string;
+  /** The connection state itself ("live", "reconnecting", …), for the header dot. */
+  status: string;
 };
 
 let place: Place | null = null;
@@ -27,7 +29,8 @@ export function setPlace(next: Place | null): void {
       place.campaignId === next.campaignId &&
       place.sceneName === next.sceneName &&
       place.live === next.live &&
-      place.statusText === next.statusText);
+      place.statusText === next.statusText &&
+      place.status === next.status);
   if (same) return;
   place = next;
   for (const l of listeners) l();

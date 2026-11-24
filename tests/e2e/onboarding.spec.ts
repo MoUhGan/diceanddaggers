@@ -63,12 +63,13 @@ async function signIn(page: Page, s: Seeded) {
 async function seed(browser: Browser, dm: Page): Promise<Seeded> {
   const tag = randomUUID().slice(0, 6);
   await register(dm, `Onboard DM ${tag}`, '/register');
-  await expect(dm).toHaveURL(/\/profile$/);
+  await expect(dm).toHaveURL(/:\d+\/$/);
   await dm.goto('/campaigns/new');
   await dm.getByLabel('Campaign name').fill(`Onboarding ${tag}`);
   await dm.getByRole('button', { name: 'Create Campaign' }).click();
   await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
   const campaignId = dm.url().split('/').pop() ?? '';
+  await dm.getByRole('button', { name: '✉ Invite players' }).click();
   const invites = dm.getByRole('region', { name: 'Invitations' });
   await invites.getByLabel('Join as').selectOption('player');
   await invites.getByRole('button', { name: 'Create invitation link' }).click();
@@ -83,15 +84,17 @@ async function seed(browser: Browser, dm: Page): Promise<Seeded> {
   const url = new URL(guest.url());
   const who = await register(guest, `Newcomer ${tag}`, url.pathname + url.search);
   await expect(guest).toHaveURL(/\/join$/);
-  await guest.goto(await latestLinkFor(who.email, 'Confirm your Tabletop email'));
+  await guest.goto(await latestLinkFor(who.email, 'Confirm your Dice & Daggers email'));
   await guest.getByRole('button', { name: 'Join campaign' }).click();
   await expect(guest.getByTestId('join-done')).toContainText('as Player');
 
   // Straight to the character form, not the map.
   await guest.getByRole('link', { name: 'Create your character' }).click();
+  await guest.getByRole('button', { name: '✚ New character' }).click();
   await guest.getByLabel('Character name').fill('Wren');
   await guest.getByRole('button', { name: 'Create character' }).click();
-  await expect(guest).toHaveURL(/\/characters\/[0-9a-f-]{36}$/);
+  await expect(guest).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await guest.goto(guest.url().replace(/\/builder$/, ''));
   const sheetPath = new URL(guest.url()).pathname;
   for (const [label, value] of Object.entries(DRAFT)) {
     await guest.getByLabel(label, { exact: true }).fill(value);

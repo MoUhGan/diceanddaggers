@@ -12,7 +12,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -33,7 +33,7 @@ async function setup(page: Page, browser: Browser) {
   return { id, tag, player, playerName, context };
 }
 
-const members = (p: Page) => p.getByRole('region', { name: 'Members' });
+const members = (p: Page) => p.getByRole('region', { name: 'Members', exact: true });
 
 test('player sees the roster read-only; owner changes the role; removal and reactivation take effect', async ({
   page,

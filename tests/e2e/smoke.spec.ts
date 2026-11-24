@@ -13,8 +13,10 @@ test('home page renders and the browser reaches the game API through CORS', asyn
 
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle('Tabletop');
-  await expect(page.getByRole('heading', { level: 1, name: 'Tabletop' })).toBeVisible();
+  // The front door since the home screen redesign (owner request 2026-11-22).
+  await expect(page).toHaveTitle('Dice & Daggers');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByTestId('api-status')).toHaveText('Connected');
   expect(consoleErrors).toEqual([]);
 });

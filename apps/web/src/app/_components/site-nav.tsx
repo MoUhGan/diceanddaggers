@@ -37,6 +37,8 @@ export function SiteNav({ name }: { name: string }) {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  /** Opened by the pointer arriving: the click that follows must not close it again. */
+  const openedByHover = useRef(false);
   const place = usePlace();
   const router = useRouter();
   /** The page just picked: the pill slides to it, then we go there. */
@@ -116,6 +118,7 @@ export function SiteNav({ name }: { name: string }) {
 
   const show = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
+    if (!open) openedByHover.current = true;
     setOpen(true);
   };
   const hideSoon = () => {
@@ -170,6 +173,7 @@ export function SiteNav({ name }: { name: string }) {
               <span
                 className={`site-place-dot${scene.live ? ' live' : ''}`}
                 data-testid="live-status"
+                data-status={scene.status}
                 title={scene.statusText}
                 aria-label={scene.statusText}
                 role="img"
@@ -190,7 +194,14 @@ export function SiteNav({ name }: { name: string }) {
           aria-haspopup="true"
           aria-expanded={open}
           aria-controls="site-menu-list"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            if (openedByHover.current) {
+              openedByHover.current = false; // hover just opened it: keep it open
+              setOpen(true);
+              return;
+            }
+            setOpen((o) => !o);
+          }}
         >
           <span aria-hidden="true">☰</span> Menu
         </button>

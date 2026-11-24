@@ -18,7 +18,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -53,13 +53,15 @@ test('new player creates a character; DM sees it in full, a spectator only the s
   await player.goto(`/campaigns/${campaignId}`);
   const card = player.getByTestId('your-character');
   await expect(card).toContainText('You need a character before you can join the game.');
-  await card.getByRole('link', { name: 'Create your character' }).click();
+  await card.getByRole('link', { name: 'Create a new character' }).click();
   await expect(player).toHaveURL(new RegExp(`/campaigns/${campaignId}/characters$`));
   await expect(player.getByTestId('no-characters')).toBeVisible();
 
+  await player.getByRole('button', { name: '✚ New character' }).click();
   await player.getByLabel('Character name').fill('Wren');
   await player.getByRole('button', { name: 'Create character' }).click();
-  await expect(player).toHaveURL(new RegExp(`/campaigns/${campaignId}/characters/[0-9a-f-]{36}$`));
+  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await player.goto(player.url().replace(/\/builder$/, ''));
   const sheetUrl = player.url();
   await expect(player.getByTestId('character-name')).toHaveText('Wren');
   await expect(player.getByTestId('character-status')).toHaveText('Draft');

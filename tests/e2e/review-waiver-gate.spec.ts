@@ -21,7 +21,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -60,17 +60,17 @@ async function home(p: Page, campaignName: string) {
 }
 async function go(p: Page, campaignName: string, section: 'Characters' | 'Table') {
   await home(p, campaignName);
-  await p
-    .getByRole('navigation', { name: 'Campaign' })
-    .getByRole('link', { name: section })
-    .click();
+  await p.getByRole('button', { name: 'Menu' }).click();
+  await p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: section }).click();
 }
 
 async function create(p: Page, campaignName: string, name: string): Promise<string> {
   await go(p, campaignName, 'Characters');
+  await p.getByRole('button', { name: '✚ New character' }).click();
   await p.getByLabel('Character name').fill(name);
   await p.getByRole('button', { name: 'Create character' }).click();
-  await expect(p).toHaveURL(/\/characters\/[0-9a-f-]{36}$/);
+  await expect(p).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await p.goto(p.url().replace(/\/builder$/, ''));
   return p.url();
 }
 

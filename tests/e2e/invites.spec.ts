@@ -12,7 +12,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -31,6 +31,7 @@ test('owner creates a link shown once, sees it listed without the code, and revo
 }) => {
   await register(page, 'Inviting Owner');
   await newCampaign(page);
+  await page.getByRole('button', { name: '✉ Invite players' }).click();
   await panel(page).getByLabel('Join as').selectOption('spectator');
   await panel(page).getByLabel('Link expires after').selectOption('24');
   await panel(page).getByRole('button', { name: 'Create invitation link' }).click();
@@ -49,6 +50,8 @@ test('owner creates a link shown once, sees it listed without the code, and revo
   await page.reload();
   await expect(panel(page).getByLabel('Invitation link', { exact: true })).toHaveCount(0);
   expect(await page.content()).not.toContain(code);
+  await page.getByRole('button', { name: '✉ Invite players' }).click();
+  await expect(panel(page).getByLabel('Invitation link', { exact: true })).toHaveCount(0);
 
   await panel(page).getByTestId('invite-row').getByRole('button', { name: 'Revoke' }).click();
   await expect(panel(page).getByRole('status')).toContainText('Invitation revoked');
@@ -67,7 +70,7 @@ test('players do not get the invitations panel', async ({ page, browser }) => {
   const email = await register(player, 'Plain Player');
   await withTestDb(async (db) => seedMember(db, id, await profileIdForEmail(db, email), 'player'));
   await player.goto(`/campaigns/${id}`);
-  await expect(player.getByRole('region', { name: 'Members' })).toBeVisible();
+  await expect(player.getByRole('region', { name: 'Members', exact: true })).toBeVisible();
   await expect(panel(player)).toHaveCount(0);
   await context.close();
 });

@@ -66,16 +66,16 @@ export function RealtimeStatus() {
   }[state];
 
   return (
-    <section className="card" aria-live="polite">
-      <h2>Live connection</h2>
-      <p
+    <span className="server-status-item" aria-live="polite">
+      Live connection:{' '}
+      <span
         data-testid="realtime-status"
         className={
           state === 'connected' ? 'status-ok' : state === 'unavailable' ? 'status-fail' : ''
         }
       >
         {text}
-      </p>
-    </section>
+      </span>
+    </span>
   );
 }

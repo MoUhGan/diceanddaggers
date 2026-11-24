@@ -17,7 +17,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -52,7 +52,7 @@ test('direct table URL without a ready character → not-ready screen; a waiver 
   await expect(player.getByTestId('live-not-ready')).toBeVisible();
   await expect(player.getByTestId('live-scene-name')).toHaveCount(0);
   await player.getByRole('link', { name: 'See what is missing' }).click();
-  await expect(player).toHaveURL(new RegExp(`/campaigns/${campaignId}/lobby$`));
+  await expect(player).toHaveURL(new RegExp(`/campaigns/${campaignId}$`));
 
   // The DM still runs the table normally.
   await dm.goto(table);

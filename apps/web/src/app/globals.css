@@ -8743,6 +8743,14 @@ main.home-screen-main {
   text-align: center;
   margin: 0;
 }
+.server-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  margin: 2rem 0 1rem;
+  font-size: 0.9rem;
+}
 .home-front-actions {
   display: flex;
   justify-content: center;

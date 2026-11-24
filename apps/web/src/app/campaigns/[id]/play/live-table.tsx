@@ -510,6 +510,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       sceneName,
       live: status === 'live',
       statusText: STATUS_TEXT[status],
+      status,
     });
   }, [campaignId, sceneName, status]);
   useEffect(() => () => setPlace(null), []);

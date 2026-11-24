@@ -17,7 +17,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -60,9 +60,11 @@ test('markup in a sheet stays text for the DM; another campaign’s character ca
 
   // The player types markup into their sheet.
   await player.goto(`/campaigns/${campaignA}/characters`);
+  await player.getByRole('button', { name: '✚ New character' }).click();
   await player.getByLabel('Character name').fill('Wren');
   await player.getByRole('button', { name: 'Create character' }).click();
-  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}$/);
+  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await player.goto(player.url().replace(/\/builder$/, ''));
   const sheetUrl = player.url();
   await player.getByLabel('Appearance').fill(SCRIPT);
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'saved', {

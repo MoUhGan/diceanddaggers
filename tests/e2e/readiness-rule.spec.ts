@@ -17,12 +17,13 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
 async function setRule(dm: Page, campaignId: string, rule: 'Freeform' | 'Tabletop basic') {
   await dm.goto(`/campaigns/${campaignId}`);
+  await dm.getByRole('button', { name: '⚙ Campaign settings' }).click();
   const manage = dm.getByRole('region', { name: 'Manage campaign' });
   await manage.getByLabel('What a character needs to be ready').selectOption({ label: rule });
   await manage.getByRole('button', { name: 'Save changes' }).click();
@@ -54,9 +55,11 @@ test('the DM switches the readiness rule; the player’s ready check follows it'
 
   // Under Tabletop basic, a name alone is not enough.
   await player.goto(`/campaigns/${campaignId}/characters`);
+  await player.getByRole('button', { name: '✚ New character' }).click();
   await player.getByLabel('Character name').fill('Moss');
   await player.getByRole('button', { name: 'Create character' }).click();
-  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}$/);
+  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await player.goto(player.url().replace(/\/builder$/, ''));
   const sheet = player.url();
   await expect(player.getByTestId('missing-fields')).toContainText('Class or role');
   await expect(player.getByRole('button', { name: 'Mark ready' })).toBeDisabled();
@@ -75,8 +78,11 @@ test('the DM switches the readiness rule; the player’s ready check follows it'
   // Back to Tabletop basic: a new name-only character is held back again.
   await setRule(dm, campaignId, 'Tabletop basic');
   await player.goto(`/campaigns/${campaignId}/characters`);
+  await player.getByRole('button', { name: '✚ New character' }).click();
   await player.getByLabel('Character name').fill('Fern');
   await player.getByRole('button', { name: 'Create character' }).click();
+  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await player.goto(player.url().replace(/\/builder$/, ''));
   await expect(player.getByTestId('missing-fields')).toContainText('Armor Class');
   await expect(player.getByRole('button', { name: 'Mark ready' })).toBeDisabled();
 

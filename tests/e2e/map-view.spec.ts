@@ -19,7 +19,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -31,6 +31,9 @@ async function dmWithRedScene(page: Page): Promise<{ campaignId: string; mapUrl:
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
   const campaignId = page.url().split('/').pop() ?? '';
   await page.goto(`/campaigns/${campaignId}/scenes`);
+  if (!(await page.getByLabel('Scene name').isVisible())) {
+    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+  }
   await page.getByLabel('Scene name').fill('Red Room');
   await page
     .getByLabel(/Map image/)

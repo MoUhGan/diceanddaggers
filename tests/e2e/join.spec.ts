@@ -18,11 +18,12 @@ async function register(page: Page, name: string, path = '/register') {
 async function ownerWithInvite(page: Page, role = 'player') {
   const tag = randomUUID().slice(0, 6);
   await register(page, `Owner ${tag}`);
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   await page.goto('/campaigns/new');
   await page.getByLabel('Campaign name').fill(`Quest ${tag}`);
   await page.getByRole('button', { name: 'Create Campaign' }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: '✉ Invite players' }).click();
   const invites = page.getByRole('region', { name: 'Invitations' });
   await invites.getByLabel('Join as').selectOption(role);
   await invites.getByRole('button', { name: 'Create invitation link' }).click();
@@ -56,7 +57,7 @@ test('signed-out guest: link → create account → confirm email → join; code
   await expect(guest).toHaveURL(/\/join$/);
   await expect(guest.getByTestId('join-unverified')).toBeVisible();
 
-  await guest.goto(await latestLinkFor(email, 'Confirm your Tabletop email'));
+  await guest.goto(await latestLinkFor(email, 'Confirm your Dice & Daggers email'));
   await expect(guest).toHaveURL(/\/join$/);
   await guest.getByRole('button', { name: 'Join campaign' }).click();
   await expect(guest.getByTestId('join-done')).toContainText(`You joined ${invite.name} as Player`);
@@ -71,7 +72,9 @@ test('signed-out guest: link → create account → confirm email → join; code
   expect(await guest.evaluate(() => localStorage.getItem('vtt.pendingInvite'))).toBeNull();
 
   await page.goto(invite.campaignUrl);
-  await expect(page.getByRole('region', { name: 'Members' })).toContainText('Guest Player');
+  await expect(page.getByRole('region', { name: 'Members', exact: true })).toContainText(
+    'Guest Player',
+  );
   await context.close();
 });
 
@@ -83,7 +86,7 @@ test('opening the link again as a member says "already a member"; a revoked link
   const context = await browser.newContext();
   const guest = await context.newPage();
   const { email } = await register(guest, 'Second Guest');
-  await guest.goto(await latestLinkFor(email, 'Confirm your Tabletop email'));
+  await guest.goto(await latestLinkFor(email, 'Confirm your Dice & Daggers email'));
 
   await guest.goto(invite.url);
   await guest.getByRole('button', { name: 'Join campaign' }).click();
@@ -97,10 +100,12 @@ test('opening the link again as a member says "already a member"; a revoked link
 
   // A revoked link: nothing specific is revealed.
   await page.goto(invite.campaignUrl);
+  await page.getByRole('button', { name: '✉ Invite players' }).click();
   const invites = page.getByRole('region', { name: 'Invitations' });
   await invites.getByRole('button', { name: 'Create invitation link' }).click();
   const second = await invites.getByLabel('Invitation link', { exact: true }).inputValue();
   await page.reload();
+  await page.getByRole('button', { name: '✉ Invite players' }).click();
   await page
     .getByRole('region', { name: 'Invitations' })
     .getByTestId('invite-row')
@@ -115,7 +120,7 @@ test('opening the link again as a member says "already a member"; a revoked link
   if (!other) throw new Error('no browser');
   const stranger = await other.newPage();
   const s = await register(stranger, 'Stranger');
-  await stranger.goto(await latestLinkFor(s.email, 'Confirm your Tabletop email'));
+  await stranger.goto(await latestLinkFor(s.email, 'Confirm your Dice & Daggers email'));
   await stranger.goto(second);
   await stranger.getByRole('button', { name: 'Join campaign' }).click();
   await expect(stranger.getByTestId('join-invalid')).toContainText(

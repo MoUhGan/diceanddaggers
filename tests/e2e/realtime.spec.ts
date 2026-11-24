@@ -16,7 +16,7 @@ test('signed out → "sign in"; signed in → authenticated live connection; tok
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
 
   await page.goto('/');
   await expect(page.getByTestId('realtime-status')).toHaveText('Connected');
@@ -42,6 +42,7 @@ test('signed out → "sign in"; signed in → authenticated live connection; tok
 
   // Signing out from the account page drops the live connection on the next visit.
   await page.goto('/profile');
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/');

@@ -17,7 +17,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
@@ -56,9 +56,11 @@ test('the DM issues and revokes a waiver for an unfinished character', async ({
   for (const p of [dm, player]) p.on('pageerror', (e) => errors.push(e.message));
 
   await player.goto(`/campaigns/${campaignId}/characters`);
+  await player.getByRole('button', { name: '✚ New character' }).click();
   await player.getByLabel('Character name').fill('Sketch');
   await player.getByRole('button', { name: 'Create character' }).click();
-  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}$/);
+  await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await player.goto(player.url().replace(/\/builder$/, ''));
   const sheetUrl = player.url();
   const actorId = sheetUrl.split('/').pop() ?? '';
   await expect(player.getByTestId('waiver-panel')).toHaveCount(0); // never for the player
@@ -70,6 +72,7 @@ test('the DM issues and revokes a waiver for an unfinished character', async ({
 
   // Setting on: issue a one-week waiver.
   await dm.goto(`/campaigns/${campaignId}`);
+  await dm.getByRole('button', { name: '⚙ Campaign settings' }).click();
   const manage = dm.getByRole('region', { name: 'Manage campaign' });
   await manage.getByLabel('I may let an incomplete character play temporarily').check();
   await manage.getByRole('button', { name: 'Save changes' }).click();

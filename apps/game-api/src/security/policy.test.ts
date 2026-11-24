@@ -185,6 +185,8 @@ describe('every /api route declares its access policy — T1.16', () => {
       [
         'GET /api/me → self',
         'GET /api/me/characters → self',
+        // The signed-in user's private character library (characters made before joining).
+        'POST /api/me/library → self',
         'PATCH /api/me → self',
         'GET /api/campaigns → account',
         'POST /api/campaigns → account',
@@ -228,6 +230,8 @@ describe('every /api route declares its access policy — T1.16', () => {
         'PATCH /api/campaigns/:campaignId/actors/:actorId → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/build → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/level-up → campaign.read',
+        // Change spells (owner request 2026-11-23): owner or DM checked in the handler.
+        'POST /api/campaigns/:campaignId/actors/:actorId/spells → campaign.read',
         'DELETE /api/campaigns/:campaignId/actors/:actorId → campaign.read',
         'POST /api/campaigns/:campaignId/actors/import → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/resources → campaign.read',

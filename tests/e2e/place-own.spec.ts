@@ -17,7 +17,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 const tokenRow = (page: Page, label: string) =>
@@ -39,6 +39,9 @@ test('place my character: one token, seen live by the DM, movable by me, never t
   await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
   const campaignId = dm.url().split('/').pop() ?? '';
   await dm.goto(`/campaigns/${campaignId}/scenes`);
+  if (!(await dm.getByLabel('Scene name').isVisible())) {
+    await dm.getByRole('button', { name: '✚ New scene' }).first().click();
+  }
   await dm.getByLabel('Scene name').fill(sceneName);
   await dm.getByLabel('Width (px)').fill('400');
   await dm.getByLabel('Height (px)').fill('300');

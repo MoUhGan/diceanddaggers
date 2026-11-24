@@ -6,7 +6,7 @@ import { publicConfig } from '../lib/public-config';
 
 type State = { kind: 'checking' } | { kind: 'ok' } | { kind: 'down' };
 
-/** Calls the game API from the browser — proves CORS + connectivity. Never shows raw errors. */
+/** A one-line status for the home page footer. Calls the game API from the browser — proves CORS + connectivity. Never shows raw errors. */
 export function ApiStatus() {
   const [state, setState] = useState<State>({ kind: 'checking' });
 
@@ -28,22 +28,23 @@ export function ApiStatus() {
   }, [check]);
 
   return (
-    <section className="card" aria-live="polite">
-      <h2>Game server</h2>
-      {state.kind === 'checking' && <p data-testid="api-status">Checking…</p>}
+    <span className="server-status-item" aria-live="polite">
+      Game server: {state.kind === 'checking' && <span data-testid="api-status">Checking…</span>}
       {state.kind === 'ok' && (
-        <p data-testid="api-status" className="status-ok">
+        <span data-testid="api-status" className="status-ok">
           Connected
-        </p>
+        </span>
       )}
       {state.kind === 'down' && (
-        <p data-testid="api-status" className="status-fail">
+        <span data-testid="api-status" className="status-fail">
           Unreachable — is the game server running?
-        </p>
+        </span>
+      )}{' '}
+      {state.kind === 'down' && (
+        <button type="button" className="link-button" onClick={() => void check()}>
+          Check again
+        </button>
       )}
-      <button type="button" onClick={() => void check()}>
-        Check again
-      </button>
-    </section>
+    </span>
   );
 }

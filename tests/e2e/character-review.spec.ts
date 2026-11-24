@@ -18,15 +18,17 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
   return email;
 }
 
 async function completeAndSubmit(p: Page, campaignId: string, name: string) {
   await p.goto(`/campaigns/${campaignId}/characters`);
+  await p.getByRole('button', { name: '✚ New character' }).click();
   await p.getByLabel('Character name').fill(name);
   await p.getByRole('button', { name: 'Create character' }).click();
-  await expect(p).toHaveURL(/\/characters\/[0-9a-f-]{36}$/);
+  await expect(p).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
+  await p.goto(p.url().replace(/\/builder$/, ''));
   await p.getByLabel('Class or role').fill('Ranger');
   await p.getByLabel('Level').fill('3');
   for (const label of [
