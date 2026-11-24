@@ -207,19 +207,20 @@ export type ExpandResult =
   | { kind: 'unavailable'; message: string }
   | { kind: 'failed'; message: string };
 
-type ModelReply =
+export type ModelReply =
   | { kind: 'ok'; json: unknown }
   | { kind: 'unavailable'; message: string }
   | { kind: 'failed'; message: string };
 
 /** One structured-output call. Never throws for model/network problems; logs nothing. */
-async function callModel(
+export async function callModel(
   cfg: AiConfig,
   system: string,
   user: string,
   name: string,
   schema: unknown,
   fetchImpl: typeof fetch,
+  maxTokens = 24_000,
 ): Promise<ModelReply> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 240_000);
@@ -235,7 +236,7 @@ async function callModel(
           { role: 'user', content: user },
         ],
         response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
-        max_completion_tokens: 24_000,
+        max_completion_tokens: maxTokens,
       }),
     });
     if (res.status === 401 || res.status === 403) {

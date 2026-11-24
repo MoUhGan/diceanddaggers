@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   ERROR_CODES,
   ExpandChapterRequest,
+  ForgeTurnRequest,
   SaveStoryRequest,
   StoryDoc,
   withStoryIds,
@@ -27,9 +28,12 @@ import {
   generateStoryDraft,
   type AiConfig,
 } from './story-ai.js';
+import { forgeTurn } from './story-forge.js';
 
 /** AI drafts per campaign per day (cost control). */
 const AI_DAILY_LIMIT = 20;
+/** Keeper of Tales turns per campaign per day (small calls; ~8 per conversation). */
+const FORGE_DAILY_LIMIT = 200;
 
 /**
  * The DM's campaign story (owner request 2026-11-17).
@@ -56,8 +60,10 @@ export function registerStoryRoutes(
   ai: AiConfig | null = null,
   generate: typeof generateStoryDraft = generateStoryDraft,
   expand: typeof expandChapterDraft = expandChapterDraft,
+  forge: typeof forgeTurn = forgeTurn,
 ): void {
   const cap = createDailyCap(AI_DAILY_LIMIT);
+  const forgeCap = createDailyCap(FORGE_DAILY_LIMIT);
   const accessOf = async (req: FastifyRequest, campaignId: string) => {
     const a = await loadCampaignAccess(db, campaignId, requirePrincipal(req.principal).profileId);
     if (!a) throw notFound();
@@ -194,6 +200,42 @@ export function registerStoryRoutes(
       if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
       reply.header('cache-control', 'private, no-store');
       return { data: { draft: r.story }, meta: { requestId: req.id } };
+    },
+  );
+
+  // The Story Forge: the Keeper of Tales' next line in the DM's conversation (never saved).
+  app.post(
+    '/api/campaigns/:campaignId/story/forge',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const a = await accessOf(req, campaignId);
+      if (!can(a, 'story.write')) throw forbidden('Only the DM can write the campaign story.');
+      if (!ai) {
+        throw new ApiError(503, 'AI_UNAVAILABLE', 'The AI helper is not set up on this server.');
+      }
+      const parsed = ForgeTurnRequest.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ApiError(
+          422,
+          ERROR_CODES.VALIDATION_FAILED,
+          'The conversation is not valid.',
+          {},
+          validationDetails(parsed.error.issues),
+        );
+      }
+      if (!forgeCap.take(campaignId)) {
+        throw new ApiError(
+          429,
+          ERROR_CODES.RATE_LIMITED,
+          'The Keeper has spoken enough for today. Try again tomorrow.',
+        );
+      }
+      const r = await forge(ai, parsed.data);
+      if (r.kind === 'unavailable') throw new ApiError(503, 'AI_UNAVAILABLE', r.message);
+      if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
+      reply.header('cache-control', 'private, no-store');
+      return { data: r.turn, meta: { requestId: req.id } };
     },
   );
 

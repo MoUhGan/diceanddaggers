@@ -1,0 +1,99 @@
+import { z } from 'zod';
+
+/**
+ * The Story Forge (owner request 2026-11-24): the Keeper of Tales, an AI guide in a retro
+ * terminal, asks the DM questions act by act and fills in a campaign brief. When the brief is
+ * ready the existing story writer turns it into a draft.
+ *
+ * The conversation lives in the DM's own browser; each turn sends it to the server, which asks
+ * the model for the Keeper's next line. Only the DM's own words go to the AI service.
+ */
+
+const text = (max: number) => z.string().max(max).default('');
+
+export const ForgeBrief = z
+  .object({
+    title: text(120),
+    premise: text(800),
+    genre: text(200),
+    tone: text(300),
+    inspirations: text(400),
+    avoid: text(300),
+    worldRule: text(400),
+    villain: text(800),
+    stakes: text(400),
+    clock: text(300),
+    heroHooks: text(800),
+    extras: text(800),
+    /** 0 = not decided yet. */
+    players: z.number().int().min(0).max(8).default(0),
+    chapters: z.number().int().min(0).max(8).default(0),
+    levelRange: text(40),
+  })
+  .strict();
+export type ForgeBrief = z.infer<typeof ForgeBrief>;
+
+export const EMPTY_BRIEF: ForgeBrief = ForgeBrief.parse({});
+
+export const FORGE_ACTS = [
+  'The table',
+  'The taste',
+  'The spark',
+  'The bones',
+  'The heroes',
+] as const;
+
+export const ForgeLine = z
+  .object({ who: z.enum(['keeper', 'dm']), text: z.string().min(1).max(1500) })
+  .strict();
+export type ForgeLine = z.infer<typeof ForgeLine>;
+
+/** `POST /api/campaigns/:id/story/forge` */
+export const ForgeTurnRequest = z
+  .object({
+    act: z.number().int().min(1).max(5),
+    lines: z.array(ForgeLine).min(1).max(80),
+    brief: ForgeBrief,
+  })
+  .strict();
+export type ForgeTurnRequest = z.input<typeof ForgeTurnRequest>;
+
+export const ForgeTurn = z
+  .object({
+    say: z.string(),
+    choices: z.array(z.string()).max(5),
+    act: z.number().int().min(1).max(5),
+    done: z.boolean(),
+    brief: ForgeBrief,
+  })
+  .strict();
+export type ForgeTurn = z.infer<typeof ForgeTurn>;
+
+export const ForgeTurnResponse = z.object({ data: ForgeTurn }).passthrough();
+
+/** About five minutes (owner choice 2026-11-24): the Keeper finishes by this many answers. */
+export const FORGE_MAX_ANSWERS = 7;
+
+/** The finished brief as the story writer's request (theme, tone, sizes and the full brief). */
+export function briefToGenerate(b: ForgeBrief) {
+  const lines = [
+    b.title && `Working title: ${b.title}`,
+    b.premise && `Premise: ${b.premise}`,
+    b.worldRule && `The world's one strange rule: ${b.worldRule}`,
+    b.villain && `Villain: ${b.villain}`,
+    b.stakes && `Stakes: ${b.stakes}`,
+    b.clock && `Ticking clock: ${b.clock}`,
+    b.heroHooks && `The heroes: ${b.heroHooks}`,
+    b.inspirations && `Mood inspired by (do not copy names): ${b.inspirations}`,
+    b.avoid && `Avoid: ${b.avoid}`,
+    b.extras && `Also: ${b.extras}`,
+  ].filter(Boolean);
+  return {
+    theme: (b.genre || b.title || 'An original fantasy campaign').slice(0, 200),
+    tone: b.tone.slice(0, 400),
+    chapters: b.chapters || 4,
+    levelRange: b.levelRange || '1-5',
+    players: b.players || 4,
+    ideas: lines.join('\n').slice(0, 2000),
+  };
+}

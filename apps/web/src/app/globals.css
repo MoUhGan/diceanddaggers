@@ -9384,3 +9384,354 @@ ul.pick-campaign {
   margin: 0 auto 0.5rem;
   filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.5));
 }
+
+/* ==== The Story Forge: a fantasy RPG on an 80s computer (owner request 2026-11-24) ==== */
+.forge-overlay {
+  --amber: #ffb547;
+  --amber-dim: #b9802f;
+  --amber-pale: #ffe2a8;
+  --phosphor-bg: #0d0803;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255, 150, 40, 0.08), transparent 60%),
+    repeating-linear-gradient(45deg, #15110d 0 14px, #18130f 14px 28px),
+    #120e0a;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+.forge-frame {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  gap: 1.25rem;
+  min-height: 0;
+  max-width: 96rem;
+  margin: 0 auto;
+}
+.forge-crt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.75rem 1.1rem 1rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(160deg, #3a332c, #221d18 55%, #1a1612);
+  box-shadow:
+    0 0 0 2px #0b0907,
+    inset 0 2px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.5),
+    0 20px 60px rgba(0, 0, 0, 0.7);
+}
+/* Iron rivets in the bezel corners. */
+.forge-crt::before,
+.forge-crt::after {
+  content: '';
+  position: absolute;
+  top: 0.55rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #8a7d6c, #2b241d 70%);
+  box-shadow: 0 1px 1px #000;
+}
+.forge-crt::before {
+  left: 0.6rem;
+}
+.forge-crt::after {
+  right: 0.6rem;
+}
+.forge-bezel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 1rem 0.5rem;
+  color: #9c8b74;
+  letter-spacing: 0.2em;
+  font-size: 1rem;
+}
+.forge-x {
+  background: none;
+  border: 0;
+  color: #9c8b74;
+  font: inherit;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  padding: 0;
+}
+.forge-x:hover {
+  color: var(--amber);
+}
+.forge-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.4rem;
+  border-radius: 1rem / 1.4rem;
+  background: radial-gradient(ellipse at center, #1c1206 0%, var(--phosphor-bg) 75%);
+  box-shadow:
+    inset 0 0 40px rgba(0, 0, 0, 0.9),
+    inset 0 0 6px rgba(255, 170, 60, 0.25);
+  color: var(--amber);
+  text-shadow:
+    0 0 4px rgba(255, 170, 60, 0.65),
+    0 0 12px rgba(255, 140, 30, 0.25);
+  animation: forge-flicker 6s infinite;
+  scrollbar-color: var(--amber-dim) transparent;
+}
+/* Scanlines over the glass. */
+.forge-crt > .forge-screen {
+  background-image:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, #1c1206 0%, var(--phosphor-bg) 75%);
+}
+@keyframes forge-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  48% {
+    opacity: 0.97;
+  }
+  50% {
+    opacity: 0.93;
+  }
+  52% {
+    opacity: 0.98;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forge-screen {
+    animation: none;
+  }
+}
+.forge-d20 {
+  margin: 0 auto;
+  width: max-content;
+  font: inherit;
+  line-height: 1;
+  color: var(--amber);
+}
+.forge-title {
+  margin: 0.3rem 0 1rem;
+  text-align: center;
+  letter-spacing: 0.25em;
+}
+.forge-line {
+  white-space: pre-wrap;
+  margin: 0 0 0.9rem;
+  max-width: 60rem;
+}
+.forge-you {
+  color: var(--amber-pale);
+}
+.forge-dim {
+  color: var(--amber-dim);
+  white-space: pre-wrap;
+}
+.forge-error {
+  color: #ff6b4a;
+  text-shadow: 0 0 6px rgba(255, 80, 50, 0.6);
+}
+.forge-cursor {
+  animation: forge-blink 1s steps(1) infinite;
+  margin-left: 0.1em;
+}
+@keyframes forge-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.forge-dots::after {
+  content: '';
+  animation: forge-dots 1.2s steps(4) infinite;
+}
+@keyframes forge-dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
+.forge-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  margin: -0.3rem 0 0.9rem 1.2rem;
+}
+.forge-choices button,
+.forge-brief-row button {
+  background: none;
+  border: 0;
+  padding: 0 0.35rem;
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.forge-choices button:hover,
+.forge-choices button:focus-visible {
+  background: var(--amber);
+  color: var(--phosphor-bg);
+  text-shadow: none;
+  outline: none;
+}
+.forge-choices .forge-go {
+  color: var(--amber-pale);
+  font-size: 1.15em;
+}
+.forge-prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--phosphor-bg);
+  color: var(--amber);
+  text-shadow: 0 0 4px rgba(255, 170, 60, 0.65);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.9);
+}
+.forge-prompt input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+  color: var(--amber-pale);
+  caret-color: var(--amber);
+  text-shadow: inherit;
+  padding: 0;
+}
+.forge-prompt input::placeholder {
+  color: var(--amber-dim);
+  opacity: 0.6;
+}
+.forge-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1.5rem;
+  margin-top: 0.6rem;
+  padding: 0.1rem 0.9rem;
+  background: var(--amber);
+  color: var(--phosphor-bg);
+  border-radius: 0.3rem;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+}
+.forge-brief {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.1rem;
+  background: #1a130b;
+  color: var(--amber-pale);
+  border: 4px double var(--amber-dim);
+  box-shadow:
+    0 0 0 4px #0b0907,
+    0 20px 60px rgba(0, 0, 0, 0.6);
+  image-rendering: pixelated;
+}
+.forge-brief h2 {
+  margin: 0;
+  text-align: center;
+  font: inherit;
+  font-size: 1.3em;
+  letter-spacing: 0.15em;
+  color: var(--amber);
+  text-shadow: 0 0 4px rgba(255, 170, 60, 0.6);
+}
+.forge-brief-nums {
+  margin: 0.2rem 0 0.8rem;
+  text-align: center;
+  color: var(--amber-dim);
+  font-size: 1.05rem;
+}
+.forge-brief dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.forge-brief-row dt {
+  color: var(--amber);
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.forge-brief-row dd {
+  margin: 0;
+}
+.forge-brief-row button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font-size: 1.1rem;
+  line-height: 1.15;
+  white-space: pre-wrap;
+}
+.forge-brief-row button:hover {
+  color: var(--amber);
+}
+.forge-brief-row .forge-empty {
+  color: #6d5432;
+}
+.forge-brief-row textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 1.1rem;
+  background: var(--phosphor-bg);
+  color: var(--amber-pale);
+  border: 1px solid var(--amber-dim);
+}
+.forge-wish {
+  margin-top: 0.9rem;
+  font-size: 1.05rem;
+}
+.forge-write {
+  margin-top: 1rem;
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+  background: var(--amber);
+  color: var(--phosphor-bg);
+  border: 0;
+  border-radius: 0.3rem;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(255, 170, 60, 0.35);
+}
+.forge-write:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.forge-fine {
+  margin: 0.8rem 0 0;
+  color: var(--amber-dim);
+  font-size: 0.95rem;
+}
+@media (max-width: 900px) {
+  .forge-frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .forge-brief {
+    max-height: 30vh;
+  }
+}

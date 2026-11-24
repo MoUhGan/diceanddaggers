@@ -16,11 +16,8 @@ import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game
 import { Popup } from '../../../../features/ui/popup';
 import { SlidingPill } from '../../../../features/ui/sliding-pill';
 import { WishPicker } from '../../../../features/characters/wish-picker';
-import {
-  takeStoryStart,
-  type AiSettings,
-  type StoryStartChoice,
-} from '../../../../features/story/story-start';
+import { type StoryStartChoice } from '../../../../features/story/story-start';
+import { StoryForge } from '../../../../features/story/story-forge';
 import { StoryStartCards } from '../../../../features/story/story-start-cards';
 import {
   nameCampaignFromStory,
@@ -98,13 +95,10 @@ const slug = (s: string) =>
 export function StoryEditor({
   campaignId,
   start = null,
-  aiFromUrl = null,
 }: {
   campaignId: string;
   /** From New campaign: how the DM chose to start the story (carried out once, not asked again). */
   start?: StoryStartChoice | null;
-  /** The older ?ai=1&theme=… address (a tab opened before the change). */
-  aiFromUrl?: AiSettings | null;
 }) {
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/story`;
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -119,8 +113,11 @@ export function StoryEditor({
   const fileRef = useRef<HTMLInputElement>(null);
   /** Files and AI open as pop-ups (owner request 2026-11-20); AI starts open from Create Campaign. */
   const [popup, setPopup] = useState<'files' | 'ai' | null>(null);
-  /** The AI settings given on New campaign: the AI starts writing with them at once. */
-  const [aiStart, setAiStart] = useState<AiSettings | null>(null);
+  /** The Story Forge stays mounted once opened, so a draft being written is not lost. */
+  const [forgeMounted, setForgeMounted] = useState(false);
+  useEffect(() => {
+    if (popup === 'ai') setForgeMounted(true);
+  }, [popup]);
   /** The story as last stored, to tell whether the DM changed its title (name-from-story.ts). */
   const savedHead = useRef<StoryHead>(null);
 
@@ -169,12 +166,10 @@ export function StoryEditor({
     startDone.current = true;
     window.history.replaceState(null, '', window.location.pathname);
     if (story) return;
-    if (start === 'ai') {
-      setAiStart(takeStoryStart(campaignId) ?? aiFromUrl);
-      setPopup('ai');
-    } else if (start === 'upload') setPopup('files');
+    if (start === 'ai') setPopup('ai');
+    else if (start === 'upload') setPopup('files');
     else change(blankStory());
-  }, [start, load.kind, story, campaignId, aiFromUrl]);
+  }, [start, load.kind, story]);
 
   const save = async (doc: StoryDoc | null = story) => {
     if (!doc) return;
@@ -383,22 +378,18 @@ export function StoryEditor({
           {fileTools}
         </Popup>
       )}
-      {/* Kept mounted while hidden, so a draft that is still being written is not lost. */}
-      <div hidden={popup !== 'ai'}>
-        <Popup label="Create a story with AI" onClose={() => setPopup(null)}>
-          <AiCreate
-            key={aiStart ? 'start' : 'plain'}
+      {forgeMounted && (
+        <div hidden={popup !== 'ai'}>
+          <StoryForge
             campaignId={campaignId}
+            onClose={() => setPopup(null)}
             onDraft={(d) => {
-              setAiStart(null);
               setPopup(null);
               setPreview(d);
             }}
-            open
-            start={aiStart}
           />
-        </Popup>
-      </div>
+        </div>
+      )}
       {preview && (
         <Popup label="Story preview" wide onClose={() => setPreview(null)}>
           <div className="stack story-preview" data-testid="story-preview">
@@ -469,197 +460,6 @@ export function StoryEditor({
         </Popup>
       )}
     </div>
-  );
-}
-
-/** "Create with AI": the DM's theme and tone → a draft shown in the preview (never auto-saved). */
-function AiCreate({
-  campaignId,
-  onDraft,
-  open,
-  start,
-}: {
-  campaignId: string;
-  onDraft: (s: StoryDoc) => void;
-  open: boolean;
-  start: AiSettings | null;
-}) {
-  const [theme, setTheme] = useState(start?.theme ?? '');
-  const [tone, setTone] = useState(start?.tone ?? '');
-  const [chapters, setChapters] = useState(start?.chapters ?? 4);
-  const [levelRange, setLevelRange] = useState(start?.levelRange ?? '1-5');
-  const [players, setPlayers] = useState(start?.players ?? 4);
-  const [ideas, setIdeas] = useState(start?.ideas ?? '');
-  /** The players' magic item wishes (owner request 2026-11-22), used when the DM ticks it. */
-  const [wishCount, setWishCount] = useState<{ wishes: number; heroes: number } | null>(null);
-  const [useWishes, setUseWishes] = useState(true);
-  useEffect(() => {
-    let live = true;
-    callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}/wishes`)
-      .then(({ json }) => {
-        if (!live) return;
-        const all = CampaignWishesResponse.parse(json).data.characters.map((c) =>
-          c.wishes.filter((w) => w.status !== 'declined'),
-        );
-        setWishCount({
-          wishes: all.reduce((t, w) => t + w.length, 0),
-          heroes: all.filter((w) => w.length > 0).length,
-        });
-      })
-      .catch(() => live && setWishCount(null));
-    return () => {
-      live = false;
-    };
-  }, [campaignId]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const run = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const { json } = await callGameApi(
-        `/api/campaigns/${encodeURIComponent(campaignId)}/story/generate`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            theme,
-            tone,
-            chapters,
-            levelRange,
-            players,
-            ideas,
-            useWishes: useWishes && !!wishCount?.wishes,
-          }),
-        },
-      );
-      const r = parseStoryFile(JSON.stringify((json as { data: { draft: unknown } }).data.draft));
-      if (r.ok) {
-        onDraft(r.story);
-      } else setError(r.message);
-    } catch (err) {
-      setError(describeFailure(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Started from New campaign: the DM already gave the settings there, so write at once and
-  // show only the progress (the form comes back if something goes wrong).
-  const started = useRef(false);
-  useEffect(() => {
-    if (!start || started.current) return;
-    started.current = true;
-    void run();
-  }, [start]);
-
-  if (start && !error) {
-    return (
-      <section className="story-ai story-ai-writing" data-open={open} data-testid="story-ai">
-        <h2>✨ Writing your story…</h2>
-        <p>
-          <strong>{start.theme}</strong>
-          {start.tone ? ` · ${start.tone}` : ''} · {start.chapters} chapter
-          {start.chapters === 1 ? '' : 's'} · levels {start.levelRange} · {start.players} players
-        </p>
-        <div className="story-ai-spinner" aria-hidden="true" />
-        <p className="small muted" role="status">
-          This usually takes about a minute. You can review the draft before anything is saved.
-        </p>
-      </section>
-    );
-  }
-
-  return (
-    <section className="story-ai" data-open={open} data-testid="story-ai">
-      <h2>✨ Create a story with AI</h2>
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (theme.trim().length >= 2) void run();
-        }}
-      >
-        <div className="field-row">
-          <Text label="Theme" value={theme} onChange={setTheme} max={200} />
-          <Text label="Tone" value={tone} onChange={setTone} max={400} />
-        </div>
-        <p className="small muted">
-          For example — Theme: “Steampunk pirates”. Tone: “swashbuckling, hopeful, a little spooky”.
-        </p>
-        <div className="field-row">
-          <label className="field">
-            <span>Chapters</span>
-            <input
-              type="number"
-              min={1}
-              max={8}
-              value={chapters}
-              onChange={(e) => setChapters(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
-            />
-          </label>
-          <Text label="Levels" value={levelRange} onChange={setLevelRange} max={40} />
-          <label className="field">
-            <span>Players</span>
-            <input
-              type="number"
-              min={1}
-              max={8}
-              value={players}
-              onChange={(e) => setPlayers(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
-            />
-          </label>
-        </div>
-        <Text
-          label="Your ideas (optional)"
-          value={ideas}
-          onChange={setIdeas}
-          multiline
-          max={2000}
-        />
-        {wishCount && wishCount.wishes > 0 && (
-          <label className="check small">
-            <input
-              type="checkbox"
-              checked={useWishes}
-              onChange={(e) => setUseWishes(e.target.checked)}
-            />{' '}
-            🎁 Use the players&rsquo; magic item wishes ({wishCount.wishes} from {wishCount.heroes}{' '}
-            character{wishCount.heroes === 1 ? '' : 's'}; ones you marked “not this campaign” are
-            left out)
-          </label>
-        )}
-        <div className="row">
-          <button
-            type="submit"
-            className="primary"
-            disabled={busy || theme.trim().length < 2}
-            data-testid="story-ai-create"
-          >
-            {busy ? 'Writing your story…' : 'Create with AI'}
-          </button>
-        </div>
-        {busy && (
-          <p className="small muted" role="status">
-            The AI is writing a first draft — this usually takes about a minute. You can review it
-            before anything is saved.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="alert">
-            {error}
-          </p>
-        )}
-        <p className="small muted">
-          Only your theme, tone and ideas are sent to the AI service
-          {wishCount?.wishes && useWishes
-            ? ', plus each wish with its reason and the character’s class (no names)'
-            : ' — nothing about your players'}
-          . The draft is yours to edit; nothing is shared with players.
-        </p>
-      </form>
-    </section>
   );
 }
 
