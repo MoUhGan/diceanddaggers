@@ -466,6 +466,15 @@ export const LevelUpRequest = z
   })
   .strict();
 
+/** `POST …/actors/:actorId/spells` (owner request 2026-11-23): change cantrips (drafts) and the prepared list. */
+export const SpellEditRequest = z
+  .object({
+    cantrips: SpellIds,
+    prepared: SpellIds,
+  })
+  .strict();
+export type SpellEditRequest = z.infer<typeof SpellEditRequest>;
+
 /** `GET /api/me/characters` (owner request 2026-11-18): my own characters in every campaign I'm in. */
 export const MyCharacter = z
   .object({

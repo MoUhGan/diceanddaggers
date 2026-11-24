@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import {
+  applySpellEdit,
   checkLevelChoices,
   withHomebrew,
   classById,
@@ -15,6 +16,7 @@ import {
   GrantMilestoneRequest,
   LevelEntrySchema,
   LevelUpRequest,
+  SpellEditRequest,
   type CharacterResponse,
 } from '@vtt/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -257,6 +259,105 @@ export function registerLevelRoutes(
           after ? JSON.stringify(after.scores) : null,
           after ? after.armorClass : null,
         ],
+      );
+      if (!updated.rowCount) {
+        throw new ApiError(
+          412,
+          ERROR_CODES.PRECONDITION_FAILED,
+          'This character changed elsewhere. Reload and try again.',
+        );
+      }
+      const r = await characters.get(campaignId, a, actorId);
+      if (r.kind !== 'ok') throw notFound();
+      reply.header('etag', `"${r.version}"`).header('cache-control', 'private, no-store');
+      return { data: r.entry, meta: { requestId: req.id } };
+    },
+  );
+
+  // Change spells on a builder character (owner request 2026-11-23): the prepared list any
+  // time (the rules allow it after a Long Rest); cantrips only while it is a draft, or by the DM.
+  app.post(
+    '/api/campaigns/:campaignId/actors/:actorId/spells',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply): Promise<CharacterResponse> => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const actorId = uuidParam(req, 'actorId');
+      const a = await accessOf(req, campaignId);
+      if (a.status === 'archived') {
+        throw new ApiError(
+          409,
+          'INVALID_STATE',
+          'This campaign is archived, so characters are read-only.',
+        );
+      }
+      const parsed = SpellEditRequest.safeParse(req.body);
+      if (!parsed.success) throw invalid(parsed.error.issues);
+      const expected = ifMatch(req);
+      if (expected === null) {
+        throw new ApiError(
+          428,
+          'PRECONDITION_REQUIRED',
+          'Send If-Match with the version you are editing.',
+        );
+      }
+      const row = (
+        await db.query<{
+          owner_profile_id: string | null;
+          sheet_data: Record<string, unknown>;
+          creation_status: string;
+          version: string;
+        }>(
+          `SELECT owner_profile_id, sheet_data, creation_status, version::text
+             FROM actors WHERE id = $1 AND campaign_id = $2 AND kind = 'pc'`,
+          [actorId, campaignId],
+        )
+      ).rows[0];
+      if (!row) throw notFound();
+      const manager = can(a, 'characters.manage_all');
+      if (row.owner_profile_id !== a.profileId && !manager) {
+        throw forbidden('You can only change your own character’s spells.');
+      }
+      if (row.creation_status === 'retired' || row.creation_status === 'rejected') {
+        throw new ApiError(409, 'INVALID_STATE', 'This character can no longer be changed.');
+      }
+      if (Number(row.version) !== expected) {
+        throw new ApiError(
+          412,
+          ERROR_CODES.PRECONDITION_FAILED,
+          'This character changed elsewhere. Reload and try again.',
+        );
+      }
+      const build = CharacterBuildSchema.safeParse(row.sheet_data.build);
+      if (!build.success) {
+        throw new ApiError(
+          409,
+          'INVALID_STATE',
+          'Only characters made in the builder can change spells here.',
+        );
+      }
+      const stored = LevelEntrySchema.array().safeParse(row.sheet_data.levels ?? []);
+      const history = (stored.success ? stored.data : []) as LevelEntry[];
+      const hb = asEngineHomebrew((await loadHomebrew(db, campaignId)).homebrew);
+      const out = withHomebrew(hb, () =>
+        applySpellEdit(build.data as CharacterBuild, history, parsed.data, {
+          cantrips: row.creation_status === 'draft' || manager,
+        }),
+      );
+      if (out.problems.length > 0) {
+        throw new ApiError(
+          422,
+          ERROR_CODES.VALIDATION_FAILED,
+          out.problems[0]?.message ?? 'Some spell choices are not valid.',
+          {},
+          out.problems,
+        );
+      }
+      const updated = await db.query(
+        `UPDATE actors
+            SET sheet_data = jsonb_set(jsonb_set(sheet_data, '{build}', $3::jsonb), '{levels}', $4::jsonb),
+                version = version + 1, updated_at = now()
+          WHERE id = $1 AND campaign_id = $2 AND version = $5`,
+        [actorId, campaignId, JSON.stringify(out.build), JSON.stringify(out.history), expected],
       );
       if (!updated.rowCount) {
         throw new ApiError(

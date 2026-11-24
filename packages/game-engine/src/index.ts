@@ -7,6 +7,7 @@ export * from './srd/monsters';
 export * from './srd/monster-lookup';
 export * from './srd/features';
 export * from './srd/leveling';
+export * from './srd/spell-edit';
 export * from './srd/original';
 export * from './srd/homebrew';
 export * from './srd/monster-actions';

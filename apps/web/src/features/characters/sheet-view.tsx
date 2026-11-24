@@ -15,6 +15,7 @@ import {
 import type { CharacterSheet } from '@vtt/shared';
 import { useMemo, useState, type ReactNode } from 'react';
 import { BackpackPanel } from './backpack-panel';
+import { ChangeSpells } from './change-spells';
 import { CharacterPortrait } from './character-portrait';
 import { ResourcesPanel } from './resources-panel';
 import { SpellText } from './spell-text';
@@ -120,7 +121,22 @@ export function SheetView({
       ),
     },
     ...(hasSpells && d
-      ? [{ id: 'spells', icon: '✨', label: 'Spells', content: <SpellsTab d={d} sheet={sheet} /> }]
+      ? [
+          {
+            id: 'spells',
+            icon: '✨',
+            label: 'Spells',
+            content: (
+              <SpellsTab
+                d={d}
+                sheet={sheet}
+                campaignId={campaignId}
+                canEdit={canEdit}
+                onSheet={onSheet}
+              />
+            ),
+          },
+        ]
       : []),
     {
       id: 'backpack',
@@ -420,7 +436,19 @@ function ActionsTab({
   );
 }
 
-function SpellsTab({ d, sheet }: { d: DerivedSheet; sheet: CharacterSheet }) {
+function SpellsTab({
+  d,
+  sheet,
+  campaignId,
+  canEdit,
+  onSheet,
+}: {
+  d: DerivedSheet;
+  sheet: CharacterSheet;
+  campaignId: string;
+  canEdit: boolean;
+  onSheet?: ((s: CharacterSheet) => void) | undefined;
+}) {
   const sc = d.spellcasting;
   const rows: { s: SpellDef; tag: string }[] = [
     ...d.spells.cantrips.map((s) => ({ s, tag: 'Cantrip' })),
@@ -524,6 +552,12 @@ function SpellsTab({ d, sheet }: { d: DerivedSheet; sheet: CharacterSheet }) {
             ))}
           </ul>
         )}
+        {canEdit &&
+          !!d.spellcasting &&
+          sheet.status !== 'retired' &&
+          sheet.status !== 'rejected' && (
+            <ChangeSpells campaignId={campaignId} sheet={sheet} d={d} onSheet={onSheet} />
+          )}
       </section>
     </div>
   );
