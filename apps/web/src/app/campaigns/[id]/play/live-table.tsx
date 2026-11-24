@@ -1683,7 +1683,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   active={tab === 'story'}
                   command={command}
                   combatRunning={!!combat}
-                  onCombatStarted={() => openTab('combat')}
+                  onCombatStarted={() => {
+                    openTab('combat');
+                    // Jump to the table: bring the map into view (it sits above the
+                    // panels on narrow screens).
+                    document
+                      .querySelector('.map-wrap')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  activeSceneId={scene?.isActive ? scene.id : null}
+                  activate={activate}
                 />
               </div>
             )}

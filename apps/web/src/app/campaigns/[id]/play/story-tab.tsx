@@ -21,12 +21,18 @@ export function StoryTab({
   command,
   combatRunning,
   onCombatStarted,
+  activeSceneId,
+  activate,
 }: {
   campaignId: string;
   active: boolean;
   command: Command;
   combatRunning: boolean;
   onCombatStarted: () => void;
+  /** The scene in play at the table (null when none). */
+  activeSceneId: string | null;
+  /** Put a scene in play for everyone; resolves to a problem message or null. */
+  activate: (sceneId: string | null) => Promise<string | null>;
 }) {
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/story`;
   const [story, setStory] = useState<StoryDoc | null>(null);
@@ -132,13 +138,16 @@ export function StoryTab({
         recurringNpcs={story.npcs}
         campaignId={campaignId}
         partyLevel={chapterPartyLevel(story, c.id)}
-        encounterAction={(monsters, partyLevel) => (
+        encounterAction={(monsters, partyLevel, sceneId) => (
           <RunEncounterButton
             monsters={monsters}
             partyLevel={partyLevel}
             command={command}
             combatRunning={combatRunning}
             onStarted={onCombatStarted}
+            sceneId={sceneId}
+            activeSceneId={activeSceneId}
+            activate={activate}
           />
         )}
       />

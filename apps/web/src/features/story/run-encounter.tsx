@@ -25,6 +25,9 @@ export function RunEncounterButton({
   command,
   combatRunning,
   onStarted,
+  sceneId,
+  activeSceneId,
+  activate,
 }: {
   monsters: string;
   /** For invented creatures: picks a stand-in that fits the party. */
@@ -32,22 +35,47 @@ export function RunEncounterButton({
   command: Command;
   combatRunning: boolean;
   onStarted: () => void;
+  /** The map built for this encounter's place, if any. */
+  sceneId?: string | undefined;
+  /** The scene in play at the table now. */
+  activeSceneId?: string | null;
+  /** Put a scene in play for everyone; resolves to a problem message or null. */
+  activate?: (sceneId: string | null) => Promise<string | null>;
 }) {
   const list = parseMonsterList(monsters, partyLevel);
   const [hidden, setHidden] = useState(false);
   const [withTokens, setWithTokens] = useState(true);
+  const [bringPlayers, setBringPlayers] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const total = list.reduce((n, m) => n + m.count, 0);
   if (total === 0) return null;
 
+  // This place has its own map, and it is not the one in play yet.
+  const canMove = !!sceneId && !!activate && sceneId !== activeSceneId;
+  const onItsMap = !!sceneId && (sceneId === activeSceneId || (canMove && bringPlayers));
+
   const run = async () => {
     setBusy(true);
     setError(null);
     try {
+      if (canMove && bringPlayers && sceneId && activate) {
+        const problem = await activate(sceneId);
+        if (problem) throw new Error(problem);
+      }
       if (!combatRunning) {
-        const r = await command('combat.act', { action: 'start', addSceneTokens: withTokens });
+        const r = await command('combat.act', {
+          action: 'start',
+          addSceneTokens: onItsMap || withTokens,
+        });
         if (!r.ok) throw new Error(r.message);
+        // The map built from the story already holds these creatures as hidden tokens,
+        // and they joined the fight with their stat blocks; adding the list again would
+        // put each one in twice.
+        if (onItsMap) {
+          onStarted();
+          return;
+        }
       }
       let sent = 0;
       for (const m of list) {
@@ -84,11 +112,25 @@ export function RunEncounterButton({
             ? 'Adding…'
             : `⚔ ${combatRunning ? 'Add to combat' : 'Run this encounter'} (${total})`}
         </button>
-        <label>
-          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{' '}
-          hidden from players
-        </label>
-        {!combatRunning && (
+        {combatRunning || !onItsMap ? (
+          <label>
+            <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{' '}
+            hidden from players
+          </label>
+        ) : (
+          <span className="muted">uses the creatures waiting hidden on the map</span>
+        )}
+        {canMove && (
+          <label title="Puts this place's map in play for everyone at the table">
+            <input
+              type="checkbox"
+              checked={bringPlayers}
+              onChange={(e) => setBringPlayers(e.target.checked)}
+            />{' '}
+            📣 bring the players to this map
+          </label>
+        )}
+        {!combatRunning && !onItsMap && (
           <label>
             <input
               type="checkbox"

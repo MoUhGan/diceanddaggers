@@ -22,7 +22,11 @@ export function ChapterView({
   partyLevel,
 }: {
   /** Table view: a control per encounter (e.g. "Run this encounter"), given its monster text. */
-  encounterAction?: (monsters: string, partyLevel: number | undefined) => ReactNode;
+  encounterAction?: (
+    monsters: string,
+    partyLevel: number | undefined,
+    sceneId: string | undefined,
+  ) => ReactNode;
   /** The party's level in this chapter: invented creatures get stand-ins that fit it. */
   partyLevel?: number | undefined;
   /** Set for the DM: shows the milestone button. */
@@ -40,7 +44,7 @@ export function ChapterView({
   const hl = (text: string) => <Highlight text={text} names={magic.map((m) => m.name)} />;
   // Every encounter of the chapter in one list, with the place it happens (owner request
   // 2026-11-22): the DM sees what to prepare and what each fight drops.
-  const encounters = c.locations.flatMap((l) => l.encounters.map((e) => ({ ...e, where: l.name })));
+  const encounters = c.locations.flatMap((l) => l.encounters.map((e) => ({ ...e, where: l.name, sceneId: l.sceneId })));
   // A battle has creatures; an old "encounter" without any (a crowd, a skill challenge) goes
   // under More details instead.
   const battles = encounters.filter((e) =>
@@ -89,8 +93,6 @@ export function ChapterView({
                 {campaignId && l.sceneId && (
                   <a
                     className="story-map-link small"
-                    target="_blank"
-                    rel="noreferrer"
                     href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${encodeURIComponent(l.sceneId)}`}
                   >
                     🗺 Open map
@@ -298,7 +300,7 @@ export function ChapterView({
                 <span className="muted">📍 {e.where}</span>
               </p>
               {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
-              {e.monsters && encounterAction?.(e.monsters, partyLevel)}
+              {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId)}
               {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
               {e.loot.length > 0 && (
                 <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
