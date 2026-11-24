@@ -88,7 +88,9 @@ export function MyCharacters() {
                   {c.isSelected && <span className="chip chip-accent">Playing</span>}
                   {archived && <span className="chip chip-muted">Archived campaign</span>}
                   {c.campaign.isLibrary && (
-                    <span className="chip chip-muted">Not at a table yet</span>
+                    <span className="chip chip-muted">
+                      {c.savedFrom ? `Saved from ${c.savedFrom}` : 'Not at a table yet'}
+                    </span>
                   )}
                 </span>
               </span>

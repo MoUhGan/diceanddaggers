@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { canonicalJson } from '../campaigns/campaign-routes.js';
 import { can, type CampaignAccess } from '../security/capabilities.js';
 import { loadCampaignAccess, type Queryable } from '../security/campaign-access.js';
+import { saveCharactersToLibraries } from './keep-characters.js';
 
 /**
  * Player characters (API_CONTRACTS.md §8.0) — T2.05: create, list, load, update.
@@ -1093,6 +1094,10 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           };
         }
         if (Number(cur.version) !== expectedVersion) return { kind: 'stale' as const };
+        // The DM removing someone else's character: the player keeps it in their library.
+        if (!owner && cur.owner_profile_id) {
+          await saveCharactersToLibraries(c, campaignId, 'deleted_by_dm', { actorId });
+        }
         const sel = await c.query(
           `UPDATE campaign_members SET selected_actor_id = NULL
             WHERE campaign_id = $1 AND selected_actor_id = $2`,

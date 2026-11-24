@@ -7,6 +7,9 @@
  *   pnpm restore:latest    restore the newest backup into RESTORE (vtt_restore + vtt-local-restore)
  *   pnpm restore <dir>     restore a specific backup folder into RESTORE
  *
+ *   pnpm characters:rescue  REPORT characters stranded in deleted or left campaigns in DEV; add
+ *                          `-- --apply` to save them to their players' own libraries
+ *
  *   pnpm uploads:cleanup   REPORT abandoned (expired, never confirmed) uploads in DEV; add
  *                          `-- --apply` to delete their objects and mark them expired (T2.25)
  *
@@ -20,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { loadEnv, type Env } from '../env.js';
+import { saveCharactersToLibraries } from '../actors/keep-characters.js';
 import { cleanupExpiredUploads } from '../assets/asset-service.js';
 import { PrivateAssetStore } from '../assets/private-asset-store.js';
 import { createS3Client } from '../infra/storage.js';
@@ -147,8 +151,50 @@ async function main(): Promise<void> {
     }
     return;
   }
+  if (cmd === 'rescue-characters') {
+    // One-time rescue (owner request 2026-11-24): characters left in deleted campaigns, or in
+    // campaigns their player left, go back to that player's own library. Safe to repeat.
+    const name = (arg && !arg.startsWith('--') ? arg : 'dev') as EnvName;
+    if (name !== 'dev' && name !== 'test') throw new Error('rescue target must be dev or test');
+    const apply = process.argv.includes('--apply');
+    const pool = new pg.Pool({ connectionString: envFor(name).databaseUrl });
+    try {
+      const lost = await pool.query<{ campaign_id: string; owner: string | null }>(
+        `SELECT DISTINCT a.campaign_id, CASE WHEN c.deleted_at IS NULL THEN a.owner_profile_id END AS owner
+           FROM actors a
+           JOIN campaigns c ON c.id = a.campaign_id AND NOT c.is_library
+           LEFT JOIN campaign_members m
+             ON m.campaign_id = a.campaign_id AND m.profile_id = a.owner_profile_id
+          WHERE a.kind = 'pc' AND a.owner_profile_id IS NOT NULL
+            AND (c.deleted_at IS NOT NULL OR m.is_active IS DISTINCT FROM true)`,
+      );
+      let saved = 0;
+      for (const l of lost.rows) {
+        const c = await pool.connect();
+        try {
+          await c.query('BEGIN');
+          saved += await saveCharactersToLibraries(c, l.campaign_id, 'rescued', {
+            onlyMissing: true,
+            ...(l.owner ? { ownerProfileId: l.owner } : {}),
+          });
+          await c.query(apply ? 'COMMIT' : 'ROLLBACK');
+        } catch (err) {
+          await c.query('ROLLBACK');
+          throw err;
+        } finally {
+          c.release();
+        }
+      }
+      log(
+        `[rescue] ${name}: ${saved} character(s) ${apply ? "saved to their players' libraries" : 'would be saved (report only; add --apply to save them)'}`,
+      );
+    } finally {
+      await pool.end();
+    }
+    return;
+  }
   throw new Error(
-    'usage: ops backup <dev|test> | ops list | ops restore [latest|<dir>] | ops uploads-cleanup [dev|test] [--apply]',
+    'usage: ops backup <dev|test> | ops list | ops restore [latest|<dir>] | ops uploads-cleanup [dev|test] [--apply] | ops rescue-characters [dev|test] [--apply]',
   );
 }
 

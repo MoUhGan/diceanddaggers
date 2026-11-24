@@ -29,12 +29,14 @@ export function registerMyCharactersRoutes(app: FastifyInstance, db: Queryable):
         role: string;
         updated_at: Date;
         portrait_asset_id: string | null;
+        saved_from: string | null;
       }>(
         `SELECT a.id, a.name, a.sheet_data->'identity'->>'classLabel' AS class_label, a.level,
                 a.creation_status, (m.selected_actor_id IS NOT DISTINCT FROM a.id) AS is_selected,
                 c.id AS campaign_id, c.name AS campaign_name, c.status AS campaign_status, m.role,
                 c.is_library,
-                a.updated_at, a.portrait_asset_id
+                a.updated_at, a.portrait_asset_id,
+                a.sheet_data->'savedFrom'->>'campaignName' AS saved_from
            FROM actors a
            JOIN campaign_members m
              ON m.campaign_id = a.campaign_id AND m.profile_id = a.owner_profile_id AND m.is_active
@@ -56,6 +58,7 @@ export function registerMyCharactersRoutes(app: FastifyInstance, db: Queryable):
             : 'draft',
           isSelected: x.is_selected,
           portraitAssetId: x.portrait_asset_id,
+          savedFrom: x.is_library ? x.saved_from : null,
           campaign: {
             id: x.campaign_id,
             name: x.campaign_name,

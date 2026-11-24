@@ -9398,8 +9398,7 @@ ul.pick-campaign {
   padding: clamp(0.5rem, 2vw, 1.5rem);
   background:
     radial-gradient(ellipse at 50% 30%, rgba(255, 150, 40, 0.08), transparent 60%),
-    repeating-linear-gradient(45deg, #15110d 0 14px, #18130f 14px 28px),
-    #120e0a;
+    repeating-linear-gradient(45deg, #15110d 0 14px, #18130f 14px 28px), #120e0a;
   font-size: 1.35rem;
   line-height: 1.25;
 }
@@ -9517,7 +9516,8 @@ ul.pick-campaign {
   gap: 0.35em;
   margin: 0.4rem auto 0;
   font-size: clamp(6px, 0.95vw, 13px);
-  filter: drop-shadow(0 0 3px rgba(255, 170, 60, 0.75)) drop-shadow(0 0 12px rgba(255, 120, 20, 0.35));
+  filter: drop-shadow(0 0 3px rgba(255, 170, 60, 0.75))
+    drop-shadow(0 0 12px rgba(255, 120, 20, 0.35));
 }
 .forge-logo pre {
   margin: 0;
@@ -9830,4 +9830,41 @@ ul.pick-campaign {
   margin-top: 0.7rem;
   padding-top: 0.7rem;
   border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+
+/* Builder pick-cards for short option lists (owner request 2026-11-24). */
+.option-cards legend {
+  margin-bottom: 0.4rem;
+}
+.option-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0.5rem;
+}
+.option-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 0.55rem;
+  cursor: pointer;
+}
+.option-card:hover {
+  border-color: var(--focus);
+}
+.option-card[data-picked='true'] {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 14%, transparent);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.option-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.option-card:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

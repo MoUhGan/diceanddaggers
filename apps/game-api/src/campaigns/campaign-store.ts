@@ -23,6 +23,7 @@ import type {
   UpdateResult,
 } from './campaign-routes.js';
 import { toDetail } from './campaign-routes.js';
+import { dropUntouchedSavedCopies, saveCharactersToLibraries } from '../actors/keep-characters.js';
 
 /**
  * PostgreSQL campaign persistence (T1.11 list, T1.12 lifecycle).
@@ -387,6 +388,9 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
         if (expectedVersion !== null && view.version !== expectedVersion) return { kind: 'stale' };
         // Soft delete only: rows, members and assets stay for the restore window; a
         // separate reviewed cleanup job handles permanent removal (API_CONTRACTS §5.5).
+        // Every player's character is saved to their own library first (owner request
+        // 2026-11-24): deleting a campaign never takes a character with it.
+        await saveCharactersToLibraries(c, campaignId, 'campaign_deleted');
         await c.query(
           `UPDATE campaigns SET deleted_at = now(), version = version + 1, updated_at = now()
             WHERE id = $1`,
@@ -456,6 +460,7 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
             WHERE id = $1`,
           [campaignId],
         );
+        await dropUntouchedSavedCopies(c, campaignId);
         await audit(c, {
           actor: profileId,
           campaignId,

@@ -205,8 +205,8 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
     <div className="builder">
       <h1>Build {loaded.name}</h1>
       <p className="muted small">
-        Level 1, using the free 5E rules. Saving replaces this character’s
-        class, species, background, ability scores, HP, AC and speed.
+        Level 1, using the free 5E rules. Saving replaces this character’s class, species,
+        background, ability scores, HP, AC and speed.
       </p>
       <ol className="stepper" aria-label="Steps">
         {STEPS.map((s, i) => {
@@ -514,20 +514,13 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         ))}
                       </ul>
                       {sp.choice && (
-                        <label className="field">
-                          <span>{sp.choice.label}</span>
-                          <select
-                            value={b.speciesOption ?? ''}
-                            onChange={(e) => set({ speciesOption: e.target.value || undefined })}
-                          >
-                            <option value="">Choose…</option>
-                            {sp.choice.options.map((o) => (
-                              <option key={o.id} value={o.id}>
-                                {o.name} — {o.summary}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        <OptionCards
+                          label={sp.choice.label}
+                          name="species-option"
+                          options={sp.choice.options}
+                          value={b.speciesOption}
+                          onChange={(id) => set({ speciesOption: id })}
+                        />
                       )}
                       {sp.size === 'choice' && (
                         <label className="field">
@@ -542,25 +535,15 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                         </label>
                       )}
                       {sp.originFeat && (
-                        <label className="field">
-                          <span>Versatile: an Origin feat</span>
-                          <select
-                            value={b.speciesFeat ?? ''}
-                            onChange={(e) =>
-                              set({
-                                speciesFeat: (e.target.value ||
-                                  undefined) as CharacterBuild['speciesFeat'],
-                              })
-                            }
-                          >
-                            <option value="">Choose…</option>
-                            {ORIGIN_FEATS.map((f) => (
-                              <option key={f.id} value={f.id}>
-                                {f.name} — {f.summary}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        <OptionCards
+                          label="Versatile: an Origin feat"
+                          name="species-feat"
+                          options={ORIGIN_FEATS}
+                          value={b.speciesFeat}
+                          onChange={(id) =>
+                            set({ speciesFeat: id as CharacterBuild['speciesFeat'] })
+                          }
+                        />
                       )}
                       <p className="small muted">{pageLabel(sp.page)}</p>
                     </>
@@ -1321,5 +1304,44 @@ function AbilityTip({
         )}
       </span>
     </span>
+  );
+}
+
+/**
+ * A short list of options as pick-cards (owner request 2026-11-24): a dropdown grows as wide as
+ * its longest "name — what it does" line and spilled over the page; cards wrap in the box.
+ */
+function OptionCards({
+  label,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  name: string;
+  options: readonly { id: string; name: string; summary: string }[];
+  value: string | undefined;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <fieldset className="plain-fieldset option-cards">
+      <legend>{label}</legend>
+      <div className="option-cards-grid">
+        {options.map((o) => (
+          <label key={o.id} className="option-card" data-picked={value === o.id}>
+            <input
+              type="radio"
+              name={name}
+              value={o.id}
+              checked={value === o.id}
+              onChange={() => onChange(o.id)}
+            />
+            <strong>{o.name}</strong>
+            <span className="small muted">{o.summary}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

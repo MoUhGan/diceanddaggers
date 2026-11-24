@@ -35,7 +35,8 @@
     "keys:rotate": "node scripts/local/rotate-game-access-key.mjs",
     "keys:retire": "node scripts/local/rotate-game-access-key.mjs --retire",
     "drill:persistence": "pnpm --filter @vtt/game-api drill:persistence",
-    "uploads:cleanup": "pnpm --filter @vtt/game-api ops uploads-cleanup dev"
+    "uploads:cleanup": "pnpm --filter @vtt/game-api ops uploads-cleanup dev",
+    "characters:rescue": "pnpm --filter @vtt/game-api ops rescue-characters dev"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

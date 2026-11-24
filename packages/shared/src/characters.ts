@@ -485,6 +485,8 @@ export const MyCharacter = z
     status: z.enum(CREATION_STATUSES),
     isSelected: z.boolean(),
     portraitAssetId: z.uuid().nullable(),
+    /** Saved to the player's library from this campaign when it was deleted or left. */
+    savedFrom: z.string().nullable().optional(),
     campaign: z
       .object({
         id: z.uuid(),

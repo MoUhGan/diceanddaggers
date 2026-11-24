@@ -9,6 +9,7 @@ import {
   type Denial,
   type Target,
 } from './member-policy.js';
+import { saveCharactersToLibraries } from '../actors/keep-characters.js';
 
 /**
  * Membership persistence (T1.13). Every call is scoped by (campaign_id, profile_id) and
@@ -300,6 +301,11 @@ export function createMemberStore(pool: pg.Pool): MemberStore {
           return { kind: 'stale' };
         }
         if (!locked.target.isActive) return { kind: 'ok' }; // already inactive: idempotent
+        // The player's characters here are saved to their own library (owner request
+        // 2026-11-24), then the membership ends.
+        await saveCharactersToLibraries(c, campaignId, 'left_campaign', {
+          ownerProfileId: targetProfileId,
+        });
         // Deactivate, never delete: actors, audit and history keep their references.
         await c.query(
           `UPDATE campaign_members SET is_active = false, version = version + 1
