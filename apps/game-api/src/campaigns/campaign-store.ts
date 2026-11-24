@@ -1,6 +1,7 @@
 import {
   canTransition,
   mergeCampaignSettings,
+  NEW_CAMPAIGN_NAME,
   RESTORE_WINDOW_DAYS,
   sanitizeCampaignSettings,
   type CampaignRole,
@@ -400,6 +401,27 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
         });
         return { kind: 'ok' };
       });
+    },
+
+    async clearUntouchedDrafts(profileId, requestId) {
+      const r = await pool.query<{ id: string }>(
+        `SELECT c.id FROM campaigns c
+          WHERE c.owner_profile_id = $1 AND c.deleted_at IS NULL AND NOT c.is_library
+            AND c.status = 'draft' AND c.name = $2
+            AND c.created_at < now() - interval '1 minute'
+            AND NOT EXISTS (SELECT 1 FROM campaign_stories s WHERE s.campaign_id = c.id)
+            AND NOT EXISTS (SELECT 1 FROM campaign_members m
+                             WHERE m.campaign_id = c.id AND m.profile_id <> $1)
+            AND NOT EXISTS (SELECT 1 FROM actors a WHERE a.campaign_id = c.id)
+            AND NOT EXISTS (SELECT 1 FROM scenes x WHERE x.campaign_id = c.id)
+            AND NOT EXISTS (SELECT 1 FROM campaign_invites i WHERE i.campaign_id = c.id)`,
+        [profileId, NEW_CAMPAIGN_NAME],
+      );
+      let n = 0;
+      for (const { id } of r.rows) {
+        if ((await this.softDelete(id, profileId, null, requestId)).kind === 'ok') n += 1;
+      }
+      return n;
     },
 
     async restore(campaignId, profileId, requestId) {

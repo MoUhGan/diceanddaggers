@@ -120,6 +120,12 @@ export interface CampaignStore {
     requestId: string,
   ): Promise<DeleteResult>;
   restore(campaignId: string, profileId: string, requestId: string): Promise<RestoreResult>;
+  /**
+   * Soft-deletes (restorable) the caller's own drafts that were started on New campaign and
+   * then left: still named NEW_CAMPAIGN_NAME, no story, nobody else in them, no characters,
+   * scenes or invites, older than a minute. Returns how many.
+   */
+  clearUntouchedDrafts?(profileId: string, requestId: string): Promise<number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -310,6 +316,8 @@ export function registerCampaignRoutes(
       throw badRequest('An Idempotency-Key header (UUID) is required.');
     }
     const body = parseBody(CreateCampaignRequest, req.body);
+    // Starting a new one clears the ones that were started and left (owner request 2026-11-24).
+    if (store.clearUntouchedDrafts) await store.clearUntouchedDrafts(profileId, req.id);
     const requestHash = createHash('sha256').update(canonicalJson(body)).digest('hex');
     const result = await store.create(
       profileId,

@@ -21,6 +21,12 @@ import {
   type AiSettings,
   type StoryStartChoice,
 } from '../../../../features/story/story-start';
+import { StoryStartCards } from '../../../../features/story/story-start-cards';
+import {
+  nameCampaignFromStory,
+  storyHead,
+  type StoryHead,
+} from '../../../../features/story/name-from-story';
 
 /**
  * The DM's campaign story (owner request 2026-11-17): overview + chapters (phases), each with
@@ -115,6 +121,8 @@ export function StoryEditor({
   const [popup, setPopup] = useState<'files' | 'ai' | null>(null);
   /** The AI settings given on New campaign: the AI starts writing with them at once. */
   const [aiStart, setAiStart] = useState<AiSettings | null>(null);
+  /** The story as last stored, to tell whether the DM changed its title (name-from-story.ts). */
+  const savedHead = useRef<StoryHead>(null);
 
   // Only the latest load counts: a stale one finishing late must not wipe a story the DM has
   // just started (e.g. "Write it myself" from New campaign).
@@ -128,6 +136,7 @@ export function StoryEditor({
       setStory(d.story);
       setVersion(d.version);
       setDirty(false);
+      savedHead.current = storyHead(d.story);
       setLoad({ kind: 'ready' });
     } catch (err) {
       if (seq !== loadSeq.current) return;
@@ -182,7 +191,12 @@ export function StoryEditor({
       setVersion(d.version);
       setDirty(false);
       setPreview(null);
-      setNotice({ ok: true, text: 'Story saved.' });
+      const renamed = await nameCampaignFromStory(campaignId, doc, savedHead.current);
+      savedHead.current = storyHead(d.story);
+      setNotice({
+        ok: true,
+        text: renamed ? 'Story saved. The campaign now goes by its title.' : 'Story saved.',
+      });
     } catch (err) {
       setNotice({
         ok: false,
@@ -350,23 +364,11 @@ export function StoryEditor({
       )}
 
       {!story ? (
-        <div className="story-start">
-          <button type="button" className="story-start-card" onClick={() => setPopup('ai')}>
-            <span className="story-start-icon">✨</span>
-            <strong>Create with AI</strong>
-            <small>Give a theme and a tone; get a full first draft to review.</small>
-          </button>
-          <button type="button" className="story-start-card" onClick={() => setPopup('files')}>
-            <span className="story-start-icon">📁</span>
-            <strong>Upload a story file</strong>
-            <small>Fill in the template yourself or with any AI chat.</small>
-          </button>
-          <button type="button" className="story-start-card" onClick={() => change(blankStory())}>
-            <span className="story-start-icon">✎</span>
-            <strong>Start a blank story</strong>
-            <small>An empty outline to write by hand.</small>
-          </button>
-        </div>
+        <StoryStartCards
+          onPick={(c) =>
+            c === 'ai' ? setPopup('ai') : c === 'upload' ? setPopup('files') : change(blankStory())
+          }
+        />
       ) : (
         <StoryBody
           campaignId={campaignId}

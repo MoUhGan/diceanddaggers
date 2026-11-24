@@ -515,8 +515,8 @@ function OwnerControls({
 }
 
 /**
- * A campaign without a story yet shows the DM how to start one (owner request 2026-11-22),
- * the same three ways as the Story page. Gone as soon as a story is saved.
+ * A campaign without a story yet points the DM to the Story page, where the three ways to
+ * start live (owner request 2026-11-24: the cards appear in one place only). Gone once saved.
  */
 function StoryStartStrip({ campaignId }: { campaignId: string }) {
   const [empty, setEmpty] = useState(false);
@@ -530,28 +530,18 @@ function StoryStartStrip({ campaignId }: { campaignId: string }) {
     };
   }, [campaignId]);
   if (!empty) return null;
-  const to = (start: string) => `/campaigns/${encodeURIComponent(campaignId)}/story?start=${start}`;
   return (
     <section className="home-story-start" aria-labelledby="story-start-heading">
-      <h2 id="story-start-heading">📖 Start your campaign story</h2>
-      <p className="small muted">Only you see the story. Pick one way to begin:</p>
-      <div className="story-start story-start-pick">
-        <Link href={to('ai')} className="story-start-card">
-          <span className="story-start-icon">✨</span>
-          <strong>Create with AI</strong>
-          <small>Give a theme and a tone; the AI writes a first draft for you to review.</small>
+      <h2 id="story-start-heading">📖 This campaign has no story yet</h2>
+      <p className="small muted">
+        Only you see the story.{' '}
+        <Link
+          href={`/campaigns/${encodeURIComponent(campaignId)}/story`}
+          className="button-link primary"
+        >
+          Start the story
         </Link>
-        <Link href={to('upload')} className="story-start-card">
-          <span className="story-start-icon">📁</span>
-          <strong>Upload a story file</strong>
-          <small>Fill in the template yourself or with any AI chat, then upload it.</small>
-        </Link>
-        <Link href={to('blank')} className="story-start-card">
-          <span className="story-start-icon">✎</span>
-          <strong>Write it myself</strong>
-          <small>Start with an empty outline and write it by hand.</small>
-        </Link>
-      </div>
+      </p>
     </section>
   );
 }

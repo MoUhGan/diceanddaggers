@@ -68,6 +68,11 @@ export type CampaignListResponse = z.infer<typeof CampaignListResponse>;
 
 export const CAMPAIGN_NAME_MAX = 120;
 export const CAMPAIGN_DESCRIPTION_MAX = 5000;
+/**
+ * The name a campaign gets when the DM picks how to start its story on New campaign (owner
+ * request 2026-11-24): the real name comes from the story's title when the story is saved.
+ */
+export const NEW_CAMPAIGN_NAME = 'New campaign';
 /** Soft-deleted campaigns can be restored for this long (DATABASE_SCHEMA.md §8.4 proposal). */
 export const RESTORE_WINDOW_DAYS = 30;
 

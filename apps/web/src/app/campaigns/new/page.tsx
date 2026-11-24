@@ -14,7 +14,7 @@ export default async function NewCampaignPage() {
         <Link href="/campaigns">Campaigns</Link> / <span aria-current="page">New campaign</span>
       </nav>
       <h1>New campaign</h1>
-      <p className="muted">You will be the owner and Dungeon Master of this campaign.</p>
+      <p className="muted">How do you want to start the story? You will be the Dungeon Master.</p>
       <NewCampaignForm />
     </main>
   );
