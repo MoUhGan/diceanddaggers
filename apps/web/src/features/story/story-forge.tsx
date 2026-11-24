@@ -99,17 +99,15 @@ const HELP = [
   '  /restart   start over',
 ].join(String.fromCharCode(10));
 
-/** "(Question 2 of 7 · fills: Genre, Tone, Mood from)": what this question is for. */
-function fillsTag(q: number): string | null {
-  const keys = FORGE_QUESTION_FILLS[q];
-  if (!keys) return null;
-  const names = keys.map(
-    (k) =>
-      ({ players: 'Heroes', levelRange: 'Levels', chapters: 'Chapters' })[k as string] ??
-      BRIEF_ROWS.find((r) => r.key === k)?.label ??
-      k,
-  );
-  return `(Question ${q + 1} of ${FORGE_QUESTION_FILLS.length} · fills: ${names.join(', ')})`;
+/** Which question (1-7) fills this part of the brief. */
+function questionFor(key: keyof ForgeBrief): number | null {
+  const i = FORGE_QUESTION_FILLS.findIndex((keys) => keys.includes(key));
+  return i < 0 ? null : i + 1;
+}
+/** "(Q4)", or "(Q4 · asking now)" while that question waits for the answer. */
+function QuestionTag({ n, now }: { n: number | null; now: boolean }) {
+  if (n === null) return null;
+  return <span className="forge-q">{now ? `(Q${n} · asking now)` : `(Q${n})`}</span>;
 }
 const TABLE_KEYS: (keyof ForgeBrief)[] = ['players', 'levelRange', 'chapters'];
 
@@ -429,9 +427,7 @@ export function StoryForge({
       if (n.after === i + 1) shownLines.push({ who: 'keeper', text: n.text, system: true });
   });
   const lastIndex = state.lines.length - 1;
-  // Keeper questions in order (the greeting is question 1), and the one being answered now.
-  const questionOf = new Map<ForgeLine, number>();
-  state.lines.filter((l) => l.who === 'keeper').forEach((l, i) => questionOf.set(l, i));
+  // The parts of the brief the question being asked now will fill.
   const filling = new Set<keyof ForgeBrief>(
     state.done ? [] : (FORGE_QUESTION_FILLS[answers] ?? []),
   );
@@ -500,13 +496,6 @@ export function StoryForge({
                           : `> ${l.text}`
                         : text}
                       {isLast && isLastKeeper && typing && <span className="forge-cursor">█</span>}
-                      {!l.system &&
-                        l.who === 'keeper' &&
-                        !(isLastKeeper && typing) &&
-                        (() => {
-                          const tag = fillsTag(questionOf.get(l) ?? -1);
-                          return tag && <div className="forge-fills">{tag}</div>;
-                        })()}
                     </div>
                   );
                 })}
@@ -608,6 +597,7 @@ export function StoryForge({
             className="forge-brief-nums"
             data-filling={TABLE_KEYS.some((k) => filling.has(k)) || undefined}
           >
+            <QuestionTag n={1} now={TABLE_KEYS.some((k) => filling.has(k))} />{' '}
             {state.brief.players || '?'} heroes · levels {state.brief.levelRange || '?'} ·{' '}
             {state.brief.chapters || '?'} chapters
           </p>
@@ -620,7 +610,9 @@ export function StoryForge({
                   className="forge-brief-row"
                   data-filling={filling.has(key) || undefined}
                 >
-                  <dt>{label}</dt>
+                  <dt>
+                    {label} <QuestionTag n={questionFor(key)} now={filling.has(key)} />
+                  </dt>
                   {editing === key ? (
                     <dd>
                       <textarea
