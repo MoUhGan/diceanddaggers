@@ -1,6 +1,7 @@
 import {
   EMPTY_BRIEF,
   FORGE_MAX_ANSWERS,
+  FORGE_QUESTION_FILLS,
   ForgeBrief,
   type ForgeTurn,
   type ForgeTurnRequest,
@@ -153,8 +154,11 @@ export async function forgeTurn(
   const answers = req.lines.filter((l) => l.who === 'dm').length;
   const finish = answers >= FORGE_MAX_ANSWERS;
   const step = STEPS[Math.min(answers, STEPS.length - 1)] ?? { act: 5, task: FINISH };
+  // The answer just given belongs to the previous question: write it into that question's fields.
+  const answered = answers > 0 ? FORGE_QUESTION_FILLS[answers - 1] : undefined;
   const user = [
     `YOUR TASK THIS TURN: ${finish ? FINISH : step.task}`,
+    answered && `Write the Traveler's last answer into these brief fields: ${answered.join(', ')}.`,
     `The brief so far: ${JSON.stringify(req.brief)}`,
     'The conversation so far:',
     ...req.lines.map((l) => `${l.who === 'dm' ? 'TRAVELER' : 'KEEPER'}: ${l.text}`),

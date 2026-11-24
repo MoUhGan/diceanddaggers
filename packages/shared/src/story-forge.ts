@@ -74,6 +74,21 @@ export const ForgeTurnResponse = z.object({ data: ForgeTurn }).passthrough();
 /** About five minutes (owner choice 2026-11-24): the Keeper finishes by this many answers. */
 export const FORGE_MAX_ANSWERS = 7;
 
+/**
+ * Which parts of the brief each of the seven questions fills, in order (owner request
+ * 2026-11-24: every question says what it is for). The screen names them after the question
+ * and the Keeper is told to write the answer into exactly these fields.
+ */
+export const FORGE_QUESTION_FILLS: readonly (readonly (keyof ForgeBrief)[])[] = [
+  ['players', 'levelRange', 'chapters'],
+  ['genre', 'tone', 'inspirations'],
+  ['avoid', 'extras'],
+  ['premise'],
+  ['title', 'villain'],
+  ['worldRule', 'clock', 'stakes'],
+  ['heroHooks'],
+];
+
 /** The finished brief as the story writer's request (theme, tone, sizes and the full brief). */
 export function briefToGenerate(b: ForgeBrief) {
   const lines = [

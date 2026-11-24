@@ -9879,3 +9879,17 @@ ul.pick-campaign {
 .empty-panel .chars-actions {
   justify-content: center;
 }
+
+/* Story Forge: what each question fills, and those brief rows lit up (owner request 2026-11-24). */
+.forge-fills {
+  margin-top: 0.35rem;
+  color: var(--amber);
+  opacity: 0.75;
+  font-size: 0.9em;
+}
+.forge-brief-row[data-filling],
+.forge-brief-nums[data-filling] {
+  outline: 1px dashed var(--amber);
+  outline-offset: 3px;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 35%, transparent);
+}
