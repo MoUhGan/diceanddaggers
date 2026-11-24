@@ -160,21 +160,24 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
   const showReady = shown.status === 'draft' || shown.status === 'changes_requested';
   const builderBar =
     builderOpen || showReady ? (
-      <div className="card builder-bar" data-testid="builder-bar">
+      <div className="card char-steps" data-testid="builder-bar">
         {builderOpen && (
-          <div className="builder-bar-builder">
+          <div className="char-step">
+            <div className="char-step-text">
+              <strong>🛠 Character builder</strong>
+              <span className="muted small">
+                {e.sheet.build === null
+                  ? 'Class, species, abilities and spells, step by step.'
+                  : 'Level 1 choices. Locked once it levels up.'}
+              </span>
+            </div>
             <Link
               href={builderUrl}
               className={`button-link${e.sheet.build === null ? ' primary' : ''}`}
               data-testid="open-builder"
             >
-              🛠 {e.sheet.build === null ? 'Open the character builder' : 'Change in the builder'}
+              {e.sheet.build === null ? 'Open the builder' : 'Change choices'}
             </Link>
-            <span className="muted small">
-              {e.sheet.build === null
-                ? 'Class, background, species, abilities and spells, step by step.'
-                : 'Your level 1 choices. Locked once the character levels up.'}
-            </span>
           </div>
         )}
         {showReady && (

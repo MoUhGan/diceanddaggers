@@ -2544,41 +2544,60 @@ ul.bring-grid {
 .sheet-action-wide {
   flex-basis: 100%;
 }
-/* Builder button and ready check side by side in one line (owner request 2026-11-24). */
-.builder-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.5rem;
+/* Top of the character page: builder and ready check as two equal halves side by side
+   (owner request 2026-11-24). Each half: title + one status line on the left, its button on
+   the right. They stack when the page is too narrow for two 20rem halves. */
+.char-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.75rem 0;
   margin-bottom: 1rem;
-  padding-block: 0.6rem;
+  padding-block: 0.75rem;
 }
-.builder-bar .ready-check.stack,
-.builder-bar .ready-check {
+.char-step {
   display: flex;
-  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1rem;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  padding-inline: 1.25rem;
 }
-.builder-bar .ready-check > * {
+.char-step:first-child {
+  padding-left: 0;
+}
+.char-step:last-child {
+  padding-right: 0;
+}
+.char-step + .char-step {
+  border-left: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.char-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.char-step > button,
+.char-step > .button-link {
+  flex: 0 0 auto;
+  margin: 0;
+  white-space: nowrap;
+}
+.char-step-result {
+  flex-basis: 100%;
   margin: 0;
 }
-.builder-bar .ready-check ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 1rem;
-  padding-left: 1rem;
-}
-.builder-bar-builder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-.builder-bar-builder + .ready-check {
-  border-left: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
-  padding-left: 1.5rem;
+@media (max-width: 760px) {
+  .char-step {
+    padding-inline: 0;
+  }
+  .char-step + .char-step {
+    border-left: 0;
+    border-top: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+    padding-top: 0.75rem;
+  }
 }
 .sheet-tools {
   display: grid;

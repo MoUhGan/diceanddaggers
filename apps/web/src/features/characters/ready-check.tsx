@@ -65,42 +65,42 @@ export function ReadyCheck({
     }
   };
 
+  const hint =
+    missing.length > 0
+      ? 'Fill in everything still needed first.'
+      : submitAs === 'ready'
+        ? 'Marking it ready lets you play with it.'
+        : 'The DM reviews it before you can play.';
   return (
-    <div className="stack ready-check" data-testid="ready-check">
-      <h2 className="small">Ready check</h2>
-      {missing.length === 0 ? (
-        <p data-testid="missing-none">Everything required is filled in.</p>
-      ) : (
-        <>
-          <p>Still needed before it can be marked ready:</p>
-          <ul data-testid="missing-fields">
-            {missing.map((f) => (
-              <li key={f}>{FIELD_TEXT[f] ?? f}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {submitAs && canSubmit && open && (
-        <p>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || missing.length > 0}
-            onClick={() => void go()}
-          >
-            {busy ? 'Submitting…' : label}
-          </button>{' '}
-          <span className="muted small">
-            {missing.length > 0
-              ? 'Fill in everything on the list first.'
-              : submitAs === 'ready'
-                ? 'Marking it ready lets you play with it.'
-                : 'The DM reviews it before you can play.'}
+    <div className="char-step" data-testid="ready-check">
+      <div className="char-step-text">
+        <strong>✅ Ready check</strong>
+        {missing.length === 0 ? (
+          <span className="muted small" data-testid="missing-none">
+            Everything required is filled in.
           </span>
-        </p>
+        ) : (
+          <span className="muted small" data-testid="missing-fields">
+            Still needed: {missing.map((f) => FIELD_TEXT[f] ?? f).join(', ')}
+          </span>
+        )}
+      </div>
+      {submitAs && canSubmit && open && (
+        <button
+          type="button"
+          className="primary"
+          disabled={busy || missing.length > 0}
+          onClick={() => void go()}
+          title={hint}
+        >
+          {busy ? 'Submitting…' : label}
+        </button>
       )}
       {result && (
-        <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'notice' : 'alert'}>
+        <p
+          role={result.ok ? 'status' : 'alert'}
+          className={`char-step-result ${result.ok ? 'notice' : 'alert'}`}
+        >
           {result.text}
         </p>
       )}
