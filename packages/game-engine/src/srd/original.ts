@@ -73,6 +73,11 @@ export const TINKERER_SPELLS = [
   'ray-of-frost',
   'shocking-grasp',
   'spare-the-dying',
+  'acid-splash',
+  'dancing-lights',
+  'message',
+  'poison-spray',
+  'resistance',
   // level 1
   'cure-wounds',
   'detect-magic',
@@ -100,6 +105,13 @@ export const TINKERER_SPELLS = [
   'spider-climb',
   'web',
   'rope-trick',
+  'alter-self',
+  'continual-flame',
+  'darkvision',
+  'enlarge-reduce',
+  'lesser-restoration',
+  'magic-mouth',
+  'protection-from-poison',
   // level 3
   'dispel-magic',
   'haste',
@@ -109,6 +121,9 @@ export const TINKERER_SPELLS = [
   'glyph-of-warding',
   'water-breathing',
   'tiny-hut',
+  'blink',
+  'create-food-and-water',
+  'water-walk',
 ];
 
 /** Is this spell on that class's list (SRD lists plus our original classes)? */
@@ -125,13 +140,29 @@ export const ORIGINAL_SUBCLASSES: SubclassDef[] = [
     id: 'clockwork-companion',
     classId: 'tinkerer',
     name: 'Clockwork Companion',
-    summary: 'You build and command a loyal little machine that fights and scouts beside you.',
+    summary:
+      'You build and command a loyal machine: a sturdy guard that fights beside you, or a tiny scout that flies ahead.',
   },
   {
+    // Shown as Sparkslinger (owner rename 2026-11-23); the id stays so saved characters keep it.
     id: 'boomsmith',
     classId: 'tinkerer',
-    name: 'Boomsmith',
-    summary: 'You mix volatile charges and throw them where they will do the most good (or harm).',
+    name: 'Sparkslinger',
+    summary:
+      'You throw volatile charges and fire crackling bolts through a charged focus — damage is your trade.',
+  },
+  {
+    id: 'ironclad',
+    classId: 'tinkerer',
+    name: 'Ironclad',
+    summary:
+      'You build a powered suit around yourself, with a weapon built in and modules you swap.',
+  },
+  {
+    id: 'brewwright',
+    classId: 'tinkerer',
+    name: 'Brewwright',
+    summary: 'You brew bubbling elixirs that heal, toughen, speed up or lift your friends.',
   },
 ];
 
@@ -211,14 +242,14 @@ export const ORIGINAL_FEATURES: ClassFeatureDef[] = [
     subclass: 'clockwork-companion',
     level: 9,
     name: 'Reinforced Frame',
-    text: 'Your companion’s Hit Points become 7 × your Tinkerer level and its AC increases by 1. It has Resistance to Poison and Psychic damage.',
+    text: 'Your companion’s AC increases by 1 and it has Resistance to Poison and Psychic damage. A guard’s Hit Points become 7 × your Tinkerer level; a scout’s become 4 × your Tinkerer level and its flying speed becomes 60 ft.',
   },
   {
     classId: 'tinkerer',
     subclass: 'clockwork-companion',
     level: 15,
     name: 'Twin Engines',
-    text: 'Your companion makes two attacks when you command it to attack, and once per turn one of its hits can push the target 10 ft or knock it Prone.',
+    text: 'A guard makes two attacks when you command it to attack, and once per turn one of its hits can push the target 10 ft or knock it Prone. A scout can turn Invisible as a Bonus Action until it attacks or you command it to deliver a spell, and you can cast a Tinkerer spell through it from any distance while you share its senses.',
   },
   {
     classId: 'tinkerer',
@@ -239,7 +270,7 @@ export const ORIGINAL_FEATURES: ClassFeatureDef[] = [
     subclass: 'clockwork-companion',
     level: 3,
     name: 'Clockwork Companion',
-    text: 'You build a Small clockwork creature (AC 13 + your Proficiency Bonus, HP 5 × your Tinkerer level, Speed 30 ft, climb 20 ft). It acts on your turn: it can Dodge, Help or move on its own; as a Bonus Action you command it to make a melee attack (your spell attack bonus, 1d8 + your Proficiency Bonus Force damage). If it is destroyed, you can rebuild it during a Long Rest, or spend a level 1+ spell slot as a Magic action to rebuild it at full HP.',
+    text: 'You build a clockwork creature and choose its frame (you can rebuild it as the other frame during a Long Rest). Guard: Small, AC 13 + your Proficiency Bonus, HP 5 × your Tinkerer level, Speed 30 ft, climb 20 ft; as a Bonus Action you command it to make a melee attack (your spell attack bonus, 1d8 + your Proficiency Bonus Force damage). Scout: Tiny, AC 13 + your Proficiency Bonus, HP 2 × your Tinkerer level, Speed 20 ft, fly 30 ft; it does not attack, but as a Bonus Action you can see and hear through it until the start of your next turn, and when you cast a Tinkerer spell with a range of Touch it can deliver the spell if it is within 120 ft of you. Either frame acts on your turn and can Dodge, Help or move on its own. If it is destroyed, rebuild it during a Long Rest, or spend a level 1+ spell slot as a Magic action to rebuild it at full HP.',
   },
   {
     classId: 'tinkerer',
@@ -275,6 +306,87 @@ export const ORIGINAL_FEATURES: ClassFeatureDef[] = [
     level: 5,
     name: 'Bigger Bang',
     text: 'Your Blast Charges deal 3d6 damage, and you can choose one creature in the blast to be spared automatically.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'boomsmith',
+    level: 3,
+    name: 'Charged Focus',
+    text: 'You rewire a wand, rod or light crossbow into a charged focus and can cast Tinkerer spells through it. Once on each of your turns, when a Tinkerer cantrip or spell you cast through it hits a creature or the creature fails its save, that creature takes an extra 1d6 Fire or Thunder damage (your choice). The extra damage becomes 2d6 at level 9. If you lose the focus, you can rewire another during a Long Rest.',
+  },
+
+  // Ironclad: a powered suit you build and wear.
+  {
+    classId: 'tinkerer',
+    subclass: 'ironclad',
+    level: 3,
+    name: 'Powered Suit',
+    text: 'During a Long Rest you rebuild armor you are proficient with (or a set of Heavy armor, which you become proficient with) into a powered suit. While you wear it, it is your spellcasting focus, it cannot be removed against your will, and it has one built-in weapon you choose when you build it: a Piston Fist (melee, 1d8 Bludgeoning, and once per turn on a hit you can push a Large or smaller target 5 ft) or a Wrist Bolter (ranged, 60/240 ft, 1d6 Piercing). You are proficient with the built-in weapon and use Intelligence for its attack and damage rolls.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'ironclad',
+    level: 3,
+    name: 'Bonus Gadget Spells',
+    text: 'You always have Thunderwave and Jump prepared (at level 5 also Enlarge/Reduce and Magic Weapon); they do not count against your prepared spells.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'ironclad',
+    level: 5,
+    name: 'Servo Boost',
+    text: 'You can attack twice instead of once when you take the Attack action on your turn, and your Speed increases by 10 ft while you wear your suit.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'ironclad',
+    level: 9,
+    name: 'Swap Module',
+    text: 'When you finish a Long Rest, fit one module to your suit until your next Long Rest. Thrusters: Bonus Action, gain a flying speed equal to your Speed for 1 minute (uses = your Proficiency Bonus per Long Rest). Extra Plating: +1 AC. Sealed Hull: you can breathe in any environment and have Resistance to Cold and Fire damage.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'ironclad',
+    level: 15,
+    name: 'Overcharged Core',
+    text: 'Reaction when you take damage while wearing your suit: reduce the damage by 1d10 + your Intelligence modifier + your Tinkerer level. Uses = your Intelligence modifier (min 1) per Long Rest. Your built-in weapon’s damage die also increases by one size (d8 becomes d10, d6 becomes d8).',
+  },
+
+  // Brewwright: elixirs.
+  {
+    classId: 'tinkerer',
+    subclass: 'brewwright',
+    level: 3,
+    name: 'Field Elixirs',
+    text: 'When you finish a Long Rest, brew two elixirs (three at level 9, four at level 15); they go flat at your next Long Rest. You can also spend a level 1+ spell slot as a Magic action to brew one more. Drinking or feeding an elixir to a willing creature within 5 ft is a Bonus Action. Choose each elixir’s kind when you brew it: Mend (regain 2d4 + your Intelligence modifier Hit Points), Quickstep (Speed +10 ft for 1 hour), Updraft (flying speed 10 ft for 10 minutes), Ironhide (+1 AC for 10 minutes) or Clear Head (Advantage on the next Intelligence or Wisdom check or saving throw within 1 hour).',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'brewwright',
+    level: 3,
+    name: 'Bonus Gadget Spells',
+    text: 'You always have Cure Wounds and False Life prepared (at level 5 also Lesser Restoration and Aid); they do not count against your prepared spells.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'brewwright',
+    level: 5,
+    name: 'Potent Brew',
+    text: 'When one of your elixirs or Tinkerer spells restores Hit Points or grants Temporary Hit Points, add your Intelligence modifier (min +1) to one creature’s total.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'brewwright',
+    level: 9,
+    name: 'Cleansing Brews',
+    text: 'A creature that drinks one of your elixirs also ends the Poisoned condition on itself and gains Temporary Hit Points equal to your Tinkerer level. An Updraft elixir now gives a flying speed of 30 ft.',
+  },
+  {
+    classId: 'tinkerer',
+    subclass: 'brewwright',
+    level: 15,
+    name: 'Last-Gasp Tonic',
+    text: 'Once per Long Rest, as a Magic action you pour a tonic into a creature that died within the last minute: it returns to life with Hit Points equal to your Tinkerer level. You also regain one expended elixir when you finish a Short Rest, and you have Resistance to Acid and Poison damage.',
   },
 ];
 

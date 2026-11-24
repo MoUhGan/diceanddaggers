@@ -30,7 +30,19 @@ describe('original content: Tinkerer + Forged', () => {
       checkBuild({ ...tinkerer, spells: ['cure-wounds', 'magic-missile'] }).map((p) => p.field),
     ).toContain('spells');
     const need = levelNeeds(tinkerer, [], 3);
-    expect(need.subclassOptions.map((o) => o.id)).toEqual(['clockwork-companion', 'boomsmith']);
+    expect(need.subclassOptions.map((o) => o.id)).toEqual([
+      'clockwork-companion',
+      'boomsmith',
+      'ironclad',
+      'brewwright',
+    ]);
+    // Boomsmith keeps its id for saved characters but shows as Sparkslinger.
+    expect(need.subclassOptions.find((o) => o.id === 'boomsmith')?.name).toBe('Sparkslinger');
+    for (const sub of ['ironclad', 'brewwright']) {
+      expect(
+        levelNeeds({ ...tinkerer, subclass: sub } as CharacterBuild, [], 5).features.length,
+      ).toBeGreaterThan(0);
+    }
     expect(need.features.map((f) => f.name)).toEqual(['Field Repair']);
     const known = { cantrips: ['mending', 'fire-bolt'], spellbook: [] };
     expect(
