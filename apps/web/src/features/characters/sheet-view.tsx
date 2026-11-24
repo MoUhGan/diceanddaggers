@@ -496,10 +496,23 @@ function SpellsTab({ d, sheet }: { d: DerivedSheet; sheet: CharacterSheet }) {
                     <span className="spell-name">{s.name}</span>
                     <span className="spell-meta">{s.castingTime.split(',')[0]}</span>
                     <span className="spell-meta">{s.range}</span>
-                    <span className="spell-crm" aria-label="Concentration, ritual, material">
-                      <span className={s.concentration ? 'on' : ''}>C</span>
-                      <span className={s.ritual ? 'on' : ''}>R</span>
-                      <span className={/\bM\b/.test(s.components) ? 'on' : ''}>M</span>
+                    {/* Only the tags that apply (owner request 2026-11-23: unlit boxes took space). */}
+                    <span className="spell-crm">
+                      {s.concentration && (
+                        <span className="on" title="Concentration" aria-label="Concentration">
+                          C
+                        </span>
+                      )}
+                      {s.ritual && (
+                        <span className="on" title="Ritual" aria-label="Ritual">
+                          R
+                        </span>
+                      )}
+                      {/\bM\b/.test(s.components) && (
+                        <span className="on" title="Material component" aria-label="Material">
+                          M
+                        </span>
+                      )}
                     </span>
                     <span className="spell-tag">{tag}</span>
                   </summary>
