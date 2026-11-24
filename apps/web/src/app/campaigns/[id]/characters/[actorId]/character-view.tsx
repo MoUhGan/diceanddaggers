@@ -17,6 +17,7 @@ import { STATUS_TEXT } from '../../../../../features/characters/character-labels
 import { PortraitUpload } from '../../../../../features/characters/character-portrait';
 import { DeleteCharacter } from '../../../../../features/characters/delete-character';
 import { DownloadCharacter } from '../../../../../features/characters/download-character';
+import { ReadyCheck } from '../../../../../features/characters/ready-check';
 import { LevelUpPanel } from '../../../../../features/characters/level-up-panel';
 import { WaiverPanel } from '../../../../../features/characters/waiver-panel';
 import { callGameApi, GameApiError } from '../../../../../lib/game-api';
@@ -150,22 +151,44 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
     e.sheet.status !== 'retired' &&
     e.sheet.status !== 'rejected' &&
     (e.sheet.build === null || e.sheet.levels.length === 0);
-  const builderBar = builderOpen ? (
-    <div className="card builder-bar" data-testid="builder-bar">
-      <Link
-        href={builderUrl}
-        className={`button-link${e.sheet.build === null ? ' primary' : ''}`}
-        data-testid="open-builder"
-      >
-        🛠 {e.sheet.build === null ? 'Open the character builder' : 'Change in the builder'}
-      </Link>
-      <span className="muted small">
-        {e.sheet.build === null
-          ? 'Class, background, species, abilities and spells, step by step.'
-          : 'Your level 1 choices. Locked once the character levels up.'}
-      </span>
-    </div>
-  ) : null;
+  const submitAs =
+    e.sheet.ownerProfileId !== state.me
+      ? null
+      : state.campaign.settings.characters.approvalRequired
+        ? ('review' as const)
+        : ('ready' as const);
+  const showReady = shown.status === 'draft' || shown.status === 'changes_requested';
+  const builderBar =
+    builderOpen || showReady ? (
+      <div className="card builder-bar" data-testid="builder-bar">
+        {builderOpen && (
+          <div className="builder-bar-builder">
+            <Link
+              href={builderUrl}
+              className={`button-link${e.sheet.build === null ? ' primary' : ''}`}
+              data-testid="open-builder"
+            >
+              🛠 {e.sheet.build === null ? 'Open the character builder' : 'Change in the builder'}
+            </Link>
+            <span className="muted small">
+              {e.sheet.build === null
+                ? 'Class, background, species, abilities and spells, step by step.'
+                : 'Your level 1 choices. Locked once the character levels up.'}
+            </span>
+          </div>
+        )}
+        {showReady && (
+          <ReadyCheck
+            url={url}
+            sheet={shown}
+            profile={state.campaign.settings.characters.completenessProfile}
+            submitAs={submitAs}
+            canSubmit={lockReason(e.sheet, state.me, state.campaign) === null}
+            onDone={() => void load()}
+          />
+        )}
+      </div>
+    ) : null;
   const editor = (
     <div className="stack">
       <SheetEditor
@@ -174,6 +197,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         sheet={e.sheet}
         hideHero
         formBehindButton
+        hideReadyCheck
         onSaved={setLive}
         lockFor={(s) => lockReason(s, state.me, state.campaign)}
         profile={state.campaign.settings.characters.completenessProfile}

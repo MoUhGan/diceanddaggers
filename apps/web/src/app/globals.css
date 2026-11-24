@@ -2527,10 +2527,22 @@ ul.bring-grid {
 }
 .builder-bar {
   display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.builder-bar-builder {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
+}
+.builder-bar .ready-check h2 {
+  margin: 0;
+}
+.builder-bar-builder + .ready-check {
+  border-top: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  padding-top: 0.75rem;
 }
 .sheet-tools {
   display: grid;

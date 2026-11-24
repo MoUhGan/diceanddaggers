@@ -114,8 +114,11 @@ export function SheetEditor({
   portraitAction,
   hideHero = false,
   formBehindButton = false,
+  hideReadyCheck = false,
   onSaved,
 }: {
+  /** The page shows the ready check elsewhere (at the top, with the builder). */
+  hideReadyCheck?: boolean;
   /** Keep the long form closed until "✏️ Edit details" is pressed (owner request 2026-11-24). */
   formBehindButton?: boolean;
   /** Inside the sheet's ✏️ Edit tab: the sheet above already shows who they are. */
@@ -289,33 +292,35 @@ export function SheetEditor({
         <ReviewPanel url={url} saver={saverRef.current} lockFor={lockFor} />
       )}
 
-      <section className="card" aria-labelledby="missing-heading">
-        <h2 id="missing-heading">Ready check</h2>
-        {missing.length === 0 ? (
-          <p data-testid="missing-none">Everything required is filled in.</p>
-        ) : (
-          <>
-            <p>Still needed before it can be marked ready:</p>
-            <ul data-testid="missing-fields">
-              {missing.map((f) => (
-                <li key={f}>{FIELD_TEXT[f] ?? f}</li>
-              ))}
-            </ul>
-          </>
-        )}
-        {submitAs &&
-          !ro &&
-          (s.status === 'draft' || s.status === 'changes_requested') &&
-          saverRef.current && (
-            <Submit
-              url={url}
-              saver={saverRef.current}
-              as={submitAs}
-              blocked={missing.length > 0}
-              lockFor={lockFor}
-            />
+      {!hideReadyCheck && (
+        <section className="card" aria-labelledby="missing-heading">
+          <h2 id="missing-heading">Ready check</h2>
+          {missing.length === 0 ? (
+            <p data-testid="missing-none">Everything required is filled in.</p>
+          ) : (
+            <>
+              <p>Still needed before it can be marked ready:</p>
+              <ul data-testid="missing-fields">
+                {missing.map((f) => (
+                  <li key={f}>{FIELD_TEXT[f] ?? f}</li>
+                ))}
+              </ul>
+            </>
           )}
-      </section>
+          {submitAs &&
+            !ro &&
+            (s.status === 'draft' || s.status === 'changes_requested') &&
+            saverRef.current && (
+              <Submit
+                url={url}
+                saver={saverRef.current}
+                as={submitAs}
+                blocked={missing.length > 0}
+                lockFor={lockFor}
+              />
+            )}
+        </section>
+      )}
 
       {formBehindButton && (
         <p>
