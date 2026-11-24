@@ -7581,15 +7581,38 @@ main.sheet-wide {
   text-align: center;
   min-width: 6.5rem;
 }
+/* Hit points fill their box (owner request 2026-11-24): title on top, the three numbers
+   centred in the middle, the health bar along the bottom. */
+.sheet-hp {
+  gap: 0.6rem;
+}
+.sheet-hp .sheet-mini-title {
+  text-align: center;
+}
 .sheet-hp-grid {
+  flex: 1;
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr;
   gap: 0.4rem;
-  align-items: end;
+  align-items: center;
   text-align: center;
 }
-.sheet-hp-current {
-  border-right: 1px solid var(--frame);
+.sheet-hp-grid > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 100%;
+}
+.sheet-hp-grid > div + div {
+  border-left: 1px solid var(--frame);
+}
+.sheet-hp-current .sheet-big {
+  font-size: 3rem;
+}
+.sheet-hp > .hp-bar {
+  height: 0.5rem;
 }
 .hp-bar {
   height: 0.35rem;
