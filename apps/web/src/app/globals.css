@@ -7716,6 +7716,7 @@ main.sheet-wide {
 .sheet-tabs-wrap {
   min-width: 0;
 }
+/* The tabs share the row's width equally (owner request 2026-11-24). */
 .sheet-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -7724,6 +7725,9 @@ main.sheet-wide {
   margin-bottom: 0.7rem;
 }
 .sheet-tab {
+  flex: 1 1 0;
+  min-width: max-content;
+  text-align: center;
   border: 1px solid transparent;
   border-bottom: none;
   border-radius: 0.55rem 0.55rem 0 0;
