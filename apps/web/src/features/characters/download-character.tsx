@@ -12,7 +12,9 @@ export function DownloadCharacter({
   campaignId,
   actorId,
   name,
+  compact = false,
 }: {
+  compact?: boolean;
   campaignId: string;
   actorId: string;
   name: string;
@@ -43,14 +45,24 @@ export function DownloadCharacter({
     }
   };
   return (
-    <div className="stack">
+    <div className={compact ? 'sheet-action' : 'stack'}>
       <p>
-        <button type="button" onClick={() => void download()} disabled={busy}>
+        <button
+          type="button"
+          onClick={() => void download()}
+          disabled={busy}
+          title="A file you keep. Bring it back any time with ⇪ Import in Your characters."
+        >
           {busy ? 'Preparing…' : '⬇ Download character'}
-        </button>{' '}
-        <span className="muted small">
-          A file you keep. Bring it back any time with ⇪ Import in Your characters.
-        </span>
+        </button>
+        {!compact && (
+          <>
+            {' '}
+            <span className="muted small">
+              A file you keep. Bring it back any time with ⇪ Import in Your characters.
+            </span>
+          </>
+        )}
       </p>
       {error && (
         <p role="alert" className="alert">

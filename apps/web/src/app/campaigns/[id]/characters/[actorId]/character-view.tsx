@@ -213,14 +213,17 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
               : 'ready'
         }
         tools={
+          <LevelUpPanel
+            campaignId={campaignId}
+            sheet={e.sheet}
+            canLevel={canChange}
+            onDone={() => void load()}
+          />
+        }
+        actions={
           <>
-            <LevelUpPanel
-              campaignId={campaignId}
-              sheet={e.sheet}
-              canLevel={canChange}
-              onDone={() => void load()}
-            />
             <SheetPdfPanel
+              compact
               campaignId={campaignId}
               actorId={e.sheet.id}
               initial={e.sheet.sheetPdf}
@@ -234,20 +237,26 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
               canFill={lockReason(e.sheet, state.me, state.campaign) === null}
               onFilled={() => void load()}
             />
+            {(mine || state.campaign.isOwner) && (
+              <DownloadCharacter
+                compact
+                campaignId={campaignId}
+                actorId={e.sheet.id}
+                name={e.sheet.name}
+              />
+            )}
+            {canChange && (
+              <DeleteCharacter
+                compact
+                campaignId={campaignId}
+                actorId={e.sheet.id}
+                name={e.sheet.name}
+                version={e.sheet.version}
+              />
+            )}
           </>
         }
       />
-      {(mine || state.campaign.isOwner) && (
-        <DownloadCharacter campaignId={campaignId} actorId={e.sheet.id} name={e.sheet.name} />
-      )}
-      {canChange && (
-        <DeleteCharacter
-          campaignId={campaignId}
-          actorId={e.sheet.id}
-          name={e.sheet.name}
-          version={e.sheet.version}
-        />
-      )}
     </div>
   );
   return (

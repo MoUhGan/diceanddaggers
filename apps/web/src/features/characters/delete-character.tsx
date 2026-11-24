@@ -13,7 +13,10 @@ export function DeleteCharacter({
   actorId,
   name,
   version,
+  compact = false,
 }: {
+  /** One button among the other character options; the confirmation opens below. */
+  compact?: boolean;
   campaignId: string;
   actorId: string;
   name: string;
@@ -44,14 +47,20 @@ export function DeleteCharacter({
   };
 
   return (
-    <section className="card stack" aria-labelledby="delete-character-heading">
-      <h2 id="delete-character-heading" className="small">
-        Delete character
-      </h2>
+    <section
+      className={compact ? `sheet-action${asking ? ' sheet-action-wide' : ''}` : 'card stack'}
+      aria-labelledby={compact ? undefined : 'delete-character-heading'}
+      aria-label={compact ? 'Delete character' : undefined}
+    >
+      {!compact && (
+        <h2 id="delete-character-heading" className="small">
+          Delete character
+        </h2>
+      )}
       {!asking ? (
         <div className="row">
           <button type="button" className="danger" onClick={() => setAsking(true)}>
-            Delete {name}…
+            {compact ? '🗑 Delete…' : `Delete ${name}…`}
           </button>
         </div>
       ) : (

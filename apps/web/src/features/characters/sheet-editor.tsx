@@ -115,8 +115,11 @@ export function SheetEditor({
   hideHero = false,
   formBehindButton = false,
   hideReadyCheck = false,
+  actions,
   onSaved,
 }: {
+  /** More character options shown in one row with "✏️ Edit details" (PDF, download, delete). */
+  actions?: ReactNode;
   /** The page shows the ready check elsewhere (at the top, with the builder). */
   hideReadyCheck?: boolean;
   /** Keep the long form closed until "✏️ Edit details" is pressed (owner request 2026-11-24). */
@@ -279,7 +282,7 @@ export function SheetEditor({
           {state.notice}
         </p>
       )}
-      <p className="next-step">{nextStep(s.status)}</p>
+      {!hideReadyCheck && <p className="next-step">{nextStep(s.status)}</p>}
       {s.latestReview?.note && (
         <p className="notice" data-testid="review-note">
           DM note: {s.latestReview.note}
@@ -323,22 +326,19 @@ export function SheetEditor({
       )}
 
       {formBehindButton && (
-        <p>
+        <div className="sheet-actions" aria-label="Character options">
           <button
             type="button"
             className={formOpen ? '' : 'primary'}
             aria-expanded={formOpen || Object.keys(state.errors).length > 0}
             aria-controls="sheet-details-form"
+            title="Name, scores, HP, Armor Class, appearance and story"
             onClick={() => setFormOpen((o) => !o)}
           >
             {formOpen ? 'Done editing' : '✏️ Edit details'}
-          </button>{' '}
-          {!formOpen && (
-            <span className="muted small">
-              Name, scores, HP, Armor Class, appearance and story.
-            </span>
-          )}
-        </p>
+          </button>
+          {actions}
+        </div>
       )}
       {(formOpen || Object.keys(state.errors).length > 0) && (
         <form

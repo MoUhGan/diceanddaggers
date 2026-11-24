@@ -2525,6 +2525,25 @@ ul.bring-grid {
   border-radius: 0.4rem;
   background: color-mix(in srgb, var(--focus) 7%, transparent);
 }
+/* The Edit tab's options in one row (owner request 2026-11-24). */
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.sheet-action,
+.sheet-action > p,
+.sheet-action > .row {
+  display: contents;
+}
+.sheet-action > [role='alert'],
+.sheet-action > [role='status'],
+.sheet-action > .pdf-import,
+.sheet-action > .confirm,
+.sheet-action-wide {
+  flex-basis: 100%;
+}
 .builder-bar {
   display: flex;
   flex-direction: column;
@@ -7575,17 +7594,19 @@ main.sheet-wide {
   color: var(--focus);
 }
 
-/* Body: abilities on the left, tabs on the right. */
+/* Body: the six abilities in a row under the quick numbers, the tabs under them
+   (owner request 2026-11-24). */
 .sheet-body {
   display: grid;
-  grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
   align-items: start;
 }
 .sheet-abilities {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.6rem;
+  align-items: start;
 }
 .ability-card {
   padding: 0.55rem 0.6rem 0.6rem;
@@ -8080,9 +8101,6 @@ main.sheet-wide {
 @media (max-width: 1100px) {
   .sheet-band {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .sheet-body {
-    grid-template-columns: minmax(0, 1fr);
   }
   .sheet-abilities {
     grid-template-columns: repeat(3, minmax(0, 1fr));

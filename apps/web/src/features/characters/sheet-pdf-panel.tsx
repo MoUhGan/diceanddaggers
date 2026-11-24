@@ -53,7 +53,10 @@ export function SheetPdfPanel({
   version,
   canFill,
   onFilled,
+  compact = false,
 }: {
+  /** One row of buttons with the other character options (Edit tab). */
+  compact?: boolean;
   campaignId: string;
   actorId: string;
   initial: CharacterSheet['sheetPdf'];
@@ -173,11 +176,18 @@ export function SheetPdfPanel({
 
   if (!pdf && !canChange) return null;
   return (
-    <section aria-labelledby="sheet-pdf-heading" className="card stack" data-testid="sheet-pdf">
-      <h2 id="sheet-pdf-heading" className="small">
-        Character sheet PDF
-      </h2>
-      {pdf ? (
+    <section
+      aria-labelledby={compact ? undefined : 'sheet-pdf-heading'}
+      aria-label={compact ? 'Character sheet PDF' : undefined}
+      className={compact ? 'sheet-action' : 'card stack'}
+      data-testid="sheet-pdf"
+    >
+      {!compact && (
+        <h2 id="sheet-pdf-heading" className="small">
+          Character sheet PDF
+        </h2>
+      )}
+      {compact ? null : pdf ? (
         <p>
           <strong>{pdf.fileName}</strong>{' '}
           <span className="muted small">
@@ -192,13 +202,18 @@ export function SheetPdfPanel({
       )}
       <div className="row">
         {pdf && (
-          <button type="button" onClick={() => void open()} disabled={busy !== null}>
-            Open PDF
+          <button
+            type="button"
+            onClick={() => void open()}
+            disabled={busy !== null}
+            title={pdf.fileName}
+          >
+            📄 Open PDF
           </button>
         )}
         {canChange && (
           <label className="button-link" style={{ position: 'relative', cursor: 'pointer' }}>
-            {pdf ? 'Replace PDF' : 'Upload PDF'}
+            {pdf ? 'Replace PDF' : '📄 Upload PDF'}
             <input
               ref={fileRef}
               type="file"
@@ -220,11 +235,13 @@ export function SheetPdfPanel({
             onClick={() => void remove()}
             disabled={busy !== null}
           >
-            Remove
+            {compact ? 'Remove PDF' : 'Remove'}
           </button>
         )}
       </div>
-      <p className="muted small">PDF only, up to {MAX_UPLOAD_BYTES.handout / MiB} MB.</p>
+      {!compact && (
+        <p className="muted small">PDF only, up to {MAX_UPLOAD_BYTES.handout / MiB} MB.</p>
+      )}
       {busy && (
         <p className="small" role="status">
           {busy}
