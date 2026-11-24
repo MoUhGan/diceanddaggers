@@ -47,10 +47,8 @@ async function home(p: Page, campaignName: string) {
     await expect(p.getByRole('heading', { name: 'Lobby' })).toBeVisible();
   }
   if (await p.getByTestId('character-sheet').count()) {
-    await p
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .getByRole('link', { name: 'Characters' })
-      .click();
+    // No breadcrumb trail any more (owner request 2026-11-24): go back to the list directly.
+    await p.goto(p.url().replace(/\/characters\/[^/?#]+.*$/, '/characters'));
     await expect(p.getByRole('heading', { name: 'Characters', exact: true })).toBeVisible();
   }
   const back = p.getByRole('link', { name: 'Back to the campaign' });

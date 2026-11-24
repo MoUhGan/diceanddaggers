@@ -91,10 +91,6 @@ export function Lobby({
     <>
       {embedded ? null : (
         <>
-          <nav aria-label="Breadcrumb" className="breadcrumbs">
-            <Link href="/campaigns">Campaigns</Link> / <Link href={root}>{c.name}</Link> /{' '}
-            <span aria-current="page">Lobby</span>
-          </nav>
           <h1>Lobby</h1>
         </>
       )}

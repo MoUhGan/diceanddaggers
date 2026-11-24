@@ -203,9 +203,6 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
 
   return (
     <div className="builder">
-      <nav aria-label="Breadcrumb" className="breadcrumbs">
-        <Link href={back}>{loaded.name}</Link>
-      </nav>
       <h1>Build {loaded.name}</h1>
       <p className="muted small">
         Level 1, using the free 5E rules. Saving replaces this character’s

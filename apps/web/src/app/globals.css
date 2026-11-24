@@ -9509,12 +9509,33 @@ ul.pick-campaign {
     animation: none;
   }
 }
-.forge-d20 {
-  margin: 0 auto;
-  width: max-content;
-  font: inherit;
+/* DICE & DAGGERS in block letters: phosphor that is hottest at the top. */
+.forge-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0.4rem auto 0;
+  font-size: clamp(6px, 0.95vw, 13px);
+  filter: drop-shadow(0 0 3px rgba(255, 170, 60, 0.75)) drop-shadow(0 0 12px rgba(255, 120, 20, 0.35));
+}
+.forge-logo pre {
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   line-height: 1;
+  letter-spacing: 0;
+  background: linear-gradient(180deg, #fff1c9 0%, #ffc560 40%, #ff9a2e 75%, #b5651d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+.forge-logo .forge-swords {
+  margin-top: 0.6em;
+  font-size: 1.35em;
+  background: none;
   color: var(--amber);
+  opacity: 0.85;
 }
 .forge-title {
   margin: 0.3rem 0 1rem;

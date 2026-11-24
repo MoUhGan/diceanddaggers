@@ -96,16 +96,10 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
     void load();
   }, [load]);
 
-  const back = (
-    <nav aria-label="Breadcrumb" className="breadcrumbs">
-      <Link href={`/campaigns/${encodeURIComponent(campaignId)}/characters`}>Characters</Link>
-    </nav>
-  );
   if (state.kind === 'loading') return <p className="muted">Loading character…</p>;
   if (state.kind === 'missing') {
     return (
       <div>
-        {back}
         <h1>Character not found</h1>
         <p>It may not exist, or you cannot see it.</p>
       </div>
@@ -114,7 +108,6 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
   if (state.kind === 'error') {
     return (
       <div>
-        {back}
         <p role="alert" className="alert">
           Could not load this character. Try again shortly.
         </p>
@@ -125,7 +118,6 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
   if (e.view === 'summary') {
     return (
       <div data-testid="character-summary">
-        {back}
         <h1>{e.summary.name}</h1>
         <p className="muted">Played by {e.summary.ownerDisplayName}</p>
         <p>
@@ -264,7 +256,6 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
   );
   return (
     <>
-      {back}
       {builderBar}
       {waivable && (
         <WaiverPanel

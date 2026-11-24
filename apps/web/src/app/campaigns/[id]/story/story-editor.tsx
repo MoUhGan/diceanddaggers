@@ -8,7 +8,6 @@ import {
   type StoryChapter,
   type StoryDoc,
 } from '@vtt/shared';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
 import { DmNote } from '../../../../features/story/dm-note';
@@ -232,16 +231,10 @@ export function StoryEditor({
     }
   };
 
-  const back = (
-    <nav aria-label="Breadcrumb" className="breadcrumbs">
-      <Link href={`/campaigns/${encodeURIComponent(campaignId)}`}>Campaign</Link>
-    </nav>
-  );
   if (load.kind === 'loading') return <p className="muted">Loading the story…</p>;
   if (load.kind === 'forbidden') {
     return (
       <div>
-        {back}
         <h1>Story</h1>
         <p>Only the DM can see the campaign story.</p>
       </div>
@@ -250,7 +243,6 @@ export function StoryEditor({
   if (load.kind === 'error') {
     return (
       <div>
-        {back}
         <p role="alert" className="alert">
           {load.message}
         </p>

@@ -35,16 +35,35 @@ type Saved = {
   choices: string[];
 };
 
-const BS = String.fromCharCode(92);
-const D20 = [
-  '      ____      ',
-  `    /${BS}    /${BS}    `,
-  `   /  ${BS}  /  ${BS}   `,
-  `  / 20 ${BS}/    ${BS}  `,
-  `  ${BS}    /${BS}    /  `,
-  `   ${BS}  /  ${BS}  /   `,
-  `    ${BS}/____${BS}/    `,
-];
+/** Block letters for the title banner (5 rows each). */
+const FONT: Record<string, string[]> = {
+  D: ['██████ ', '██   ██', '██   ██', '██   ██', '██████ '],
+  I: ['██', '██', '██', '██', '██'],
+  C: [' ██████', '██     ', '██     ', '██     ', ' ██████'],
+  E: ['███████', '██     ', '█████  ', '██     ', '███████'],
+  A: [' █████ ', '██   ██', '███████', '██   ██', '██   ██'],
+  G: [' ██████ ', '██      ', '██   ███', '██    ██', ' ██████ '],
+  R: ['██████ ', '██   ██', '██████ ', '██   ██', '██   ██'],
+  S: [' ██████', '██     ', ' █████ ', '     ██', '██████ '],
+  '&': [' ████  ', '██  ██ ', ' ████ █', '██  ██ ', ' ████ █'],
+  ' ': ['  ', '  ', '  ', '  ', '  '],
+};
+function banner(word: string): string {
+  const glyphs = word.split('').map((ch) => FONT[ch] ?? ['', '', '', '', '']);
+  return [0, 1, 2, 3, 4]
+    .map((row) =>
+      glyphs
+        .map((g) => {
+          const w = Math.max(...g.map((r) => r.length));
+          return (g[row] ?? '').padEnd(w, ' ');
+        })
+        .join('  '),
+    )
+    .join(String.fromCharCode(10));
+}
+const LOGO_TOP = banner('DICE &');
+const LOGO_BOTTOM = banner('DAGGERS');
+const SWORDS = '<]::::::::::::::[]==o   ✦   o==[]::::::::::::::[>';
 const BOOT = [
   '> kindling the lantern...',
   '> unrolling the old maps...',
@@ -411,9 +430,11 @@ export function StoryForge({
               inputRef.current?.focus();
             }}
           >
-            <pre className="forge-d20" aria-hidden="true">
-              {D20.join(String.fromCharCode(10))}
-            </pre>
+            <div className="forge-logo" role="img" aria-label="Dice and Daggers">
+              <pre>{LOGO_TOP}</pre>
+              <pre>{LOGO_BOTTOM}</pre>
+              <pre className="forge-swords">{SWORDS}</pre>
+            </div>
             <p className="forge-title">-=≡ THE KEEPER OF TALES ≡=-</p>
             {boot !== null ? (
               <div className="forge-dim">

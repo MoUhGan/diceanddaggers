@@ -8,7 +8,6 @@ import {
   type HomebrewDoc,
   type HomebrewSpecies,
 } from '@vtt/shared';
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 
@@ -66,7 +65,6 @@ export function HomebrewEditor({ campaignId }: { campaignId: string }) {
   const [doc, setDoc] = useState<HomebrewDoc | null>(null);
   const [version, setVersion] = useState(0);
   const [canEdit, setCanEdit] = useState(false);
-  const [campaignName, setCampaignName] = useState('');
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -76,7 +74,6 @@ export function HomebrewEditor({ campaignId }: { campaignId: string }) {
     try {
       const [c, h] = await Promise.all([callGameApi(base), callGameApi(`${base}/homebrew`)]);
       const detail = CampaignDetail.parse((c.json as { data: unknown }).data);
-      setCampaignName(detail.name);
       setCanEdit(
         detail.status !== 'archived' && (detail.myRole === 'dm' || detail.myRole === 'co_dm'),
       );
@@ -134,10 +131,6 @@ export function HomebrewEditor({ campaignId }: { campaignId: string }) {
 
   return (
     <div className="stack">
-      <nav aria-label="Breadcrumb" className="breadcrumbs">
-        <Link href={`/campaigns/${campaignId}`}>{campaignName || 'Campaign'}</Link> /{' '}
-        <span aria-current="page">Homebrew</span>
-      </nav>
       <h1>Homebrew</h1>
       <p className="muted small">
         Your own classes and species for this campaign. They appear in the character builder (marked

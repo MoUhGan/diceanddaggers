@@ -103,7 +103,6 @@ export function SceneMapView({ campaignId, sceneId }: { campaignId: string; scen
   }
   return (
     <section aria-labelledby="scene-title">
-      <p className="small">{back}</p>
       <h1 id="scene-title">{scene.name}</h1>
       <p className="muted small">
         {scene.dimensions.widthPixels} × {scene.dimensions.heightPixels} px ·{' '}
