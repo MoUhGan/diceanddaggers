@@ -9610,6 +9610,21 @@ ul.pick-campaign {
   text-shadow: none;
   outline: none;
 }
+/* Examples are hints in a dimmer phosphor; the DM's own words come first. */
+.forge-eg {
+  color: var(--amber-dim);
+  font-size: 0.9em;
+}
+.forge-choices .forge-example {
+  color: var(--amber-dim);
+}
+.forge-choices .forge-example::before {
+  content: '· ';
+}
+.forge-choices .forge-keeper {
+  margin-top: 0.35rem;
+  color: var(--amber-pale);
+}
 .forge-choices .forge-go {
   color: var(--amber-pale);
   font-size: 1.15em;

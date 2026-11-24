@@ -77,6 +77,7 @@ const GREETING = [
   'Answer true and we shall find the tale that only you could tell.',
   '',
   'First, your table: how many heroes, how seasoned are they, and how long shall this tale run?',
+  'Tell me in your own words.',
 ].join(String.fromCharCode(10));
 const FIRST_CHOICES = [
   '4 seasoned players · levels 1-5 · 4 chapters',
@@ -84,12 +85,14 @@ const FIRST_CHOICES = [
   '3 brand-new players · levels 1-3 · 2 chapters',
   'A one-shot for any group: 1 chapter, one night',
 ];
-const SURPRISE = 'Surprise me. Choose something unexpected.';
+/** The DM hands this part to the Keeper (owner request 2026-11-24: answer it yourself, or not). */
+const KEEPER_WRITES =
+  'You write this part for me: invent something fitting and unexpected, and tell me what you chose.';
 const HELP = [
   'Commands:',
-  '  1-4        pick a numbered answer (then Enter)',
-  '  /surprise  let the Keeper choose',
-  '  /skip      skip this question',
+  '  (type)     answer in your own words, then Enter',
+  '  1-3        copy that example into your answer to change it',
+  '  /keeper    let the Keeper write this part',
   '  /back      undo your last answer',
   '  /write     write the campaign now',
   '  /restart   start over',
@@ -368,14 +371,19 @@ export function StoryForge({
     if (cmd === '/back') return back();
     if (cmd === '/restart') return restart();
     if (cmd === '/write' || (state.done && cmd === 'w')) return void write();
-    if (cmd === '/surprise' || cmd === 's') return void say(SURPRISE);
-    if (cmd === '/skip') return void say('Skip this one. Fill it in yourself and move on.');
+    if (cmd === '/keeper' || cmd === '/surprise' || cmd === '/skip') return void say(KEEPER_WRITES);
     if (cmd.startsWith('/')) {
       setNotes((n) => [...n, { after: state.lines.length, text: 'Unknown command. Try /help.' }]);
       return;
     }
-    const pick = /^[1-4]$/.test(cmd) ? state.choices[Number(cmd) - 1] : undefined;
-    void say(pick ?? text);
+    // A number copies that example into the answer line, to change before sending.
+    const example = /^[1-4]$/.test(cmd) ? state.choices[Number(cmd) - 1] : undefined;
+    if (example) {
+      setInput(example);
+      inputRef.current?.focus();
+      return;
+    }
+    void say(text);
   };
 
   // Escape closes; any key finishes the typing.
@@ -460,7 +468,11 @@ export function StoryForge({
                             : 'forge-line'
                       }
                     >
-                      {l.who === 'dm' ? `> ${l.text}` : text}
+                      {l.who === 'dm'
+                        ? l.text === KEEPER_WRITES
+                          ? '> (the Keeper writes this part)'
+                          : `> ${l.text}`
+                        : text}
                       {isLast && isLastKeeper && typing && <span className="forge-cursor">█</span>}
                     </div>
                   );
@@ -479,14 +491,32 @@ export function StoryForge({
                 )}
                 {!typing && !busy && (
                   <div className="forge-choices">
+                    {state.choices.length > 0 && (
+                      <span className="forge-eg">
+                        For example (click one to start from it, or type your own):
+                      </span>
+                    )}
                     {state.choices.map((c, i) => (
-                      <button key={c} type="button" onClick={() => void say(c)}>
-                        [{i + 1}] {c}
+                      <button
+                        key={c}
+                        type="button"
+                        className="forge-example"
+                        title="Copy into your answer to change it"
+                        onClick={() => {
+                          setInput(c);
+                          inputRef.current?.focus();
+                        }}
+                      >
+                        {i + 1}. {c}
                       </button>
                     ))}
                     {!state.done && (
-                      <button type="button" onClick={() => void say(SURPRISE)}>
-                        [S] Surprise me
+                      <button
+                        type="button"
+                        className="forge-keeper"
+                        onClick={() => void say(KEEPER_WRITES)}
+                      >
+                        [K] Let the Keeper write this part
                       </button>
                     )}
                     {state.done && (
@@ -521,7 +551,7 @@ export function StoryForge({
               placeholder={
                 state.done
                   ? 'W to write it, or keep talking…'
-                  : 'Type an answer, a number, or /help'
+                  : 'Type your answer here… (or /keeper, /help)'
               }
               onChange={(e) => setInput(e.target.value)}
               autoComplete="off"
@@ -535,7 +565,7 @@ export function StoryForge({
             <span>
               ANSWERS {Math.min(answers, FORGE_MAX_ANSWERS)}/{FORGE_MAX_ANSWERS}
             </span>
-            <span className="forge-cmds">/back /skip /surprise /write /help</span>
+            <span className="forge-cmds">/keeper /back /write /help</span>
           </div>
         </section>
 
