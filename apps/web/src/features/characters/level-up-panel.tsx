@@ -223,9 +223,13 @@ export function LevelUpPanel({
                       <strong>{s.name}</strong> <span className="small muted">{s.summary}</span>
                     </label>
                   ))}
-                  <p className="small muted">
-                    Only the SRD subclass is listed; your DM can allow others by editing the sheet.
-                  </p>
+                  {/* The free rules give most classes one subclass; our own classes have several. */}
+                  {need.subclassOptions.length === 1 && (
+                    <p className="small muted">
+                      Only the subclass from the free rules is listed; your DM can allow others by
+                      editing the sheet.
+                    </p>
+                  )}
                 </fieldset>
               )}
 
