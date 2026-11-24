@@ -8820,6 +8820,11 @@ main.home-screen-main {
   text-align: center;
   margin: 0;
 }
+.server-status .srd-credit {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 0.8rem;
+}
 .server-status {
   display: flex;
   flex-wrap: wrap;

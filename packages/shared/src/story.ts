@@ -225,7 +225,7 @@ export function withStoryIds(doc: StoryDoc, newId: () => string): StoryDoc {
  */
 export const STORY_TEMPLATE = {
   _instructions: [
-    'This is a campaign story template for our D&D virtual tabletop.',
+    'This is a campaign story template for our virtual tabletop.',
     'Fill it in (or ask an AI chat: "Using this template, write a <theme> campaign with a <tone> tone, N chapters, for levels X-Y. Reply with ONLY the JSON.").',
     'Keep exactly these field names. Text fields are plain text. "required": true marks items the party needs to progress.',
     'Each chapter has encounters inside its locations: "monsters" is a count and name list ("4 Bandit, 1 Bandit Captain"; SRD names show their stats) and "loot" lists what the defeated enemies drop (name, amount, droppedBy; "magic": true for a magic item for a hero).',

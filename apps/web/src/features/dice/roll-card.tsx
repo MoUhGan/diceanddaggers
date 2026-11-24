@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { followUpFor } from './follow-ups';
 
 /**
- * A roll as a result card (owner request 2026-11-18, modelled on D&D Beyond's game log):
+ * A roll as a result card (owner request 2026-11-18, modelled on common online dice logs):
  * each die drawn in its shape, dropped advantage dice greyed, the modifier, a big total,
  * gold for a natural 20 and red for a natural 1. Every number comes from the server.
  */

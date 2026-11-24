@@ -199,10 +199,6 @@ export function BuildSummary({
       {d.notes.length > 0 && (
         <p className="small muted">Still to choose with your DM: {d.notes.join(' ')}</p>
       )}
-      <p className="small muted">
-        Includes material from the System Reference Document 5.2.1 by Wizards of the Coast LLC
-        (CC-BY-4.0).
-      </p>
     </section>
   );
 }

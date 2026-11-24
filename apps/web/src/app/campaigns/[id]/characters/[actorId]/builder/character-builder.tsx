@@ -208,7 +208,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
       </nav>
       <h1>Build {loaded.name}</h1>
       <p className="muted small">
-        Level 1, using the free D&amp;D 5E rules (SRD 5.2.1). Saving replaces this character’s
+        Level 1, using the free 5E rules. Saving replaces this character’s
         class, species, background, ability scores, HP, AC and speed.
       </p>
       <ol className="stepper" aria-label="Steps">
@@ -1264,11 +1264,6 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
               HP, AC and ability scores appear here once every choice is made.
             </p>
           )}
-          <p className="muted attribution">
-            This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by
-            Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd, licensed under
-            CC-BY-4.0.
-          </p>
         </aside>
       </div>
     </div>

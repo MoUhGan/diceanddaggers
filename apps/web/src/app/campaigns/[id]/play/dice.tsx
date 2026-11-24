@@ -11,7 +11,7 @@ import { DieFace, MODE_TEXT, RollCard, type ApplyRoll } from '../../../../featur
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 
 /**
- * Dice tray and roll log (owner request 2026-11-18, modelled on D&D Beyond): click dice to
+ * Dice tray and roll log (owner request 2026-11-18, modelled on common online dice trays): click dice to
  * build a pool (2d6 + 1d4 + 3), pick who sees it, roll. The browser only sends the
  * expression; the server rolls and decides who sees the result.
  */
