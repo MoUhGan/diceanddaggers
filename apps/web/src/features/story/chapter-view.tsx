@@ -86,6 +86,16 @@ export function ChapterView({
             {c.locations.map((l) => (
               <li key={l.id ?? l.name}>
                 <strong>{l.name}</strong>
+                {campaignId && l.sceneId && (
+                  <a
+                    className="story-map-link small"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${encodeURIComponent(l.sceneId)}`}
+                  >
+                    🗺 Open map
+                  </a>
+                )}
                 {l.description && <p>{l.description}</p>}
                 {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
                 {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
@@ -480,24 +490,7 @@ function EnemyRoster({ texts, partyLevel }: { texts: string[]; partyLevel?: numb
   );
 }
 
-/**
- * The party's level during a chapter: the previous chapter's milestone, else spread over the
- * story's level range ("1-5" over 4 chapters → 1, 2, 4, 5).
- */
-export function chapterPartyLevel(story: StoryDoc, chapterId: string | undefined): number {
-  const i = Math.max(
-    0,
-    story.chapters.findIndex((c) => c.id === chapterId),
-  );
-  for (let j = i - 1; j >= 0; j--) {
-    const m = story.chapters[j]?.milestoneLevel;
-    if (m) return m;
-  }
-  const [lo = 1, hi = lo] = (story.levelRange.match(/\d+/g) ?? []).map(Number);
-  const n = story.chapters.length;
-  const level = n > 1 ? lo + ((hi - lo) * i) / (n - 1) : lo;
-  return Math.max(1, Math.min(20, Math.round(level)));
-}
+export { chapterPartyLevel } from '@vtt/shared';
 
 const COINS = /\b(cp|sp|ep|gp|pp|gold|silver|copper|platinum|coins?)\b/i;
 

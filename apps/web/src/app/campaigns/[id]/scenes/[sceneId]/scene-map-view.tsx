@@ -5,6 +5,7 @@ import type { MapSceneView } from '@vtt/map-renderer';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { MapBoard } from '../../../../../features/map/map-board';
+import { SceneSide } from '../../../../../features/scenes/scene-side';
 import { callGameApi, GameApiError } from '../../../../../lib/game-api';
 
 /**
@@ -19,6 +20,20 @@ export function SceneMapView({ campaignId, sceneId }: { campaignId: string; scen
     'loading',
   );
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
+
+  const bgId = scene?.backgroundAssetId ?? null;
+  useEffect(() => {
+    if (!bgId) return;
+    let cancelled = false;
+    callGameApi(`${base}/assets/${bgId}/access`)
+      .then((a) => {
+        if (!cancelled) setBackgroundUrl(AssetAccess.parse((a.json as { data: unknown }).data).url);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [base, bgId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,7 +125,12 @@ export function SceneMapView({ campaignId, sceneId }: { campaignId: string; scen
           ? `square grid, ${scene.grid.cellPixels} px cells (${scene.grid.unitsPerCell} ${scene.grid.unitLabel} each)`
           : 'hex grid — the hex overlay arrives in a later phase'}
       </p>
-      <MapBoard view={view} title={scene.name} />
+      <div className="scene-workspace">
+        <div className="scene-workspace-map">
+          <MapBoard view={view} title={scene.name} />
+        </div>
+        <SceneSide campaignId={campaignId} scene={scene} onScene={setScene} />
+      </div>
     </section>
   );
 }

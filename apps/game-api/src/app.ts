@@ -20,6 +20,12 @@ import { registerRollRoutes } from './live/roll-routes.js';
 import { registerChatRoutes } from './live/chat-routes.js';
 import { registerCombatRoutes } from './live/combat-routes.js';
 import { registerStoryRoutes } from './story/story-routes.js';
+import { registerBuildScenesRoute } from './story/build-scenes.js';
+import {
+  registerSceneHelperRoutes,
+  type paintScene,
+  type sceneHelperTurn,
+} from './scenes/scene-helper.js';
 import { registerMemorialRoutes } from './live/memorial-routes.js';
 import type { expandChapterDraft, generateStoryDraft } from './story/story-ai.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
@@ -84,6 +90,9 @@ export type BuildAppOptions = {
   /** AI story drafting (tests pass a fake; production uses OpenAI). */
   storyGenerator?: typeof generateStoryDraft;
   storyExpander?: typeof expandChapterDraft;
+  /** Test seams for the scene helper and painter (owner request 2026-11-24). */
+  sceneHelper?: typeof sceneHelperTurn;
+  scenePainter?: typeof paintScene;
   /** Invitation redemption (T1.15). Route registered when set. */
   redeemStore?: RedeemStore;
   /** Private uploads and reads (T2.25). Routes are registered when set (needs accessDb). */
@@ -284,6 +293,16 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.accessDb && 'connect' in opts.accessDb)
     registerBackpackRoutes(app, opts.accessDb as TxPool);
   if (opts.accessDb && 'connect' in opts.accessDb) registerWishRoutes(app, opts.accessDb as TxPool);
+  if (opts.accessDb && 'connect' in opts.accessDb)
+    registerBuildScenesRoute(app, opts.accessDb as TxPool);
+  if (opts.accessDb && 'connect' in opts.accessDb)
+    registerSceneHelperRoutes(
+      app,
+      opts.accessDb as TxPool,
+      env.ai,
+      opts.sceneHelper,
+      opts.scenePainter,
+    );
   if (opts.accessDb) registerHomebrewRoutes(app, opts.accessDb);
   if (opts.accessDb) registerMyCharactersRoutes(app, opts.accessDb);
   if (opts.waiverStore && opts.accessDb)

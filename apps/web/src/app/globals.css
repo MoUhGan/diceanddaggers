@@ -9887,3 +9887,46 @@ ul.pick-campaign {
   outline-offset: 3px;
   box-shadow: 0 0 12px color-mix(in srgb, var(--amber) 35%, transparent);
 }
+
+/* A scene's page: the map, and the DM's Notes / Helper / Map panel beside it (owner request 2026-11-24). */
+.scene-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .scene-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+.scene-workspace-map {
+  min-width: 0;
+}
+.scene-side-body {
+  max-height: 75vh;
+  overflow-y: auto;
+}
+.scene-side textarea {
+  width: 100%;
+  resize: vertical;
+}
+.scene-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+.scene-draft {
+  padding-top: 0.6rem;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+.scene-map-preview {
+  width: 100%;
+  height: auto;
+  border-radius: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.story-map-link {
+  margin-left: 0.6rem;
+}

@@ -277,3 +277,13 @@ function nameWords(m: MonsterDef): Set<string> {
   }
   return set;
 }
+
+/** "flying swords" → "Flying Sword", "scrap wolves" → "Scrap Wolf": one combatant's name. */
+export function creatureName(label: string): string {
+  const one = label
+    .trim()
+    .replace(/ies$/i, 'y')
+    .replace(/(wol|el|dwar|thie)ves$/i, '$1f')
+    .replace(/([^s])s$/i, '$1');
+  return one.replace(/(^|[\s-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+}

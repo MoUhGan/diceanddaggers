@@ -7,6 +7,7 @@ import {
   parseStoryFile,
   type StoryChapter,
   type StoryDoc,
+  BuildScenesResponse,
 } from '@vtt/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
@@ -170,8 +171,38 @@ export function StoryEditor({
     else change(blankStory());
   }, [start, load.kind, story]);
 
-  const save = async (doc: StoryDoc | null = story) => {
-    if (!doc) return;
+  /**
+   * Scenes from the story (owner request 2026-11-24): a map scene for every place that has none
+   * yet, its monsters staged hidden. Unsaved edits are saved first.
+   */
+  const [building, setBuilding] = useState(false);
+  const buildScenes = async () => {
+    if (!story) return;
+    setBuilding(true);
+    setNotice(null);
+    try {
+      if (dirty && !(await save())) return;
+      const { json } = await callGameApi(`${url}/build-scenes`, { method: 'POST' });
+      const d = BuildScenesResponse.parse(json).data;
+      await reload();
+      setNotice({
+        ok: true,
+        text:
+          d.created === 0
+            ? 'Every place already has its map. Find them on the Scenes tab.'
+            : `Made ${d.created} map scene${d.created === 1 ? '' : 's'}${
+                d.monsters ? ` with ${d.monsters} hidden monster${d.monsters === 1 ? '' : 's'}` : ''
+              }. Find them on the Scenes tab; each place now has an Open map link.`,
+      });
+    } catch (err) {
+      setNotice({ ok: false, text: describeFailure(err) });
+    } finally {
+      setBuilding(false);
+    }
+  };
+
+  const save = async (doc: StoryDoc | null = story): Promise<boolean> => {
+    if (!doc) return false;
     setSaving(true);
     setNotice(null);
     try {
@@ -191,6 +222,7 @@ export function StoryEditor({
         ok: true,
         text: renamed ? 'Story saved. The campaign now goes by its title.' : 'Story saved.',
       });
+      return true;
     } catch (err) {
       setNotice({
         ok: false,
@@ -199,6 +231,7 @@ export function StoryEditor({
             ? 'The story was changed elsewhere. Reload the page to get the latest version.'
             : describeFailure(err),
       });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -325,6 +358,16 @@ export function StoryEditor({
                 📁 Files
               </button>
             </>
+          )}
+          {story && (
+            <button
+              type="button"
+              disabled={building || saving}
+              onClick={() => void buildScenes()}
+              title="Make a map scene for every place in the story, with its monsters hidden on it"
+            >
+              {building ? 'Building maps…' : '🗺 Build scenes'}
+            </button>
           )}
           {story && (
             <button

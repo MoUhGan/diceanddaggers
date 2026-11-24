@@ -59,6 +59,8 @@ const EnvSchema = z.object({
   // Optional AI helper (owner request 2026-11-17): server-only key; unset = no AI features.
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENAI_MODEL: z.string().min(1).max(100).default('gpt-5.4-mini'),
+  /** The model that paints scene maps (owner request 2026-11-24). */
+  OPENAI_IMAGE_MODEL: z.string().min(1).max(100).default('gpt-image-2'),
 });
 
 /** Every variable game-api reads; .env.example must document each one (env-example.test.ts). */
@@ -91,7 +93,7 @@ export type Env = {
   /** AES-256-GCM key for stored invite codes, or null (show-once). */
   inviteCodeKey: Buffer | null;
   /** AI helper, or null when no key is set. */
-  ai: { apiKey: string; model: string } | null;
+  ai: { apiKey: string; model: string; imageModel?: string } | null;
   gameAccess: {
     publicKeys: PublicEd25519Jwk[];
     issuer: string;
@@ -178,7 +180,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
       secretAccessKey: e.S3_SECRET_ACCESS_KEY,
       forcePathStyle: e.S3_FORCE_PATH_STYLE,
     },
-    ai: e.OPENAI_API_KEY ? { apiKey: e.OPENAI_API_KEY, model: e.OPENAI_MODEL } : null,
+    ai: e.OPENAI_API_KEY
+      ? { apiKey: e.OPENAI_API_KEY, model: e.OPENAI_MODEL, imageModel: e.OPENAI_IMAGE_MODEL }
+      : null,
     inviteCodeKey: e.INVITE_CODE_KEY
       ? createHash('sha256').update(e.INVITE_CODE_KEY, 'utf8').digest()
       : null,

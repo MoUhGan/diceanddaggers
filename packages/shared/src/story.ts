@@ -52,6 +52,8 @@ export const StoryLocation = z
     readAloud: T(4000),
     dmNotes: T(4000),
     encounters: z.array(StoryEncounter).max(12).default([]),
+    /** The map scene built for this place (owner request 2026-11-24: scenes from the story). */
+    sceneId: z.uuid().optional(),
   })
   .strict();
 
@@ -365,3 +367,39 @@ export function parseStoryFile(
   }
   return { ok: true, story: parsed.data };
 }
+
+/**
+ * The party's level during a chapter: the previous chapter's milestone, else spread over the
+ * story's level range ("1-5" over 4 chapters → 1, 2, 4, 5).
+ */
+export function chapterPartyLevel(story: StoryDoc, chapterId: string | undefined): number {
+  const i = Math.max(
+    0,
+    story.chapters.findIndex((c) => c.id === chapterId),
+  );
+  for (let j = i - 1; j >= 0; j--) {
+    const m = story.chapters[j]?.milestoneLevel;
+    if (m) return m;
+  }
+  const [lo = 1, hi = lo] = (story.levelRange.match(/\d+/g) ?? []).map(Number);
+  const n = story.chapters.length;
+  const level = n > 1 ? lo + ((hi - lo) * i) / (n - 1) : lo;
+  return Math.max(1, Math.min(20, Math.round(level)));
+}
+
+/** `POST …/story/build-scenes`: one map scene per place that has none yet. */
+export const BuildScenesResponse = z
+  .object({
+    data: z
+      .object({
+        created: z.number().int(),
+        /** Places that already had a scene. */
+        kept: z.number().int(),
+        monsters: z.number().int(),
+        version: z.number().int(),
+      })
+      .strict(),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
+export type BuildScenesResponse = z.infer<typeof BuildScenesResponse>;
