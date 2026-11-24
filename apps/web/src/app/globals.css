@@ -9881,16 +9881,6 @@ ul.pick-campaign {
 }
 
 /* Story Forge: what each question fills, and those brief rows lit up (owner request 2026-11-24). */
-.forge-q {
-  margin-left: 0.3rem;
-  color: var(--amber-dim);
-  font-size: 0.8em;
-  letter-spacing: 0.05em;
-  text-transform: none;
-}
-[data-filling] .forge-q {
-  color: var(--amber-pale);
-}
 .forge-brief-row[data-filling],
 .forge-brief-nums[data-filling] {
   outline: 1px dashed var(--amber);

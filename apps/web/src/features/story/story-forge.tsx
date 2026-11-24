@@ -99,16 +99,6 @@ const HELP = [
   '  /restart   start over',
 ].join(String.fromCharCode(10));
 
-/** Which question (1-7) fills this part of the brief. */
-function questionFor(key: keyof ForgeBrief): number | null {
-  const i = FORGE_QUESTION_FILLS.findIndex((keys) => keys.includes(key));
-  return i < 0 ? null : i + 1;
-}
-/** "(Q4)", or "(Q4 · asking now)" while that question waits for the answer. */
-function QuestionTag({ n, now }: { n: number | null; now: boolean }) {
-  if (n === null) return null;
-  return <span className="forge-q">{now ? `(Q${n} · asking now)` : `(Q${n})`}</span>;
-}
 const TABLE_KEYS: (keyof ForgeBrief)[] = ['players', 'levelRange', 'chapters'];
 
 const BRIEF_ROWS: { key: keyof ForgeBrief; label: string }[] = [
@@ -597,7 +587,6 @@ export function StoryForge({
             className="forge-brief-nums"
             data-filling={TABLE_KEYS.some((k) => filling.has(k)) || undefined}
           >
-            <QuestionTag n={1} now={TABLE_KEYS.some((k) => filling.has(k))} />{' '}
             {state.brief.players || '?'} heroes · levels {state.brief.levelRange || '?'} ·{' '}
             {state.brief.chapters || '?'} chapters
           </p>
@@ -610,9 +599,7 @@ export function StoryForge({
                   className="forge-brief-row"
                   data-filling={filling.has(key) || undefined}
                 >
-                  <dt>
-                    {label} <QuestionTag n={questionFor(key)} now={filling.has(key)} />
-                  </dt>
+                  <dt>{label}</dt>
                   {editing === key ? (
                     <dd>
                       <textarea
