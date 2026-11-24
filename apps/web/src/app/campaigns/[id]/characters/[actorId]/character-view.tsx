@@ -144,6 +144,28 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
   const mine = e.sheet.ownerProfileId === state.me;
   const active = state.campaign.status !== 'archived';
   const canChange = active && (mine || state.campaign.isOwner);
+  const builderUrl = `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`;
+  const builderOpen =
+    lockReason(e.sheet, state.me, state.campaign) === null &&
+    e.sheet.status !== 'retired' &&
+    e.sheet.status !== 'rejected' &&
+    (e.sheet.build === null || e.sheet.levels.length === 0);
+  const builderBar = builderOpen ? (
+    <div className="card builder-bar" data-testid="builder-bar">
+      <Link
+        href={builderUrl}
+        className={`button-link${e.sheet.build === null ? ' primary' : ''}`}
+        data-testid="open-builder"
+      >
+        🛠 {e.sheet.build === null ? 'Open the character builder' : 'Change in the builder'}
+      </Link>
+      <span className="muted small">
+        {e.sheet.build === null
+          ? 'Class, background, species, abilities and spells, step by step.'
+          : 'Your level 1 choices. Locked once the character levels up.'}
+      </span>
+    </div>
+  ) : null;
   const editor = (
     <div className="stack">
       <SheetEditor
@@ -151,6 +173,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         url={url}
         sheet={e.sheet}
         hideHero
+        formBehindButton
         onSaved={setLive}
         lockFor={(s) => lockReason(s, state.me, state.campaign)}
         profile={state.campaign.settings.characters.completenessProfile}
@@ -173,34 +196,6 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
               canLevel={canChange}
               onDone={() => void load()}
             />
-            {e.sheet.build === null &&
-              lockReason(e.sheet, state.me, state.campaign) === null &&
-              e.sheet.status !== 'retired' &&
-              e.sheet.status !== 'rejected' && (
-                <p>
-                  <Link
-                    href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
-                    className="button-link primary"
-                    data-testid="open-builder"
-                  >
-                    Open the character builder
-                  </Link>
-                </p>
-              )}
-            {e.sheet.build !== null &&
-              e.sheet.levels.length === 0 &&
-              lockReason(e.sheet, state.me, state.campaign) === null &&
-              e.sheet.status !== 'retired' &&
-              e.sheet.status !== 'rejected' && (
-                <p>
-                  <Link
-                    href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(e.sheet.id)}/builder`}
-                    className="button-link"
-                  >
-                    Change in the builder
-                  </Link>
-                </p>
-              )}
             <SheetPdfPanel
               campaignId={campaignId}
               actorId={e.sheet.id}
@@ -234,6 +229,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
   return (
     <>
       {back}
+      {builderBar}
       {waivable && (
         <WaiverPanel
           campaignId={campaignId}

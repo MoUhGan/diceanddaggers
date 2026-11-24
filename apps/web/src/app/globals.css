@@ -2525,6 +2525,13 @@ ul.bring-grid {
   border-radius: 0.4rem;
   background: color-mix(in srgb, var(--focus) 7%, transparent);
 }
+.builder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
 .sheet-tools {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));

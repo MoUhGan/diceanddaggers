@@ -113,8 +113,11 @@ export function SheetEditor({
   tools,
   portraitAction,
   hideHero = false,
+  formBehindButton = false,
   onSaved,
 }: {
+  /** Keep the long form closed until "✏️ Edit details" is pressed (owner request 2026-11-24). */
+  formBehindButton?: boolean;
   /** Inside the sheet's ✏️ Edit tab: the sheet above already shows who they are. */
   hideHero?: boolean;
   /** Each saved copy of the sheet (so the sheet view stays current). */
@@ -136,6 +139,7 @@ export function SheetEditor({
   canReview?: boolean;
 }) {
   const [state, setState] = useState<SaverState | null>(null);
+  const [formOpen, setFormOpen] = useState(!formBehindButton);
   const saverRef = useRef<SheetSaver | null>(null);
 
   useEffect(() => {
@@ -313,75 +317,95 @@ export function SheetEditor({
           )}
       </section>
 
-      <form
-        className="sheet-form"
-        onSubmit={(e) => e.preventDefault()}
-        aria-label="Character sheet"
-      >
-        <fieldset className="card" disabled={ro}>
-          <legend>Who they are</legend>
-          {input('name', 'Character name', { maxLength: 80 })}
-          {input('classLabel', 'Class or role', { maxLength: 60 })}
-          {input('speciesLabel', 'Species (optional)', { maxLength: 60 })}
-          {input('backgroundLabel', 'Background (optional)', { maxLength: 60 })}
-          {input('level', 'Level', { type: 'number', min: 1, max: 30 })}
-          <div className="field">
-            <label htmlFor="f-size">Size (optional)</label>
-            <select id="f-size" value={state.values.size} onChange={set('size')} disabled={ro}>
-              <option value="">Not set</option>
-              {SIZES.map((z) => (
-                <option key={z} value={z}>
-                  {SIZE_TEXT[z]}
-                </option>
+      {formBehindButton && (
+        <p>
+          <button
+            type="button"
+            className={formOpen ? '' : 'primary'}
+            aria-expanded={formOpen || Object.keys(state.errors).length > 0}
+            aria-controls="sheet-details-form"
+            onClick={() => setFormOpen((o) => !o)}
+          >
+            {formOpen ? 'Done editing' : '✏️ Edit details'}
+          </button>{' '}
+          {!formOpen && (
+            <span className="muted small">
+              Name, scores, HP, Armor Class, appearance and story.
+            </span>
+          )}
+        </p>
+      )}
+      {(formOpen || Object.keys(state.errors).length > 0) && (
+        <form
+          id="sheet-details-form"
+          className="sheet-form"
+          onSubmit={(e) => e.preventDefault()}
+          aria-label="Character sheet"
+        >
+          <fieldset className="card" disabled={ro}>
+            <legend>Who they are</legend>
+            {input('name', 'Character name', { maxLength: 80 })}
+            {input('classLabel', 'Class or role', { maxLength: 60 })}
+            {input('speciesLabel', 'Species (optional)', { maxLength: 60 })}
+            {input('backgroundLabel', 'Background (optional)', { maxLength: 60 })}
+            {input('level', 'Level', { type: 'number', min: 1, max: 30 })}
+            <div className="field">
+              <label htmlFor="f-size">Size (optional)</label>
+              <select id="f-size" value={state.values.size} onChange={set('size')} disabled={ro}>
+                <option value="">Not set</option>
+                {SIZES.map((z) => (
+                  <option key={z} value={z}>
+                    {SIZE_TEXT[z]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </fieldset>
+
+          <fieldset className="card">
+            <legend>Ability scores</legend>
+            <div className="ability-grid">
+              {ABILITIES.map((a) =>
+                input(`abilityScores.${a}`, ABILITY_TEXT[a], { type: 'number', min: 1, max: 30 }),
+              ).map((el, i) => (
+                <div key={ABILITIES[i]}>{el}</div>
               ))}
-            </select>
-          </div>
-        </fieldset>
+            </div>
+          </fieldset>
 
-        <fieldset className="card">
-          <legend>Ability scores</legend>
-          <div className="ability-grid">
-            {ABILITIES.map((a) =>
-              input(`abilityScores.${a}`, ABILITY_TEXT[a], { type: 'number', min: 1, max: 30 }),
-            ).map((el, i) => (
-              <div key={ABILITIES[i]}>{el}</div>
-            ))}
-          </div>
-        </fieldset>
+          <fieldset className="card">
+            <legend>Health and defense</legend>
+            <p className="hint">Maximum HP starts at 1 — set it to your character’s real value.</p>
+            {input('hpMax', 'Maximum HP', { type: 'number', min: 1, max: 9999 })}
+            {input('hpCurrent', 'Current HP', { type: 'number', min: 0, max: 9999 })}
+            {input('tempHp', 'Temporary HP (optional)', { type: 'number', min: 0, max: 9999 })}
+            {input('armorClass', 'Armor Class', { type: 'number', min: 0, max: 99 })}
+            {input('speed.walk', 'Walking speed', { type: 'number', min: 0, max: 999 })}
+          </fieldset>
 
-        <fieldset className="card">
-          <legend>Health and defense</legend>
-          <p className="hint">Maximum HP starts at 1 — set it to your character’s real value.</p>
-          {input('hpMax', 'Maximum HP', { type: 'number', min: 1, max: 9999 })}
-          {input('hpCurrent', 'Current HP', { type: 'number', min: 0, max: 9999 })}
-          {input('tempHp', 'Temporary HP (optional)', { type: 'number', min: 0, max: 9999 })}
-          {input('armorClass', 'Armor Class', { type: 'number', min: 0, max: 99 })}
-          {input('speed.walk', 'Walking speed', { type: 'number', min: 0, max: 999 })}
-        </fieldset>
-
-        <fieldset className="card">
-          <legend>About them (optional)</legend>
-          <TextArea
-            id="f-appearance"
-            label="Appearance"
-            max={4000}
-            value={state.values.appearance}
-            error={state.errors.appearance}
-            disabled={ro}
-            onChange={set('appearance')}
-          />
-          <TextArea
-            id="f-backstory"
-            label="Backstory & personality"
-            max={8000}
-            value={state.values.backstory}
-            error={state.errors.backstory}
-            disabled={ro}
-            onChange={set('backstory')}
-          />
-          <p className="muted small">Portraits can be added in a later update.</p>
-        </fieldset>
-      </form>
+          <fieldset className="card">
+            <legend>About them (optional)</legend>
+            <TextArea
+              id="f-appearance"
+              label="Appearance"
+              max={4000}
+              value={state.values.appearance}
+              error={state.errors.appearance}
+              disabled={ro}
+              onChange={set('appearance')}
+            />
+            <TextArea
+              id="f-backstory"
+              label="Backstory & personality"
+              max={8000}
+              value={state.values.backstory}
+              error={state.errors.backstory}
+              disabled={ro}
+              onChange={set('backstory')}
+            />
+          </fieldset>
+        </form>
+      )}
     </div>
   );
 }
