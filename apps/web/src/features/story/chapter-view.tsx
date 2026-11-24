@@ -1,6 +1,8 @@
+'use client';
+
 import { crValue, parseMonsterList } from '@vtt/game-engine';
 import type { StoryChapter, StoryDoc, StoryLoot } from '@vtt/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { GiveLootButton } from '../characters/give-loot';
 import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
@@ -52,11 +54,149 @@ export function ChapterView({
     !c.meeting.npc &&
     c.scenes.length + c.locations.length + npcs.length + c.items.length + c.secrets.length === 0;
   if (empty) return <p className="muted small">Nothing written for this chapter yet.</p>;
-  const hasMore =
-    c.scenes.length + c.locations.length + npcs.length + plain.length + c.secrets.length > 0 ||
-    calm.length > 0 ||
-    !!c.outcomes.success ||
-    !!c.outcomes.failure;
+  // "More details", one part per tab (owner request 2026-11-24): scenes, places, NPCs and the
+  // rest each in their own box instead of one long mixed list.
+  const parts: { id: string; icon: string; label: string; count: number; body: ReactNode }[] = [
+    {
+      id: 'scenes',
+      icon: '🎬',
+      label: 'Scenes',
+      count: c.scenes.length,
+      body: (
+        <>
+          <ol className="story-list story-scenes">
+            {c.scenes.map((sc) => (
+              <li key={sc.id ?? sc.title}>
+                <strong>{sc.title}</strong>
+                {sc.description && <p className="story-text">{hl(sc.description)}</p>}
+              </li>
+            ))}
+          </ol>
+        </>
+      ),
+    },
+    {
+      id: 'places',
+      icon: '📍',
+      label: 'Places',
+      count: c.locations.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {c.locations.map((l) => (
+              <li key={l.id ?? l.name}>
+                <strong>{l.name}</strong>
+                {l.description && <p>{l.description}</p>}
+                {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
+                {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'npcs',
+      icon: '🎭',
+      label: 'NPCs',
+      count: npcs.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {npcs.map((n) => (
+              <li key={n.id ?? n.name}>
+                <strong>{n.name}</strong>
+                {n.role ? ` — ${n.role}` : ''}
+                {n.description && <p>{n.description}</p>}
+                {n.motive && <p className="muted">Wants: {n.motive}</p>}
+                {n.secret && <DmNote label="Secret">{hl(n.secret)}</DmNote>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'secrets',
+      icon: '🔍',
+      label: 'Secrets & clues',
+      count: c.secrets.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {c.secrets.map((x) => (
+              <li key={x.id ?? x.text}>
+                <DmNote label="Secret">
+                  <p>{hl(x.text)}</p>
+                  {x.howToFind && <p className="muted">Found by: {hl(x.howToFind)}</p>}
+                </DmNote>
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'items',
+      icon: '🎒',
+      label: 'Items',
+      count: plain.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {plain.map((it) => (
+              <li key={it.id ?? it.name}>
+                <strong>{it.name}</strong>
+                {it.required && <span className="chip chip-accent">needed</span>}
+                {it.description && <p>{it.description}</p>}
+                {it.purpose && <DmNote label="Purpose">{it.purpose}</DmNote>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'encounters',
+      icon: '⚔',
+      label: 'Other encounters',
+      count: calm.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {calm.map((e, n) => (
+              <li key={e.id ?? `calm-${n}`}>
+                <strong>{e.name || 'Encounter'}</strong>
+                <span className="muted"> · 📍 {e.where}</span>
+                {e.monsters && <p className="muted">{e.monsters}</p>}
+                {e.notes && <DmNote label="Notes">{hl(e.notes)}</DmNote>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'outcomes',
+      icon: '⚖',
+      label: 'Outcomes',
+      count: (c.outcomes.success ? 1 : 0) + (c.outcomes.failure ? 1 : 0),
+      body: (
+        <>
+          {c.outcomes.success && (
+            <p>
+              <strong>Success:</strong> {c.outcomes.success}
+            </p>
+          )}
+          {c.outcomes.failure && (
+            <p>
+              <strong>Failure:</strong> {c.outcomes.failure}
+            </p>
+          )}
+        </>
+      ),
+    },
+  ].filter((p) => p.count > 0);
 
   return (
     <div className="chapter-view stack small">
@@ -195,123 +335,47 @@ export function ChapterView({
         </section>
       )}
 
-      {hasMore && (
+      {parts.length > 0 && (
         <details className="fold story-more" open={openParts}>
           <summary>📖 More details</summary>
-          <div className="fold-body stack">
-            {c.scenes.length > 0 && (
-              <section>
-                <h4 className="story-more-title">Scenes</h4>
-                <ol className="story-list story-scenes">
-                  {c.scenes.map((sc) => (
-                    <li key={sc.id ?? sc.title}>
-                      <strong>{sc.title}</strong>
-                      {sc.description && <p className="story-text">{hl(sc.description)}</p>}
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
-
-            {calm.length > 0 && (
-              <section>
-                <h4 className="story-more-title">Other encounters</h4>
-                <ul className="plain story-list">
-                  {calm.map((e, n) => (
-                    <li key={e.id ?? `calm-${n}`}>
-                      <strong>{e.name || 'Encounter'}</strong>
-                      <span className="muted"> · 📍 {e.where}</span>
-                      {e.monsters && <p className="muted">{e.monsters}</p>}
-                      {e.notes && <DmNote label="Notes">{hl(e.notes)}</DmNote>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {c.locations.length > 0 && (
-              <section>
-                <h4 className="story-more-title">Places</h4>
-                <ul className="plain story-list">
-                  {c.locations.map((l) => (
-                    <li key={l.id ?? l.name}>
-                      <strong>{l.name}</strong>
-                      {l.description && <p>{l.description}</p>}
-                      {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
-                      {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {npcs.length > 0 && (
-              <section>
-                <h4 className="story-more-title">NPCs</h4>
-                <ul className="plain story-list">
-                  {npcs.map((n) => (
-                    <li key={n.id ?? n.name}>
-                      <strong>{n.name}</strong>
-                      {n.role ? ` — ${n.role}` : ''}
-                      {n.description && <p>{n.description}</p>}
-                      {n.motive && <p className="muted">Wants: {n.motive}</p>}
-                      {n.secret && <DmNote label="Secret">{hl(n.secret)}</DmNote>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {plain.length > 0 && (
-              <section>
-                <h4 className="story-more-title">Items</h4>
-                <ul className="plain story-list">
-                  {plain.map((it) => (
-                    <li key={it.id ?? it.name}>
-                      <strong>{it.name}</strong>
-                      {it.required && <span className="chip chip-accent">needed</span>}
-                      {it.description && <p>{it.description}</p>}
-                      {it.purpose && <DmNote label="Purpose">{it.purpose}</DmNote>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {c.secrets.length > 0 && (
-              <section>
-                <h4 className="story-more-title">Secrets &amp; clues</h4>
-                <ul className="plain story-list">
-                  {c.secrets.map((x) => (
-                    <li key={x.id ?? x.text}>
-                      <DmNote label="Secret">
-                        <p>{hl(x.text)}</p>
-                        {x.howToFind && <p className="muted">Found by: {hl(x.howToFind)}</p>}
-                      </DmNote>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {(c.outcomes.success || c.outcomes.failure) && (
-              <section>
-                <h4 className="story-more-title">Outcomes</h4>
-                {c.outcomes.success && (
-                  <p>
-                    <strong>Success:</strong> {c.outcomes.success}
-                  </p>
-                )}
-                {c.outcomes.failure && (
-                  <p>
-                    <strong>Failure:</strong> {c.outcomes.failure}
-                  </p>
-                )}
-              </section>
-            )}
+          <div className="fold-body">
+            <StoryParts parts={parts} />
           </div>
         </details>
       )}
+    </div>
+  );
+}
+
+/** The chapter's parts as tabs, one box at a time. */
+function StoryParts({
+  parts,
+}: {
+  parts: { id: string; icon: string; label: string; count: number; body: ReactNode }[];
+}) {
+  const [picked, setPicked] = useState(parts[0]?.id ?? '');
+  const shown = parts.find((p) => p.id === picked) ?? parts[0];
+  if (!shown) return null;
+  return (
+    <div className="story-parts">
+      <div className="story-parts-tabs" role="tablist" aria-label="Chapter details">
+        {parts.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={p.id === shown.id}
+            className="story-parts-tab"
+            onClick={() => setPicked(p.id)}
+          >
+            <span aria-hidden="true">{p.icon}</span> {p.label}
+            <span className="story-parts-n">{p.count}</span>
+          </button>
+        ))}
+      </div>
+      <section className="story-part" role="tabpanel" aria-label={shown.label}>
+        {shown.body}
+      </section>
     </div>
   );
 }

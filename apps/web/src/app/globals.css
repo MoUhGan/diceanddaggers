@@ -9771,3 +9771,63 @@ ul.pick-campaign {
     max-height: 30vh;
   }
 }
+
+/* A chapter's "More details": one part per tab, each in its own box (owner request 2026-11-24). */
+.story-parts-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+.story-parts-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.story-parts-tab:hover {
+  border-color: var(--focus);
+}
+.story-parts-tab[aria-selected='true'] {
+  background: color-mix(in srgb, var(--focus) 18%, transparent);
+  border-color: var(--focus);
+  color: var(--focus);
+  font-weight: 600;
+}
+.story-parts-n {
+  min-width: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.story-part {
+  padding: 0.8rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 28%, transparent);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--surface) 92%, black);
+}
+.story-part > .story-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story-part > .story-list > li {
+  border-bottom: 0;
+  padding: 0;
+}
+.story-part > .story-list > li > p {
+  margin: 0.3rem 0 0;
+}
+.story-part > .story-list > li + li {
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}

@@ -331,7 +331,12 @@ export function StoryForge({
       const draft = StoryDoc.parse((json as { data: { draft: unknown } }).data.draft);
       onDraft(draft);
     } catch (err) {
-      setError(describeFailure(err));
+      // The AI's own reason (502/503: "did not fit the story format", "busy"…) beats a generic line.
+      setError(
+        err instanceof GameApiError && (err.failure.status === 502 || err.failure.status === 503)
+          ? `${err.failure.message} Your brief is kept: press [W] to try again.`
+          : describeFailure(err),
+      );
     } finally {
       setBusy(null);
     }
