@@ -13,7 +13,6 @@ import {
 import { callGameApi, describeFailure } from '../../../../lib/game-api';
 import { BringCharacter } from '../../../../features/characters/bring-character';
 import { CharacterPortrait } from '../../../../features/characters/character-portrait';
-import { GiveLootButton } from '../../../../features/characters/give-loot';
 
 /**
  * My Characters (UI_UX_SPEC.md §6.1) — T2.03. Players see their own characters and can start
@@ -76,35 +75,22 @@ export function CharactersHome({
   const hasLive = d.mine.some((x) => x.status !== 'retired');
 
   const canCreateHere = mayCreate && !(oneOnly && hasLive && role === 'player');
-  const total = d.mine.length + d.others.length;
-  // One screen (owner request 2026-11-20): a top strip with the actions, panels side by
-  // side, and the forms (new character, bring one) in pop-ups.
+  // One screen (owner request 2026-11-20): panels side by side, the forms (new character,
+  // bring one) in pop-ups. No top strip (owner request 2026-11-24): making or bringing a
+  // character lives in "Your characters" only, and Give gold is the DM's, at the table.
+  const actions = canCreateHere && (
+    <div className="chars-actions">
+      <button type="button" className="primary" onClick={() => setPopup('create')}>
+        ✚ New character
+      </button>
+      <button type="button" onClick={() => setPopup('bring')}>
+        ⇪ Bring one of yours
+      </button>
+    </div>
+  );
   return (
     <div className="home-dash">
-      <header className="home-top">
-        <div className="home-top-title">
-          <h1>Characters</h1>
-          <span className="chip chip-muted">
-            {total} in {c.name}
-          </span>
-        </div>
-        <div className="home-top-actions">
-          {c.isOwner && <GiveLootButton campaignId={c.id} className="" />}
-          {role !== 'spectator' && canCreateHere && (
-            <>
-              <button type="button" onClick={() => setPopup('bring')}>
-                ⇪ Bring a character
-              </button>
-              <button type="button" className="primary" onClick={() => setPopup('create')}>
-                ✚ New character
-              </button>
-            </>
-          )}
-          {role === 'player' && !c.settings.characters.creationAllowed && (
-            <span className="muted small">The DM creates characters in this campaign.</span>
-          )}
-        </div>
-      </header>
+      <h1 className="visually-hidden">Characters in {c.name}</h1>
       {deleted && (
         <p role="status" className="notice">
           Character deleted.
@@ -125,10 +111,9 @@ export function CharactersHome({
                       ? 'You have no character in this campaign yet.'
                       : 'You have no characters of your own here. As the DM you do not need one.'}
                   </p>
-                  {canCreateHere && (
-                    <button type="button" className="primary" onClick={() => setPopup('create')}>
-                      ✚ Create your character
-                    </button>
+                  {actions}
+                  {role === 'player' && !c.settings.characters.creationAllowed && (
+                    <p className="muted small">The DM creates characters in this campaign.</p>
                   )}
                 </div>
               ) : (
@@ -144,6 +129,7 @@ export function CharactersHome({
                   ))}
                 </ul>
               )}
+              {d.mine.length > 0 && actions}
             </div>
           </section>
         )}

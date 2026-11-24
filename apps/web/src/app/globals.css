@@ -9868,3 +9868,14 @@ ul.pick-campaign {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* Campaign Characters: making or bringing a character sits in "Your characters" (owner request 2026-11-24). */
+.chars-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+.empty-panel .chars-actions {
+  justify-content: center;
+}
