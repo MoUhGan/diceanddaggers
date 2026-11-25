@@ -240,6 +240,16 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
                 name={e.sheet.name}
               />
             )}
+            {/* Also here at the bottom with the other options (owner likes it here too). */}
+            {canChange && (
+              <DeleteCharacter
+                compact
+                campaignId={campaignId}
+                actorId={e.sheet.id}
+                name={e.sheet.name}
+                version={e.sheet.version}
+              />
+            )}
           </>
         }
       />
