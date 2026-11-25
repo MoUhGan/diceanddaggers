@@ -9931,45 +9931,40 @@ ul.pick-campaign {
   margin-left: 0.6rem;
 }
 
-/* ---- Story actions float over the bottom-right corner (owner request 2026-11-25) ---- */
-.story-float {
-  position: fixed;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
-  max-width: calc(100vw - 2.5rem);
-  pointer-events: none;
-}
-.story-float > * {
-  pointer-events: auto;
-}
-.story-float-bar {
-  display: flex;
-  flex-wrap: wrap;
+/* ---- Story header tools: icons with a label on hover (owner request 2026-11-25) ---- */
+.story-chapter-tools {
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-  padding: 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--focus) 28%, transparent);
-  border-radius: 0.8rem;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-.story-float-bar button {
-  padding: 0.4rem 0.75rem;
-  font-size: 0.88rem;
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 0.45rem;
+  font-size: 1rem;
+  line-height: 1;
 }
-.story-float-msg {
-  margin: 0;
-  max-width: 26rem;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+.icon-btn[data-tip]:hover::after,
+.icon-btn[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 50;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.4rem;
+  background: #0d1013;
+  border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
-/* Room under the last lines so the floating actions never cover them. */
-.story-work .dash-panel-body {
-  padding-bottom: 4.5rem;
+.story-tools-msg {
+  color: var(--ok);
+  font-size: 0.8rem;
+  font-weight: 600;
 }

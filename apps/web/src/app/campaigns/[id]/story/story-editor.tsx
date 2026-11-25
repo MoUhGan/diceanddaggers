@@ -9,7 +9,14 @@ import {
   type StoryDoc,
   BuildScenesResponse,
 } from '@vtt/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
 import { DmNote } from '../../../../features/story/dm-note';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
@@ -73,6 +80,23 @@ function blankStory(): StoryDoc {
     currentChapterId: first.id ?? null,
     notes: '',
   };
+}
+
+/** A one-symbol button; hovering (or focusing) it shows what it does. */
+function IconButton({
+  tip,
+  className,
+  ...rest
+}: { tip: string } & ButtonHTMLAttributes<HTMLButtonElement> & { 'data-testid'?: string }) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      aria-label={tip}
+      data-tip={tip}
+      className={className ? `icon-btn ${className}` : 'icon-btn'}
+    />
+  );
 }
 
 /** Anything written beyond the empty start "Write it myself" gives. */
@@ -367,50 +391,11 @@ export function StoryEditor({
           {notice.text}
         </p>
       )}
-      {/* A story open: no top bar (owner request 2026-11-25). The actions float over the
-          bottom-right corner, with the save state and any message just above them. */}
-      {story && (
-        <div className="story-float">
-          {notice && (
-            <p
-              role={notice.ok ? 'status' : 'alert'}
-              className={notice.ok ? 'notice story-float-msg' : 'alert story-float-msg'}
-            >
-              {notice.text}
-            </p>
-          )}
-          <div className="story-float-bar">
-            <span className={`chip ${dirty ? 'chip-accent' : 'chip-muted'}`} role="status">
-              {dirty ? 'Unsaved' : 'Saved'}
-            </span>
-            {/* Create with AI writes a whole story: once one is written it has no job here. */}
-            {!storyWritten(story) && (
-              <button type="button" onClick={() => setPopup('ai')}>
-                ✨ Create with AI
-              </button>
-            )}
-            <button type="button" onClick={() => setPopup('files')}>
-              📁 Files
-            </button>
-            <button
-              type="button"
-              disabled={building || saving}
-              onClick={() => void buildScenes()}
-              title="Make a map scene for every place in the story, with its monsters hidden on it"
-            >
-              {building ? 'Building maps…' : '🗺 Build scenes'}
-            </button>
-            <button
-              type="button"
-              className="primary"
-              disabled={!dirty || saving}
-              onClick={() => void save()}
-              data-testid="story-save"
-            >
-              {saving ? 'Saving…' : '💾 Save'}
-            </button>
-          </div>
-        </div>
+      {/* A story open: no top bar. Problems show here; good news shows in the header tools. */}
+      {story && notice && !notice.ok && (
+        <p role="alert" className="alert">
+          {notice.text}
+        </p>
       )}
       {expanding && (
         <p className="notice" role="status">
@@ -430,6 +415,40 @@ export function StoryEditor({
           story={story}
           onChange={change}
           onExpand={(id) => void expandChapter(id)}
+          tools={
+            <>
+              {notice?.ok && (
+                <span className="story-tools-msg" role="status">
+                  {notice.text}
+                </span>
+              )}
+              {/* Create with AI writes a whole story: once one is written it has no job here. */}
+              {!storyWritten(story) && (
+                <IconButton tip="Create with AI" onClick={() => setPopup('ai')}>
+                  ✨
+                </IconButton>
+              )}
+              <IconButton tip="Story files" onClick={() => setPopup('files')}>
+                📁
+              </IconButton>
+              <IconButton
+                tip={building ? 'Building maps…' : 'Build scenes: a map for every place'}
+                disabled={building || saving}
+                onClick={() => void buildScenes()}
+              >
+                {building ? '⏳' : '🗺'}
+              </IconButton>
+              <IconButton
+                tip={saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
+                className={dirty ? 'primary' : undefined}
+                disabled={!dirty || saving}
+                onClick={() => void save()}
+                data-testid="story-save"
+              >
+                💾
+              </IconButton>
+            </>
+          }
         />
       )}
 
@@ -566,9 +585,12 @@ function StoryBody({
   story,
   onChange,
   onExpand,
+  tools,
 }: {
   campaignId: string;
   story: StoryDoc;
+  /** Save, files, build scenes…: shown in every part's header, after its own buttons. */
+  tools: ReactNode;
   onChange: (s: StoryDoc) => void;
   /** Ask the AI for a detailed version of this chapter. */
   onExpand: (chapterId: string) => void;
@@ -720,13 +742,14 @@ function StoryBody({
                 🧭 Overview
               </h2>
               <span className="story-chapter-tools">
-                <button
-                  type="button"
+                <IconButton
+                  tip={editing.has('overview') ? 'Done editing' : 'Edit'}
                   aria-pressed={editing.has('overview')}
                   onClick={() => toggleEdit('overview')}
                 >
-                  {editing.has('overview') ? '✓ Done editing' : '✏️ Edit'}
-                </button>
+                  {editing.has('overview') ? '✓' : '✏️'}
+                </IconButton>
+                {tools}
               </span>
             </div>
             {!editing.has('overview') ? (
@@ -785,20 +808,24 @@ function StoryBody({
                 )}
               </span>
               <span className="story-chapter-tools">
-                <button
-                  type="button"
+                <IconButton
+                  tip={
+                    chapter.id === story.currentChapterId
+                      ? 'This is the current chapter'
+                      : 'Set as current chapter'
+                  }
                   disabled={chapter.id === story.currentChapterId}
                   onClick={() => set({ currentChapterId: chapter.id ?? null })}
                 >
-                  ★ Set as current
-                </button>
-                <button
-                  type="button"
+                  ★
+                </IconButton>
+                <IconButton
+                  tip={chapter.id && editing.has(chapter.id) ? 'Done editing' : 'Edit chapter'}
                   aria-pressed={!!chapter.id && editing.has(chapter.id)}
                   onClick={() => chapter.id && toggleEdit(chapter.id)}
                 >
-                  {chapter.id && editing.has(chapter.id) ? '✓ Done editing' : '✏️ Edit'}
-                </button>
+                  {chapter.id && editing.has(chapter.id) ? '✓' : '✏️'}
+                </IconButton>
                 <MoreMenu label="More chapter actions">
                   <button
                     type="button"
@@ -844,6 +871,7 @@ function StoryBody({
                     🗑 Delete chapter
                   </button>
                 </MoreMenu>
+                {tools}
               </span>
             </div>
             <div className="dash-panel-body">
@@ -866,9 +894,10 @@ function StoryBody({
         )}
         {open === 'npcs' && (
           <>
-            <h2 id="npcs-heading" className="dash-panel-title">
-              🎭 Recurring NPCs
-            </h2>
+            <div className="dash-panel-title story-chapter-head">
+              <h2 id="npcs-heading" className="story-head-label">🎭 Recurring NPCs</h2>
+              <span className="story-chapter-tools">{tools}</span>
+            </div>
             <div className="dash-panel-body stack">
               <NpcList list={story.npcs} onChange={(npcs) => set({ npcs })} />
             </div>
@@ -876,7 +905,10 @@ function StoryBody({
         )}
         {open === 'notes' && (
           <>
-            <h2 className="dash-panel-title">📝 DM notes</h2>
+            <div className="dash-panel-title story-chapter-head">
+              <h2 className="story-head-label">📝 DM notes</h2>
+              <span className="story-chapter-tools">{tools}</span>
+            </div>
             <div className="dash-panel-body stack">
               <Text
                 label="DM notes"
@@ -891,7 +923,10 @@ function StoryBody({
         )}
         {open === 'wishes' && (
           <>
-            <h2 className="dash-panel-title">🎁 Players' magic item wishes</h2>
+            <div className="dash-panel-title story-chapter-head">
+              <h2 className="story-head-label">🎁 Players' magic item wishes</h2>
+              <span className="story-chapter-tools">{tools}</span>
+            </div>
             <div className="dash-panel-body stack">
               <CampaignWishes campaignId={campaignId} />
             </div>
@@ -929,7 +964,8 @@ function MoreMenu({ label, children }: { label: string; children: React.ReactNod
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
-        title={label}
+        className="icon-btn"
+        data-tip={label}
         onClick={() => setOpen((o) => !o)}
       >
         ⋯
