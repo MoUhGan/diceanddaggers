@@ -240,15 +240,6 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
                 name={e.sheet.name}
               />
             )}
-            {canChange && (
-              <DeleteCharacter
-                compact
-                campaignId={campaignId}
-                actorId={e.sheet.id}
-                name={e.sheet.name}
-                version={e.sheet.version}
-              />
-            )}
           </>
         }
       />
@@ -273,17 +264,30 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         onSheet={setLive}
         wishMode={mine && active ? 'owner' : state.campaign.isOwner ? 'dm' : 'read'}
         badges={
-          <p className="chips">
-            <span className="chip" data-testid="character-status" data-status={shown.status}>
-              {STATUS_TEXT[shown.status]}
-            </span>
-            {shown.isSelected && (
-              <span className="chip chip-accent" data-testid="character-playing">
-                Playing
+          <>
+            <p className="chips">
+              <span className="chip" data-testid="character-status" data-status={shown.status}>
+                {STATUS_TEXT[shown.status]}
               </span>
+              {shown.isSelected && (
+                <span className="chip chip-accent" data-testid="character-playing">
+                  Playing
+                </span>
+              )}
+              <span className="muted small">Played by {shown.ownerDisplayName}</span>
+            </p>
+            {/* Out in the open, not inside the Edit tab, which finished characters don't
+                open on (owner report 2026-11-25: "some characters won't let me delete"). */}
+            {canChange && (
+              <DeleteCharacter
+                compact
+                campaignId={campaignId}
+                actorId={e.sheet.id}
+                name={e.sheet.name}
+                version={e.sheet.version}
+              />
             )}
-            <span className="muted small">Played by {shown.ownerDisplayName}</span>
-          </p>
+          </>
         }
         portraitAction={
           active &&
