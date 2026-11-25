@@ -75,6 +75,16 @@ function blankStory(): StoryDoc {
   };
 }
 
+/** Anything written beyond the empty start "Write it myself" gives. */
+function storyWritten(s: StoryDoc): boolean {
+  return (
+    s.premise.trim() !== '' ||
+    s.npcs.length > 0 ||
+    s.chapters.length > 1 ||
+    s.chapters.some((c) => c.locations.length > 0 || c.summary.trim() !== '')
+  );
+}
+
 function download(name: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -107,6 +117,13 @@ export function StoryEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  // Good news shows for a moment and goes; the "Saved" chip in the header keeps saying it.
+  // Problems stay until the next action.
+  useEffect(() => {
+    if (!notice?.ok) return;
+    const t = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
   const [preview, setPreview] = useState<StoryDoc | null>(null);
   const [expanding, setExpanding] = useState<StoryChapter | null>(null);
   const [expanded, setExpanded] = useState<StoryChapter | null>(null);
@@ -345,19 +362,19 @@ export function StoryEditor({
               {dirty ? 'Unsaved changes' : 'Saved'}
             </span>
           )}
-          <span className="chip chip-muted">DM only</span>
         </div>
         <div className="home-top-actions">
           {/* No story yet: the three start cards below are the only way in. */}
+          {/* Create with AI writes a whole story: once one is written it has no job here. */}
+          {story && !storyWritten(story) && (
+            <button type="button" onClick={() => setPopup('ai')}>
+              ✨ Create with AI
+            </button>
+          )}
           {story && (
-            <>
-              <button type="button" onClick={() => setPopup('ai')}>
-                ✨ Create with AI
-              </button>
-              <button type="button" onClick={() => setPopup('files')}>
-                📁 Files
-              </button>
-            </>
+            <button type="button" onClick={() => setPopup('files')}>
+              📁 Files
+            </button>
           )}
           {story && (
             <button
