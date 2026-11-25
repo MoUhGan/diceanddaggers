@@ -9930,3 +9930,46 @@ ul.pick-campaign {
 .story-map-link {
   margin-left: 0.6rem;
 }
+
+/* ---- Story actions float over the bottom-right corner (owner request 2026-11-25) ---- */
+.story-float {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: calc(100vw - 2.5rem);
+  pointer-events: none;
+}
+.story-float > * {
+  pointer-events: auto;
+}
+.story-float-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 28%, transparent);
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.story-float-bar button {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.88rem;
+}
+.story-float-msg {
+  margin: 0;
+  max-width: 26rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+/* Room under the last lines so the floating actions never cover them. */
+.story-work .dash-panel-body {
+  padding-bottom: 4.5rem;
+}

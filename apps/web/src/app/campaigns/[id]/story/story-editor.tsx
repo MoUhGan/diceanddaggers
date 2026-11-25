@@ -354,29 +354,44 @@ export function StoryEditor({
   // the outline on the left, the open part in the middle, files / AI / previews in pop-ups.
   return (
     <div className="home-dash story-dash">
-      <header className="home-top">
-        <div className="home-top-title">
-          <h1>{story ? story.title || 'Untitled story' : 'Campaign story'}</h1>
-          {story && (
+      {/* No story yet: a title over the three start cards, which are the only way in. */}
+      {!story && (
+        <header className="home-top">
+          <div className="home-top-title">
+            <h1>Campaign story</h1>
+          </div>
+        </header>
+      )}
+      {!story && notice && (
+        <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
+          {notice.text}
+        </p>
+      )}
+      {/* A story open: no top bar (owner request 2026-11-25). The actions float over the
+          bottom-right corner, with the save state and any message just above them. */}
+      {story && (
+        <div className="story-float">
+          {notice && (
+            <p
+              role={notice.ok ? 'status' : 'alert'}
+              className={notice.ok ? 'notice story-float-msg' : 'alert story-float-msg'}
+            >
+              {notice.text}
+            </p>
+          )}
+          <div className="story-float-bar">
             <span className={`chip ${dirty ? 'chip-accent' : 'chip-muted'}`} role="status">
-              {dirty ? 'Unsaved changes' : 'Saved'}
+              {dirty ? 'Unsaved' : 'Saved'}
             </span>
-          )}
-        </div>
-        <div className="home-top-actions">
-          {/* No story yet: the three start cards below are the only way in. */}
-          {/* Create with AI writes a whole story: once one is written it has no job here. */}
-          {story && !storyWritten(story) && (
-            <button type="button" onClick={() => setPopup('ai')}>
-              ✨ Create with AI
-            </button>
-          )}
-          {story && (
+            {/* Create with AI writes a whole story: once one is written it has no job here. */}
+            {!storyWritten(story) && (
+              <button type="button" onClick={() => setPopup('ai')}>
+                ✨ Create with AI
+              </button>
+            )}
             <button type="button" onClick={() => setPopup('files')}>
               📁 Files
             </button>
-          )}
-          {story && (
             <button
               type="button"
               disabled={building || saving}
@@ -385,8 +400,6 @@ export function StoryEditor({
             >
               {building ? 'Building maps…' : '🗺 Build scenes'}
             </button>
-          )}
-          {story && (
             <button
               type="button"
               className="primary"
@@ -396,13 +409,8 @@ export function StoryEditor({
             >
               {saving ? 'Saving…' : '💾 Save'}
             </button>
-          )}
+          </div>
         </div>
-      </header>
-      {notice && (
-        <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
-          {notice.text}
-        </p>
       )}
       {expanding && (
         <p className="notice" role="status">
