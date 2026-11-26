@@ -240,7 +240,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
                 name={e.sheet.name}
               />
             )}
-            {/* Also here at the bottom with the other options (owner likes it here too). */}
+            {/* At the bottom of the Edit tab only (owner choice 2026-11-25). */}
             {canChange && (
               <DeleteCharacter
                 compact
@@ -286,17 +286,6 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
               )}
               <span className="muted small">Played by {shown.ownerDisplayName}</span>
             </p>
-            {/* Out in the open, not inside the Edit tab, which finished characters don't
-                open on (owner report 2026-11-25: "some characters won't let me delete"). */}
-            {canChange && (
-              <DeleteCharacter
-                compact
-                campaignId={campaignId}
-                actorId={e.sheet.id}
-                name={e.sheet.name}
-                version={e.sheet.version}
-              />
-            )}
           </>
         }
         portraitAction={
