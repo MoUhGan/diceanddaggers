@@ -77,7 +77,12 @@ export type MapRendererCallbacks = {
   onTokenDrag?: (tokenId: string, target: Point | null) => void;
   /** A drag finished on a new snapped spot. The renderer never moves tokens itself. */
   onTokenDrop?: (tokenId: string, target: Point) => void;
+  /** Area tool: the DM pressed, dragged and let go; the two corner cells (inclusive). */
+  onArea?: (from: Cell, to: Cell, mode: AreaTool) => void;
 };
+
+/** Press-and-drag a box of cells (fog): reveal it or hide it again. */
+export type AreaTool = 'reveal' | 'hide';
 
 export type MapRenderer = {
   /** Show a scene; resolves once its background is loaded (or failed). Refits the camera. */
@@ -113,6 +118,8 @@ export type MapRenderer = {
   setMoveRange(r: MoveRange | null): void;
   /** Range rings around a token for the attack or spell being aimed (cells). */
   setRangeRings(r: RangeRings | null): void;
+  /** While set, a press and drag draws a box of cells (no panning, no token drags). */
+  setAreaTool(mode: AreaTool | null): void;
   destroy(): void;
 };
 
@@ -210,6 +217,9 @@ export async function createMapRenderer(
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
   let viewLocked = false;
+  let areaTool: AreaTool | null = null;
+  /** The box being dragged right now (cells, inclusive corners). */
+  let area: { from: Cell; to: Cell } | null = null;
   /** The token under the pointer: only it shows its name (owner request 2026-11-20). */
   let hoveredId: string | null = null;
   /** That token's name label: kept at a fixed screen size whatever the zoom. */
@@ -285,6 +295,19 @@ export async function createMapRenderer(
     const grid = scene?.grid;
     if (!grid) return;
     const cell = grid.cellPixels;
+    if (area && areaTool) {
+      const x0 = Math.min(area.from.col, area.to.col);
+      const y0 = Math.min(area.from.row, area.to.row);
+      const x1 = Math.max(area.from.col, area.to.col) + 1;
+      const y1 = Math.max(area.from.row, area.to.row) + 1;
+      const a = gridToPixel({ x: x0, y: y0 }, grid);
+      const b = gridToPixel({ x: x1, y: y1 }, grid);
+      const reveal = areaTool === 'reveal';
+      overlayLayer
+        .rect(a.x, a.y, b.x - a.x, b.y - a.y)
+        .fill({ color: reveal ? 0xffe9a8 : 0x0b0d10, alpha: reveal ? 0.22 : 0.55 })
+        .stroke({ width: Math.max(2, cell * 0.06), color: reveal ? 0xffd54a : 0x9fb4cf });
+    }
     if (measure) {
       const a = gridToPixel(measure.from, grid);
       const b = gridToPixel(measure.to, grid);
@@ -606,9 +629,29 @@ export async function createMapRenderer(
     if (drop) callbacks.onTokenDrop?.(d.id, d.target);
     drawTokens();
   };
+  /** The cell under a viewport point, pulled onto the map when the pointer is off its edge. */
+  const clampedCell = (p: Point): Cell | null => {
+    const g = gridAt(p);
+    if (!g || !scene?.grid) return null;
+    const cols = Math.max(1, Math.ceil(scene.widthPixels / scene.grid.cellPixels));
+    const rows = Math.max(1, Math.ceil(scene.heightPixels / scene.grid.cellPixels));
+    return {
+      col: Math.min(cols - 1, Math.max(0, Math.floor(g.x))),
+      row: Math.min(rows - 1, Math.max(0, Math.floor(g.y))),
+    };
+  };
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || press) return;
     const p = local(e);
+    if (areaTool) {
+      const c = cellAtViewportPoint(p);
+      if (!c) return;
+      area = { from: c, to: c };
+      press = { id: e.pointerId, start: p, last: p, moved: false, token: null, grab: null };
+      canvas.setPointerCapture(e.pointerId);
+      drawOverlay();
+      return;
+    }
     const g = gridAt(p);
     press = {
       id: e.pointerId,
@@ -622,7 +665,14 @@ export async function createMapRenderer(
   };
   const onPointerMove = (e: PointerEvent) => {
     const p = local(e);
-    if (press && press.id === e.pointerId) {
+    if (press && press.id === e.pointerId && area) {
+      const c = clampedCell(p);
+      if (c && (c.col !== area.to.col || c.row !== area.to.row)) {
+        area = { from: area.from, to: c };
+        drawOverlay();
+      }
+      press.last = p;
+    } else if (press && press.id === e.pointerId) {
       if (!press.moved && Math.hypot(p.x - press.start.x, p.y - press.start.y) > CLICK_SLOP_PX) {
         press.moved = true;
       }
@@ -657,6 +707,13 @@ export async function createMapRenderer(
     if (press?.id !== e.pointerId) return;
     const was = press;
     press = null;
+    if (area) {
+      const done = area;
+      area = null;
+      drawOverlay();
+      if (e.type === 'pointerup' && areaTool) callbacks.onArea?.(done.from, done.to, areaTool);
+      return;
+    }
     if (!was.moved) {
       callbacks.onTokenSelect?.(was.token?.id ?? null, e.shiftKey || e.ctrlKey || e.metaKey);
       return;
@@ -777,6 +834,13 @@ export async function createMapRenderer(
     setFog(next) {
       fog = next;
       drawFog();
+    },
+    setAreaTool(next) {
+      areaTool = next;
+      if (!next && area) {
+        area = null;
+        drawOverlay();
+      }
     },
     setGhosts(next) {
       ghosts = next;

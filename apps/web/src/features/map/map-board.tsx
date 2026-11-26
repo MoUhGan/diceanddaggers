@@ -3,6 +3,7 @@
 import type { Camera, Cell, Point } from '@vtt/game-engine';
 import type {
   AoeTemplate,
+  AreaTool,
   MoveRange,
   RangeRings,
   MapRenderer,
@@ -43,6 +44,10 @@ export type MapBoardTokens = {
   onCellClick?: (cell: Cell) => void;
   /** A tool is active: clicks (even on tokens) go to onCellClick instead of selecting. */
   toolActive?: boolean;
+  /** Fog brush (DM): press and drag a box on the map to reveal or hide it. */
+  areaTool?: AreaTool | null;
+  /** The box drawn with areaTool, corners inclusive. */
+  onArea?: ((from: Cell, to: Cell, mode: AreaTool) => void) | undefined;
   /** Ruler line (grid units), or null. */
   measure?: { from: Point; to: Point } | null;
   /** An area-of-effect template being placed, or null. */
@@ -151,6 +156,7 @@ export function MapBoard({
           },
           onTokenDrag: (id, t) => liveRef.current?.onDrag(id, t),
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
+          onArea: (from, to, mode) => liveRef.current?.onArea?.(from, to, mode),
           onPointerCell: (c) => {
             cellRef.current = c;
             setCell(c);
@@ -221,6 +227,11 @@ export function MapBoard({
     if (status !== 'ready') return;
     rendererRef.current?.setFog(fog);
   }, [status, view, fog]);
+  const areaTool = live?.areaTool ?? null;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setAreaTool(areaTool);
+  }, [status, view, areaTool]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setObjects(objects ?? [], selectedObjectId);

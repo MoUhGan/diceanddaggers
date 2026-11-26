@@ -534,18 +534,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [sceneFog, canManage],
   );
   // Map tools (MVP-4/5). While one is active, clicks on the map go to it, not to selection.
-  //   fog (DM): two clicks = the corners of an area to reveal;
+  //   fog (DM): press and drag a box to reveal it (or hide it, with the hide brush);
   //   ruler: two clicks = a measured line (a third starts over); ping: one click.
   const [tool, setTool] = useState<'none' | 'fog' | 'ruler' | 'ping' | 'aoe'>('none');
   // Area-of-effect template (local to this viewer): shape, size in feet, origin and direction.
   const [aoeKind, setAoeKind] = useState<AoeKind>('sphere');
   const [aoeFeet, setAoeFeet] = useState(20);
   const [aoe, setAoe] = useState<{ origin: Point; toward: Point | null } | null>(null);
-  const [fogCorner, setFogCorner] = useState<{ col: number; row: number } | null>(null);
+  const [fogBrush, setFogBrush] = useState<'reveal' | 'hide'>('reveal');
   const [measure, setMeasure] = useState<{ from: Point; to: Point | null } | null>(null);
   const chooseTool = useCallback((t: 'none' | 'fog' | 'ruler' | 'ping' | 'aoe') => {
     setTool((cur) => (cur === t ? 'none' : t));
-    setFogCorner(null);
     setMeasure(null);
     setAoe(null);
   }, []);
@@ -574,28 +573,27 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         );
         return;
       }
-      if (tool !== 'fog') return;
-      if (!fogCorner) {
-        setFogCorner(c);
-        return;
-      }
-      const x = Math.min(fogCorner.col, c.col);
-      const y = Math.min(fogCorner.row, c.row);
-      setFogCorner(null);
+    },
+    [tool, scene, ping, aoeKind],
+  );
+  // Fog brush: the box the DM dragged on the map, revealed or hidden again.
+  const fogArea = useCallback(
+    (a: { col: number; row: number }, b: { col: number; row: number }, mode: 'reveal' | 'hide') => {
+      if (!scene) return;
       void command('fog.update', {
         sceneId: scene.id,
         change: {
-          op: 'reveal',
-          x,
-          y,
-          w: Math.abs(fogCorner.col - c.col) + 1,
-          h: Math.abs(fogCorner.row - c.row) + 1,
+          op: mode,
+          x: Math.min(a.col, b.col),
+          y: Math.min(a.row, b.row),
+          w: Math.abs(a.col - b.col) + 1,
+          h: Math.abs(a.row - b.row) + 1,
         },
       }).then((r) => {
         if (!r.ok) setNotice(r.message);
       });
     },
-    [tool, fogCorner, scene, command, ping, aoeKind],
+    [scene, command],
   );
   const scenePings = useMemo(
     () => (scene ? pings.filter((p) => p.sceneId === scene.id).map((p) => p.position) : []),
@@ -957,6 +955,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       rangeRings: aimInfo?.rings ?? null,
       onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
       toolActive: tool !== 'none' || !!aim,
+      areaTool: tool === 'fog' && canManage && !aim ? fogBrush : null,
+      onArea: fogArea,
       measure: aimInfo?.measureLine ?? measureLine,
       template: aimInfo?.template ?? aoeTemplate,
       pings: scenePings,
@@ -986,6 +986,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       fogView,
       pickCell,
       tool,
+      fogBrush,
+      fogArea,
       measureLine,
       aoeTemplate,
       aim,
@@ -1409,7 +1411,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       )}
                       {tool === 'fog' && (
                         <span className="small muted" role="status">
-                          Revealing fog: click two corners on the map.
+                          {fogBrush === 'reveal'
+                            ? 'Revealing: press and drag over the area to uncover.'
+                            : 'Hiding: press and drag over the area to cover with fog.'}
                         </span>
                       )}
                     </div>
@@ -1765,9 +1769,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         scene={scene}
                         command={command}
                         onDone={setNotice}
-                        mode={tool === 'fog'}
-                        corner={fogCorner}
-                        setMode={(on) => chooseTool(on ? 'fog' : 'none')}
+                        brush={tool === 'fog' ? fogBrush : null}
+                        setBrush={(b) => {
+                          if (b) setFogBrush(b);
+                          if ((b !== null) !== (tool === 'fog')) chooseTool('fog');
+                        }}
                       />
                     </div>
                   </details>

@@ -10,6 +10,8 @@ export const FogOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('enable'), enabled: z.boolean() }).strict(),
   z.object({ op: z.literal('reveal'), x: Cell, y: Cell, w: Span, h: Span }).strict(),
   z.object({ op: z.literal('cover'), revealId: z.string().min(1).max(40) }).strict(),
+  /** Cover a rectangle with fog again, wherever it was revealed (owner request 2026-11-26). */
+  z.object({ op: z.literal('hide'), x: Cell, y: Cell, w: Span, h: Span }).strict(),
   /** Reveal everything (`revealAll`) or nothing. */
   z.object({ op: z.literal('reset'), revealAll: z.boolean() }).strict(),
 ]);

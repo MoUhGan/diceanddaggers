@@ -9,6 +9,29 @@ import { lockRows, type CommandSpec } from './command-pipeline.js';
  * token loaders (FOGGED_SQL) and `clearOfFog` — never by the client.
  */
 
+type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * What is left of a revealed rectangle once a hole is cut out of it: itself when they do
+ * not overlap, else up to four pieces (a band above, one below, and the two sides).
+ */
+export function subtractRect(r: FogRect, hole: Box): FogRect[] {
+  const x1 = Math.max(r.x, hole.x);
+  const y1 = Math.max(r.y, hole.y);
+  const x2 = Math.min(r.x + r.w, hole.x + hole.w);
+  const y2 = Math.min(r.y + r.h, hole.y + hole.h);
+  if (x1 >= x2 || y1 >= y2) return [r];
+  const pieces: Box[] = [
+    { x: r.x, y: r.y, w: r.w, h: y1 - r.y },
+    { x: r.x, y: y2, w: r.w, h: r.y + r.h - y2 },
+    { x: r.x, y: y1, w: x1 - r.x, h: y2 - y1 },
+    { x: x2, y: y1, w: r.x + r.w - x2, h: y2 - y1 },
+  ];
+  return pieces
+    .filter((b) => b.w > 0 && b.h > 0)
+    .map((b) => ({ id: randomUUID().slice(0, 8), ...b }));
+}
+
 export type FogChanged = { sceneId: string; fog: SceneFog };
 
 export const fogUpdate: CommandSpec<FogUpdateCommand, FogChanged> = {
@@ -60,6 +83,17 @@ export const fogUpdate: CommandSpec<FogUpdateCommand, FogChanged> = {
       case 'cover':
         reveals = reveals.filter((r) => r.id !== change.revealId);
         break;
+      case 'hide': {
+        const next = reveals.flatMap((r) => subtractRect(r, change));
+        if (next.length > FOG_REVEALS_MAX) {
+          return {
+            reject: 'VALIDATION_FAILED',
+            message: 'Too many revealed areas; reset the fog.',
+          };
+        }
+        reveals = next;
+        break;
+      }
       case 'reset': {
         const cell = Number(s.grid_cell_px) || 50;
         reveals = change.revealAll

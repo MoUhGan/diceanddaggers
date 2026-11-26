@@ -5,7 +5,8 @@ import type { CommandResult } from '../../../../features/live/use-campaign-live'
 
 /**
  * DM fog tools (MVP-4). The server decides what players receive; this only sends changes.
- * Reveal mode: click two cells on empty map to uncover the rectangle between them.
+ * Brushes (owner request 2026-11-26): press and drag a box on the map to reveal it, or
+ * with the hide brush to cover it with fog again.
  */
 
 type Command = (type: string, payload: unknown, expectedVersion?: number) => Promise<CommandResult>;
@@ -14,16 +15,15 @@ export function FogControls({
   scene,
   command,
   onDone,
-  mode,
-  corner,
-  setMode,
+  brush,
+  setBrush,
 }: {
   scene: Scene;
   command: Command;
   onDone: (msg: string | null) => void;
-  mode: boolean;
-  corner: { col: number; row: number } | null;
-  setMode: (on: boolean) => void;
+  /** The brush in hand, or null when not drawing fog. */
+  brush: 'reveal' | 'hide' | null;
+  setBrush: (b: 'reveal' | 'hide' | null) => void;
 }) {
   const send = async (change: unknown) => {
     const r = await command('fog.update', { sceneId: scene.id, change });
@@ -48,8 +48,21 @@ export function FogControls({
       {enabled && (
         <>
           <div className="row">
-            <button type="button" aria-pressed={mode} onClick={() => setMode(!mode)}>
-              {mode ? 'Stop revealing' : 'Reveal an area'}
+            <button
+              type="button"
+              aria-pressed={brush === 'reveal'}
+              data-testid="fog-brush-reveal"
+              onClick={() => setBrush(brush === 'reveal' ? null : 'reveal')}
+            >
+              ☀ Draw to reveal
+            </button>
+            <button
+              type="button"
+              aria-pressed={brush === 'hide'}
+              data-testid="fog-brush-hide"
+              onClick={() => setBrush(brush === 'hide' ? null : 'hide')}
+            >
+              🌫 Draw fog
             </button>
             <button type="button" onClick={() => void send({ op: 'reset', revealAll: true })}>
               Reveal all
@@ -58,11 +71,12 @@ export function FogControls({
               Cover all
             </button>
           </div>
-          {mode && (
+          {brush && (
             <p className="small muted" role="status">
-              {corner
-                ? `Now click the opposite corner (first corner: column ${corner.col + 1}, row ${corner.row + 1}).`
-                : 'Click an empty spot on the map for the first corner.'}
+              {brush === 'reveal'
+                ? 'Press on the map and drag over the area to uncover, then let go.'
+                : 'Press on the map and drag over the area to cover with fog, then let go.'}{' '}
+              Click the button again to stop.
             </p>
           )}
           {reveals.length > 0 && (
