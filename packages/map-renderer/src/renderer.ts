@@ -643,7 +643,10 @@ export async function createMapRenderer(
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || press) return;
     const p = local(e);
-    if (areaTool) {
+    const g = gridAt(p);
+    const hit = g ? tokenAt(tokens, g) : null;
+    // A press on a token always picks it up (owner request): brushes only start on open map.
+    if (areaTool && !hit) {
       const c = cellAtViewportPoint(p);
       if (!c) return;
       area = { from: c, to: c };
@@ -652,15 +655,7 @@ export async function createMapRenderer(
       drawOverlay();
       return;
     }
-    const g = gridAt(p);
-    press = {
-      id: e.pointerId,
-      start: p,
-      last: p,
-      moved: false,
-      token: g ? tokenAt(tokens, g) : null,
-      grab: g,
-    };
+    press = { id: e.pointerId, start: p, last: p, moved: false, token: hit, grab: g };
     canvas.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent) => {

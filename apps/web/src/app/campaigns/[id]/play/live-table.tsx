@@ -954,7 +954,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       moveRange,
       rangeRings: aimInfo?.rings ?? null,
       onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
-      toolActive: tool !== 'none' || !!aim,
+      // The fog brushes draw on open map only, so token clicks still select while one is on.
+      toolActive: (tool !== 'none' && tool !== 'fog') || !!aim,
       areaTool: tool === 'fog' && canManage && !aim ? fogBrush : null,
       onArea: fogArea,
       measure: aimInfo?.measureLine ?? measureLine,
