@@ -79,6 +79,8 @@ export type MapRendererCallbacks = {
   onTokenDrop?: (tokenId: string, target: Point) => void;
   /** Area tool: the DM pressed, dragged and let go; the two corner cells (inclusive). */
   onArea?: (from: Cell, to: Cell, mode: AreaTool) => void;
+  /** The token under the mouse changed (null: none). */
+  onTokenHover?: (tokenId: string | null) => void;
 };
 
 /** Press-and-drag a box of cells (fog): reveal it or hide it again. */
@@ -697,6 +699,7 @@ export async function createMapRenderer(
     if (id === hoveredId) return;
     hoveredId = id;
     drawTokens();
+    callbacks.onTokenHover?.(id);
   };
   const onPointerUp = (e: PointerEvent) => {
     if (press?.id !== e.pointerId) return;

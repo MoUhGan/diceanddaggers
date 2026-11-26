@@ -68,6 +68,7 @@ import { TurnPanel, type Choice, type MenuActor } from '../../../../features/com
 import { TurnOrder } from '../../../../features/combat/turn-order';
 import { MilestoneControl } from '../../../../features/story/milestone';
 import { EnemyTray, type EnemyDrop } from '../../../../features/story/enemy-tray';
+import { TokenHoverCard, type HoverInfo } from '../../../../features/map/token-hover-card';
 
 /**
  * The live table (T2.32; tokens T2.34; map objects and layer locks T2.35). Everyone sees
@@ -625,6 +626,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // ---- Aiming an attack or spell (owner request 2026-11-18) -------------------------------
   const [aim, setAim] = useState<AimRequest | null>(null);
   const [hoverCell, setHoverCell] = useState<{ col: number; row: number } | null>(null);
+  // DM: the token under the mouse, for its attacks-and-spells card (owner request 2026-11-26).
+  const [hoverToken, setHoverToken] = useState<string | null>(null);
   const [aimLocked, setAimLocked] = useState<Point | null>(null);
   const startAim = useCallback(
     (a: AimRequest) => {
@@ -951,6 +954,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       fog: fogView,
       onCellClick: pickCell,
       onHoverCell: (c) => setHoverCell(c ? { col: c.col, row: c.row } : null),
+      onHoverToken: canManage ? setHoverToken : undefined,
       moveRange,
       rangeRings: aimInfo?.rings ?? null,
       onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
@@ -1003,6 +1007,19 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       toggleGroup,
     ],
   );
+
+  const hoverInfo: HoverInfo | null = (() => {
+    if (!canManage || !hoverToken) return null;
+    const t = tokens.find((x) => x.id === hoverToken);
+    if (!t) return null;
+    const fighter = combat?.combatants.find((c) => c.tokenId === t.id) ?? null;
+    return {
+      name: fighter?.name ?? t.label,
+      sheet: (t.actorId && tokenPortraits.sheets.get(t.actorId)) || null,
+      statBlock: fighter?.statBlock ?? null,
+      hp: fighter?.hp ? { current: fighter.hp.current, max: fighter.hp.max } : null,
+    };
+  })();
 
   if (status === 'not-ready') {
     return (
@@ -1205,6 +1222,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 />
               )}
               <div className="map-wrap">
+                <TokenHoverCard info={hoverInfo} />
                 <MapBoard
                   key={scene.id}
                   view={view}

@@ -1,6 +1,11 @@
 'use client';
 
-import { CharacterListResponse, TOKEN_COLORS, type TokenColor } from '@vtt/shared';
+import {
+  CharacterListResponse,
+  TOKEN_COLORS,
+  type CharacterSheet,
+  type TokenColor,
+} from '@vtt/shared';
 import { useEffect, useState } from 'react';
 import { callGameApi } from '../../lib/game-api';
 import { portraitUrl } from '../characters/character-portrait';
@@ -19,12 +24,15 @@ export type TokenLooks = {
   urls: ReadonlyMap<string, string>;
   colors: ReadonlyMap<string, number>;
   pcs: ReadonlySet<string>;
+  /** Full sheets this viewer may see (the DM: all of them), for the map hover card. */
+  sheets: ReadonlyMap<string, CharacterSheet>;
 };
 
 export function useTokenPortraits(campaignId: string, refreshKey: unknown): TokenLooks {
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [colors, setColors] = useState<Map<string, number>>(new Map());
   const [pcs, setPcs] = useState<Set<string>>(new Set());
+  const [sheets, setSheets] = useState<Map<string, CharacterSheet>>(new Map());
   const [bump, setBump] = useState(0);
   useEffect(() => {
     const again = () => setBump((n) => n + 1);
@@ -38,7 +46,11 @@ export function useTokenPortraits(campaignId: string, refreshKey: unknown): Toke
         const { json } = await callGameApi(
           `/api/campaigns/${encodeURIComponent(campaignId)}/actors?kind=pc`,
         );
-        const all = CharacterListResponse.parse(json).data.map((e) =>
+        const list = CharacterListResponse.parse(json).data;
+        const full = new Map(
+          list.flatMap((e) => (e.view === 'full' ? [[e.sheet.id, e.sheet] as const] : [])),
+        );
+        const all = list.map((e) =>
           e.view === 'full'
             ? { id: e.sheet.id, portrait: e.sheet.portraitAssetId, color: e.sheet.tokenColor }
             : {
@@ -49,6 +61,7 @@ export function useTokenPortraits(campaignId: string, refreshKey: unknown): Toke
         );
         if (!live) return;
         setPcs(new Set(all.map((c) => c.id)));
+        setSheets(full);
         setColors(
           new Map(
             all.flatMap((c) =>
@@ -83,5 +96,5 @@ export function useTokenPortraits(campaignId: string, refreshKey: unknown): Toke
       live = false;
     };
   }, [campaignId, refreshKey, bump]);
-  return { urls, colors, pcs };
+  return { urls, colors, pcs, sheets };
 }

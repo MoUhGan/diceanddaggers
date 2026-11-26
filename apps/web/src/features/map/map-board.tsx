@@ -58,6 +58,8 @@ export type MapBoardTokens = {
   rangeRings?: RangeRings | null;
   /** The cell under the pointer (aiming follows it). */
   onHoverCell?: ((cell: Cell | null) => void) | undefined;
+  /** The token under the mouse (null: none). */
+  onHoverToken?: ((tokenId: string | null) => void) | undefined;
   /** Pings to show now (grid units). */
   pings?: readonly Point[];
   /** Move the selected token by whole cells (keyboard). */
@@ -157,6 +159,7 @@ export function MapBoard({
           onTokenDrag: (id, t) => liveRef.current?.onDrag(id, t),
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
           onArea: (from, to, mode) => liveRef.current?.onArea?.(from, to, mode),
+          onTokenHover: (id) => liveRef.current?.onHoverToken?.(id),
           onPointerCell: (c) => {
             cellRef.current = c;
             setCell(c);

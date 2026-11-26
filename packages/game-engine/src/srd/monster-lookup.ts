@@ -53,7 +53,9 @@ export function findMonster(name: string): MonsterDef | null {
     if (hit) return hit;
   }
   const all = words.map((w) => singulars(w).at(-1) ?? w).join(' ');
-  return BY_NAME.get(all) ?? null;
+  // SRD 5.2.1 renamed the plain folk creatures: "Goblin" is now "Goblin Warrior" (also
+  // Kobold, Gnoll, Bugbear, Hobgoblin, Sahuagin).
+  return BY_NAME.get(all) ?? BY_NAME.get(`${n} warrior`) ?? BY_NAME.get(`${all} warrior`) ?? null;
 }
 
 const WORD_NUMBERS: Record<string, number> = {
