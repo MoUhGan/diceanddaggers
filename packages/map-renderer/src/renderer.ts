@@ -168,7 +168,14 @@ export async function createMapRenderer(
   const backgroundLayer = new Container({ label: 'background' });
   const gridLayer = new Graphics({ label: 'grid' });
   const objectLayer = new Container({ label: 'objects' });
-  const fogLayer = new Graphics({ label: 'fog' });
+  // Fog (owner request 2026-11-28): a blurred copy of the map, not a grey sheet. The shape
+  // (everything but the revealed boxes) masks it.
+  const fogLayer = new Container({ label: 'fog' });
+  const fogBlur = new Sprite();
+  const fogTint = new Graphics();
+  const fogShape = new Graphics();
+  fogLayer.addChild(fogBlur, fogTint, fogShape);
+  fogLayer.mask = fogShape;
   const tokenLayer = new Container({ label: 'tokens' });
   const ghostLayer = new Graphics({ label: 'drag-ghosts' });
   const overlayLayer = new Graphics({ label: 'ruler-and-pings' });
@@ -187,6 +194,7 @@ export async function createMapRenderer(
   let camera: Camera = { centerX: 0, centerY: 0, zoom: 1 };
   let limits: ZoomLimits = { min: 1, max: 8 };
   let backgroundTexture: Texture | null = null;
+  let fogTexture: Texture | null = null;
   let moveRange: MoveRange | null = null;
   let rangeRings: RangeRings | null = null;
   // Token pictures: url → texture once loaded ('loading' / 'failed' while not usable).
@@ -265,6 +273,26 @@ export async function createMapRenderer(
     backgroundLayer.removeChildren().forEach((c) => c.destroy());
     backgroundTexture?.destroy(true);
     backgroundTexture = null;
+    fogBlur.texture = Texture.EMPTY;
+    fogTexture?.destroy(true);
+    fogTexture = null;
+  }
+
+  /**
+   * A very blurry copy of the map for the fog: drawn small and blurred once, then stretched
+   * back over the map (cheap, and nothing sharp survives).
+   */
+  function blurredCopy(img: HTMLImageElement): Texture | null {
+    const w = Math.max(8, Math.round(img.naturalWidth / 16));
+    const h = Math.max(8, Math.round(img.naturalHeight / 16));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.filter = 'blur(2px)'; // ignored where unsupported: the shrink alone still blurs
+    ctx.drawImage(img, 0, 0, w, h);
+    return Texture.from(c, true);
   }
 
   function loadImage(url: string): Promise<HTMLImageElement> {
@@ -376,17 +404,33 @@ export async function createMapRenderer(
 
   // ---- fog -----------------------------------------------------------------------------
   function drawFog(): void {
-    fogLayer.clear();
+    fogShape.clear();
+    fogTint.clear();
     const grid = scene?.grid;
-    if (!scene || !grid || !fog?.enabled) return;
-    fogLayer.rect(0, 0, scene.widthPixels, scene.heightPixels).fill({
-      color: 0x0b0d10,
-      alpha: fog.opaque ? 1 : 0.5,
-    });
+    if (!scene || !grid || !fog?.enabled) {
+      fogLayer.visible = false;
+      return;
+    }
+    fogLayer.visible = true;
+    const { widthPixels: w, heightPixels: h } = scene;
+    fogShape.rect(0, 0, w, h).fill(0xffffff);
     for (const r of fog.reveals) {
       const a = gridToPixel({ x: r.x, y: r.y }, grid);
       const b = gridToPixel({ x: r.x + r.w, y: r.y + r.h }, grid);
-      fogLayer.rect(a.x, a.y, b.x - a.x, b.y - a.y).cut();
+      fogShape.rect(a.x, a.y, b.x - a.x, b.y - a.y).cut();
+    }
+    if (fogTexture) {
+      // Players: the map out of focus and a little darker. DM: the same, see-through.
+      fogBlur.texture = fogTexture;
+      fogBlur.width = w;
+      fogBlur.height = h;
+      fogBlur.visible = true;
+      fogBlur.alpha = fog.opaque ? 1 : 0.7;
+      fogTint.rect(0, 0, w, h).fill({ color: 0x0b0d10, alpha: fog.opaque ? 0.3 : 0.15 });
+    } else {
+      // No map picture: nothing to blur, so a plain cover as before.
+      fogBlur.visible = false;
+      fogTint.rect(0, 0, w, h).fill({ color: 0x0b0d10, alpha: fog.opaque ? 1 : 0.5 });
     }
   }
 
@@ -770,7 +814,9 @@ export async function createMapRenderer(
         sprite.width = next.widthPixels;
         sprite.height = next.heightPixels;
         backgroundLayer.addChild(sprite);
+        fogTexture = blurredCopy(img);
         drawGrid();
+        drawFog();
       } catch {
         if (!destroyed && token === sceneToken) callbacks.onProblem?.('background');
       }
