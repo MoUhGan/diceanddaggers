@@ -83,6 +83,19 @@ export function walkSpeedFt(speed: string | undefined | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/**
+ * How far a DM's creature may move on its turn (owner request 2026-11-28: every creature has a
+ * limit). Its walking speed; a creature that only flies, swims or climbs uses its fastest
+ * speed; one with no stat block moves 30 ft, like a character with no speed set.
+ */
+export function creatureSpeedFt(m: MonsterDef | null | undefined): number {
+  if (!m) return 30;
+  const walk = walkSpeedFt(m.speed);
+  if (walk) return walk;
+  const all = [...(m.speed ?? '').matchAll(/(d+)s*ft/gi)].map((x) => Number(x[1]));
+  return all.length && Math.max(...all) > 0 ? Math.max(...all) : 30;
+}
+
 /** A critical hit rolls the damage dice twice: "2d6+3" → "4d6+3" (modifiers are not doubled). */
 export function critDamage(expression: string): string {
   return expression.replace(/(\d*)d(\d+)/g, (_, n: string, sides: string) => {

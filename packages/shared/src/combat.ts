@@ -136,6 +136,8 @@ export const CombatAction = z.discriminatedUnion('action', [
       conditionRounds: ConditionRounds.optional(),
       isHidden: z.boolean().optional(),
       notes: z.string().max(1000).optional(),
+      /** DM: the creature's token now (it was put on another map); its moves count from here. */
+      tokenId: z.uuid().optional(),
     })
     .strict(),
   /** Damage (negative) or healing (positive). DM, or a player for their own character. */

@@ -560,7 +560,12 @@ function Row({
         if (!placeable) return;
         e.dataTransfer.setData(
           MAP_DROP_TYPE,
-          JSON.stringify({ name: c.name, hidden: !!c.isHidden, size: monsterSize(monster?.size) }),
+          JSON.stringify({
+            name: c.name,
+            hidden: !!c.isHidden,
+            size: monsterSize(monster?.size),
+            combatantId: c.id,
+          }),
         );
         e.dataTransfer.effectAllowed = 'copy';
       }}

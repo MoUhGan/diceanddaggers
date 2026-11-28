@@ -417,7 +417,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const dropCombatant = useCallback(
     async (payload: string, cell: Cell) => {
       if (!scene || !canManage) return;
-      let d: { name?: unknown; hidden?: unknown; size?: unknown; kind?: unknown };
+      let d: {
+        name?: unknown;
+        hidden?: unknown;
+        size?: unknown;
+        kind?: unknown;
+        combatantId?: unknown;
+      };
       try {
         d = JSON.parse(payload) as typeof d;
       } catch {
@@ -437,7 +443,24 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         size: { width: size, height: size },
         visibility: d.hidden === true ? 'dm' : 'party',
       });
-      setNotice(r.ok ? null : r.message);
+      if (!r.ok) return setNotice(r.message);
+      setNotice(null);
+      // The fighter now stands on this map: link it to the new token, so its moves count
+      // against its speed (owner report 2026-11-28) and its hover card finds it.
+      if (typeof d.combatantId !== 'string') return;
+      const label = d.name.slice(0, 120);
+      let tokenId: string | null = null;
+      for (let i = 0; i < 30 && !tokenId; i++) {
+        tokenId = tokensRef.current.find((t) => t.label === label)?.id ?? null;
+        if (!tokenId) await new Promise((ok) => setTimeout(ok, 100));
+      }
+      if (!tokenId) return;
+      const a = await command('combat.act', {
+        action: 'update',
+        combatantId: d.combatantId,
+        tokenId,
+      });
+      if (!a.ok) setNotice(a.message);
     },
     [scene, canManage, command, placeEnemy],
   );

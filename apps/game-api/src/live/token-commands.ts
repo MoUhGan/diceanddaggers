@@ -1,7 +1,7 @@
 import {
   canonicalTokenPosition,
   monsterForCombatant,
-  walkSpeedFt,
+  creatureSpeedFt,
   type Footprint,
   type Point,
 } from '@vtt/game-engine';
@@ -457,9 +457,8 @@ async function spendMovement(
     }
     speedFt = Number(c.speed) || 30;
   } else {
-    const walk = walkSpeedFt(monsterForCombatant(c.stat_block ?? c.name)?.speed);
-    if (!c.active || walk === null) return null;
-    speedFt = walk;
+    if (!c.active) return null;
+    speedFt = creatureSpeedFt(monsterForCombatant(c.stat_block ?? c.name));
   }
   const cells = Math.max(
     Math.abs(Math.round(to.x - Number(t.position_x))),

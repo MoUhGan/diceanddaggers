@@ -11,7 +11,7 @@ import {
   monsterAttacksPerAction,
   findMonster,
   monsterForCombatant,
-  walkSpeedFt,
+  creatureSpeedFt,
   withHomebrew,
   type CharacterBuild,
   type LevelEntry,
@@ -253,7 +253,7 @@ export async function loadCombat(
       rollRequest: r.roll_request,
       statBlock: r.stat_block,
       speed: pc ? Number(r.a_speed) || 30 : null,
-      creatureSpeed: pc ? null : walkSpeedFt(monsterForCombatant(r.stat_block ?? r.name)?.speed),
+      creatureSpeed: pc ? null : creatureSpeedFt(monsterForCombatant(r.stat_block ?? r.name)),
       conditions: r.conditions,
       conditionRounds: r.condition_rounds ?? {},
       isHidden: r.is_hidden,
@@ -764,6 +764,16 @@ async function act(
       }
       if (p.isHidden !== undefined) put('is_hidden', p.isHidden);
       if (p.notes !== undefined) put('notes', p.notes);
+      if (p.tokenId !== undefined) {
+        const t = (
+          await tx.query(`SELECT 1 FROM tokens WHERE id = $1 AND campaign_id = $2`, [
+            p.tokenId,
+            campaignId,
+          ])
+        ).rows[0];
+        if (!t) return reject('NOT_FOUND', 'That token was not found.');
+        put('token_id', p.tokenId);
+      }
       // A max HP set by hand is the new base for auto-balance.
       if (p.hpMax !== undefined) put('hp_base', null);
       if (p.hpMax !== undefined) {
