@@ -121,6 +121,8 @@ export const CombatAction = z.discriminatedUnion('action', [
        * creature with a similar stand-in); ignored unless it names an SRD creature.
        */
       statBlock: z.string().trim().max(120).nullable().default(null),
+      /** Once a fight is on, the DM must confirm each newcomer (owner request 2026-11-28). */
+      confirmed: z.boolean().default(false),
     })
     .strict(),
   /** DM: any field. A player: `initiative` of their own character only. */

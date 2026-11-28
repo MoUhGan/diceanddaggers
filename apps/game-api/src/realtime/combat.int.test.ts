@@ -98,7 +98,13 @@ describe('combat lite (MVP-3)', () => {
       initiative: 15,
       notes: 'flees at 5 HP',
     });
-    await act('alice', { action: 'add', name: 'Goblin', hpMax: 7, initiative: 12 });
+    await act('alice', {
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin',
+      hpMax: 7,
+      initiative: 12,
+    });
     expect((await act('bob', { action: 'update', combatantId: wren.id, initiative: 14 })).ok).toBe(
       true,
     );
@@ -161,7 +167,13 @@ describe('combat lite (MVP-3)', () => {
     await join(bob, A());
     const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
     expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
-    expect((await act(dm, { action: 'add', name: 'Wolf 1', hpMax: 11 })).ok).toBe(true);
+    // Joining a fight in progress needs the DM's confirmation.
+    expect(await act(dm, { action: 'add', name: 'Wolf 0', hpMax: 11 })).toMatchObject({
+      ok: false,
+    });
+    expect((await act(dm, { action: 'add', confirmed: true, name: 'Wolf 1', hpMax: 11 })).ok).toBe(
+      true,
+    );
     // A player can only roll their own.
     expect(await act(bob, { action: 'rollInitiative', scope: 'all' })).toMatchObject({
       ok: false,
@@ -205,13 +217,16 @@ describe('combat lite (MVP-3)', () => {
       (
         await act(dm, {
           action: 'add',
+          confirmed: true,
           name: 'Clockwork Hound 1',
           hpMax: 33,
           statBlock: 'Animated Armor',
         })
       ).ok,
     ).toBe(true);
-    expect((await act(dm, { action: 'add', name: 'Fog Witch', statBlock: 'Nope' })).ok).toBe(true);
+    expect(
+      (await act(dm, { action: 'add', confirmed: true, name: 'Fog Witch', statBlock: 'Nope' })).ok,
+    ).toBe(true);
     c = await view('alice');
     expect(c?.combatants.find((x) => x.name === 'Clockwork Hound 1')?.statBlock).toBe(
       'Animated Armor',
@@ -227,12 +242,14 @@ describe('combat lite (MVP-3)', () => {
     await join(dm, A());
     const act = (payload: unknown, v?: string) => command(dm, A(), 'combat.act', payload, v);
     expect((await act({ action: 'start', addSceneTokens: false })).ok).toBe(true);
-    expect((await act({ action: 'add', name: 'Bandit 1', hpMax: 11, initiative: 15 })).ok).toBe(
-      true,
-    );
-    expect((await act({ action: 'add', name: 'Bandit 2', hpMax: 11, initiative: 10 })).ok).toBe(
-      true,
-    );
+    expect(
+      (await act({ action: 'add', confirmed: true, name: 'Bandit 1', hpMax: 11, initiative: 15 }))
+        .ok,
+    ).toBe(true);
+    expect(
+      (await act({ action: 'add', confirmed: true, name: 'Bandit 2', hpMax: 11, initiative: 10 }))
+        .ok,
+    ).toBe(true);
     let c = await view('alice');
     const b1 = c?.combatants.find((x) => x.name === 'Bandit 1')?.id ?? '';
     expect(
@@ -273,7 +290,9 @@ describe('combat lite (MVP-3)', () => {
     await join(dm, A());
     const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
     expect((await act({ action: 'start', addSceneTokens: false })).ok).toBe(true);
-    expect((await act({ action: 'add', name: 'Bandit 1', hpMax: 11 })).ok).toBe(true);
+    expect((await act({ action: 'add', confirmed: true, name: 'Bandit 1', hpMax: 11 })).ok).toBe(
+      true,
+    );
     const id = (await view('alice'))?.combatants[0]?.id ?? '';
     expect((await act({ action: 'tempHp', combatantId: id, value: 5 })).ok).toBe(true);
     expect((await act({ action: 'hp', combatantId: id, delta: -7 })).ok).toBe(true);
@@ -312,9 +331,16 @@ describe('combat lite (MVP-3)', () => {
     await join(dm, A());
     const act = (payload: unknown, v?: string) => command(dm, A(), 'combat.act', payload, v);
     expect((await act({ action: 'start', addSceneTokens: false })).ok).toBe(true);
-    await act({ action: 'add', name: 'Goblin', hpMax: 7, initiative: 15 });
-    await act({ action: 'add', name: 'Goblin', hpMax: 7, initiative: 10 });
-    await act({ action: 'add', name: 'Shadow', hpMax: 9, initiative: 12, isHidden: true });
+    await act({ action: 'add', confirmed: true, name: 'Goblin', hpMax: 7, initiative: 15 });
+    await act({ action: 'add', confirmed: true, name: 'Goblin', hpMax: 7, initiative: 10 });
+    await act({
+      action: 'add',
+      confirmed: true,
+      name: 'Shadow',
+      hpMax: 9,
+      initiative: 12,
+      isHidden: true,
+    });
     const c = must(await view('alice'));
     expect(c.combatants.map((x) => x.name).sort()).toEqual(['Goblin A', 'Goblin B', 'Shadow']);
     // Goblin A (15) → Shadow (12, hidden): players still see Goblin A as active.
@@ -435,7 +461,13 @@ describe('combat lite (MVP-3)', () => {
     await join(bob, A());
     const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
     expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
-    await act(dm, { action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act(dm, {
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const c = must(await view('alice'));
     const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
     const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
@@ -502,7 +534,13 @@ describe('combat lite (MVP-3)', () => {
         rollMode: 'public',
       });
     expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
-    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act({
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const c = must(await view('alice'));
     const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
     const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
@@ -554,7 +592,13 @@ describe('combat lite (MVP-3)', () => {
     const got = inbox(bob);
     const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
     expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
-    await act(dm, { action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act(dm, {
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const c = must(await view('alice'));
     const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
     const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
@@ -617,7 +661,13 @@ describe('combat lite (MVP-3)', () => {
     await join(bob, A());
     const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
     expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
-    await act(dm, { action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act(dm, {
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const c = must(await view('alice'));
     const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
     const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
@@ -663,7 +713,13 @@ describe('combat lite (MVP-3)', () => {
     await join(dm, A());
     const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
     expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
-    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act({
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const c = must(await view('alice'));
     const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
     const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
@@ -693,7 +749,13 @@ describe('combat lite (MVP-3)', () => {
     await join(dm, A());
     const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
     expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
-    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act({
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const c = must(await view('alice'));
     const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
     const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
@@ -725,7 +787,13 @@ describe('combat lite (MVP-3)', () => {
     expect(ghoul?.statBlock).toBe('Ghoul');
     expect(ghoul?.hp?.max).toBeGreaterThan(0);
     await act({ action: 'remove', combatantId: ghoul?.id });
-    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act({
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const gob = async () =>
       must(await view('alice')).combatants.find((x) => x.statBlock === 'Goblin Warrior');
     // Wren is level 1: Moderate budget 75 XP vs the goblin's 50 XP → HP ×1.5.
@@ -758,7 +826,13 @@ describe('combat lite (MVP-3)', () => {
     await join(dm, A());
     const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
     expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
-    await act({ action: 'add', name: 'Goblin Warrior', hpMax: 10, initiative: 20 });
+    await act({
+      action: 'add',
+      confirmed: true,
+      name: 'Goblin Warrior',
+      hpMax: 10,
+      initiative: 20,
+    });
     const c = must(await view('alice'));
     const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
     const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';

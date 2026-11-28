@@ -691,6 +691,13 @@ async function act(
     }
     case 'add': {
       if (!manage) return DM_ONLY;
+      // Once a fight is on, nothing joins without the DM confirming it first.
+      if (!p.confirmed) {
+        return reject(
+          'VALIDATION_FAILED',
+          `The fight has started: confirm adding ${p.name} first.`,
+        );
+      }
       let actorId: string | null = null;
       if (p.tokenId) {
         const t = (

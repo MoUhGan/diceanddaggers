@@ -195,9 +195,35 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       if (kinds && !(await armDice(label, kinds, expression))) {
         return { ok: false, code: 'VALIDATION_FAILED', message: 'Roll cancelled.' };
       }
+      // Joining a fight in progress needs the DM's OK (owner request 2026-11-28). One yes
+      // covers a batch sent right after it (several goblins at once).
+      if (
+        type === 'combat.act' &&
+        p.action === 'add' &&
+        !(payload as { confirmed?: boolean }).confirmed &&
+        Date.now() > joinOkUntil.current
+      ) {
+        const yes = await new Promise<boolean>((done) =>
+          setJoinAsk((prev) => {
+            prev?.done(false);
+            return { name: (payload as { name?: string }).name ?? 'this', done };
+          }),
+        );
+        setJoinAsk(null);
+        if (!yes)
+          return { ok: false, code: 'VALIDATION_FAILED', message: 'Not added to the fight.' };
+        joinOkUntil.current = Date.now() + 8000;
+      }
+      if (type === 'combat.act' && p.action === 'add') {
+        payload = { ...(payload as object), confirmed: true };
+      }
       return rawCommand(type, payload, expectedVersion);
     },
     [rawCommand],
+  );
+  const joinOkUntil = useRef(0);
+  const [joinAsk, setJoinAsk] = useState<{ name: string; done: (yes: boolean) => void } | null>(
+    null,
   );
   const scene = snapshot?.scene ?? null;
   const canManage = snapshot?.viewer.canManageScenes ?? false;
@@ -1257,6 +1283,36 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         <p role="alert" className="alert">
           Could not reach the game. It will retry automatically.
         </p>
+      )}
+      {joinAsk && (
+        <div className="notice-backdrop" onClick={() => joinAsk.done(false)}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="join-ask-text"
+            className="notice-popup join-ask"
+            data-testid="join-ask"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === 'Escape' && joinAsk.done(false)}
+          >
+            <p id="join-ask-text">
+              ⚔ The fight has started. Add <strong>{joinAsk.name}</strong> to it now?
+            </p>
+            <span className="row">
+              <button
+                type="button"
+                className="primary"
+                autoFocus
+                onClick={() => joinAsk.done(true)}
+              >
+                Add to the fight
+              </button>
+              <button type="button" onClick={() => joinAsk.done(false)}>
+                Not now
+              </button>
+            </span>
+          </div>
+        </div>
       )}
       {notice && (
         // A real pop-up over the table (owner request 2026-11-20): it never pushes the page

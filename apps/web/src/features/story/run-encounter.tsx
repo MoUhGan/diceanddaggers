@@ -92,6 +92,8 @@ export function RunEncounterButton({
             hpMax: m.monster?.hp ?? null,
             statBlock: m.monster?.name ?? null,
             isHidden: hidden,
+            // Part of starting this fight; joining one already running asks the DM first.
+            confirmed: !combatRunning,
           });
           if (!r.ok) throw new Error(r.message);
         }
