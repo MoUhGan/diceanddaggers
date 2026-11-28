@@ -1004,6 +1004,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         if (fighter) {
           openTab('combat');
           setCombatFocus({ id: fighter.id, at: Date.now() });
+        } else if (combatRef.current && !canManage && t?.controlledByViewer) {
+          // A player's own token during a fight they have not joined yet: still the fight.
+          openTab('combat');
         } else openTab('map');
       },
       onDrag: (id, target) => preview(id, target),
