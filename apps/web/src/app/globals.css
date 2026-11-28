@@ -10026,3 +10026,23 @@ main.auth-page {
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+/* ---- Combat: on the map, not in the fight (owner report 2026-11-28) ---- */
+.join-from-map {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+.join-from-map .chip-button {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  border: 1px dashed color-mix(in srgb, var(--focus) 60%, transparent);
+  background: color-mix(in srgb, var(--focus) 8%, var(--surface));
+}
+.join-from-map .chip-button:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--focus);
+}

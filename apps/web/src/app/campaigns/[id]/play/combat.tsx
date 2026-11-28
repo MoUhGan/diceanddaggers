@@ -63,7 +63,10 @@ export function CombatPanel({
   onPick,
   focus,
   addSignal,
+  offFight = [],
 }: {
+  /** DM: tokens on the map in play that are not in this fight (one click adds them). */
+  offFight?: readonly OffFightToken[] | undefined;
   /** A token in the fight was clicked on the map: open its card here (`at` makes each click count). */
   focus?: { id: string; at: number } | null | undefined;
   /** Bumped to open "+ Add to combat" (e.g. the DM chose "Rescue arrives"). */
@@ -285,6 +288,7 @@ export function CombatPanel({
         {myInit}
         {errorLine}
         {list}
+        {manage && <JoinFromMap tokens={offFight} act={act} />}
         {manage && (
           <details className="fold combat-settings">
             <summary>⚙ Fight settings</summary>
@@ -410,6 +414,7 @@ export function CombatPanel({
       </div>
       {errorLine}
       {list}
+      {manage && <JoinFromMap tokens={offFight} act={act} />}
       {manage && showAdd && (
         <div className="fold">
           <div className="row">
@@ -1158,6 +1163,62 @@ function EditCombatant({
           Remove from combat
         </button>
       </div>
+    </div>
+  );
+}
+
+export type OffFightToken = {
+  id: string;
+  label: string;
+  /** A player character's token (it joins as that character). */
+  isCharacter: boolean;
+  /** Players cannot see it: it joins hidden. */
+  hidden: boolean;
+};
+
+/**
+ * DM: who is on the map but not in the fight (owner report 2026-11-28: a player's token was on
+ * the map and there was no way to add them). One click adds them linked to their token: a
+ * character as itself, a creature with its stat block and HP.
+ */
+function JoinFromMap({
+  tokens,
+  act,
+}: {
+  tokens: readonly OffFightToken[];
+  act: (payload: unknown) => Promise<boolean>;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  if (tokens.length === 0) return null;
+  const join = async (t: OffFightToken) => {
+    setBusy(t.id);
+    await act({
+      action: 'add',
+      name: t.label || 'Token',
+      tokenId: t.id,
+      initiative: null,
+      hpMax: t.isCharacter ? null : (findMonster(t.label)?.hp ?? null),
+      isHidden: t.hidden,
+    });
+    setBusy(null);
+  };
+  return (
+    <div className="join-from-map small" data-testid="join-from-map">
+      <span className="muted">On the map, not in the fight:</span>
+      {tokens.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          className="chip-button"
+          disabled={busy !== null}
+          onClick={() => void join(t)}
+          title={`Add ${t.label || 'this token'} to the fight`}
+        >
+          {busy === t.id ? '…' : '＋'} {t.isCharacter ? '🧙 ' : ''}
+          {t.label || 'Unnamed token'}
+          {t.hidden ? ' (hidden)' : ''}
+        </button>
+      ))}
     </div>
   );
 }

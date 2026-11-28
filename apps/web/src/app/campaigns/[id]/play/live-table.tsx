@@ -41,7 +41,7 @@ import {
 import { callGameApi } from '../../../../lib/game-api';
 import { AddToMap, LayerLocks, ObjectList, ObjectPanel, toRenderObject } from './map-objects';
 import { ChatPanel } from './chat';
-import { CombatPanel } from './combat';
+import { CombatPanel, type OffFightToken } from './combat';
 import { DicePanel } from './dice';
 import { FogControls } from './fog';
 import { Party } from './party';
@@ -351,6 +351,21 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
 
   // DM: tokens already on the scene (by label), and dropping a combatant onto the map.
   const onMapNames = useMemo(() => new Set(tokens.map((t) => t.label)), [tokens]);
+  // DM: tokens on this map that are not in the fight yet (linked by token, or by name for
+  // fighters whose token is on another map).
+  const offFight = useMemo<OffFightToken[]>(() => {
+    if (!canManage || !combat) return [];
+    const linked = new Set(combat.combatants.map((c) => c.tokenId));
+    const named = new Set(combat.combatants.map((c) => c.name));
+    return tokens
+      .filter((t) => !linked.has(t.id) && !named.has(t.label))
+      .map((t) => ({
+        id: t.id,
+        label: t.label,
+        isCharacter: !!t.actorId && tokenPortraits.pcs.has(t.actorId),
+        hidden: 'visibility' in t ? t.visibility !== 'party' || dmLayerIds.has(t.layerId) : false,
+      }));
+  }, [canManage, combat, tokens, tokenPortraits.pcs, dmLayerIds]);
   const tokenLabels = useMemo(() => tokens.map((t) => t.label), [tokens]);
   const tokensRef = useRef(tokens);
   useEffect(() => {
@@ -1657,6 +1672,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 canAct={!isSpectator}
                 rolls={rolls}
                 onMap={canManage && scene ? onMapNames : undefined}
+                offFight={offFight}
               />
               {!combat && !canManage && <p className="muted small">No combat right now.</p>}
             </div>
