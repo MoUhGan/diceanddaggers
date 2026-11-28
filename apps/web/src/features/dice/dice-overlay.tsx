@@ -36,6 +36,10 @@ const PREVIEW_EVENT = 'vtt:dice-preview';
 type ArmRequest = { label: string; kinds: DieKind[]; done: (go: boolean) => void };
 const ARM_EVENT = 'vtt:dice-arm';
 let overlayMounted = false;
+/** Whether a roll of yours will wait on screen for a click (else it rolls straight away). */
+export function diceWaitOn(): boolean {
+  return overlayMounted && diceAnimationOn() && can3d();
+}
 export function armDice(label: string, kinds: DieKind[]): Promise<boolean> {
   if (!overlayMounted || !diceAnimationOn() || !can3d() || !kinds.length) {
     return Promise.resolve(true);
@@ -46,6 +50,11 @@ export function armDice(label: string, kinds: DieKind[]): Promise<boolean> {
     );
   });
 }
+/** Take away dice waiting for a click (their roll counts as cancelled). */
+export function disarmDice(): void {
+  window.dispatchEvent(new Event(DISARM_EVENT));
+}
+const DISARM_EVENT = 'vtt:dice-disarm';
 /** The dice in an expression: "2d20kh1+5" → two d20s; "1d100" → tens + units. */
 export function diceKinds(expression: string): DieKind[] {
   const out: DieKind[] = [];
@@ -121,10 +130,19 @@ export function DiceOverlay({
         .then((st) => st?.ready(req.kinds))
         .catch(() => req.done(true));
     };
+    const disarm = () => {
+      setArmed((prev) => {
+        prev?.done(false);
+        return null;
+      });
+      stage.current?.unready();
+    };
     window.addEventListener(ARM_EVENT, arm);
+    window.addEventListener(DISARM_EVENT, disarm);
     return () => {
       overlayMounted = false;
       window.removeEventListener(ARM_EVENT, arm);
+      window.removeEventListener(DISARM_EVENT, disarm);
     };
   }, []);
   const settle = (go: boolean) => {

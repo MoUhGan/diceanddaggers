@@ -1,10 +1,11 @@
 'use client';
 
 import type { RollEntry, RollMode } from '@vtt/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   diceAnimationOn,
-  previewDice,
+  diceWaitOn,
+  disarmDice,
   setDiceAnimation,
 } from '../../../../features/dice/dice-overlay';
 import { DieFace, MODE_TEXT, RollCard, type ApplyRoll } from '../../../../features/dice/roll-card';
@@ -65,11 +66,49 @@ export function DicePanel({
     return r.ok;
   };
   const built = poolExpression(pool, modifier);
-  const add = (d: number, n: 1 | -1) =>
-    setPool((p) => ({ ...p, [d]: Math.max(0, Math.min(20, (p[d] ?? 0) + n)) }));
+  // Clicking a die puts the pool on screen at once, waiting for a click to roll (owner
+  // request 2026-11-28); more dice or a modifier replace the waiting pool. The payload stays
+  // open so a reason or "who sees it" picked while it waits still goes with the roll.
+  const waiting = useRef<{ expression: string; reason: string; rollMode: RollMode } | null>(null);
+  const armGen = useRef(0);
+  const arm = (nextPool: Record<number, number>, nextMod: number) => {
+    if (!diceWaitOn()) return;
+    const expr = poolExpression(nextPool, nextMod);
+    const g = ++armGen.current;
+    if (!expr) {
+      waiting.current = null;
+      disarmDice();
+      return;
+    }
+    const payload = { expression: expr, reason: reason.trim(), rollMode: mode };
+    waiting.current = payload;
+    setError(null);
+    void command('roll.request', payload).then((r) => {
+      if (g !== armGen.current) return; // a newer pool took its place
+      waiting.current = null;
+      if (r.ok) {
+        setPool({});
+        setModifier(0);
+      } else if (r.message !== 'Roll cancelled.') setError(r.message);
+    });
+  };
+  const add = (d: number, n: 1 | -1) => {
+    const next = { ...pool, [d]: Math.max(0, Math.min(20, (pool[d] ?? 0) + n)) };
+    setPool(next);
+    arm(next, modifier);
+  };
+  const changeModifier = (m: number) => {
+    setModifier(m);
+    if (built) arm(pool, m);
+  };
   const clear = () => {
     setPool({});
     setModifier(0);
+    if (waiting.current) {
+      armGen.current++;
+      waiting.current = null;
+      disarmDice();
+    }
   };
 
   return (
@@ -113,7 +152,7 @@ export function DicePanel({
               <button
                 type="button"
                 aria-label="Modifier minus one"
-                onClick={() => setModifier((m) => Math.max(-99, m - 1))}
+                onClick={() => changeModifier(Math.max(-99, modifier - 1))}
               >
                 −
               </button>
@@ -121,7 +160,7 @@ export function DicePanel({
               <button
                 type="button"
                 aria-label="Modifier plus one"
-                onClick={() => setModifier((m) => Math.min(99, m + 1))}
+                onClick={() => changeModifier(Math.min(99, modifier + 1))}
               >
                 +
               </button>
@@ -134,7 +173,10 @@ export function DicePanel({
               maxLength={200}
               placeholder="What for? (Stealth, Fireball…)"
               aria-label="What the roll is for"
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (waiting.current) waiting.current.reason = e.target.value.trim();
+              }}
             />
             <span className="seg" role="radiogroup" aria-label="Who sees it">
               {(Object.keys(MODE_TEXT) as RollMode[]).map((m) => (
@@ -144,7 +186,10 @@ export function DicePanel({
                   role="radio"
                   aria-checked={mode === m}
                   className={mode === m ? 'on' : ''}
-                  onClick={() => setMode(m)}
+                  onClick={() => {
+                    setMode(m);
+                    if (waiting.current) waiting.current.rollMode = m;
+                  }}
                 >
                   {MODE_TEXT[m]}
                 </button>
@@ -246,9 +291,6 @@ export function DicePanel({
             />{' '}
             Show dice rolling on screen
           </label>
-          <button type="button" className="link-button small" onClick={previewDice}>
-            🎲 Preview the 3D dice (only you see it, no roll is made)
-          </button>
           {error && (
             <p role="alert" className="alert" data-testid="dice-error">
               {error}
