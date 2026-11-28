@@ -992,7 +992,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       onSelect: (id) => {
         setSelectedId(id);
         if (!id) return;
-        const fighter = combatRef.current?.combatants.find((c) => c.tokenId === id);
+        const fighters = combatRef.current?.combatants ?? [];
+        // A character joins the fight through its sheet, so a player's own token may not be
+        // linked by id: their own token still opens their fighter (owner request 2026-11-28).
+        const t = tokensRef.current.find((x) => x.id === id);
+        const fighter =
+          fighters.find((c) => c.tokenId === id) ??
+          (!canManage && t?.controlledByViewer && t.actorId
+            ? fighters.find((c) => c.isMine)
+            : undefined);
         if (fighter) {
           openTab('combat');
           setCombatFocus({ id: fighter.id, at: Date.now() });
