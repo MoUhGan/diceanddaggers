@@ -455,11 +455,7 @@ export async function createMapRenderer(
           t.id === selectedId ? cell * 0.08 : t.color !== undefined ? cell * 0.07 : cell * 0.03,
         color: t.id === selectedId ? SELECTED_COLOR : t.state ? 0x4b5563 : (t.color ?? 0x111111),
       });
-      // Facing: a tick from the centre; 0° points up (north), clockwise.
-      const a = ((t.rotation - 90) * Math.PI) / 180;
-      g.moveTo(0, 0)
-        .lineTo(Math.cos(a) * r, Math.sin(a) * r)
-        .stroke({ width: cell * 0.05, color: 0xffffff, alpha: 0.9 });
+      // No facing tick (owner 2026-11-28: a move is a move; which way it faces does not matter).
       const c = new Container({ label: `token:${t.id}` });
       c.position.set(px.x, px.y);
       if (t.targetable) {
@@ -481,7 +477,7 @@ export async function createMapRenderer(
       }
       const tex = t.imageUrl ? tokenTexture(t.imageUrl) : null;
       if (tex) {
-        // The picture fills the token circle; the ring and facing tick stay on top.
+        // The picture fills the token circle; the ring stays on top.
         const pic = new Sprite(tex);
         pic.anchor.set(0.5);
         const scale = (r * 2) / Math.min(tex.width || 1, tex.height || 1);

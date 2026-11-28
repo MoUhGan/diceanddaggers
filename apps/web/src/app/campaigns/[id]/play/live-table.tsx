@@ -2128,24 +2128,8 @@ function TokenPanel({
       <h2 id="token-panel-heading" className="small">
         {token.label || 'Unnamed token'} <span className="muted">({cellText(token.position)})</span>
       </h2>
-      {token.controlledByViewer ? (
-        <p className="row">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void update({ rotation: token.rotation - 45 })}
-          >
-            Turn left
-          </button>{' '}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void update({ rotation: token.rotation + 45 })}
-          >
-            Turn right
-          </button>
-        </p>
-      ) : (
+      {/* No turn left / right: facing does not matter (owner 2026-11-28). */}
+      {!token.controlledByViewer && (
         <p className="muted small">You can look, but this token is not yours to move.</p>
       )}
       {canManage && manager && (
