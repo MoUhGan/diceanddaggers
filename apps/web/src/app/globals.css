@@ -9391,6 +9391,28 @@ ul.pick-campaign {
 .home-hero-title {
   line-height: 0;
 }
+/* Sign in / create account: one narrow centred column under the logo (owner request 2026-11-28). */
+main.auth-page {
+  max-width: 24rem;
+  padding-top: clamp(1.5rem, 6vh, 3rem);
+  text-align: center;
+}
+.auth-page h1 {
+  margin-bottom: 1rem;
+}
+.auth-page .form {
+  max-width: none;
+  margin: 0 0 1rem;
+  padding: 1.25rem;
+  text-align: left;
+  border-radius: 0.9rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--focus) 22%, transparent);
+}
+.auth-page .form input,
+.auth-page .form button {
+  width: 100%;
+}
 .auth-page .game-logo-page {
   width: min(20rem, 80vw);
   margin: 0 auto 0.5rem;
