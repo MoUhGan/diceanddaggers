@@ -4870,6 +4870,35 @@ button.eco-pip.used:hover {
   pointer-events: auto;
   animation: hint-pulse 1.6s ease-in-out infinite;
 }
+.dice-armed-dice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.15rem 0;
+}
+.dice-armed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem 0.15rem 0.2rem;
+  border-radius: 999px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--focus) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus) 40%, transparent);
+}
+.dice-armed-chip > :first-child {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.dice-armed-bonus {
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+.dice-armed-for {
+  font-size: 0.95rem;
+}
 @keyframes hint-pulse {
   50% {
     box-shadow: 0 10px 34px color-mix(in srgb, var(--focus) 45%, transparent);

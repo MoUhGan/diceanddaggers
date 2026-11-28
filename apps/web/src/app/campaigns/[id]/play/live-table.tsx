@@ -172,9 +172,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       };
       let kinds: DieKind[] | null = null;
       let label = '';
+      let expression: string | undefined;
       if (type === 'roll.request' && p.expression) {
         kinds = diceKinds(p.expression);
-        label = p.reason || p.expression;
+        label = p.reason ?? '';
+        expression = p.expression;
       } else if (type === 'combat.act' && p.action === 'resolve') {
         kinds = ['d20'];
         label = p.use?.name ?? p.use?.id?.replace(/-/g, ' ') ?? 'Attack';
@@ -190,7 +192,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         kinds = ['d20'];
         label = 'Initiative';
       }
-      if (kinds && !(await armDice(label, kinds))) {
+      if (kinds && !(await armDice(label, kinds, expression))) {
         return { ok: false, code: 'VALIDATION_FAILED', message: 'Roll cancelled.' };
       }
       return rawCommand(type, payload, expectedVersion);

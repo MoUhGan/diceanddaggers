@@ -4,7 +4,7 @@ import type { RollEntry } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { DieKind } from './dice3d/shapes';
 import type { DiceStage, ThrownDie } from './dice3d/stage';
-import { RollCard, type ApplyRoll, type Roll } from './roll-card';
+import { DieFace, RollCard, type ApplyRoll, type Roll } from './roll-card';
 
 /**
  * Rolls as they happen (owner request 2026-11-18): the dice tumble on screen, land on the
@@ -33,22 +33,54 @@ const PREVIEW_EVENT = 'vtt:dice-preview';
  * and they are thrown; Esc or Cancel backs out. Resolves true to roll, false to cancel.
  * With the dice animation off (or no 3D), it rolls straight away.
  */
-type ArmRequest = { label: string; kinds: DieKind[]; done: (go: boolean) => void };
+type ArmRequest = {
+  label: string;
+  kinds: DieKind[];
+  expression?: string | undefined;
+  done: (go: boolean) => void;
+};
 const ARM_EVENT = 'vtt:dice-arm';
 let overlayMounted = false;
 /** Whether a roll of yours will wait on screen for a click (else it rolls straight away). */
 export function diceWaitOn(): boolean {
   return overlayMounted && diceAnimationOn() && can3d();
 }
-export function armDice(label: string, kinds: DieKind[]): Promise<boolean> {
+/** label: what the roll is for ("Stealth", "Longsword"); expression: the dice, when typed. */
+export function armDice(label: string, kinds: DieKind[], expression?: string): Promise<boolean> {
   if (!overlayMounted || !diceAnimationOn() || !can3d() || !kinds.length) {
     return Promise.resolve(true);
   }
   return new Promise((done) => {
     window.dispatchEvent(
-      new CustomEvent<ArmRequest>(ARM_EVENT, { detail: { label, kinds, done } }),
+      new CustomEvent<ArmRequest>(ARM_EVENT, { detail: { label, kinds, expression, done } }),
     );
   });
+}
+/**
+ * What the waiting pop-up lists (owner request 2026-11-28): each kind of die with how many,
+ * plus a flat bonus. From the expression when there is one, else from the dice shown.
+ */
+function diceSummary(req: ArmRequest): { dice: { sides: number; count: number }[]; bonus: number } {
+  const counts = new Map<number, number>();
+  let bonus = 0;
+  if (req.expression) {
+    for (const m of req.expression.matchAll(
+      /([+-]?)([0-9]*)d([0-9]+)(?:k[hl][0-9]+)?|([+-])([0-9]+)(?![0-9]*d)/g,
+    )) {
+      if (m[3]) {
+        const sides = Number(m[3]);
+        counts.set(sides, (counts.get(sides) ?? 0) + (m[2] ? Number(m[2]) : 1));
+      } else if (m[5]) bonus += (m[4] === '-' ? -1 : 1) * Number(m[5]);
+    }
+  } else {
+    for (const k of req.kinds) {
+      if (k === 'd10units') continue;
+      const sides = k === 'd10tens' ? 100 : Number(k.slice(1));
+      counts.set(sides, (counts.get(sides) ?? 0) + 1);
+    }
+  }
+  const dice = [...counts].sort((a, b) => b[0] - a[0]).map(([sides, count]) => ({ sides, count }));
+  return { dice, bonus };
 }
 /** Take away dice waiting for a click (their roll counts as cancelled). */
 export function disarmDice(): void {
@@ -251,7 +283,27 @@ export function DiceOverlay({
           />
           <div className="dice-armed-hint">
             <strong>🎲 Click the dice to roll</strong>
-            <span>{armed.label}</span>
+            {(() => {
+              const { dice, bonus } = diceSummary(armed);
+              return (
+                <span className="dice-armed-dice" aria-label="Dice">
+                  {dice.map(({ sides, count }) => (
+                    <span key={sides} className="dice-armed-chip">
+                      <DieFace sides={sides} value={sides} />
+                      {count}d{sides}
+                    </span>
+                  ))}
+                  {bonus !== 0 && (
+                    <span className="dice-armed-bonus">{bonus > 0 ? `+${bonus}` : bonus}</span>
+                  )}
+                </span>
+              );
+            })()}
+            {armed.label && armed.label !== armed.expression && (
+              <span className="dice-armed-for">
+                for <strong>{armed.label}</strong>
+              </span>
+            )}
             <button type="button" className="link-button small" onClick={() => settle(false)}>
               Cancel (Esc)
             </button>
