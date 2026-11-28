@@ -529,6 +529,36 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   /** Combatants whose initiative pop-up this player skipped (rolling their own way). */
   const [initSkipped, setInitSkipped] = useState<ReadonlySet<string>>(new Set());
   const combatRef = useRef(combat);
+  // Hidden is one switch (owner report 2026-11-28: the goblins could not be unhidden): a fighter
+  // and its token are hidden or shown together, whichever side the DM changes.
+  const syncTokenHidden = useCallback(
+    async (tokenId: string | null, hidden: boolean) => {
+      const t = tokensRef.current.find((x) => x.id === tokenId);
+      if (!t || !('visibility' in t)) return;
+      const want = hidden ? 'dm' : 'party';
+      if ((t.visibility === 'party') === !hidden) return;
+      const r = await command(
+        'token.update',
+        { tokenId: t.id, changes: { visibility: want } },
+        t.version,
+      );
+      if (!r.ok) setNotice(r.message);
+    },
+    [command],
+  );
+  const syncFighterHidden = useCallback(
+    async (tokenId: string, hidden: boolean) => {
+      const c = combatRef.current?.combatants.find((x) => x.tokenId === tokenId);
+      if (!c || !!c.isHidden === hidden) return;
+      const r = await command('combat.act', {
+        action: 'update',
+        combatantId: c.id,
+        isHidden: hidden,
+      });
+      if (!r.ok) setNotice(r.message);
+    },
+    [command],
+  );
   useEffect(() => {
     combatRef.current = combat;
   }, [combat]);
@@ -1661,6 +1691,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   />
                 )}
               <CombatPanel
+                onHidden={(c, hidden) => syncTokenHidden(c.tokenId, hidden)}
                 onPick={pickCombatant}
                 focus={combatFocus}
                 addSignal={addSignal}
@@ -1781,6 +1812,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 <GroupBar
                   tokens={tokens.filter((t) => group.has(t.id))}
                   command={command}
+                  onHidden={syncFighterHidden}
                   onClear={() => setGroup(new Set())}
                   onDone={(m) => m && setNotice(m)}
                 />
@@ -1792,6 +1824,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   canManage={canManage}
                   base={base}
                   command={command}
+                  onHidden={syncFighterHidden}
                   onDone={setNotice}
                   onClose={() => setSelectedId(null)}
                 />
@@ -2001,11 +2034,14 @@ function TokenList({
 function GroupBar({
   tokens,
   command,
+  onHidden,
   onClear,
   onDone,
 }: {
   tokens: AnyToken[];
   command: Command;
+  /** Keep a token's fighter hidden / shown with it. */
+  onHidden: (tokenId: string, hidden: boolean) => Promise<void>;
   onClear: () => void;
   onDone: (msg: string | null) => void;
 }) {
@@ -2018,11 +2054,16 @@ function GroupBar({
     onDone(failed ? `${failed} of ${tokens.length} tokens could not be changed.` : null);
   };
   const vis = (v: 'dm' | 'party') =>
-    run(async (t) =>
-      'visibility' in t
-        ? command('token.update', { tokenId: t.id, changes: { visibility: v } }, t.version)
-        : { ok: false },
-    );
+    run(async (t) => {
+      if (!('visibility' in t)) return { ok: false };
+      const r = await command(
+        'token.update',
+        { tokenId: t.id, changes: { visibility: v } },
+        t.version,
+      );
+      if (r.ok) await onHidden(t.id, v === 'dm');
+      return r;
+    });
   return (
     <div className="group-bar" role="group" aria-label="Group of tokens">
       <strong className="small">{tokens.length} selected</strong>
@@ -2107,6 +2148,7 @@ function TokenPanel({
   canManage,
   base,
   command,
+  onHidden,
   onDone,
   onClose,
 }: {
@@ -2114,6 +2156,8 @@ function TokenPanel({
   canManage: boolean;
   base: string;
   command: Command;
+  /** Keep the token's fighter hidden / shown with it. */
+  onHidden: (tokenId: string, hidden: boolean) => Promise<void>;
   onDone: (msg: string | null) => void;
   onClose: () => void;
 }) {
@@ -2141,6 +2185,7 @@ function TokenPanel({
     const r = await command('token.update', { tokenId: token.id, changes }, token.version);
     setBusy(false);
     onDone(r.ok ? null : r.message);
+    return r.ok;
   };
   const remove = async () => {
     setBusy(true);
@@ -2198,7 +2243,12 @@ function TokenPanel({
               type="checkbox"
               checked={manager.visibility !== 'party'}
               disabled={busy}
-              onChange={(e) => void update({ visibility: e.target.checked ? 'dm' : 'party' })}
+              onChange={(e) => {
+                const hide = e.target.checked;
+                void update({ visibility: hide ? 'dm' : 'party' }).then(async (ok) => {
+                  if (ok) await onHidden(token.id, hide);
+                });
+              }}
             />{' '}
             Hidden from players
           </label>

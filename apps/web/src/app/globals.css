@@ -10046,3 +10046,6 @@ main.auth-page {
   border-style: solid;
   border-color: var(--focus);
 }
+.combat .reveal-all {
+  margin: 0.4rem 0 0;
+}

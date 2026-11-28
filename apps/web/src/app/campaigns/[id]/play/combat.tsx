@@ -64,7 +64,10 @@ export function CombatPanel({
   focus,
   addSignal,
   offFight = [],
+  onHidden,
 }: {
+  /** DM: a fighter was hidden or shown; its token on the map follows. */
+  onHidden?: ((c: CombatantView, hidden: boolean) => Promise<void>) | undefined;
   /** DM: tokens on the map in play that are not in this fight (one click adds them). */
   offFight?: readonly OffFightToken[] | undefined;
   /** A token in the fight was clicked on the map: open its card here (`at` makes each click count). */
@@ -124,8 +127,32 @@ export function CombatPanel({
     setError(null);
     const r = await command('combat.act', payload, expectedVersion);
     if (!r.ok) setError(r.message);
+    // Hiding or showing a fighter does the same to its token on the map.
+    const p = payload as { action?: string; combatantId?: string; isHidden?: unknown };
+    if (r.ok && p.action === 'update' && typeof p.isHidden === 'boolean' && onHidden) {
+      const c = combat?.combatants.find((x) => x.id === p.combatantId);
+      if (c) await onHidden(c, p.isHidden);
+    }
     return r.ok;
   };
+  /** DM: show every hidden fighter (and its token) at once, e.g. when the ambush springs. */
+  const revealAll = async () => {
+    for (const c of combat?.combatants ?? []) {
+      if (c.isHidden) await act({ action: 'update', combatantId: c.id, isHidden: false });
+    }
+  };
+  const hiddenCount = combat?.combatants.filter((c) => c.isHidden).length ?? 0;
+  const revealButton = combat?.canManage && hiddenCount > 0 && (
+    <button
+      type="button"
+      className="reveal-all"
+      data-testid="reveal-all"
+      onClick={() => void revealAll()}
+      title="Show every hidden creature in this fight, on the map too"
+    >
+      👁 Reveal hidden ({hiddenCount})
+    </button>
+  );
 
   if (!combat) {
     if (!canStart) return null;
@@ -288,6 +315,7 @@ export function CombatPanel({
         {myInit}
         {errorLine}
         {list}
+        {revealButton}
         {manage && <JoinFromMap tokens={offFight} act={act} />}
         {manage && (
           <details className="fold combat-settings">
@@ -414,6 +442,7 @@ export function CombatPanel({
       </div>
       {errorLine}
       {list}
+      {revealButton}
       {manage && <JoinFromMap tokens={offFight} act={act} />}
       {manage && showAdd && (
         <div className="fold">
