@@ -1856,6 +1856,30 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   </div>
                 </details>
               )}
+              {/* Right under Scenes (owner request 2026-11-28). */}
+              {scene && (
+                <details className="fold" open>
+                  <summary>
+                    <span className="fold-icon" aria-hidden="true">
+                      🎭
+                    </span>{' '}
+                    Tokens
+                    <span className="fold-badge">{tokens.length}</span>
+                  </summary>
+                  <div className="fold-body">
+                    <TokenList
+                      tokens={tokens}
+                      canManage={canManage}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      dmLayerIds={dmLayerIds}
+                      inFog={inFog}
+                      group={canManage ? group : null}
+                      onGroupToggle={toggleGroup}
+                    />
+                  </div>
+                </details>
+              )}
               {canManage && scene && (
                 <>
                   <details className="fold">
@@ -1916,27 +1940,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               )}
               {scene && (
                 <>
-                  <details className="fold" open>
-                    <summary>
-                      <span className="fold-icon" aria-hidden="true">
-                        🎭
-                      </span>{' '}
-                      Tokens
-                      <span className="fold-badge">{tokens.length}</span>
-                    </summary>
-                    <div className="fold-body">
-                      <TokenList
-                        tokens={tokens}
-                        canManage={canManage}
-                        selectedId={selectedId}
-                        onSelect={setSelectedId}
-                        dmLayerIds={dmLayerIds}
-                        inFog={inFog}
-                        group={canManage ? group : null}
-                        onGroupToggle={toggleGroup}
-                      />
-                    </div>
-                  </details>
                   {objects.length > 0 && (
                     <details className="fold">
                       <summary>
