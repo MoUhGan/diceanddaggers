@@ -981,6 +981,42 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     },
     [choice, acting, command, choose],
   );
+  // The same choice as buttons in the turn panel (owner request 2026-11-30): with no map, or
+  // a target without a token on it, a click on the map is impossible. On the map, only those
+  // lit up in range; off it, anyone (the DM judges the distance).
+  const panelTargets = useMemo(() => {
+    if (!choice || !acting) return [];
+    return (combat?.combatants ?? []).flatMap((c) => {
+      const self = c.id === acting.id;
+      if (self && (!choice.heal || choice.targeting.area)) return [];
+      const zero = c.hp ? c.hp.current <= 0 : c.health === 'down';
+      if (zero && !choice.heal) return [];
+      const t = c.tokenId ? tokens.find((x) => x.id === c.tokenId) : undefined;
+      if (!choice.targeting.area && t && actorToken && !targetable.has(t.id)) return [];
+      return [{ id: c.id, name: c.name }];
+    });
+  }, [choice, acting, combat, tokens, actorToken, targetable]);
+  const pickTargets = useCallback(
+    (ids: string[]) => {
+      if (!choice) return;
+      let edge = choice.edge;
+      // One target on the map at long range: disadvantage (SRD), as with a map click.
+      const only = ids.length === 1 ? combat?.combatants.find((x) => x.id === ids[0]) : null;
+      const t = only?.tokenId ? tokens.find((x) => x.id === only.tokenId) : undefined;
+      const d = t ? distTo(t) : null;
+      if (
+        !choice.targeting.area &&
+        d !== null &&
+        choice.targeting.rangeFt !== null &&
+        d > choice.targeting.rangeFt &&
+        !(choice.targeting.reachFt !== undefined && d <= choice.targeting.reachFt)
+      ) {
+        edge = choice.edge === 'adv' ? 'normal' : 'dis';
+      }
+      void resolveOn(ids, edge);
+    },
+    [choice, combat, tokens, distTo, resolveOn],
+  );
   choicePick.current = !choice
     ? null
     : (cell) => {
@@ -1219,6 +1255,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         }
         rolls={rolls}
         choosing={choice}
+        targets={panelTargets}
+        onTargets={pickTargets}
         movementLeftFt={actingMove ? moveLeftFt : null}
         onChoose={choose}
         onStandard={(kind) =>

@@ -157,9 +157,17 @@ export function TurnPanel({
   deathSaves,
   onDeathSave,
   onClose,
+  targets,
+  onTargets,
 }: {
   /** Close the panel (clicking the creature's name in the turn order brings it back). */
   onClose?: (() => void) | undefined;
+  /**
+   * Who the waiting action can be used on, as buttons (owner request 2026-11-30): works with
+   * no map, or with targets that have no token on it. An area takes several.
+   */
+  targets?: readonly { id: string; name: string }[] | undefined;
+  onTargets?: ((ids: string[]) => void) | undefined;
   /** Its HP (numbers for its owner and the DM). */
   hp: { current: number; max: number; temp: number } | null;
   /** At 0 HP: its death saves, and the button to roll one. */
@@ -188,6 +196,7 @@ export function TurnPanel({
   const [cover, setCover] = useState<Cover>('none');
   const [tab, setTab] = useState<Tab>('attacks');
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [areaPicks, setAreaPicks] = useState<ReadonlySet<string>>(new Set());
   // Where the panel sits (owner feedback 2026-11-18: it must not cover the table). Docked
   // bottom-right by default; dragged anywhere by its handle; remembered in this browser.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
@@ -702,6 +711,59 @@ export function TurnPanel({
           <button type="button" className="link-button small" onClick={() => onChoose(null)}>
             Cancel
           </button>
+          {onTargets && targets && (
+            <div className="turn-panel-targets" role="group" aria-label="Targets">
+              {targets.length === 0 ? (
+                <span className="muted small">No one in range.</span>
+              ) : choosing.targeting.area ? (
+                <>
+                  <span className="muted small">or tick who is caught in it:</span>
+                  {targets.map((t) => (
+                    <label key={t.id} className="target-chip">
+                      <input
+                        type="checkbox"
+                        checked={areaPicks.has(t.id)}
+                        onChange={(e) =>
+                          setAreaPicks((was) => {
+                            const next = new Set(was);
+                            if (e.target.checked) next.add(t.id);
+                            else next.delete(t.id);
+                            return next;
+                          })
+                        }
+                      />
+                      {t.name}
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    className="primary small"
+                    disabled={areaPicks.size === 0}
+                    onClick={() => {
+                      onTargets([...areaPicks]);
+                      setAreaPicks(new Set());
+                    }}
+                  >
+                    🎲 Roll
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="muted small">or pick:</span>
+                  {targets.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="target-chip"
+                      onClick={() => onTargets([t.id])}
+                    >
+                      🎯 {t.name}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <>

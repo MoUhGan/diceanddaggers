@@ -4534,6 +4534,27 @@ button.eco-pip.used:hover {
   background: color-mix(in srgb, #ffd54a 10%, transparent);
   animation: card-in 0.2s ease-out;
 }
+.turn-panel-targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+}
+.target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #ffd54a 55%, transparent);
+  background: var(--surface);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.target-chip:hover {
+  background: color-mix(in srgb, #ffd54a 18%, var(--surface));
+}
 .turn-panel-results {
   list-style: none;
   margin: 0;
