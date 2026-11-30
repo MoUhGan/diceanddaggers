@@ -1,6 +1,6 @@
 'use client';
 
-import type { RollEntry } from '@vtt/shared';
+import type { InitiativeThrow, RollEntry } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { DieKind } from './dice3d/shapes';
 import type { DiceStage, ThrownDie } from './dice3d/stage';
@@ -37,6 +37,8 @@ type ArmRequest = {
   label: string;
   kinds: DieKind[];
   expression?: string | undefined;
+  /** One colour per die (a bulk initiative roll). */
+  colors?: readonly number[] | undefined;
   done: (go: boolean) => void;
 };
 const ARM_EVENT = 'vtt:dice-arm';
@@ -46,13 +48,20 @@ export function diceWaitOn(): boolean {
   return overlayMounted && diceAnimationOn() && can3d();
 }
 /** label: what the roll is for ("Stealth", "Longsword"); expression: the dice, when typed. */
-export function armDice(label: string, kinds: DieKind[], expression?: string): Promise<boolean> {
+export function armDice(
+  label: string,
+  kinds: DieKind[],
+  expression?: string,
+  colors?: readonly number[],
+): Promise<boolean> {
   if (!overlayMounted || !diceAnimationOn() || !can3d() || !kinds.length) {
     return Promise.resolve(true);
   }
   return new Promise((done) => {
     window.dispatchEvent(
-      new CustomEvent<ArmRequest>(ARM_EVENT, { detail: { label, kinds, expression, done } }),
+      new CustomEvent<ArmRequest>(ARM_EVENT, {
+        detail: { label, kinds, expression, colors, done },
+      }),
     );
   });
 }
@@ -101,6 +110,23 @@ export function diceKinds(expression: string): DieKind[] {
   return out.slice(0, 8);
 }
 
+/**
+ * The DM's bulk initiative roll (owner request 2026-11-30): every fighter gets its own d20
+ * in its own colour, thrown together, with a key that says whose die is whose.
+ */
+export const FIGHTER_COLORS = [
+  0xc62828, 0x1e88e5, 0x2e9d4f, 0xf2a20c, 0x8e44ad, 0x00a6a6, 0xe8608a, 0x6d4c41, 0x7cb342,
+  0x3949ab, 0xff7043, 0x90a4ae,
+] as const;
+export const fighterColor = (i: number): number => FIGHTER_COLORS[i % FIGHTER_COLORS.length] ?? 0;
+const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+const THROW_EVENT = 'vtt:initiative-throw';
+/** Show the bulk initiative dice (from the server's results) on this screen. */
+export function throwInitiative(t: InitiativeThrow): void {
+  window.dispatchEvent(new CustomEvent<InitiativeThrow>(THROW_EVENT, { detail: t }));
+}
+const THROW_SHOW_MS = 7000;
+
 export function setDiceAnimation(on: boolean): void {
   try {
     localStorage.setItem(KEY, on ? 'on' : 'off');
@@ -141,6 +167,7 @@ export function DiceOverlay({
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [live, setLive] = useState<Live[]>([]);
   const [armed, setArmed] = useState<ArmRequest | null>(null);
+  const [initKey, setInitKey] = useState<{ t: InitiativeThrow; key: number } | null>(null);
   const getStage = async () => {
     if (!stage.current && canvas.current) {
       const { DiceStage } = await import('./dice3d/stage');
@@ -159,7 +186,7 @@ export function DiceOverlay({
         return req;
       });
       void getStage()
-        .then((st) => st?.ready(req.kinds))
+        .then((st) => st?.ready(req.kinds, req.colors))
         .catch(() => req.done(true));
     };
     const disarm = () => {
@@ -229,6 +256,41 @@ export function DiceOverlay({
     };
     window.addEventListener(PREVIEW_EVENT, show);
     return () => window.removeEventListener(PREVIEW_EVENT, show);
+  }, []);
+
+  // Bulk initiative: all the d20s at once, each in its fighter's colour, then the key.
+  useEffect(() => {
+    const onThrow = (e: Event) => {
+      const t = (e as CustomEvent<InitiativeThrow>).detail;
+      if (!t.length) return;
+      const key = Math.random();
+      const land = () => {
+        setInitKey({ t, key });
+        window.setTimeout(() => setInitKey((k) => (k?.key === key ? null : k)), THROW_SHOW_MS);
+      };
+      if (!(diceAnimationOn() && can3d())) {
+        land();
+        return;
+      }
+      queue.current = queue.current.then(async () => {
+        try {
+          const st = await getStage();
+          await st?.throw(
+            t.slice(0, 12).map((x, i) => ({
+              kind: 'd20' as const,
+              value: x.d20,
+              color: fighterColor(i),
+              highlight: x.d20 === 20 ? 'gold' : x.d20 === 1 ? 'red' : null,
+            })),
+          );
+        } catch {
+          // no WebGL after all: just show the key
+        }
+        land();
+      });
+    };
+    window.addEventListener(THROW_EVENT, onThrow);
+    return () => window.removeEventListener(THROW_EVENT, onThrow);
   }, []);
 
   useEffect(() => {
@@ -307,6 +369,40 @@ export function DiceOverlay({
             <button type="button" className="link-button small" onClick={() => settle(false)}>
               Cancel (Esc)
             </button>
+          </div>
+        </div>
+      )}
+      {initKey && (
+        <div className="dice-overlay init-throw-wrap" aria-live="polite">
+          <div className="dice-toast init-throw" data-testid="initiative-throw">
+            <p className="init-throw-title">
+              <strong>🎲 Initiative</strong>
+              <button
+                type="button"
+                className="link-button small"
+                aria-label="Close"
+                onClick={() => setInitKey(null)}
+              >
+                ✕
+              </button>
+            </p>
+            <ol className="plain init-throw-list">
+              {initKey.t.map((x, i) => (
+                <li key={x.combatantId}>
+                  <span
+                    className="init-throw-swatch"
+                    style={{ background: i < 12 ? hex(fighterColor(i)) : 'transparent' }}
+                    aria-hidden="true"
+                  />
+                  <span className="init-throw-name">{x.name}</span>
+                  <span className="init-throw-math muted small">
+                    {x.d20}
+                    {x.bonus ? (x.bonus > 0 ? ` + ${x.bonus}` : ` − ${-x.bonus}`) : ''}
+                  </span>
+                  <strong className="init-throw-total">{x.total}</strong>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       )}

@@ -54,7 +54,12 @@ import { TabIcon } from '../../../../features/live/tab-icons';
 import { useTableLayout } from '../../../../features/live/table-layout';
 import { setPlace } from '../../../../features/live/place-store';
 import { SlidingPill } from '../../../../features/ui/sliding-pill';
-import { armDice, diceKinds, DiceOverlay } from '../../../../features/dice/dice-overlay';
+import {
+  armDice,
+  diceKinds,
+  DiceOverlay,
+  fighterColor,
+} from '../../../../features/dice/dice-overlay';
 import type { DieKind } from '../../../../features/dice/dice3d/shapes';
 import type { AimRequest } from '../../../../features/map/aim';
 import { EconomyPips } from '../../../../features/combat/economy';
@@ -192,7 +197,26 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         kinds = ['d20'];
         label = 'Initiative';
       }
-      if (kinds && !(await armDice(label, kinds, expression))) {
+      // The DM's bulk roll (owner request 2026-11-30): a d20 per fighter, each its own colour.
+      let colors: number[] | undefined;
+      if (type === 'combat.act' && p.action === 'rollInitiative' && p.scope !== 'mine') {
+        const n = (combatRef.current?.combatants ?? []).filter((c) =>
+          p.scope === 'all'
+            ? true
+            : p.scope === 'monsters'
+              ? !c.pc
+              : p.scope === 'party'
+                ? !!c.pc
+                : c.initiative === null,
+        ).length;
+        if (n > 0) {
+          kinds = Array.from({ length: Math.min(n, 8) }, () => 'd20' as const);
+          colors = kinds.map((_, i) => fighterColor(i));
+          label = n === 1 ? 'Initiative' : `Initiative for ${n}`;
+          expression = `${n}d20`;
+        }
+      }
+      if (kinds && !(await armDice(label, kinds, expression, colors))) {
         return { ok: false, code: 'VALIDATION_FAILED', message: 'Roll cancelled.' };
       }
       // Joining a fight in progress needs the DM's OK (owner request 2026-11-28). One yes

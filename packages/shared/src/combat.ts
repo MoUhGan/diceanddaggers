@@ -430,8 +430,32 @@ export const CombatView = z
   .strict();
 export type CombatView = z.infer<typeof CombatView>;
 
+/**
+ * The DM's bulk initiative roll (owner request 2026-11-30): one d20 per fighter, thrown
+ * together in different colours. Sent only to those who run the fight, in fighter order.
+ */
+export const InitiativeThrow = z
+  .array(
+    z
+      .object({
+        combatantId: z.uuid(),
+        name: z.string(),
+        d20: z.number().int().min(1).max(20),
+        bonus: z.number().int(),
+        total: z.number().int(),
+      })
+      .strict(),
+  )
+  .max(50);
+export type InitiativeThrow = z.infer<typeof InitiativeThrow>;
+
 export const CombatUpdatedEvent = z
-  .object({ protocolVersion: z.literal(1), campaignId: z.uuid(), combat: CombatView.nullable() })
+  .object({
+    protocolVersion: z.literal(1),
+    campaignId: z.uuid(),
+    combat: CombatView.nullable(),
+    initiativeThrow: InitiativeThrow.optional(),
+  })
   .strict();
 export type CombatUpdatedEvent = z.infer<typeof CombatUpdatedEvent>;
 export const COMBAT_EVENTS = { updated: 'combat.updated' } as const;

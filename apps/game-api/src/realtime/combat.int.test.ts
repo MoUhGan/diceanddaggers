@@ -165,6 +165,8 @@ describe('combat lite (MVP-3)', () => {
     const bob = await clients.connect('bob');
     await join(dm, A());
     await join(bob, A());
+    const dmGot = inbox(dm);
+    const bobGot = inbox(bob);
     const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
     expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
     // Joining a fight in progress needs the DM's confirmation.
@@ -187,6 +189,22 @@ describe('combat lite (MVP-3)', () => {
     expect(c?.combatants.find((x) => x.name === 'Wolf 1')?.initiative).toBeNull();
     // The DM fills in everyone still missing: the Wolf gets d20 + 2 (SRD Dex 15).
     expect((await act(dm, { action: 'rollInitiative', scope: 'missing' })).ok).toBe(true);
+    // The bulk roll's dice, one per fighter (owner request 2026-11-30), go only to the DM:
+    // the hidden ghoul's roll must not reach a player.
+    const thrown = (got: ReturnType<typeof inbox>) =>
+      got
+        .filter((x) => x.name === 'combat.updated')
+        .map((x) => CombatUpdatedEvent.parse(x.data).initiativeThrow)
+        .find(Boolean);
+    await until(() => !!thrown(dmGot));
+    const dice = must(thrown(dmGot));
+    expect(dice.map((x) => x.name)).toContain('Wolf 1');
+    expect(dice.map((x) => x.name)).not.toContain('Wren');
+    for (const x of dice) {
+      expect(x.d20).toBeGreaterThanOrEqual(1);
+      expect(x.total).toBe(x.d20 + x.bonus);
+    }
+    expect(thrown(bobGot)).toBeUndefined();
     c = await view('alice');
     const wolf = c?.combatants.find((x) => x.name === 'Wolf 1')?.initiative ?? 0;
     expect(wolf).toBeGreaterThanOrEqual(3);

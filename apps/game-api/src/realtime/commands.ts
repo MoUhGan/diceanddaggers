@@ -39,7 +39,7 @@ import {
 } from '../live/object-commands.js';
 import { projectObject, projectToken } from '../live/projection.js';
 import { canSeeMessage, chatSend } from '../live/chat-commands.js';
-import { combatAct, projectCombat } from '../live/combat-commands.js';
+import { combatAct, managesCombat, projectCombat } from '../live/combat-commands.js';
 import { fogUpdate } from '../live/fog-commands.js';
 import { canSeeRoll, rollRequest } from '../live/roll-commands.js';
 import { sceneActivate } from '../live/scene-commands.js';
@@ -192,6 +192,10 @@ export const LIVE_COMMANDS: LiveCommand[] = [
           protocolVersion: 1,
           campaignId: cmd.campaignId,
           combat: data ? projectCombat(data, v.access) : null,
+          // The bulk initiative dice: only for those who run the fight (hidden monsters).
+          ...(data?.initiativeThrow && managesCombat(v.access)
+            ? { initiativeThrow: data.initiativeThrow }
+            : {}),
         } satisfies CombatUpdatedEvent,
         // A resolved attack's rolls: the dice and result cards (Phase B).
         also: (data?.newRolls ?? [])

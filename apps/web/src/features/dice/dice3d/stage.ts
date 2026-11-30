@@ -40,6 +40,8 @@ export type ThrownDie = {
   dropped?: boolean;
   /** Natural 20 / natural 1 glow after landing. */
   highlight?: 'gold' | 'red' | null;
+  /** Its own colour (a bulk initiative roll: one colour per fighter). */
+  color?: number | undefined;
 };
 
 const COLORS: Record<DieKind, number> = {
@@ -179,7 +181,7 @@ export class DiceStage {
     const shape = dieShape(d.kind);
     // Solid, glossy resin: a clear coat over a coloured body. Opaque until it fades out.
     const body = new MeshPhysicalMaterial({
-      color: COLORS[d.kind],
+      color: d.color ?? COLORS[d.kind],
       roughness: 0.38,
       metalness: 0.0,
       clearcoat: 1,
@@ -249,12 +251,12 @@ export class DiceStage {
   }
 
   /** Show these dice floating in the middle, slowly turning, until they are thrown. */
-  ready(kinds: DieKind[]): void {
+  ready(kinds: DieKind[], colors?: readonly number[]): void {
     this.clear();
     const n = Math.min(kinds.length, 8);
     const gap = 2.2;
     this.waiting = kinds.slice(0, n).map((kind, i) => {
-      const { group, materials } = this.buildDie({ kind, value: 1 });
+      const { group, materials } = this.buildDie({ kind, value: 1, color: colors?.[i] });
       group.position.set((i - (n - 1) / 2) * gap, 2.2, 0.8);
       group.quaternion.setFromAxisAngle(
         new Vector3(Math.random(), Math.random(), Math.random()).normalize(),

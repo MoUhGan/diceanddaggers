@@ -44,6 +44,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { authClient } from '../../lib/auth-client';
+import { throwInitiative } from '../dice/dice-overlay';
 import { callGameApi } from '../../lib/game-api';
 import { gameAccess, NotSignedInError } from '../../lib/game-access-client';
 import { connectGameSocket } from '../../lib/game-socket';
@@ -270,6 +271,7 @@ export function useCampaignLive(campaignId: string) {
           const ev = CombatUpdatedEvent.safeParse(e);
           if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
           setCombat(ev.data.combat);
+          if (ev.data.initiativeThrow?.length) throwInitiative(ev.data.initiativeThrow);
         });
         socket.on(CHAT_EVENTS.message, (e: unknown) => {
           const ev = ChatMessageEvent.safeParse(e);

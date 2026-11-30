@@ -3,6 +3,7 @@ import {
   type CombatActCommand,
   type CombatView,
   type CombatantView,
+  type InitiativeThrow,
 } from '@vtt/shared';
 import { randomInt } from 'node:crypto';
 import {
@@ -100,6 +101,8 @@ export type CanonicalCombat = {
   aftermath: Aftermath | null;
   /** Rolls a resolved action just made (sent out with the combat). */
   newRolls?: RollEntry[];
+  /** The DM's bulk initiative roll, die by die (sent only to those who run the fight). */
+  initiativeThrow?: InitiativeThrow;
   /** The battle log, newest first (both texts; projected per viewer). */
   log: {
     id: string;
@@ -545,7 +548,13 @@ export const combatAct: CommandSpec<CombatActCommand, CanonicalCombat | null> = 
     const after = await loadCombat(tx, cmd.campaignId);
     return {
       event: { sceneId: null, audience: 'custom', payload: { action: cmd.payload.action } },
-      data: after ? { ...after, newRolls: r.rolls ?? [] } : null,
+      data: after
+        ? {
+            ...after,
+            newRolls: r.rolls ?? [],
+            ...(r.initiativeThrow ? { initiativeThrow: r.initiativeThrow } : {}),
+          }
+        : null,
       ...(after ? { resourceVersion: after.version } : {}),
     };
   },
@@ -556,7 +565,7 @@ async function act(
   cmd: CombatActCommand,
   access: CampaignAccess,
   activeSceneId: string | null,
-): Promise<{ ok: true; rolls?: RollEntry[] } | Rejection> {
+): Promise<{ ok: true; rolls?: RollEntry[]; initiativeThrow?: InitiativeThrow } | Rejection> {
   const p = cmd.payload;
   const campaignId = cmd.campaignId;
   const manage = managesCombat(access);
@@ -631,6 +640,7 @@ async function act(
   const mine = (x: CanonicalCombatant) => x.pcOwnerProfileId === access.profileId;
 
   let newRolls: RollEntry[] = [];
+  const initiativeThrow: InitiativeThrow = [];
   switch (p.action) {
     case 'resolve': {
       const r = await resolveAction({
@@ -1111,7 +1121,9 @@ async function act(
         const bonus = bonuses.get(x.id) ?? 0;
         let value: number;
         if (p.scope !== 'mine') {
-          value = randomInt(1, 21) + bonus;
+          const d20 = randomInt(1, 21);
+          value = d20 + bonus;
+          initiativeThrow.push({ combatantId: x.id, name: x.name, d20, bonus, total: value });
         } else if (p.natural !== undefined) {
           // Rolled on the player's own dice (owner request 2026-11-23).
           value = p.natural + bonus;
@@ -1149,7 +1161,11 @@ async function act(
     await tx.query(`UPDATE combat_encounters SET outcome_ack = NULL WHERE id = $1`, [enc.id]);
   }
   await bump(tx, enc.id);
-  return { ok: true, rolls: newRolls };
+  return {
+    ok: true,
+    rolls: newRolls,
+    ...(initiativeThrow.length ? { initiativeThrow } : {}),
+  };
 }
 
 /**
