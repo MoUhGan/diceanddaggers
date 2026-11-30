@@ -151,6 +151,10 @@ describe('combat lite (MVP-3)', () => {
     v = String(must(await view('alice')).version);
     await act('alice', { action: 'turn', direction: 'next' }, v);
     expect(must(await view('bob')).activeCombatantId).toBe(wren.id);
+    // Now the fight is on: joining it needs the DM's confirmation.
+    expect(await act('alice', { action: 'add', name: 'Wolf 0', hpMax: 11 })).toMatchObject({
+      ok: false,
+    });
     v = String(must(await view('bob')).version);
     expect((await act('bob', { action: 'turn', direction: 'next' }, v)).ok).toBe(true); // end my turn
     expect(must(await view('bob')).activeCombatantId).toBe(goblin);
@@ -169,13 +173,8 @@ describe('combat lite (MVP-3)', () => {
     const bobGot = inbox(bob);
     const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
     expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
-    // Joining a fight in progress needs the DM's confirmation.
-    expect(await act(dm, { action: 'add', name: 'Wolf 0', hpMax: 11 })).toMatchObject({
-      ok: false,
-    });
-    expect((await act(dm, { action: 'add', confirmed: true, name: 'Wolf 1', hpMax: 11 })).ok).toBe(
-      true,
-    );
+    // While the fight is still being set up, adding needs no confirmation (2026-11-30).
+    expect((await act(dm, { action: 'add', name: 'Wolf 1', hpMax: 11 })).ok).toBe(true);
     // A player can only roll their own.
     expect(await act(bob, { action: 'rollInitiative', scope: 'all' })).toMatchObject({
       ok: false,

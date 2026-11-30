@@ -701,8 +701,10 @@ async function act(
     }
     case 'add': {
       if (!manage) return DM_ONLY;
-      // Once a fight is on, nothing joins without the DM confirming it first.
-      if (!p.confirmed) {
+      // Once a fight is on (someone has had a turn), nothing joins without the DM confirming
+      // it first. While it is still being set up, adding needs no confirmation (2026-11-30).
+      const started = enc.active_combatant_id !== null || enc.round > 1;
+      if (started && !p.confirmed) {
         return reject(
           'VALIDATION_FAILED',
           `The fight has started: confirm adding ${p.name} first.`,

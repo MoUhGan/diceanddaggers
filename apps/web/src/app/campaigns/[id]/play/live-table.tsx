@@ -220,7 +220,10 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         type === 'combat.act' &&
         p.action === 'add' &&
         !(payload as { confirmed?: boolean }).confirmed &&
-        Date.now() > joinOkUntil.current
+        Date.now() > joinOkUntil.current &&
+        // Only once someone has had a turn: setting up a fight needs no question.
+        !!combatRef.current &&
+        (combatRef.current.activeCombatantId !== null || combatRef.current.round > 1)
       ) {
         const yes = await new Promise<boolean>((done) =>
           setJoinAsk((prev) => {
