@@ -4430,6 +4430,14 @@ button.eco-pip.used:hover {
   backdrop-filter: blur(8px);
   animation: toast-pop 0.25s ease-out;
 }
+/* No map in play: the turn panel sits in the table area on its own. */
+.turn-panel-host > .turn-panel {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin-top: 0.75rem;
+}
 .turn-panel-top {
   display: flex;
   flex-wrap: wrap;

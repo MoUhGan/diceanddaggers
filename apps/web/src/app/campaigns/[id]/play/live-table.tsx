@@ -1196,6 +1196,82 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     ...(isDmSide ? [{ id: 'story' as const, label: 'Story' }] : []),
   ];
 
+  // The turn panel (attacks, spells, actions): over the map, or on its own without one.
+  const turnPanel =
+    menuActor && acting && panelOpen ? (
+      <TurnPanel
+        onClose={() => {
+          setPanelOpen(false);
+          choose(null);
+        }}
+        key={acting.id}
+        campaignId={campaignId}
+        refreshKey={combat?.version}
+        actor={menuActor}
+        economy={acting.economy}
+        hp={acting.hp}
+        deathSaves={acting.deathSaves}
+        onDeathSave={() =>
+          void command('combat.act', {
+            action: 'deathSave',
+            combatantId: acting.id,
+          }).then((r) => !r.ok && setNotice(r.message))
+        }
+        rolls={rolls}
+        choosing={choice}
+        movementLeftFt={actingMove ? moveLeftFt : null}
+        onChoose={choose}
+        onStandard={(kind) =>
+          void command('combat.act', {
+            action: 'standard',
+            combatantId: acting.id,
+            kind,
+          }).then((r) => !r.ok && setNotice(r.message))
+        }
+        onDash={
+          actingMove && !actingMove.dashed
+            ? () =>
+                void command('combat.act', {
+                  action: 'dash',
+                  combatantId: acting.id,
+                }).then((r) => !r.ok && setNotice(r.message))
+            : undefined
+        }
+        onSpend={(kind, note) =>
+          void command('combat.act', {
+            action: 'spend',
+            combatantId: acting.id,
+            kind,
+            note,
+          }).then((r) => !r.ok && setNotice(r.message))
+        }
+        onEndTurn={() =>
+          combat &&
+          void command('combat.act', { action: 'turn', direction: 'next' }, combat.version).then(
+            (r) => !r.ok && setNotice(r.message),
+          )
+        }
+        onUndo={
+          canManage && combat?.canUndo
+            ? () =>
+                void command('combat.act', { action: 'undo' }).then(
+                  (r) => !r.ok && setNotice(r.message),
+                )
+            : undefined
+        }
+        onRestore={
+          canManage
+            ? (kind) =>
+                void command('combat.act', {
+                  action: 'restore',
+                  combatantId: acting.id,
+                  kind,
+                })
+            : undefined
+        }
+      />
+    ) : null;
+
   return (
     <section
       ref={layout.pageRef}
@@ -1411,81 +1487,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     ⚔ {acting.isMine ? 'Your turn' : `${acting.name}'s turn`}
                   </button>
                 )}
-                {menuActor && acting && panelOpen && (
-                  <TurnPanel
-                    onClose={() => {
-                      setPanelOpen(false);
-                      choose(null);
-                    }}
-                    key={acting.id}
-                    campaignId={campaignId}
-                    refreshKey={combat?.version}
-                    actor={menuActor}
-                    economy={acting.economy}
-                    hp={acting.hp}
-                    deathSaves={acting.deathSaves}
-                    onDeathSave={() =>
-                      void command('combat.act', {
-                        action: 'deathSave',
-                        combatantId: acting.id,
-                      }).then((r) => !r.ok && setNotice(r.message))
-                    }
-                    rolls={rolls}
-                    choosing={choice}
-                    movementLeftFt={actingMove ? moveLeftFt : null}
-                    onChoose={choose}
-                    onStandard={(kind) =>
-                      void command('combat.act', {
-                        action: 'standard',
-                        combatantId: acting.id,
-                        kind,
-                      }).then((r) => !r.ok && setNotice(r.message))
-                    }
-                    onDash={
-                      actingMove && !actingMove.dashed
-                        ? () =>
-                            void command('combat.act', {
-                              action: 'dash',
-                              combatantId: acting.id,
-                            }).then((r) => !r.ok && setNotice(r.message))
-                        : undefined
-                    }
-                    onSpend={(kind, note) =>
-                      void command('combat.act', {
-                        action: 'spend',
-                        combatantId: acting.id,
-                        kind,
-                        note,
-                      }).then((r) => !r.ok && setNotice(r.message))
-                    }
-                    onEndTurn={() =>
-                      combat &&
-                      void command(
-                        'combat.act',
-                        { action: 'turn', direction: 'next' },
-                        combat.version,
-                      ).then((r) => !r.ok && setNotice(r.message))
-                    }
-                    onUndo={
-                      canManage && combat?.canUndo
-                        ? () =>
-                            void command('combat.act', { action: 'undo' }).then(
-                              (r) => !r.ok && setNotice(r.message),
-                            )
-                        : undefined
-                    }
-                    onRestore={
-                      canManage
-                        ? (kind) =>
-                            void command('combat.act', {
-                              action: 'restore',
-                              combatantId: acting.id,
-                              kind,
-                            })
-                        : undefined
-                    }
-                  />
-                )}
+                {turnPanel}
                 {!menuActor && acting && combat?.combatants.some((c) => c.isMine) && (
                   <div className="turn-waiting" role="status">
                     ⏳ Waiting for <strong>{acting.name}</strong>
@@ -1597,13 +1599,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
             </>
           ) : (
             snapshot && (
-              <div className="table-empty card" data-testid="live-empty">
-                <p className="muted">
-                  {canManage
-                    ? 'Nothing is in play. Open the Map tab and choose a scene to put on the table.'
-                    : 'Waiting for the DM to put a scene on the table.'}
-                </p>
-              </div>
+              <>
+                <div className="table-empty card" data-testid="live-empty">
+                  <p className="muted">
+                    {canManage
+                      ? 'Nothing is in play. Open the Map tab and choose a scene to put on the table.'
+                      : 'Waiting for the DM to put a scene on the table.'}
+                  </p>
+                </div>
+                {/* No map: the turn panel still shows (owner request 2026-11-30). */}
+                {turnPanel && <div className="turn-panel-host">{turnPanel}</div>}
+              </>
             )
           )}
           {view && scene && (

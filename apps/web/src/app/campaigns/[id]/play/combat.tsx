@@ -212,6 +212,13 @@ export function CombatPanel({
           onMap={onMap}
           cardOpen={card?.id === c.id}
           onOpen={(id, anchor) => {
+            // A player on their own turn: their name opens the turn panel (attacks and
+            // spells), not the HP card (owner request 2026-11-30).
+            if (!manage && c.isMine && c.id === combat.activeCombatantId) {
+              setCard(null);
+              onPick?.(id);
+              return;
+            }
             setCard((was) => (was?.id === id ? null : { id, anchor }));
             onPick?.(id);
           }}
