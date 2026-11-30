@@ -1100,17 +1100,16 @@ async function act(
         }
       } else if (!manage) {
         return DM_ONLY;
+      } else if (p.scope === 'party') {
+        return reject('VALIDATION_FAILED', 'Players roll their own initiative.');
       }
+      // The DM rolls for monsters only, never for a player's character (owner request
+      // 2026-11-30): players always roll their own.
       const targets = combat.combatants.filter((x) =>
         p.scope === 'mine'
           ? mine(x)
-          : p.scope === 'all'
-            ? true
-            : p.scope === 'monsters'
-              ? !x.pcOwnerProfileId
-              : p.scope === 'party'
-                ? !!x.pcOwnerProfileId
-                : x.initiative === null,
+          : !x.pcOwnerProfileId &&
+            (p.scope === 'all' || p.scope === 'monsters' || x.initiative === null),
       );
       if (targets.length === 0) break;
       if (p.natural !== undefined && p.scope !== 'mine') {

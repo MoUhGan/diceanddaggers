@@ -8,21 +8,19 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 /**
  * A fight starts (owner request 2026-11-23): each player whose character still needs
  * initiative gets this pop-up. Roll with the on-screen dice, type in what their own physical
- * d20 showed (the bonus is added for them), or skip it and let the DM roll.
+ * d20 showed (the bonus is added for them). The DM never rolls for a player (2026-11-30).
  */
 export function InitiativePrompt({
   campaignId,
   names,
   onRoll,
   onOwnDice,
-  onSkip,
 }: {
   campaignId: string;
   /** This player's characters still without initiative. */
   names: string[];
   onRoll: () => Promise<boolean>;
   onOwnDice: (d20: number) => Promise<boolean>;
-  onSkip: () => void;
 }) {
   const { d } = useMyCharacter(campaignId, names.join('|'), names.length > 0);
   const [own, setOwn] = useState(false);
@@ -41,7 +39,7 @@ export function InitiativePrompt({
     setError(null);
     const ok = await f();
     setBusy(false);
-    if (!ok) setError('That did not work. Try again, or skip and let the DM roll.');
+    if (!ok) setError('That did not work. Try again.');
   };
 
   return (
@@ -123,9 +121,6 @@ export function InitiativePrompt({
             {error}
           </p>
         )}
-        <button type="button" className="link-button small" onClick={onSkip}>
-          Skip: the DM can roll for me
-        </button>
       </div>
     </div>
   );

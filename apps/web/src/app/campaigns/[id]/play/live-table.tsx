@@ -200,14 +200,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       // The DM's bulk roll (owner request 2026-11-30): a d20 per fighter, each its own colour.
       let colors: number[] | undefined;
       if (type === 'combat.act' && p.action === 'rollInitiative' && p.scope !== 'mine') {
-        const n = (combatRef.current?.combatants ?? []).filter((c) =>
-          p.scope === 'all'
-            ? true
-            : p.scope === 'monsters'
-              ? !c.pc
-              : p.scope === 'party'
-                ? !!c.pc
-                : c.initiative === null,
+        // Monsters only: players roll their own.
+        const n = (combatRef.current?.combatants ?? []).filter(
+          (c) => !c.pc && (p.scope === 'all' || p.scope === 'monsters' || c.initiative === null),
         ).length;
         if (n > 0) {
           kinds = Array.from({ length: Math.min(n, 8) }, () => 'd20' as const);
@@ -579,7 +574,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const [combatFocus, setCombatFocus] = useState<{ id: string; at: number } | null>(null);
   const [addSignal, setAddSignal] = useState(0);
   /** Combatants whose initiative pop-up this player skipped (rolling their own way). */
-  const [initSkipped, setInitSkipped] = useState<ReadonlySet<string>>(new Set());
   const combatRef = useRef(combat);
   // Hidden is one switch (owner report 2026-11-28: the goblins could not be unhidden): a fighter
   // and its token are hidden or shown together, whichever side the DM changes.
@@ -1209,10 +1203,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         !isDmSide &&
         (() => {
           // A fight is starting: my characters still without initiative (owner request
-          // 2026-11-23). Skipped ones stay with the DM.
-          const mine = combat.combatants.filter(
-            (c) => c.isMine && c.initiative === null && !initSkipped.has(c.id),
-          );
+          // 2026-11-23). Players always roll their own; the DM never rolls for them (2026-11-30).
+          const mine = combat.combatants.filter((c) => c.isMine && c.initiative === null);
           return (
             <InitiativePrompt
               campaignId={campaignId}
@@ -1231,7 +1223,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 if (!r.ok) setNotice(r.message);
                 return r.ok;
               }}
-              onSkip={() => setInitSkipped((s) => new Set([...s, ...mine.map((c) => c.id)]))}
             />
           );
         })()}

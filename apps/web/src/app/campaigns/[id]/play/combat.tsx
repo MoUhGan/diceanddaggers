@@ -190,7 +190,8 @@ export function CombatPanel({
   const manage = combat.canManage;
   const active = combat.combatants.find((c) => c.id === combat.activeCombatantId) ?? null;
   const myTurn = active?.isMine ?? false;
-  const missingInit = combat.combatants.filter((c) => c.initiative === null).length;
+  // The DM rolls for monsters only; players roll their own (owner request 2026-11-30).
+  const missingInit = combat.combatants.filter((c) => !c.pc && c.initiative === null).length;
   const myMissing = combat.combatants.some((c) => c.isMine && c.initiative === null);
   // Setup = nobody has had a turn yet. The DM sees every combatant, so "nobody acting" is
   // exact for them; a player also sees nobody acting while a hidden monster acts, so for
@@ -244,7 +245,7 @@ export function CombatPanel({
         className={missingInit ? 'primary' : undefined}
         onClick={() => void act({ action: 'rollInitiative', scope: 'missing' })}
         disabled={missingInit === 0}
-        title="Roll d20 + initiative bonus for everyone who has none yet"
+        title="Roll d20 + initiative bonus for each monster that has none yet (players roll their own)"
       >
         🎲 Roll initiative{missingInit ? ` (${missingInit})` : ''}
       </button>
@@ -512,14 +513,12 @@ function RerollSelect({ act }: { act: (payload: unknown) => Promise<boolean> }) 
       onChange={(e) => {
         const scope = e.target.value;
         if (!scope) return;
-        if (window.confirm('Reroll initiative? The current numbers are replaced.'))
+        if (window.confirm("Reroll the monsters' initiative? Their current numbers are replaced."))
           void act({ action: 'rollInitiative', scope });
       }}
     >
       <option value="">🎲 Reroll initiative…</option>
-      <option value="all">Everyone</option>
-      <option value="monsters">Monsters only</option>
-      <option value="party">Party only</option>
+      <option value="monsters">All monsters</option>
     </select>
   );
 }

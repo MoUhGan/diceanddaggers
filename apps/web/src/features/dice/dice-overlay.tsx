@@ -168,6 +168,9 @@ export function DiceOverlay({
   const [live, setLive] = useState<Live[]>([]);
   const [armed, setArmed] = useState<ArmRequest | null>(null);
   const [initKey, setInitKey] = useState<{ t: InitiativeThrow; key: number } | null>(null);
+  /** Bumped each time dice are put out to wait; when the last throw began. */
+  const armGen = useRef(0);
+  const lastThrow = useRef(0);
   const getStage = async () => {
     if (!stage.current && canvas.current) {
       const { DiceStage } = await import('./dice3d/stage');
@@ -181,6 +184,7 @@ export function DiceOverlay({
     overlayMounted = true;
     const arm = (e: Event) => {
       const req = (e as CustomEvent<ArmRequest>).detail;
+      armGen.current++;
       setArmed((prev) => {
         prev?.done(false); // a newer roll replaces one still waiting
         return req;
@@ -208,7 +212,17 @@ export function DiceOverlay({
     if (!armed) return;
     armed.done(go);
     setArmed(null);
-    if (!go) stage.current?.unready();
+    if (!go) {
+      stage.current?.unready();
+      return;
+    }
+    // Clicked: the dice keep turning until the server's throw arrives. If none comes (the
+    // roll failed, or made no dice), take them away rather than leave them spinning.
+    const gen = armGen.current;
+    const clickedAt = performance.now();
+    window.setTimeout(() => {
+      if (armGen.current === gen && lastThrow.current < clickedAt) stage.current?.unready();
+    }, 4000);
   };
   useEffect(() => {
     if (!armed) return;
@@ -275,6 +289,7 @@ export function DiceOverlay({
       queue.current = queue.current.then(async () => {
         try {
           const st = await getStage();
+          lastThrow.current = performance.now();
           await st?.throw(
             t.slice(0, 12).map((x, i) => ({
               kind: 'd20' as const,
@@ -323,7 +338,10 @@ export function DiceOverlay({
           }
           const { diceForRoll } = await import('./dice3d/stage');
           const dice = diceForRoll(roll.terms);
-          if (stage.current && dice.length) await stage.current.throw(dice);
+          if (stage.current && dice.length) {
+            lastThrow.current = performance.now();
+            await stage.current.throw(dice);
+          }
         } catch {
           // no WebGL after all: just show the result
         }
