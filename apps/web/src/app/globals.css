@@ -10441,3 +10441,79 @@ main.scene-wide .scene-workspace {
     overflow-y: auto;
   }
 }
+
+/* Scene tools, Map tab: each tool in its own box; the panel scrolls with a visible bar. */
+.scene-side-body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--focus) transparent;
+  scrollbar-gutter: stable;
+}
+.scene-side-body:has(> .scene-tool-boxes) {
+  padding: 0.25rem 0.35rem 0.25rem 0;
+  border: 0;
+  background: transparent;
+}
+.scene-tool-boxes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.scene-tool-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 28%, transparent);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--surface) 92%, black);
+}
+.scene-tool-box h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--focus);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.scene-tool-box p,
+.scene-tool-box .chars-actions {
+  margin: 0;
+}
+.scene-tool-box .scene-map-preview {
+  max-height: 14rem;
+  object-fit: contain;
+  background: #11161a;
+}
+
+/* Scene page title: a small label floating on the map's top-left, not a row of its own. */
+main.scene-wide .scene-workspace-map {
+  position: relative;
+}
+main.scene-wide .scene-page-head {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 26;
+  max-width: calc(100% - 4.5rem);
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  gap: 0.15rem 0.7rem;
+  align-items: center;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  background: color-mix(in srgb, #11161a 85%, transparent);
+  backdrop-filter: blur(4px);
+}
+main.scene-wide .scene-page-head h1 {
+  font-size: 1.05rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+main.scene-wide .scene-page-info {
+  font-size: 0.75rem;
+}
+main.scene-wide {
+  padding-top: 0.5rem;
+}

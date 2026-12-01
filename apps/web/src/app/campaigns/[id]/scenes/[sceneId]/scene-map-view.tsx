@@ -119,20 +119,23 @@ export function SceneMapView({ campaignId, sceneId }: { campaignId: string; scen
   }
   return (
     <section aria-labelledby="scene-title" className="scene-page">
-      <div className="scene-page-head">
-        <Link href={`/campaigns/${encodeURIComponent(campaignId)}/scenes`} className="scene-back">
-          <Icon name="arrow-left" /> Scenes
-        </Link>
-        <h1 id="scene-title">{scene.name}</h1>
-      <p className="muted small">
-        {scene.dimensions.widthPixels} × {scene.dimensions.heightPixels} px ·{' '}
-        {scene.grid.type === 'square'
-          ? `square grid, ${scene.grid.cellPixels} px cells (${scene.grid.unitsPerCell} ${scene.grid.unitLabel} each)`
-          : 'hex grid — the hex overlay arrives in a later phase'}
-      </p>
-      </div>
       <div className="scene-workspace">
         <div className="scene-workspace-map">
+          <div className="scene-page-head">
+            <Link
+              href={`/campaigns/${encodeURIComponent(campaignId)}/scenes`}
+              className="scene-back"
+            >
+              <Icon name="arrow-left" /> Scenes
+            </Link>
+            <h1 id="scene-title">{scene.name}</h1>
+            <p className="muted small scene-page-info">
+              {scene.dimensions.widthPixels} × {scene.dimensions.heightPixels} px ·{' '}
+              {scene.grid.type === 'square'
+                ? `square grid, ${scene.grid.cellPixels} px cells (${scene.grid.unitsPerCell} ${scene.grid.unitLabel} each)`
+                : 'hex grid — the hex overlay arrives in a later phase'}
+            </p>
+          </div>
           <MapBoard view={view} title={scene.name} />
         </div>
         <SceneSide campaignId={campaignId} scene={scene} onScene={setScene} />

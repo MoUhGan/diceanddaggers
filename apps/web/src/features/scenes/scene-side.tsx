@@ -480,92 +480,96 @@ function MapArt({
   };
 
   return (
-    <div className="stack">
-      <h3 className="small">
-        <Icon name="dice" /> Generated map (free)
-      </h3>
-      <div className="scene-quick">
-        {MAP_STYLES.map((m) => (
+    <div className="scene-tool-boxes">
+      <section className="scene-tool-box" aria-label="Generated map">
+        <h3 className="small">
+          <Icon name="dice" /> Generated map (free)
+        </h3>
+        <div className="scene-quick">
+          {MAP_STYLES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={style === m.id ? 'primary' : ''}
+              aria-pressed={style === m.id}
+              onClick={() => setStyle(m.id)}
+            >
+              <Icon name={m.icon} /> {m.label}
+            </button>
+          ))}
+        </div>
+        {preview && (
+          <img className="scene-map-preview" src={preview} alt={`A generated ${style} map`} />
+        )}
+        <div className="chars-actions">
           <button
-            key={m.id}
             type="button"
-            className={style === m.id ? 'primary' : ''}
-            aria-pressed={style === m.id}
-            onClick={() => setStyle(m.id)}
+            disabled={busy !== null}
+            onClick={() => setSeed(Math.floor(Math.random() * 1e9))}
           >
-            <Icon name={m.icon} /> {m.label}
+            <Icon name="dice" /> Roll again
           </button>
-        ))}
-      </div>
-      {preview && (
-        <img className="scene-map-preview" src={preview} alt={`A generated ${style} map`} />
-      )}
-      <div className="chars-actions">
-        <button
-          type="button"
-          disabled={busy !== null}
-          onClick={() => setSeed(Math.floor(Math.random() * 1e9))}
-        >
-          <Icon name="dice" /> Roll again
-        </button>
-        <button
-          type="button"
-          className="primary"
-          disabled={busy !== null}
-          onClick={() => void useGenerated()}
-        >
-          {busy === 'use' && !painted ? 'Putting it on…' : 'Use this map'}
-        </button>
-      </div>
-      <p className="small muted">
-        {cols} × {rows} squares, the same grid as the scene, so tokens stay where they are.
-      </p>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy !== null}
+            onClick={() => void useGenerated()}
+          >
+            {busy === 'use' && !painted ? 'Putting it on…' : 'Use this map'}
+          </button>
+        </div>
+        <p className="small muted">
+          {cols} × {rows} squares, the same grid as the scene, so tokens stay where they are.
+        </p>
+      </section>
 
-      <h3 className="small">
-        <Icon name="palette" /> Painted by AI
-      </h3>
-      <label className="stack small">
-        <span>How should it look? (optional; the place&rsquo;s description is used too)</span>
-        <textarea
-          rows={2}
-          maxLength={600}
-          value={look}
-          placeholder="e.g. moss-covered ruins at dusk, a broken bridge over a chasm"
-          onChange={(e) => setLook(e.target.value)}
-        />
-      </label>
-      <button type="button" disabled={busy !== null} onClick={() => void paint()}>
-        {busy === 'paint' ? (
-          'Painting… (up to a minute)'
-        ) : (
+      <section className="scene-tool-box" aria-label="Painted by AI">
+        <h3 className="small">
+          <Icon name="palette" /> Painted by AI
+        </h3>
+        <label className="stack small">
+          <span>How should it look? (optional; the place&rsquo;s description is used too)</span>
+          <textarea
+            rows={2}
+            maxLength={600}
+            value={look}
+            placeholder="e.g. moss-covered ruins at dusk, a broken bridge over a chasm"
+            onChange={(e) => setLook(e.target.value)}
+          />
+        </label>
+        <button type="button" disabled={busy !== null} onClick={() => void paint()}>
+          {busy === 'paint' ? (
+            'Painting… (up to a minute)'
+          ) : (
+            <>
+              <Icon name="palette" /> Paint a map
+            </>
+          )}
+        </button>
+        <p className="small muted">Each painting uses a little AI credit. Up to 40 a day.</p>
+        {painted && (
           <>
-            <Icon name="palette" /> Paint a map
+            <img
+              className="scene-map-preview"
+              src={`data:image/png;base64,${painted}`}
+              alt="The painted map"
+            />
+            <div className="chars-actions">
+              <button
+                type="button"
+                className="primary"
+                disabled={busy !== null}
+                onClick={() => void usePainted()}
+              >
+                {busy === 'use' ? 'Putting it on…' : 'Use this picture'}
+              </button>
+              <button type="button" disabled={busy !== null} onClick={() => setPainted(null)}>
+                Discard
+              </button>
+            </div>
           </>
         )}
-      </button>
-      <p className="small muted">Each painting uses a little AI credit. Up to 40 a day.</p>
-      {painted && (
-        <>
-          <img
-            className="scene-map-preview"
-            src={`data:image/png;base64,${painted}`}
-            alt="The painted map"
-          />
-          <div className="chars-actions">
-            <button
-              type="button"
-              className="primary"
-              disabled={busy !== null}
-              onClick={() => void usePainted()}
-            >
-              {busy === 'use' ? 'Putting it on…' : 'Use this picture'}
-            </button>
-            <button type="button" disabled={busy !== null} onClick={() => setPainted(null)}>
-              Discard
-            </button>
-          </div>
-        </>
-      )}
+      </section>
       {error && (
         <p role="alert" className="alert">
           {error}
