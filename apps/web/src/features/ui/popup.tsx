@@ -1,7 +1,8 @@
 'use client';
 
 import { Icon } from './icon';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * A pop-up window over the page (owner request 2026-11-20: long forms open as pop-ups so
@@ -24,7 +25,12 @@ export function Popup({
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [onClose]);
-  return (
+  // Drawn at the end of the page, not inside the card or panel that opened it: a parent that
+  // moves on hover or clips its overflow would otherwise cut the window off and make it jump.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(document.body), []);
+  if (!host) return null;
+  return createPortal(
     <div className="notice-backdrop fate-light" onClick={onClose}>
       <div
         className={`dash-modal${wide ? ' dash-modal-wide' : ''}`}
@@ -38,6 +44,7 @@ export function Popup({
         </button>
         {children}
       </div>
-    </div>
+    </div>,
+    host,
   );
 }

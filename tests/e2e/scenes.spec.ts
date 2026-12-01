@@ -61,11 +61,12 @@ test('DM uploads a map, sees it with the grid, adjusts the grid, archives and re
   const href = await card.locator('svg image').getAttribute('href');
   expect(href).toMatch(/X-Amz-Expires=60/);
 
-  await card.getByRole('button', { name: 'Edit grid' }).click();
-  await card.getByLabel('Cell size (px)').fill('40');
-  await card.getByLabel('Offset X').fill('5');
-  await card.getByRole('button', { name: 'Save grid' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Grid saved' })).toBeVisible();
+  await card.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Goblin Cave' });
+  await dialog.getByLabel('Cell size (px)').fill('40');
+  await dialog.getByLabel('Offset X').fill('5');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Scene saved' })).toBeVisible();
   await page.reload();
   await expect(
     page.getByTestId('scene-card').filter({ hasText: 'Goblin Cave' }).getByTestId('scene-grid'),

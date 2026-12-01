@@ -1,5 +1,6 @@
 'use client';
 
+import { Popup } from '../../../../features/ui/popup';
 import { Icon } from '../../../../features/ui/icon';
 import { CampaignDetail, Scene, SceneListResponse } from '@vtt/shared';
 import Link from 'next/link';
@@ -143,7 +144,7 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
                     campaignId={campaign.id}
                     scene={s}
                     readOnly={archivedCampaign}
-                    onSaved={() => done('Grid saved.')}
+                    onSaved={() => done('Scene saved.')}
                     onArchived={() => done(`“${s.name}” archived.`)}
                     onError={failed}
                     onStale={async () => {
@@ -211,39 +212,6 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
           />
         </Popup>
       )}
-    </div>
-  );
-}
-
-/** A pop-up window over the page (closes with ✕, Escape or a click outside). */
-function Popup({
-  label,
-  onClose,
-  children,
-}: {
-  label: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [onClose]);
-  return (
-    <div className="notice-backdrop fate-light" onClick={onClose}>
-      <div
-        className="dash-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button type="button" className="notice-x" aria-label="Close" onClick={onClose}>
-          <Icon name="x" />
-        </button>
-        {children}
-      </div>
     </div>
   );
 }
@@ -425,9 +393,18 @@ function SceneCard({
 }) {
   const [editing, setEditing] = useState(false);
   const [grid, setGrid] = useState(s.grid);
+  const [name, setName] = useState(s.name);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setGrid(s.grid), [s]);
+  useEffect(() => {
+    setGrid(s.grid);
+    setName(s.name);
+  }, [s]);
+  const close = () => {
+    setGrid(s.grid);
+    setName(s.name);
+    setEditing(false);
+  };
   const shown = editing ? grid : s.grid;
   const num = (v: string) => (v.trim() === '' ? Number.NaN : Number(v));
 
@@ -439,6 +416,7 @@ function SceneCard({
         method: 'PATCH',
         headers: { 'content-type': 'application/json', 'if-match': `"${s.version}"` },
         body: JSON.stringify({
+          ...(name.trim() && name.trim() !== s.name ? { name: name.trim() } : {}),
           grid: {
             cellPixels: grid.cellPixels,
             originX: grid.originX,
@@ -493,7 +471,7 @@ function SceneCard({
         </Link>
         {!readOnly && (
           <button type="button" onClick={() => setEditing(true)}>
-            <Icon name="grid" /> Edit grid
+            <Icon name="pencil" /> Edit
           </button>
         )}
         {!readOnly && (
@@ -521,102 +499,105 @@ function SceneCard({
         )}
       </div>
       {editing && (
-        <Popup
-          label={`Grid for ${s.name}`}
-          onClose={() => {
-            setGrid(s.grid);
-            setEditing(false);
-          }}
-        >
+        <Popup label={`Edit ${s.name}`} onClose={close} wide>
           <h2 className="grid-popup-title">
-            <Icon name="grid" /> Grid for {s.name}
+            <Icon name="pencil" /> Edit {s.name}
           </h2>
-          <MapPreview
-            campaignId={campaignId}
-            assetId={s.backgroundAssetId}
-            width={s.dimensions.widthPixels}
-            height={s.dimensions.heightPixels}
-            cellPixels={grid.cellPixels}
-            originX={grid.originX}
-            originY={grid.originY}
-          />
-          <form className="form grid-form" onSubmit={save} aria-label={`Grid for ${s.name}`}>
-            <div className="field-row">
+          <div className="scene-edit">
+            <MapPreview
+              campaignId={campaignId}
+              assetId={s.backgroundAssetId}
+              width={s.dimensions.widthPixels}
+              height={s.dimensions.heightPixels}
+              cellPixels={grid.cellPixels}
+              originX={grid.originX}
+              originY={grid.originY}
+            />
+            <form className="form grid-form" onSubmit={save} aria-label={`Edit ${s.name}`}>
               <div className="field">
-                <label htmlFor={`cell-${s.id}`}>Cell size (px)</label>
+                <label htmlFor={`name-${s.id}`}>Scene name</label>
                 <input
-                  id={`cell-${s.id}`}
-                  type="number"
-                  min={8}
-                  max={512}
-                  step="any"
-                  value={grid.cellPixels}
-                  onChange={(e) => setGrid({ ...grid, cellPixels: num(e.target.value) })}
+                  id={`name-${s.id}`}
+                  value={name}
+                  maxLength={120}
+                  required
+                  onChange={(e) => setName(e.target.value)}
                 />
               </div>
-              <div className="field">
-                <label htmlFor={`ox-${s.id}`}>Offset X</label>
-                <input
-                  id={`ox-${s.id}`}
-                  type="number"
-                  min={-512}
-                  max={512}
-                  step="any"
-                  value={grid.originX}
-                  onChange={(e) => setGrid({ ...grid, originX: num(e.target.value) })}
-                />
+              <p className="small muted grid-form-hint">
+                Line the grid up with the picture: cell size is how wide one square is, the offsets
+                slide the whole grid. The preview above updates as you type.
+              </p>
+              <div className="field-row">
+                <div className="field">
+                  <label htmlFor={`cell-${s.id}`}>Cell size (px)</label>
+                  <input
+                    id={`cell-${s.id}`}
+                    type="number"
+                    min={8}
+                    max={512}
+                    step="any"
+                    value={grid.cellPixels}
+                    onChange={(e) => setGrid({ ...grid, cellPixels: num(e.target.value) })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`ox-${s.id}`}>Offset X</label>
+                  <input
+                    id={`ox-${s.id}`}
+                    type="number"
+                    min={-512}
+                    max={512}
+                    step="any"
+                    value={grid.originX}
+                    onChange={(e) => setGrid({ ...grid, originX: num(e.target.value) })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`oy-${s.id}`}>Offset Y</label>
+                  <input
+                    id={`oy-${s.id}`}
+                    type="number"
+                    min={-512}
+                    max={512}
+                    step="any"
+                    value={grid.originY}
+                    onChange={(e) => setGrid({ ...grid, originY: num(e.target.value) })}
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor={`oy-${s.id}`}>Offset Y</label>
-                <input
-                  id={`oy-${s.id}`}
-                  type="number"
-                  min={-512}
-                  max={512}
-                  step="any"
-                  value={grid.originY}
-                  onChange={(e) => setGrid({ ...grid, originY: num(e.target.value) })}
-                />
+              <div className="field-row">
+                <div className="field">
+                  <label htmlFor={`units-${s.id}`}>Each cell is</label>
+                  <input
+                    id={`units-${s.id}`}
+                    type="number"
+                    min={0.01}
+                    step="any"
+                    value={grid.unitsPerCell}
+                    onChange={(e) => setGrid({ ...grid, unitsPerCell: num(e.target.value) })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`unit-${s.id}`}>Unit</label>
+                  <input
+                    id={`unit-${s.id}`}
+                    value={grid.unitLabel}
+                    maxLength={16}
+                    onChange={(e) => setGrid({ ...grid, unitLabel: e.target.value })}
+                  />
+                </div>
               </div>
-            </div>
-            <div className="field-row">
-              <div className="field">
-                <label htmlFor={`units-${s.id}`}>Each cell is</label>
-                <input
-                  id={`units-${s.id}`}
-                  type="number"
-                  min={0.01}
-                  step="any"
-                  value={grid.unitsPerCell}
-                  onChange={(e) => setGrid({ ...grid, unitsPerCell: num(e.target.value) })}
-                />
+              <div className="actions">
+                <button type="submit" className="primary" disabled={busy}>
+                  {busy ? 'Saving…' : 'Save'}
+                </button>
+                <button type="button" disabled={busy} onClick={close}>
+                  Cancel
+                </button>
               </div>
-              <div className="field">
-                <label htmlFor={`unit-${s.id}`}>Unit</label>
-                <input
-                  id={`unit-${s.id}`}
-                  value={grid.unitLabel}
-                  maxLength={16}
-                  onChange={(e) => setGrid({ ...grid, unitLabel: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="actions">
-              <button type="submit" className="primary" disabled={busy}>
-                Save grid
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setGrid(s.grid);
-                  setEditing(false);
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
         </Popup>
       )}
     </article>
