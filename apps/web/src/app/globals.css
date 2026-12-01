@@ -10242,3 +10242,72 @@ main.auth-page {
   color: var(--amber-pale);
   font-size: 1.15em;
 }
+
+/* Story page: the way to the table, pinned to the bottom (owner request 2026-12-01). */
+.start-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.6rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 94%, black);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+}
+.start-bar-lead {
+  font-weight: 600;
+  color: var(--focus);
+}
+.start-bar-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  flex: 1;
+}
+.start-bar button {
+  min-height: 0;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+.start-bar-done {
+  color: var(--ok);
+}
+.start-bar-count {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.start-bar-error {
+  color: var(--fail);
+  font-size: 0.9em;
+}
+.start-bar .start-bar-go {
+  padding-inline: 1rem;
+  font-weight: 600;
+}
+.start-bar[data-glow] {
+  animation: start-bar-glow 1.4s ease-out 3;
+}
+@keyframes start-bar-glow {
+  0%,
+  100% {
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 -8px 24px rgba(0, 0, 0, 0.45),
+      0 0 0 2px var(--focus),
+      0 0 28px color-mix(in srgb, var(--focus) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-bar[data-glow] {
+    animation: none;
+  }
+}

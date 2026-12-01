@@ -25,6 +25,7 @@ import { SlidingPill } from '../../../../features/ui/sliding-pill';
 import { WishPicker } from '../../../../features/characters/wish-picker';
 import { type StoryStartChoice } from '../../../../features/story/story-start';
 import { StoryForge } from '../../../../features/story/story-forge';
+import { StartBar } from './start-bar';
 import { StoryStartCards } from '../../../../features/story/story-start-cards';
 import {
   nameCampaignFromStory,
@@ -217,6 +218,8 @@ export function StoryEditor({
    * yet, its monsters staged hidden. Unsaved edits are saved first.
    */
   const [building, setBuilding] = useState(false);
+  /** Bumped when a written story is used, to light up the start bar. */
+  const [glow, setGlow] = useState(0);
   const buildScenes = async () => {
     if (!story) return;
     setBuilding(true);
@@ -452,6 +455,17 @@ export function StoryEditor({
         />
       )}
 
+      {story && version > 0 && (
+        <StartBar
+          campaignId={campaignId}
+          story={story}
+          building={building}
+          onBuildMaps={() => void buildScenes()}
+          beforeStart={() => (dirty ? save() : Promise.resolve(true))}
+          glow={glow}
+        />
+      )}
+
       {popup === 'files' && (
         <Popup label="Story files" onClose={() => setPopup(null)}>
           {fileTools}
@@ -496,7 +510,11 @@ export function StoryEditor({
             </div>
             {story && <p className="small alert">Using it replaces your current story.</p>}
             <div className="row">
-              <button type="button" className="primary" onClick={() => void save(preview)}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void save(preview).then((ok) => ok && setGlow((g) => g + 1))}
+              >
                 Use this story
               </button>
               <button type="button" onClick={() => setPreview(null)}>
@@ -895,7 +913,9 @@ function StoryBody({
         {open === 'npcs' && (
           <>
             <div className="dash-panel-title story-chapter-head">
-              <h2 id="npcs-heading" className="story-head-label">🎭 Recurring NPCs</h2>
+              <h2 id="npcs-heading" className="story-head-label">
+                🎭 Recurring NPCs
+              </h2>
               <span className="story-chapter-tools">{tools}</span>
             </div>
             <div className="dash-panel-body stack">
