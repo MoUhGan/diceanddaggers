@@ -554,6 +554,8 @@ export function StoryForge({
     // A number copies that example into the answer line, to change before sending.
     const example = /^[1-4]$/.test(cmd) ? state.choices[Number(cmd) - 1] : undefined;
     if (example) {
+      stopFollowing(true);
+      setTyped(Infinity);
       setInput(example);
       inputRef.current?.focus();
       return;
@@ -801,6 +803,8 @@ export function StoryForge({
                         className="forge-example"
                         title="Copy into your answer to change it"
                         onClick={() => {
+                          stopFollowing(true);
+                          setTyped(Infinity);
                           setInput(c);
                           inputRef.current?.focus();
                         }}

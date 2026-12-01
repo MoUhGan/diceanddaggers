@@ -45,7 +45,9 @@ const KEEPER = [
   '- choices are EXAMPLES that inspire, not a menu: 2 or 3 short, varied examples of the kind of',
   '  answer you want (max 90 characters each, except premise examples), in plain words that make',
   '  sense on their own. Never write "pick one" or offer to choose for them; the screen has its',
-  '  own button for that. Never list or repeat the examples inside say.',
+  '  own button for that. say is read aloud: NEVER put example answers, suggestions or ideas',
+  '  for this question inside say (no "perhaps a...", "maybe...", "such as..."). The question is',
+  '  the very last thing in say: nothing after it.',
   '- If the Traveler asks you to write a part for them, invent something fitting and unexpected,',
   '  tell them in one sentence what you chose, and go on with your task.',
   '- Hunt for what makes THIS tale unique. If an answer is a worn-out cliche, you may suggest a',
@@ -134,6 +136,36 @@ export function clampBrief(raw: unknown, fallback: ForgeBrief): ForgeBrief {
   return parsed.success ? parsed.data : fallback;
 }
 
+/**
+ * The Keeper's line as spoken (owner request 2026-12-01): it ends at the question, and any
+ * sentence that repeats one of the example answers is dropped, so the voice never reads the
+ * suggestions out.
+ */
+export function keeperLine(say: string, choices: string[]): string {
+  const q = say.lastIndexOf('?');
+  let line = q >= 0 ? say.slice(0, q + 1) : say;
+  const probes = choices
+    .map((c) =>
+      c
+        .toLowerCase()
+        .replace(/[^a-z ]/g, '')
+        .trim()
+        .slice(0, 24),
+    )
+    .filter((p) => p.length >= 12);
+  if (probes.length) {
+    // Sentences end at . ! or ? (followed by a space or the end); the last one is the question.
+    const parts = line.match(/[^.!?]+[.!?]*(\s+|$)/g) ?? [line];
+    const kept = parts.filter((p, i) => {
+      if (i === parts.length - 1) return true;
+      const plain = p.toLowerCase().replace(/[^a-z ]/g, '');
+      return !probes.some((pr) => plain.includes(pr));
+    });
+    line = kept.join('');
+  }
+  return line.trim();
+}
+
 export type ForgeResult =
   | { kind: 'ok'; turn: ForgeTurn }
   | { kind: 'unavailable'; message: string }
@@ -166,14 +198,14 @@ export async function forgeTurn(
   const r = await callModel(cfg, KEEPER, user, 'keeper_turn', SCHEMA, fetchImpl, 3000);
   if (r.kind !== 'ok') return r;
   const j = (r.json ?? {}) as Record<string, unknown>;
-  const say = clip(j.say, 1500);
-  if (!say) return { kind: 'failed', message: 'The Keeper lost the thread. Try again.' };
   const choices = finish
     ? []
     : (Array.isArray(j.choices) ? j.choices : [])
         .map((c) => clip(c, 200))
         .filter(Boolean)
         .slice(0, 4);
+  const say = finish ? clip(j.say, 1500) : keeperLine(clip(j.say, 1500), choices);
+  if (!say) return { kind: 'failed', message: 'The Keeper lost the thread. Try again.' };
   return {
     kind: 'ok',
     turn: {
