@@ -543,7 +543,7 @@ function MapArt({
           </>
         )}
       </button>
-      <p className="small muted">Each painting uses a little AI credit. Up to 12 a day.</p>
+      <p className="small muted">Each painting uses a little AI credit. Up to 40 a day.</p>
       {painted && (
         <>
           <img

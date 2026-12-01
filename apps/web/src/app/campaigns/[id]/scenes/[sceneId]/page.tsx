@@ -15,7 +15,7 @@ export default async function SceneMapPage({
     `/campaigns/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}`,
   );
   return (
-    <main className="wide">
+    <main className="wide scene-wide">
       <SceneMapView campaignId={id} sceneId={sceneId} />
     </main>
   );
