@@ -471,8 +471,8 @@ function SceneCard({
       />
       <div className="scene-card-body">
         <h3 id={`scene-${s.id}`}>
-          {s.name}
-          {s.isActive && <span className="chip chip-accent">In play</span>}
+          <span className="scene-card-name">{s.name}</span>
+          {s.isActive && <span className="chip chip-accent scene-live">In play</span>}
         </h3>
         <p className="scene-card-meta">
           <span>

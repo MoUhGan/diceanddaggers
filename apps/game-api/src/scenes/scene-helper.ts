@@ -27,7 +27,7 @@ import { callModel, createDailyCap, type AiConfig } from '../story/story-ai.js';
 
 /** Helper answers per campaign per day (small calls), and painted maps (each costs more). */
 const HELPER_DAILY_LIMIT = 150;
-const PAINT_DAILY_LIMIT = 12;
+const PAINT_DAILY_LIMIT = 40;
 
 const NL = String.fromCharCode(10);
 
@@ -152,7 +152,7 @@ export async function paintScene(
         model: cfg.imageModel ?? 'gpt-image-2',
         prompt,
         size: '1536x1024',
-        quality: 'medium',
+        quality: 'high',
         n: 1,
       }),
     });

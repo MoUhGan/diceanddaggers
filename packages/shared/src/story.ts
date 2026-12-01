@@ -397,6 +397,8 @@ export const BuildScenesResponse = z
         kept: z.number().int(),
         monsters: z.number().int(),
         version: z.number().int(),
+        /** Scenes for these places that have no map picture yet. */
+        unpainted: z.array(z.string().uuid()).default([]),
       })
       .strict(),
     meta: z.object({ requestId: z.string() }).strict(),

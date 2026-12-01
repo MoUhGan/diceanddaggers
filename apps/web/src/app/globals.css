@@ -10339,3 +10339,23 @@ main.auth-page {
   flex-shrink: 0;
   vertical-align: -0.18em;
 }
+
+/* Scene cards: the name shortens with "…" and the In play badge stays one tidy pill on the right. */
+.scene-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip.scene-live {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 0 0.55rem;
+}
+.scene-card h3 .chip {
+  white-space: nowrap;
+}

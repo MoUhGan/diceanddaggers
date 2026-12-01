@@ -27,6 +27,7 @@ import { WishPicker } from '../../../../features/characters/wish-picker';
 import { type StoryStartChoice } from '../../../../features/story/story-start';
 import { StoryForge } from '../../../../features/story/story-forge';
 import { StartBar } from './start-bar';
+import { paintScenes } from '../../../../features/scenes/paint-scenes';
 import { StoryStartCards } from '../../../../features/story/story-start-cards';
 import {
   nameCampaignFromStory,
@@ -230,15 +231,34 @@ export function StoryEditor({
       const { json } = await callGameApi(`${url}/build-scenes`, { method: 'POST' });
       const d = BuildScenesResponse.parse(json).data;
       await reload();
-      setNotice({
-        ok: true,
-        text:
-          d.created === 0
-            ? 'Every place already has its map. Find them on the Scenes tab.'
-            : `Made ${d.created} map scene${d.created === 1 ? '' : 's'}${
-                d.monsters ? ` with ${d.monsters} hidden monster${d.monsters === 1 ? '' : 's'}` : ''
-              }. Find them on the Scenes tab; each place now has an Open map link.`,
-      });
+      const made =
+        d.created === 0
+          ? ''
+          : `Made ${d.created} scene${d.created === 1 ? '' : 's'}${
+              d.monsters ? ` with ${d.monsters} hidden monster${d.monsters === 1 ? '' : 's'}` : ''
+            }. `;
+      if (d.unpainted.length === 0) {
+        setNotice({
+          ok: true,
+          text: made ? `${made}Find them on the Scenes tab.` : 'Every place already has its map. Find them on the Scenes tab.',
+        });
+        return;
+      }
+      // Each scene gets an AI-painted map picture (owner request 2026-12-01).
+      const r = await paintScenes(campaignId, d.unpainted, (done, total) =>
+        setNotice({
+          ok: true,
+          text: `${made}Painting the maps: ${done} of ${total} done. This takes about a minute each; keep this page open.`,
+        }),
+      );
+      setNotice(
+        r.failed === 0
+          ? { ok: true, text: `${made}Painted ${r.painted} map${r.painted === 1 ? '' : 's'}. Find them on the Scenes tab.` }
+          : {
+              ok: r.painted > 0,
+              text: `${made}Painted ${r.painted} of ${r.painted + r.failed} maps; the rest are plain grids for now (${describeFailure(r.firstError)}). Press Build the maps again to retry, or paint one on its scene.`,
+            },
+      );
     } catch (err) {
       setNotice({ ok: false, text: describeFailure(err) });
     } finally {

@@ -160,14 +160,16 @@ export function registerBuildScenesRoute(app: FastifyInstance, db: TxPool): void
           throw new ApiError(409, 'INVALID_STATE', 'Save a story first, then build its scenes.');
         }
         const story = parsed.data;
-        const live = new Set(
+        const live = new Map(
           (
-            await c.query<{ id: string }>(
-              `SELECT id FROM scenes WHERE campaign_id = $1 AND NOT is_archived`,
+            await c.query<{ id: string; bare: boolean }>(
+              `SELECT id, background_asset_id IS NULL AS bare FROM scenes WHERE campaign_id = $1 AND NOT is_archived`,
               [campaignId],
             )
-          ).rows.map((r) => r.id),
+          ).rows.map((r) => [r.id, r.bare] as const),
         );
+        /** Scenes with no map picture yet: the page paints them next. */
+        const unpainted: string[] = [];
         let created = 0;
         let kept = 0;
         let monsters = 0;
@@ -176,12 +178,14 @@ export function registerBuildScenesRoute(app: FastifyInstance, db: TxPool): void
           for (const l of ch.locations) {
             if (l.sceneId && live.has(l.sceneId)) {
               kept++;
+              if (live.get(l.sceneId)) unpainted.push(l.sceneId);
               continue;
             }
             const { sceneId, tokensLayerId } = await insertScene(c, campaignId, l.name);
             const creatures = l.encounters.flatMap((e) => creaturesFor(e.monsters, level));
             monsters += await stageCreatures(c, campaignId, sceneId, tokensLayerId, creatures);
             l.sceneId = sceneId;
+            unpainted.push(sceneId);
             created++;
           }
         }
@@ -200,7 +204,7 @@ export function registerBuildScenesRoute(app: FastifyInstance, db: TxPool): void
         }
         await c.query('COMMIT');
         reply.header('cache-control', 'private, no-store');
-        return { data: { created, kept, monsters, version }, meta: { requestId: req.id } };
+        return { data: { created, kept, monsters, version, unpainted }, meta: { requestId: req.id } };
       } catch (err) {
         await c.query('ROLLBACK');
         throw err;

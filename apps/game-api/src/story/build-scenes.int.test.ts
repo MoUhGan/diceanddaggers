@@ -91,6 +91,7 @@ describe('build scenes from the story', () => {
       monsters: 4,
       version: 2,
     });
+    expect(BuildScenesResponse.parse(r.json()).data.unpainted).toHaveLength(2);
 
     const s = StoryResponse.parse(
       (await w.as(app, 'alice', 'GET', `/api/campaigns/${A()}/story`)).json(),
@@ -102,7 +103,7 @@ describe('build scenes from the story', () => {
       `SELECT label, visibility, width_cells FROM tokens WHERE scene_id = $1 ORDER BY label`,
       [crypt?.sceneId],
     );
-    expect(tokens.rows.map((t) => t.label)).toEqual(['Goblin', 'Goblin', 'Goblin', 'Ogre']);
+    expect(tokens.rows.map((t) => t.label)).toEqual(['Goblin Warrior', 'Goblin Warrior', 'Goblin Warrior', 'Ogre']);
     expect(tokens.rows.every((t) => t.visibility === 'dm')).toBe(true);
     expect(Number(tokens.rows[3]?.width_cells)).toBe(2); // the Ogre is Large
 
@@ -111,6 +112,8 @@ describe('build scenes from the story', () => {
       created: 0,
       kept: 2,
     });
+    // Still no pictures, so both are offered for painting again.
+    expect(BuildScenesResponse.parse((await build('alice')).json()).data.unpainted).toHaveLength(2);
   });
 
   it('the scene helper drafts from the story, and accepted parts land in the story and on the map', async () => {
