@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import type { MagicItemDef } from '@vtt/game-engine/magic-items';
 import {
   MAX_WISHES,
@@ -20,15 +21,15 @@ import { callGameApi, describeFailure } from '../../lib/game-api';
 
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact'];
 const CATEGORY_TEXT: Record<string, string> = {
-  armor: '🛡 Armor',
-  weapon: '⚔ Weapon',
-  'wondrous item': '✨ Wondrous item',
-  ring: '💍 Ring',
-  rod: '🪄 Rod',
-  staff: '🦯 Staff',
-  wand: '🪄 Wand',
-  potion: '🧪 Potion',
-  scroll: '📜 Scroll',
+  armor: 'Armor',
+  weapon: 'Weapon',
+  'wondrous item': 'Wondrous item',
+  ring: 'Ring',
+  rod: 'Rod',
+  staff: 'Staff',
+  wand: 'Wand',
+  potion: 'Potion',
+  scroll: 'Scroll',
 };
 const STATUS_TEXT: Record<WishStatus, string> = {
   new: 'Waiting for the DM',
@@ -146,8 +147,7 @@ export function WishPicker({
           <li key={w.id} className={`wish-card wish-${w.status}`}>
             <div className="wish-head">
               <strong>
-                {w.srdItemId ? '✨ ' : '💭 '}
-                {w.wish}
+                <Icon name={w.srdItemId ? 'sparkles' : 'thought'} /> {w.wish}
               </strong>
               <span className="chip">{STATUS_TEXT[w.status]}</span>
             </div>
@@ -201,8 +201,7 @@ export function WishPicker({
               <li key={d.id ?? `new-${i}`} className={`wish-card${st ? ` wish-${st}` : ''}`}>
                 <div className="wish-head">
                   <strong>
-                    {d.srdItemId ? '✨ ' : '💭 '}
-                    {d.wish}
+                    <Icon name={d.srdItemId ? 'sparkles' : 'thought'} /> {d.wish}
                   </strong>
                   {st && <span className="chip">{STATUS_TEXT[st]}</span>}
                   <button
@@ -236,10 +235,10 @@ export function WishPicker({
       {!full && !adding && (
         <div className="row">
           <button type="button" onClick={() => setAdding('search')}>
-            🔎 Search magic items
+            <Icon name="search" /> Search magic items
           </button>
           <button type="button" onClick={() => setAdding('idea')}>
-            💭 Write my own idea
+            <Icon name="thought" /> Write my own idea
           </button>
         </div>
       )}
@@ -276,7 +275,13 @@ export function WishPicker({
               disabled={busy || draft.some((d) => !d.wish.trim())}
               onClick={() => void save()}
             >
-              {busy ? 'Saving…' : '💾 Save wishes'}
+              {busy ? (
+                'Saving…'
+              ) : (
+                <>
+                  <Icon name="save" /> Save wishes
+                </>
+              )}
             </button>
           )}
           {msg && (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../features/ui/icon';
 import {
   CampaignListResponse,
   CharacterResponse,
@@ -83,10 +84,10 @@ export function NewCharacterButtons() {
     <>
       <div className="row new-character-buttons">
         <button type="button" onClick={() => setPopup('import')}>
-          ⇪ Import
+          <Icon name="bring-in" /> Import
         </button>
         <button type="button" disabled={!campaigns} onClick={bring}>
-          ⇪ Bring a character
+          <Icon name="bring-in" /> Bring a character
         </button>
         <button type="button" className="primary" onClick={() => setPopup('new')}>
           ✚ New character
@@ -150,7 +151,9 @@ export function NewCharacterButtons() {
               </form>
             ) : (
               <>
-                <h2>⇪ Bring a character</h2>
+                <h2>
+                  <Icon name="bring-in" /> Bring a character
+                </h2>
                 {campaigns && campaigns.length > 0 ? (
                   <>
                     <p className="muted small">Which table are you bringing a character to?</p>

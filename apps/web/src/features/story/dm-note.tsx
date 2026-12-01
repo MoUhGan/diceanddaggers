@@ -1,3 +1,4 @@
+import { Icon } from '../ui/icon';
 import type { ReactNode } from 'react';
 
 /**
@@ -9,7 +10,10 @@ export function DmNote({ label = 'DM note', children }: { label?: string; childr
   return (
     <div className="dm-note" role="note" aria-label={`${label} (DM only)`}>
       <span className="dm-note-tag">
-        <span aria-hidden="true">🔒</span> DM only · {label}
+        <span aria-hidden="true">
+          <Icon name="lock" />
+        </span>{' '}
+        DM only · {label}
       </span>
       <div className="dm-note-body">{children}</div>
     </div>

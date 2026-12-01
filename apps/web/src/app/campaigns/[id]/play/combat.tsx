@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import {
   adjustDamage,
   concentrationDc,
@@ -150,7 +151,7 @@ export function CombatPanel({
       onClick={() => void revealAll()}
       title="Show every hidden creature in this fight, on the map too"
     >
-      👁 Reveal hidden ({hiddenCount})
+      <Icon name="eye" /> Reveal hidden ({hiddenCount})
     </button>
   );
 
@@ -254,7 +255,7 @@ export function CombatPanel({
         disabled={missingInit === 0}
         title="Roll d20 + initiative bonus for each monster that has none yet (players roll their own)"
       >
-        🎲 Roll initiative{missingInit ? ` (${missingInit})` : ''}
+        <Icon name="dice" /> Roll initiative{missingInit ? ` (${missingInit})` : ''}
       </button>
       <RerollSelect act={act} />
     </div>
@@ -264,7 +265,7 @@ export function CombatPanel({
       className="small house-rule"
       title="What happens when a character drops to 0 HP again and again"
     >
-      💀 Knockdowns{' '}
+      <Icon name="skull" /> Knockdowns{' '}
       <select
         value={combat.knockdownRule ?? 'none'}
         onChange={(e) => void act({ action: 'houseRule', knockdownRule: e.target.value })}
@@ -278,7 +279,7 @@ export function CombatPanel({
   const balance = manage && (
     <div className="balance-row small">
       <label>
-        ⚖ Auto-balance{' '}
+        <Icon name="scale" /> Auto-balance{' '}
         <select
           value={combat.balance?.target ?? 'off'}
           onChange={(e) => void act({ action: 'balance', target: e.target.value })}
@@ -299,7 +300,7 @@ export function CombatPanel({
       className="primary"
       onClick={() => void act({ action: 'rollInitiative', scope: 'mine' })}
     >
-      🎲 Roll my initiative
+      <Icon name="dice" /> Roll my initiative
     </button>
   );
 
@@ -309,7 +310,13 @@ export function CombatPanel({
       <section aria-labelledby="combat-heading" className="combat combat-setup">
         <div className="combat-head">
           <h2 id="combat-heading" className="small">
-            {manage ? '⚔ New fight' : 'A fight is starting'}
+            {manage ? (
+              <>
+                <Icon name="swords" /> New fight
+              </>
+            ) : (
+              'A fight is starting'
+            )}
           </h2>
         </div>
         {!manage && (
@@ -327,7 +334,9 @@ export function CombatPanel({
         {manage && <JoinFromMap tokens={offFight} act={act} />}
         {manage && (
           <details className="fold combat-settings">
-            <summary>⚙ Fight settings</summary>
+            <summary>
+              <Icon name="settings" /> Fight settings
+            </summary>
             <div className="fold-body stack">
               {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
               {balance}
@@ -351,7 +360,7 @@ export function CombatPanel({
               disabled={combat.combatants.length === 0}
               onClick={() => void act({ action: 'turn', direction: 'next' }, combat.version)}
             >
-              ⚔ Start round 1
+              <Icon name="swords" /> Start round 1
             </button>
             {missingInit > 0 && combat.combatants.length > 0 && (
               <span className="small muted">
@@ -399,7 +408,7 @@ export function CombatPanel({
               className="primary"
               onClick={() => void act({ action: 'turn', direction: 'next' }, combat.version)}
             >
-              Next ▶
+              Next <Icon name="play" />
             </button>
             <CombatMenu>
               {combat.canUndo && (
@@ -415,14 +424,14 @@ export function CombatPanel({
                 type="button"
                 onClick={() => void act({ action: 'turn', direction: 'prev' }, combat.version)}
               >
-                ◀ Back one turn
+                <Icon name="chevron-left" /> Back one turn
               </button>
               {missingInit > 0 && (
                 <button
                   type="button"
                   onClick={() => void act({ action: 'rollInitiative', scope: 'missing' })}
                 >
-                  🎲 Roll missing initiative ({missingInit})
+                  <Icon name="dice" /> Roll missing initiative ({missingInit})
                 </button>
               )}
               <RerollSelect act={act} />
@@ -433,7 +442,7 @@ export function CombatPanel({
               {houseRule}
               {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
               <button type="button" className="danger" onClick={() => setShowEnd(true)}>
-                🏁 End the fight…
+                <Icon name="flag" /> End the fight…
               </button>
             </CombatMenu>
             <button
@@ -442,7 +451,7 @@ export function CombatPanel({
               title="End the fight now: they fled, surrendered, made peace…"
               onClick={() => setShowEnd(true)}
             >
-              🏁 End
+              <Icon name="flag" /> End
             </button>
           </>
         )}
@@ -475,7 +484,9 @@ export function CombatPanel({
             aria-label="End the fight"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2>🏁 End the fight</h2>
+            <h2>
+              <Icon name="flag" /> End the fight
+            </h2>
             <p className="small muted">
               How does it end? Everyone sees the ending until you close it.
             </p>
@@ -491,7 +502,7 @@ export function CombatPanel({
                   }}
                 >
                   <span className="chip-icon" aria-hidden="true">
-                    {icon}
+                    <Icon name={icon} />
                   </span>
                   <span className="chip-text">
                     <strong>{label}</strong>
@@ -524,7 +535,9 @@ function RerollSelect({ act }: { act: (payload: unknown) => Promise<boolean> }) 
           void act({ action: 'rollInitiative', scope });
       }}
     >
-      <option value="">🎲 Reroll initiative…</option>
+      <option value="">
+        <Icon name="dice" /> Reroll initiative…
+      </option>
       <option value="monsters">All monsters</option>
     </select>
   );
@@ -657,7 +670,7 @@ function Row({
               {manage && onMap && isOnMap && <span className="tag">On map</span>}
               {c.rollRequest && (
                 <span className="tag" title={`Waiting for: ${c.rollRequest.label}`}>
-                  🎲 {c.rollRequest.label}
+                  <Icon name="dice" /> {c.rollRequest.label}
                 </span>
               )}
               {c.deathSaves && <DeathTag d={c.deathSaves} />}
@@ -676,7 +689,7 @@ function Row({
                     title={`${x}${left ? ` — ${left} round${left > 1 ? 's' : ''} left` : ''}${info.summary ? `: ${info.summary}` : ''}`}
                     aria-label={`${x}${left ? `, ${left} rounds left` : ''}`}
                   >
-                    {info.icon}
+                    <Icon name={info.icon} />
                     {left ? <span className="cond-rounds">{left}</span> : null}
                   </span>
                 );
@@ -706,7 +719,9 @@ function ReviveDead({ c, act }: { c: CombatantView; act: (payload: unknown) => P
   const [how, setHow] = useState('Revivify');
   return (
     <div className="revive-box stack">
-      <strong>💀 {c.name} has died.</strong>
+      <strong>
+        <Icon name="skull" /> {c.name} has died.
+      </strong>
       <span className="muted">
         Only magic or the story brings them back. Revivify works within 1 minute (300 gp diamond);
         Raise Dead within 10 days.
@@ -731,7 +746,7 @@ function ReviveDead({ c, act }: { c: CombatantView; act: (payload: unknown) => P
           className="roll-btn heal"
           onClick={() => void act({ action: 'revive', combatantId: c.id, how })}
         >
-          ✨ Revive with 1 HP
+          <Icon name="sparkles" /> Revive with 1 HP
         </button>
       </div>
     </div>
@@ -752,7 +767,9 @@ function DeathTag({ d }: { d: NonNullable<CombatantView['deathSaves']> }) {
       className="tag death-tag"
       title={`Dying: ${d.successes} successes, ${d.failures} failures${d.lastRoll !== null ? ` (last roll ${d.lastRoll})` : ''}`}
     >
-      💀 ✔{d.successes} ✖{d.failures}
+      <Icon name="skull" /> <Icon name="check" />
+      {d.successes} <Icon name="x" />
+      {d.failures}
       {d.dc && d.dc !== 10 ? ` · DC ${d.dc}` : ''}
     </span>
   );
@@ -828,7 +845,7 @@ function CreatureCard({
     const notes: string[] = [];
     if (adj.note) notes.push(`${raw} → ${n}: ${adj.note}`);
     if (sign < 0 && n > 0 && c.conditions.some((x) => x.toLowerCase() === 'concentrating')) {
-      notes.push(`🧠 Concentration save: DC ${concentrationDc(n)} Constitution`);
+      notes.push(`Concentration save: DC ${concentrationDc(n)} Constitution`);
     }
     setHpNote(notes.length ? notes.join(' · ') : null);
     if (n === 0) {
@@ -939,7 +956,7 @@ function CreatureCard({
                 className="roll-btn heal"
                 onClick={() => void act({ action: 'revive', combatantId: c.id })}
               >
-                ⚕ Wake with 1 HP
+                <Icon name="heal" /> Wake with 1 HP
               </button>
             ) : (
               <button
@@ -948,7 +965,7 @@ function CreatureCard({
                 title="Roll a death save for them now"
                 onClick={() => void act({ action: 'deathSave', combatantId: c.id })}
               >
-                🎲 Death save
+                <Icon name="dice" /> Death save
               </button>
             )}
           </div>
@@ -990,7 +1007,9 @@ function CreatureCard({
                   void act({ action: 'requestRoll', combatantId: c.id, label: e.target.value });
               }}
             >
-              <option value="">🎲 Ask for a roll…</option>
+              <option value="">
+                <Icon name="dice" /> Ask for a roll…
+              </option>
               {ASKABLE.map((x) => (
                 <option key={x} value={x}>
                   {x}
@@ -1089,7 +1108,10 @@ function ConditionPicker({
                 title={info.summary || n}
                 onClick={() => toggle(n)}
               >
-                <span aria-hidden="true">{info.icon}</span> {n}
+                <span aria-hidden="true">
+                  <Icon name={info.icon} />
+                </span>{' '}
+                {n}
               </button>
               {on && (
                 <input
@@ -1249,7 +1271,7 @@ function JoinFromMap({
           onClick={() => void join(t)}
           title={`Add ${t.label || 'this token'} to the fight`}
         >
-          {busy === t.id ? '…' : '＋'} {t.isCharacter ? '🧙 ' : ''}
+          {busy === t.id ? '…' : <Icon name="plus" />} {t.isCharacter ? <Icon name="user" /> : ''}
           {t.label || 'Unnamed token'}
           {t.hidden ? ' (hidden)' : ''}
         </button>

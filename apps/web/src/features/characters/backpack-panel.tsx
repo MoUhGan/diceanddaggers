@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   BACKPACK_ITEM_KINDS,
   BackpackResponse,
@@ -20,16 +21,16 @@ import { callGameApi, describeFailure } from '../../lib/game-api';
  */
 
 export const KIND_TEXT: Record<BackpackItemKind, { icon: string; label: string }> = {
-  weapon: { icon: '⚔', label: 'Weapons' },
-  armor: { icon: '🛡', label: 'Armor' },
-  shield: { icon: '🔰', label: 'Shields' },
-  magic: { icon: '✨', label: 'Magic items' },
-  potion: { icon: '🧪', label: 'Potions' },
-  ammo: { icon: '🏹', label: 'Ammunition' },
-  tool: { icon: '🛠', label: 'Tools' },
-  gear: { icon: '🎒', label: 'Gear' },
-  treasure: { icon: '💎', label: 'Treasure' },
-  other: { icon: '📦', label: 'Other' },
+  weapon: { icon: 'swords', label: 'Weapons' },
+  armor: { icon: 'shield', label: 'Armor' },
+  shield: { icon: 'shield-half', label: 'Shields' },
+  magic: { icon: 'sparkles', label: 'Magic items' },
+  potion: { icon: 'flask', label: 'Potions' },
+  ammo: { icon: 'target', label: 'Ammunition' },
+  tool: { icon: 'wrench', label: 'Tools' },
+  gear: { icon: 'backpack', label: 'Gear' },
+  treasure: { icon: 'gem', label: 'Treasure' },
+  other: { icon: 'package', label: 'Other' },
 };
 const COIN_TEXT: Record<CoinKind, string> = {
   cp: 'Copper',
@@ -222,7 +223,10 @@ export function BackpackPanel({
         {groups.map((g) => (
           <div key={g.kind} className="backpack-group">
             <h4>
-              <span aria-hidden="true">{KIND_TEXT[g.kind].icon}</span> {KIND_TEXT[g.kind].label}
+              <span aria-hidden="true">
+                <Icon name={KIND_TEXT[g.kind].icon} />
+              </span>{' '}
+              {KIND_TEXT[g.kind].label}
             </h4>
             <ul className="plain backpack-items">
               {g.items.map((i) => (
@@ -318,7 +322,7 @@ function ItemRow({
         <div className="backpack-detail">
           {i.notes && <p className="small">{i.notes}</p>}
           <p className="muted small">
-            {KIND_TEXT[i.kind].icon} {KIND_TEXT[i.kind].label}
+            <Icon name={KIND_TEXT[i.kind].icon} /> {KIND_TEXT[i.kind].label}
             {i.weightLb !== null ? ` · ${i.weightLb} lb each` : ''}
             {i.valueCp !== null ? ` · worth ${formatCp(i.valueCp)} each` : ''}
           </p>
@@ -381,7 +385,7 @@ function ItemEditor({
         <select value={kind} onChange={(e) => setKind(e.target.value as BackpackItemKind)}>
           {BACKPACK_ITEM_KINDS.map((k) => (
             <option key={k} value={k}>
-              {KIND_TEXT[k].icon} {KIND_TEXT[k].label}
+              {KIND_TEXT[k].label}
             </option>
           ))}
         </select>
@@ -418,7 +422,7 @@ function ItemEditor({
           Save
         </button>
         <button type="button" className="danger small" disabled={busy} onClick={onRemove}>
-          🗑 Remove
+          <Icon name="trash" /> Remove
         </button>
       </div>
     </form>
@@ -476,7 +480,7 @@ function AddItem({
           <option value="">Guess from the name</option>
           {BACKPACK_ITEM_KINDS.map((k) => (
             <option key={k} value={k}>
-              {KIND_TEXT[k].icon} {KIND_TEXT[k].label}
+              {KIND_TEXT[k].label}
             </option>
           ))}
         </select>

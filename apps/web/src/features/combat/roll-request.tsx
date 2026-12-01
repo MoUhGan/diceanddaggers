@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { ABILITY_NAMES } from '@vtt/game-engine';
 import type { RollMode } from '@vtt/shared';
 import { useState } from 'react';
@@ -88,7 +89,7 @@ export function RollRequestCard({
                 );
               }}
             >
-              🎲 Roll
+              <Icon name="dice" /> Roll
             </button>
           </div>
         );

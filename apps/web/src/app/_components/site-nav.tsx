@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, type IconName } from '../../features/ui/icon';
 import { CampaignDetail } from '@vtt/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -17,7 +18,7 @@ import { SignOutButton } from './sign-out-button';
  * every page and API still checks access itself.
  */
 
-type Item = { href: string; label: string; exact?: boolean };
+type Item = { href: string; label: string; icon?: IconName; exact?: boolean };
 
 /** Leave time so moving the pointer down into the menu does not close it. */
 const CLOSE_DELAY_MS = 250;
@@ -93,7 +94,7 @@ export function SiteNav({ name }: { name: string }) {
   const dmSide = campaign?.myRole === 'dm' || campaign?.myRole === 'co_dm';
   // The character library is not a table: no campaign tabs, just back to Your characters.
   const campaignItems: Item[] = campaign?.isLibrary
-    ? [{ href: '/characters', label: '🛡 Your characters' }]
+    ? [{ href: '/characters', label: 'Your characters', icon: 'shield' }]
     : campaign
       ? [
           { href: base, label: 'Overview', exact: true },
@@ -107,8 +108,8 @@ export function SiteNav({ name }: { name: string }) {
       : [];
   // One "Characters": inside a campaign it is that campaign's (above); outside, all yours.
   const general: Item[] = [
-    { href: '/campaigns', label: '⚔ All campaigns', exact: true },
-    ...(campaign ? [] : [{ href: '/characters', label: '🛡 Characters' }]),
+    { href: '/campaigns', label: 'All campaigns', icon: 'swords', exact: true },
+    ...(campaign ? [] : [{ href: '/characters', label: 'Characters', icon: 'shield' as const }]),
   ];
   const isActive = (t: Item) => (t.exact ? path === t.href : path.startsWith(t.href));
   const scene =
@@ -147,6 +148,7 @@ export function SiteNav({ name }: { name: string }) {
         goTimer.current = setTimeout(() => router.push(t.href), calm ? 0 : SLIDE_MS);
       }}
     >
+      {t.icon && <Icon name={t.icon} />}
       {t.label}
     </Link>
   );

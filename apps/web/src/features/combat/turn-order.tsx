@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { conditionInfo, type CombatView } from '@vtt/shared';
 
 /**
@@ -38,7 +39,13 @@ export function TurnOrder({
               >
                 <span className="to-init">{c.initiative ?? '–'}</span>
                 <span className="to-name" title={c.name}>
-                  {zero ? (c.deathSaves && c.deathSaves.failures < 3 ? '✖ ' : '💀 ') : ''}
+                  {zero ? (
+                    <>
+                      <Icon name={c.deathSaves && c.deathSaves.failures < 3 ? 'x' : 'skull'} />{' '}
+                    </>
+                  ) : (
+                    ''
+                  )}
                   <span className="name-text">{c.name}</span>
                   {c.hp && (
                     <span
@@ -51,10 +58,9 @@ export function TurnOrder({
                 </span>
                 {c.conditions.length > 0 && (
                   <span className="to-cond" aria-label={c.conditions.join(', ')}>
-                    {c.conditions
-                      .slice(0, 3)
-                      .map((x) => conditionInfo(x).icon)
-                      .join('')}
+                    {c.conditions.slice(0, 3).map((x) => (
+                      <Icon key={x} name={conditionInfo(x).icon} />
+                    ))}
                   </span>
                 )}
                 {pct !== null ? null : c.health ? (

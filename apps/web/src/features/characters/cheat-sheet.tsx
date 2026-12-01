@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   ABILITIES,
   ABILITY_NAMES,
@@ -204,7 +205,7 @@ export function CheatSheet({
           aria-haspopup="dialog"
           onClick={() => setFull(true)}
         >
-          📜 My sheet
+          <Icon name="scroll" /> My sheet
         </button>
       </header>
       {full && (
@@ -345,7 +346,7 @@ export function CheatSheet({
                         })
                       }
                     >
-                      🎯
+                      <Icon name="crosshair" />
                     </button>
                   )}
                   <button
@@ -482,7 +483,11 @@ export function CheatSheet({
                           })
                         }
                       >
-                        {onAim && <span aria-hidden="true">🎯 </span>}
+                        {onAim && (
+                          <span aria-hidden="true">
+                            <Icon name="crosshair" />{' '}
+                          </span>
+                        )}
                         {s.name}
                         <span className="muted"> {s.level === 0 ? 'cantrip' : `L${s.level}`}</span>
                       </button>

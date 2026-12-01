@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   ABILITIES,
   ABILITY_NAMES,
@@ -146,7 +147,7 @@ export function LevelUpPanel({
       if (d.view === 'full') {
         const gained = d.sheet.hpMax - sheet.hpMax;
         setResult(
-          `🎉 Level ${d.sheet.level ?? next}! Max HP ${sheet.hpMax} → ${d.sheet.hpMax} (+${gained}).`,
+          `Level ${d.sheet.level ?? next}! Max HP ${sheet.hpMax} → ${d.sheet.hpMax} (+${gained}).`,
         );
       }
       onDone();
@@ -169,7 +170,9 @@ export function LevelUpPanel({
       aria-labelledby="level-up-heading"
       data-testid="level-up"
     >
-      <h2 id="level-up-heading">🎉 Ready to level up!</h2>
+      <h2 id="level-up-heading">
+        <Icon name="party" /> Ready to level up!
+      </h2>
       <p>
         The DM has granted a new level:{' '}
         <strong>

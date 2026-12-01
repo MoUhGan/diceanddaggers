@@ -85,7 +85,7 @@ function banner(word: string): string {
 }
 const LOGO_TOP = banner('DICE &');
 const LOGO_BOTTOM = banner('DAGGERS');
-const SWORDS = '<]::::::::::::::[]==o   ✦   o==[]::::::::::::::[>';
+const SWORDS = '<]::::::::::::::[]==o   *   o==[]::::::::::::::[>';
 const BOOT = [
   '> kindling the lantern...',
   '> unrolling the old maps...',

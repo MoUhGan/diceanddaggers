@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   CHARACTER_FILE_MAX_BYTES,
   CharacterResponse,
@@ -124,12 +125,17 @@ export function ImportCharacter() {
 
   return (
     <div className="stack" data-testid="import-character">
-      <h2>⇪ Import a character</h2>
+      <h2>
+        <Icon name="bring-in" /> Import a character
+      </h2>
       <div className="stack">
         <h3 className="small">Dice &amp; Daggers character file</h3>
         <p className="muted small">
-          The <code>.character.json</code> file from <strong>⬇ Download character</strong> on a
-          sheet. Everything comes back: builder choices, level-ups, spells, backpack and coins.
+          The <code>.character.json</code> file from{' '}
+          <strong>
+            <Icon name="download" /> Download character
+          </strong>{' '}
+          on a sheet. Everything comes back: builder choices, level-ups, spells, backpack and coins.
         </p>
         <p>
           {picker('.json,application/json', 'Choose a character file', (f) => void fromFile(f))}

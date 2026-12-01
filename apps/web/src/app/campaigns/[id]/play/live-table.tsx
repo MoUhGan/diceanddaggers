@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, iconImageUrl } from '../../../../features/ui/icon';
 import {
   cellAt,
   gridDistanceCells,
@@ -360,13 +361,10 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   );
   // Condition icons on tokens, from the combat tracker (by linked token, else by name).
   const conditionBadges = useMemo(() => {
-    const m = new Map<string, string>();
+    const m = new Map<string, string[]>();
     for (const c of combat?.combatants ?? []) {
       if (!c.conditions.length) continue;
-      const icons = c.conditions
-        .slice(0, 4)
-        .map((x) => conditionInfo(x).icon)
-        .join('');
+      const icons = c.conditions.slice(0, 4).map((x) => iconImageUrl(conditionInfo(x).icon));
       if (c.tokenId) m.set(c.tokenId, icons);
       m.set(`name:${c.name}`, icons);
     }
@@ -418,6 +416,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
             ? tokenPortraits.colors.get(t.actorId)
             : DM_TOKEN_COLOR,
         state: tokenStates.get(t.id),
+        stateIcon: tokenStates.has(t.id)
+          ? iconImageUrl(tokenStates.get(t.id) === 'dead' ? 'skull' : 'x', '#ef4444')
+          : undefined,
         grouped: group.has(t.id),
         active:
           !!activeCombatant &&
@@ -1497,8 +1498,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       {!heldMine && heldOther?.pendingDamage[0] && (
         <div className="held-damage" data-testid="held-damage-other" aria-live="polite">
           <p className="held-damage-other">
-            🎲 <strong>{heldOther.name}</strong> hit {heldOther.pendingDamage[0].target} with{' '}
-            {heldOther.pendingDamage[0].with}
+            <Icon name="dice" /> <strong>{heldOther.name}</strong> hit{' '}
+            {heldOther.pendingDamage[0].target} with {heldOther.pendingDamage[0].with}
             {heldOther.pendingDamage[0].crit ? ' (critical!)' : ''}, rolling{' '}
             {heldOther.pendingDamage[0].dice} damage…
           </p>
@@ -1514,7 +1515,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               void rollHeld(heldMine.id, heldKey);
             }}
           >
-            🎲 Roll damage: {heldFirst.with} → {heldFirst.target} ({heldFirst.dice}
+            <Icon name="dice" /> Roll damage: {heldFirst.with} → {heldFirst.target} (
+            {heldFirst.dice}
             {heldFirst.crit ? ', critical' : ''})
           </button>
         </div>
@@ -1536,7 +1538,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
             onKeyDown={(e) => e.key === 'Escape' && joinAsk.done(false)}
           >
             <p id="join-ask-text">
-              ⚔ The fight has started. Add <strong>{joinAsk.name}</strong> to it now?
+              <Icon name="swords" /> The fight has started. Add <strong>{joinAsk.name}</strong> to
+              it now?
             </p>
             <span className="row">
               <button
@@ -1630,13 +1633,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     onClick={() => setPanelOpen(true)}
                     title="Open the turn panel"
                   >
-                    ⚔ {acting.isMine ? 'Your turn' : `${acting.name}'s turn`}
+                    <Icon name="swords" /> {acting.isMine ? 'Your turn' : `${acting.name}'s turn`}
                   </button>
                 )}
                 {turnPanel}
                 {!menuActor && acting && combat?.combatants.some((c) => c.isMine) && (
                   <div className="turn-waiting" role="status">
-                    ⏳ Waiting for <strong>{acting.name}</strong>
+                    <Icon name="hourglass" /> Waiting for <strong>{acting.name}</strong>
                     {upNextMine && (
                       <span className="up-next">
                         {' '}
@@ -1654,7 +1657,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       title="Ruler"
                       onClick={() => chooseTool('ruler')}
                     >
-                      📏
+                      <Icon name="ruler" />
                     </button>
                     <button
                       type="button"
@@ -1663,7 +1666,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       title="Area"
                       onClick={() => chooseTool('aoe')}
                     >
-                      🔥
+                      <Icon name="flame" />
                     </button>
                     {!isSpectator && (
                       <button
@@ -1673,7 +1676,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         title="Ping"
                         onClick={() => chooseTool('ping')}
                       >
-                        📍
+                        <Icon name="pin" />
                       </button>
                     )}
                   </div>
@@ -1762,7 +1765,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
             <>
               {aim && (
                 <div className="aim-bar" role="status">
-                  <span className="aim-title">🎯 {aim.label}</span>
+                  <span className="aim-title">
+                    <Icon name="crosshair" /> {aim.label}
+                  </span>
                   <span className="small">
                     {!aimSource
                       ? 'Put this token on the map to aim from it.'
@@ -1791,7 +1796,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               {moveRange && acting && (
                 <div className="move-bar small" role="status">
                   <EconomyPips e={acting.economy} compact />
-                  🥾 <strong>{acting.name}</strong>: {moveLeftFt} ft of movement left
+                  <Icon name="footprints" /> <strong>{acting.name}</strong>: {moveLeftFt} ft of
+                  movement left
                   {actingMove?.dashed ? ' (dashed)' : ''}
                   {!actingMove?.dashed && (
                     <button
@@ -1803,7 +1809,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         )
                       }
                     >
-                      💨 Dash
+                      <Icon name="wind" /> Dash
                     </button>
                   )}
                 </div>
@@ -2071,7 +2077,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 <details className="fold" open={!scene}>
                   <summary>
                     <span className="fold-icon" aria-hidden="true">
-                      🗺
+                      <Icon name="map" />
                     </span>{' '}
                     Scenes
                   </summary>
@@ -2089,7 +2095,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 <details className="fold" open>
                   <summary>
                     <span className="fold-icon" aria-hidden="true">
-                      🎭
+                      <Icon name="drama" />
                     </span>{' '}
                     Tokens
                     <span className="fold-badge">{tokens.length}</span>
@@ -2113,7 +2119,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   <details className="fold">
                     <summary>
                       <span className="fold-icon" aria-hidden="true">
-                        🌫
+                        <Icon name="fog" />
                       </span>{' '}
                       Fog
                       {scene.fog.enabled && <span className="fold-badge">on</span>}
@@ -2134,7 +2140,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   <details className="fold">
                     <summary>
                       <span className="fold-icon" aria-hidden="true">
-                        ➕
+                        <Icon name="plus" />
                       </span>{' '}
                       Add a token
                     </summary>
@@ -2145,7 +2151,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   <details className="fold">
                     <summary>
                       <span className="fold-icon" aria-hidden="true">
-                        📌
+                        <Icon name="pushpin" />
                       </span>{' '}
                       Add a pin, shape or note
                     </summary>
@@ -2156,7 +2162,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   <details className="fold">
                     <summary>
                       <span className="fold-icon" aria-hidden="true">
-                        🧱
+                        <Icon name="brick-wall" />
                       </span>{' '}
                       Layers
                     </summary>
@@ -2172,7 +2178,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     <details className="fold">
                       <summary>
                         <span className="fold-icon" aria-hidden="true">
-                          📍
+                          <Icon name="pin" />
                         </span>{' '}
                         Pins, shapes and notes
                         <span className="fold-badge">{objects.length}</span>
@@ -2299,10 +2305,10 @@ function GroupBar({
     <div className="group-bar" role="group" aria-label="Group of tokens">
       <strong className="small">{tokens.length} selected</strong>
       <button type="button" disabled={busy} onClick={() => void vis('dm')}>
-        🙈 Hide
+        <Icon name="eye-off" /> Hide
       </button>
       <button type="button" disabled={busy} onClick={() => void vis('party')}>
-        👁 Show
+        <Icon name="eye" /> Show
       </button>
       <button
         type="button"
@@ -2312,7 +2318,7 @@ function GroupBar({
           void run((t) => command('token.delete', { tokenId: t.id }, t.version)).then(onClear);
         }}
       >
-        🗑 Remove
+        <Icon name="trash" /> Remove
       </button>
       <button type="button" className="link-button small" onClick={onClear}>
         Clear

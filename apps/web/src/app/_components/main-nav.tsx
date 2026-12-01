@@ -1,13 +1,14 @@
 'use client';
 
+import { Icon } from '../../features/ui/icon';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 /** Header tabs; the current section is highlighted (aria-current). */
 const SIGNED_IN = [
-  { href: '/campaigns', label: 'Campaigns', icon: '⚔' },
-  { href: '/characters', label: 'Characters', icon: '🛡' },
-  { href: '/profile', label: 'Account', icon: '⚙' },
+  { href: '/campaigns', label: 'Campaigns', icon: 'swords' },
+  { href: '/characters', label: 'Characters', icon: 'shield' },
+  { href: '/profile', label: 'Account', icon: 'settings' },
 ] as const;
 const SIGNED_OUT = [
   { href: '/login', label: 'Sign in', icon: '' },
@@ -30,7 +31,7 @@ export function MainNav({ signedIn }: { signedIn: boolean }) {
           >
             {l.icon && (
               <span className="nav-icon" aria-hidden="true">
-                {l.icon}
+                <Icon name={l.icon} />
               </span>
             )}
             {l.label}

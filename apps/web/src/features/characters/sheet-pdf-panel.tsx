@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { MAX_UPLOAD_BYTES, type CharacterSheet } from '@vtt/shared';
 import { useRef, useState } from 'react';
 import { callGameApi, describeFailure, GameApiError } from '../../lib/game-api';
@@ -208,12 +209,18 @@ export function SheetPdfPanel({
             disabled={busy !== null}
             title={pdf.fileName}
           >
-            📄 Open PDF
+            <Icon name="file" /> Open PDF
           </button>
         )}
         {canChange && (
           <label className="button-link" style={{ position: 'relative', cursor: 'pointer' }}>
-            {pdf ? 'Replace PDF' : '📄 Upload PDF'}
+            {pdf ? (
+              'Replace PDF'
+            ) : (
+              <>
+                <Icon name="file" /> Upload PDF
+              </>
+            )}
             <input
               ref={fileRef}
               type="file"

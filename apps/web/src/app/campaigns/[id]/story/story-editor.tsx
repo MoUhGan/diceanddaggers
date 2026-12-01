@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import {
   CampaignWishesResponse,
   STORY_TEMPLATE,
@@ -341,13 +342,15 @@ export function StoryEditor({
 
   const fileTools = (
     <div className="stack">
-      <h2>📁 Story files</h2>
+      <h2>
+        <Icon name="folder" /> Story files
+      </h2>
       <div className="row">
         <button type="button" onClick={() => download('story-template.json', STORY_TEMPLATE)}>
-          ⬇ Download template
+          <Icon name="download" /> Download template
         </button>
         <label className="button-link" style={{ position: 'relative', cursor: 'pointer' }}>
-          ⬆ Upload story file
+          <Icon name="upload" /> Upload story file
           <input
             ref={fileRef}
             type="file"
@@ -365,7 +368,7 @@ export function StoryEditor({
         </label>
         {story && (
           <button type="button" onClick={() => download(`${slug(story.title)}.json`, story)}>
-            ⬇ Download my story
+            <Icon name="download" /> Download my story
           </button>
         )}
       </div>
@@ -402,7 +405,8 @@ export function StoryEditor({
       )}
       {expanding && (
         <p className="notice" role="status">
-          ✨ Writing a detailed version of “{expanding.title}”… this usually takes a minute or two.
+          <Icon name="sparkles" /> Writing a detailed version of “{expanding.title}”… this usually
+          takes a minute or two.
         </p>
       )}
 
@@ -428,18 +432,18 @@ export function StoryEditor({
               {/* Create with AI writes a whole story: once one is written it has no job here. */}
               {!storyWritten(story) && (
                 <IconButton tip="Create with AI" onClick={() => setPopup('ai')}>
-                  ✨
+                  <Icon name="sparkles" />
                 </IconButton>
               )}
               <IconButton tip="Story files" onClick={() => setPopup('files')}>
-                📁
+                <Icon name="folder" />
               </IconButton>
               <IconButton
                 tip={building ? 'Building maps…' : 'Build scenes: a map for every place'}
                 disabled={building || saving}
                 onClick={() => void buildScenes()}
               >
-                {building ? '⏳' : '🗺'}
+                {building ? <Icon name="hourglass" /> : <Icon name="map" />}
               </IconButton>
               <IconButton
                 tip={saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
@@ -448,7 +452,7 @@ export function StoryEditor({
                 onClick={() => void save()}
                 data-testid="story-save"
               >
-                💾
+                <Icon name="save" />
               </IconButton>
             </>
           }
@@ -527,7 +531,9 @@ export function StoryEditor({
       {expanded && story && (
         <Popup label="Detailed chapter draft" wide onClose={() => setExpanded(null)}>
           <div className="stack story-preview" data-testid="chapter-preview">
-            <h2>✨ Detailed draft: {expanded.title}</h2>
+            <h2>
+              <Icon name="sparkles" /> Detailed draft: {expanded.title}
+            </h2>
             <p className="small muted">
               {expanded.scenes.length} scenes · {expanded.locations.length} locations ·{' '}
               {expanded.npcs.length} NPCs · {expanded.items.length} items ·{' '}
@@ -647,7 +653,9 @@ function StoryBody({
   return (
     <div className="story-work">
       <nav className="story-outline dash-panel" aria-label="Story outline">
-        <h2 className="dash-panel-title">📖 Outline</h2>
+        <h2 className="dash-panel-title">
+          <Icon name="book" /> Outline
+        </h2>
         <div className="dash-panel-body">
           <div className="story-outline-list">
             <SlidingPill />
@@ -656,7 +664,7 @@ function StoryBody({
               aria-current={open === 'overview' ? 'page' : undefined}
               onClick={() => pick('overview')}
             >
-              🧭 Overview
+              <Icon name="compass" /> Overview
             </button>
             <span className="story-outline-heading">Chapters</span>
             {story.chapters.map((c, i) => {
@@ -716,7 +724,7 @@ function StoryBody({
               aria-current={open === 'npcs' ? 'page' : undefined}
               onClick={() => pick('npcs')}
             >
-              🎭 Recurring NPCs
+              <Icon name="drama" /> Recurring NPCs
               <span className="fold-badge">{story.npcs.length}</span>
             </button>
             <button
@@ -724,14 +732,14 @@ function StoryBody({
               aria-current={open === 'notes' ? 'page' : undefined}
               onClick={() => pick('notes')}
             >
-              📝 DM notes
+              <Icon name="notes" /> DM notes
             </button>
             <button
               type="button"
               aria-current={open === 'wishes' ? 'page' : undefined}
               onClick={() => pick('wishes')}
             >
-              🎁 Players' wishes
+              <Icon name="gift" /> Players' wishes
             </button>
           </div>
           <button
@@ -757,7 +765,7 @@ function StoryBody({
           <>
             <div className="dash-panel-title story-chapter-head">
               <h2 id="overview-heading" className="story-head-label">
-                🧭 Overview
+                <Icon name="compass" /> Overview
               </h2>
               <span className="story-chapter-tools">
                 <IconButton
@@ -765,7 +773,7 @@ function StoryBody({
                   aria-pressed={editing.has('overview')}
                   onClick={() => toggleEdit('overview')}
                 >
-                  {editing.has('overview') ? '✓' : '✏️'}
+                  <Icon name={editing.has('overview') ? 'check' : 'pencil'} />
                 </IconButton>
                 {tools}
               </span>
@@ -842,7 +850,7 @@ function StoryBody({
                   aria-pressed={!!chapter.id && editing.has(chapter.id)}
                   onClick={() => chapter.id && toggleEdit(chapter.id)}
                 >
-                  {chapter.id && editing.has(chapter.id) ? '✓' : '✏️'}
+                  <Icon name={chapter.id && editing.has(chapter.id) ? 'check' : 'pencil'} />
                 </IconButton>
                 <MoreMenu label="More chapter actions">
                   <button
@@ -850,7 +858,7 @@ function StoryBody({
                     role="menuitem"
                     onClick={() => chapter.id && onExpand(chapter.id)}
                   >
-                    ✨ Expand with AI
+                    <Icon name="sparkles" /> Expand with AI
                   </button>
                   <button
                     type="button"
@@ -886,7 +894,7 @@ function StoryBody({
                       pick('overview');
                     }}
                   >
-                    🗑 Delete chapter
+                    <Icon name="trash" /> Delete chapter
                   </button>
                 </MoreMenu>
                 {tools}
@@ -914,7 +922,7 @@ function StoryBody({
           <>
             <div className="dash-panel-title story-chapter-head">
               <h2 id="npcs-heading" className="story-head-label">
-                🎭 Recurring NPCs
+                <Icon name="drama" /> Recurring NPCs
               </h2>
               <span className="story-chapter-tools">{tools}</span>
             </div>
@@ -926,7 +934,9 @@ function StoryBody({
         {open === 'notes' && (
           <>
             <div className="dash-panel-title story-chapter-head">
-              <h2 className="story-head-label">📝 DM notes</h2>
+              <h2 className="story-head-label">
+                <Icon name="notes" /> DM notes
+              </h2>
               <span className="story-chapter-tools">{tools}</span>
             </div>
             <div className="dash-panel-body stack">
@@ -944,7 +954,9 @@ function StoryBody({
         {open === 'wishes' && (
           <>
             <div className="dash-panel-title story-chapter-head">
-              <h2 className="story-head-label">🎁 Players' magic item wishes</h2>
+              <h2 className="story-head-label">
+                <Icon name="gift" /> Players' magic item wishes
+              </h2>
               <span className="story-chapter-tools">{tools}</span>
             </div>
             <div className="dash-panel-body stack">
@@ -1012,18 +1024,23 @@ function StoryCover({ story }: { story: StoryDoc }) {
       <p className="story-cover-kicker">Campaign</p>
       <h2 className="story-cover-title">{story.title || 'Untitled campaign'}</h2>
       <div className="story-cover-chips">
-        {story.levelRange && <span className="chip">🎲 Levels {story.levelRange}</span>}
+        {story.levelRange && (
+          <span className="chip">
+            <Icon name="dice" /> Levels {story.levelRange}
+          </span>
+        )}
         <span className="chip">
-          📖 {n} chapter{n === 1 ? '' : 's'}
+          <Icon name="book" /> {n} chapter{n === 1 ? '' : 's'}
         </span>
         {story.npcs.length > 0 && (
           <span className="chip">
-            🎭 {story.npcs.length} recurring NPC{story.npcs.length === 1 ? '' : 's'}
+            <Icon name="drama" /> {story.npcs.length} recurring NPC
+            {story.npcs.length === 1 ? '' : 's'}
           </span>
         )}
         {magicCount > 0 && (
           <span className="chip chip-magic" title="Magic items for the heroes (DM only)">
-            ✨ {magicCount} magic item{magicCount === 1 ? '' : 's'}
+            <Icon name="sparkles" /> {magicCount} magic item{magicCount === 1 ? '' : 's'}
           </span>
         )}
         {current && <span className="chip chip-accent">★ Now: {current.title}</span>}
@@ -1046,7 +1063,9 @@ function StoryCover({ story }: { story: StoryDoc }) {
       )}
       {story.playerIntro && (
         <section className="story-cover-intro" aria-label="Read to the players at the start">
-          <span className="story-cover-label">🗣 Read to the players at the start</span>
+          <span className="story-cover-label">
+            <Icon name="speech" /> Read to the players at the start
+          </span>
           <p className="story-text">{story.playerIntro}</p>
         </section>
       )}
@@ -1056,7 +1075,9 @@ function StoryCover({ story }: { story: StoryDoc }) {
         </DmNote>
       )}
       {!story.premise && !story.playerIntro && !story.theme && !story.tone && (
-        <p className="muted">Nothing written here yet. Press ✏️ Edit to set the scene.</p>
+        <p className="muted">
+          Nothing written here yet. Press <Icon name="pencil" /> Edit to set the scene.
+        </p>
       )}
     </div>
   );
@@ -1139,7 +1160,9 @@ function ChapterEditor({
         />
       </div>
 
-      <h3 className="small">🗣 The meeting (an NPC to question or investigate)</h3>
+      <h3 className="small">
+        <Icon name="speech" /> The meeting (an NPC to question or investigate)
+      </h3>
       <div className="field-row">
         <Text
           label="Who"
@@ -1268,7 +1291,9 @@ function ChapterEditor({
                     multiline
                   />
                   <p className="small">
-                    <strong>💰 Loot if defeated</strong>
+                    <strong>
+                      <Icon name="coins" /> Loot if defeated
+                    </strong>
                   </p>
                   <Rows
                     items={e.loot}
@@ -1309,7 +1334,8 @@ function ChapterEditor({
                             checked={x.magic}
                             onChange={(ev) => putX({ ...x, magic: ev.target.checked })}
                           />{' '}
-                          ✨ One of the heroes&rsquo; magic items (same name as in Items)
+                          <Icon name="sparkles" /> One of the heroes&rsquo; magic items (same name
+                          as in Items)
                         </label>
                         <Text
                           label="Notes"
@@ -1384,7 +1410,7 @@ function ChapterEditor({
                 checked={it.magic}
                 onChange={(e) => put({ ...it, magic: e.target.checked })}
               />{' '}
-              ✨ Magic item for one of the heroes
+              <Icon name="sparkles" /> Magic item for one of the heroes
             </label>
             {it.magic && (
               <div className="story-magic-fields">
@@ -1581,8 +1607,8 @@ function CampaignWishes({ campaignId }: { campaignId: string }) {
     <>
       <p className="small muted">
         Players can wish for up to three magic items in the character builder or on their sheet.
-        Mark each one; ✨ Create with AI can build each hero&rsquo;s magic item from them. Other
-        players never see someone&rsquo;s wishes.
+        Mark each one; <Icon name="sparkles" /> Create with AI can build each hero&rsquo;s magic
+        item from them. Other players never see someone&rsquo;s wishes.
       </p>
       {data.length === 0 ? (
         <p className="muted">No wishes yet.</p>

@@ -10311,3 +10311,10 @@ main.auth-page {
     animation: none;
   }
 }
+
+/* Icons in place of emoji (owner request 2026-12-01): sit on the text line like a letter. */
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.18em;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { CharacterFile } from '@vtt/shared';
 import { useState } from 'react';
 import { callGameApi, describeFailure } from '../../lib/game-api';
@@ -51,15 +52,22 @@ export function DownloadCharacter({
           type="button"
           onClick={() => void download()}
           disabled={busy}
-          title="A file you keep. Bring it back any time with ⇪ Import in Your characters."
+          title="A file you keep. Bring it back any time with Import in Your characters."
         >
-          {busy ? 'Preparing…' : '⬇ Download character'}
+          {busy ? (
+            'Preparing…'
+          ) : (
+            <>
+              <Icon name="download" /> Download character
+            </>
+          )}
         </button>
         {!compact && (
           <>
             {' '}
             <span className="muted small">
-              A file you keep. Bring it back any time with ⇪ Import in Your characters.
+              A file you keep. Bring it back any time with <Icon name="bring-in" /> Import in Your
+              characters.
             </span>
           </>
         )}

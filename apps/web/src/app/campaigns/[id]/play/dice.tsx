@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import type { RollEntry, RollMode } from '@vtt/shared';
 import { useRef, useState } from 'react';
 import {
@@ -118,8 +119,8 @@ export function DicePanel({
       </h2>
       {waitingFor && (
         <p className="turn-wait small" role="status">
-          ⏳ It is <strong>{waitingFor}</strong>&rsquo;s turn. You can roll on your turn, for a
-          reaction, or when the DM asks.
+          <Icon name="hourglass" /> It is <strong>{waitingFor}</strong>&rsquo;s turn. You can roll
+          on your turn, for a reaction, or when the DM asks.
         </p>
       )}
       {canRoll && (
@@ -202,7 +203,7 @@ export function DicePanel({
                 disabled={busy || !built}
                 onClick={() => void send(built, reason, mode).then((ok) => ok && clear())}
               >
-                🎲 Roll {built}
+                <Icon name="dice" /> Roll {built}
               </button>
               <button
                 type="button"

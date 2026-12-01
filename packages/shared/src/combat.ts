@@ -15,76 +15,80 @@ export const CONDITION_MAX = 40;
 export const CONDITIONS = [
   {
     name: 'Blinded',
-    icon: '🙈',
+    icon: 'eye-off',
     summary: "Can't see; attack rolls against it have Advantage, its attacks have Disadvantage.",
   },
   {
     name: 'Charmed',
-    icon: '💞',
+    icon: 'heart-handshake',
     summary: "Can't attack the charmer; the charmer has Advantage on social checks with it.",
   },
-  { name: 'Deafened', icon: '🔇', summary: "Can't hear; fails any check that needs hearing." },
+  { name: 'Deafened', icon: 'ear-off', summary: "Can't hear; fails any check that needs hearing." },
   {
     name: 'Exhaustion',
-    icon: '🥱',
+    icon: 'low-battery',
     summary: 'D20 Tests −2 per level, speed −5 ft per level; level 6 is death.',
   },
   {
     name: 'Frightened',
-    icon: '😱',
+    icon: 'frown',
     summary:
       "Disadvantage on checks and attacks while it can see the source; can't move closer to it.",
   },
   {
     name: 'Grappled',
-    icon: '🤼',
+    icon: 'grab',
     summary: 'Speed 0; Disadvantage on attacks against anyone but the grappler.',
   },
   {
     name: 'Incapacitated',
-    icon: '💫',
+    icon: 'circle-slash',
     summary: 'No actions, Bonus Actions or Reactions; concentration ends.',
   },
   {
     name: 'Invisible',
-    icon: '👻',
+    icon: 'ghost',
     summary: 'Its attacks have Advantage; attacks against it have Disadvantage.',
   },
   {
     name: 'Paralyzed',
-    icon: '⚡',
+    icon: 'zap',
     summary: 'Incapacitated, speed 0, fails Str/Dex saves; hits within 5 ft are critical.',
   },
   {
     name: 'Petrified',
-    icon: '🗿',
+    icon: 'mountain',
     summary: 'Turned to stone: incapacitated, resistant to all damage, immune to poison.',
   },
-  { name: 'Poisoned', icon: '🤢', summary: 'Disadvantage on attack rolls and ability checks.' },
+  {
+    name: 'Poisoned',
+    icon: 'biohazard',
+    summary: 'Disadvantage on attack rolls and ability checks.',
+  },
   {
     name: 'Prone',
-    icon: '🛌',
+    icon: 'bed',
     summary:
       'Disadvantage on attacks; melee attacks against it have Advantage, ranged Disadvantage.',
   },
   {
     name: 'Restrained',
-    icon: '⛓',
+    icon: 'link',
     summary: 'Speed 0; Disadvantage on attacks and Dex saves; attacks against it have Advantage.',
   },
   {
     name: 'Stunned',
-    icon: '😵',
+    icon: 'circle-dashed',
     summary: 'Incapacitated, fails Str/Dex saves; attacks against it have Advantage.',
   },
   {
     name: 'Unconscious',
-    icon: '💤',
+    icon: 'moon',
     summary: 'Incapacitated and Prone, drops what it holds; hits within 5 ft are critical.',
   },
   {
     name: 'Concentrating',
-    icon: '🧠',
+    icon: 'brain',
     summary: 'Keeping a spell going: a Con save (DC 10 or half the damage) when damaged.',
   },
 ] as const;
@@ -93,7 +97,7 @@ const CONDITION_BY_NAME = new Map<string, (typeof CONDITIONS)[number]>(
 );
 /** Icon + reminder for a condition name (custom ones get a generic marker). */
 export const conditionInfo = (name: string) =>
-  CONDITION_BY_NAME.get(name.trim().toLowerCase()) ?? { name, icon: '◆', summary: '' };
+  CONDITION_BY_NAME.get(name.trim().toLowerCase()) ?? { name, icon: 'circle', summary: '' };
 
 /** Rounds left per condition name (only timed conditions are listed). */
 const ConditionRounds = z.record(

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { weaponTargeting, type Point } from '@vtt/game-engine';
 import type { CombatView } from '@vtt/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -100,7 +101,8 @@ export function PlayerReactions({
       {prompts.map((p) => (
         <div key={p.id} className="reaction-card">
           <span>
-            ⚡ <strong>{p.mover.name}</strong> is leaving {p.me.name}&rsquo;s reach!
+            <Icon name="zap" /> <strong>{p.mover.name}</strong> is leaving {p.me.name}&rsquo;s
+            reach!
             <br />
             <span className="muted small">
               Opportunity attack: one melee attack, uses your reaction.
@@ -124,7 +126,7 @@ export function PlayerReactions({
                 });
               }}
             >
-              ⚔ {melee ? `Strike with ${melee.name}` : 'Use my reaction'}
+              <Icon name="swords" /> {melee ? `Strike with ${melee.name}` : 'Use my reaction'}
             </button>
             <button
               type="button"

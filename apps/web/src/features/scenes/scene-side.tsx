@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, type IconName } from '../ui/icon';
 import {
   Scene,
   SceneHelperReply,
@@ -74,11 +75,11 @@ export function SceneSide({
       <div className="story-parts-tabs" role="tablist" aria-label="Scene tools">
         {(
           [
-            ['notes', '📖 Notes'],
-            ['helper', '✨ Helper'],
-            ['map', '🎨 Map'],
+            ['notes', 'Notes', 'book'],
+            ['helper', 'Helper', 'sparkles'],
+            ['map', 'Map', 'palette'],
           ] as const
-        ).map(([id, label]) => (
+        ).map(([id, label, icon]) => (
           <button
             key={id}
             type="button"
@@ -87,7 +88,7 @@ export function SceneSide({
             className="story-parts-tab"
             onClick={() => setTab(id)}
           >
-            {label}
+            <Icon name={icon} /> {label}
           </button>
         ))}
       </div>
@@ -118,15 +119,18 @@ function Notes({ state, found }: { state: 'loading' | 'ready' | 'none'; found: P
   if (!found) {
     return (
       <p className="muted">
-        This map is not tied to a place in the story yet. Ask the ✨ Helper to plan it (it saves
-        into your story), or use 🗺 Build scenes on the Story page.
+        This map is not tied to a place in the story yet. Ask the <Icon name="sparkles" /> Helper to
+        plan it (it saves into your story), or use <Icon name="map" /> Build scenes on the Story
+        page.
       </p>
     );
   }
   const { chapter, place } = found;
   return (
     <div className="stack">
-      <p className="small muted">📖 {chapter.title}</p>
+      <p className="small muted">
+        <Icon name="book" /> {chapter.title}
+      </p>
       <h3>{place.name}</h3>
       {place.description && <p>{place.description}</p>}
       {place.readAloud && <blockquote className="read-aloud">{place.readAloud}</blockquote>}
@@ -142,7 +146,7 @@ function Notes({ state, found }: { state: 'loading' | 'ready' | 'none'; found: P
           <ul className="plain stack">
             {place.encounters.map((e) => (
               <li key={e.id ?? e.name}>
-                ⚔ {e.name || 'Encounter'}: {e.monsters || 'no monsters listed'}
+                <Icon name="swords" /> {e.name || 'Encounter'}: {e.monsters || 'no monsters listed'}
               </li>
             ))}
           </ul>
@@ -156,10 +160,15 @@ function Notes({ state, found }: { state: 'loading' | 'ready' | 'none'; found: P
   );
 }
 
-const QUICK: { mode: SceneHelperMode; label: string; hint: string }[] = [
-  { mode: 'room', label: '🚪 Describe this room', hint: 'what the players see, plus a clue' },
-  { mode: 'npc', label: '🎭 Quick NPC', hint: 'name, look, want, secret' },
-  { mode: 'fight', label: '⚔ Quick fight', hint: 'creatures sized for the party' },
+const QUICK: { mode: SceneHelperMode; icon: IconName; label: string; hint: string }[] = [
+  {
+    mode: 'room',
+    icon: 'door',
+    label: 'Describe this room',
+    hint: 'what the players see, plus a clue',
+  },
+  { mode: 'npc', icon: 'drama', label: 'Quick NPC', hint: 'name, look, want, secret' },
+  { mode: 'fight', icon: 'swords', label: 'Quick fight', hint: 'creatures sized for the party' },
 ];
 
 function Helper({
@@ -268,7 +277,13 @@ function Helper({
         disabled={busy !== null}
         onClick={() => void run('plan')}
       >
-        {busy === 'plan' ? 'Thinking…' : '✨ Plan this scene'}
+        {busy === 'plan' ? (
+          'Thinking…'
+        ) : (
+          <>
+            <Icon name="sparkles" /> Plan this scene
+          </>
+        )}
       </button>
       <div className="scene-quick">
         <span className="small muted">At the table:</span>
@@ -280,7 +295,13 @@ function Helper({
             disabled={busy !== null}
             onClick={() => void run(q.mode)}
           >
-            {busy === q.mode ? 'Thinking…' : q.label}
+            {busy === q.mode ? (
+              'Thinking…'
+            ) : (
+              <>
+                <Icon name={q.icon} /> {q.label}
+              </>
+            )}
           </button>
         ))}
       </div>
@@ -311,11 +332,17 @@ function Helper({
               disabled={busy !== null || !hasStory}
               onClick={() => void save()}
             >
-              {busy === 'save'
-                ? 'Saving…'
-                : draft.mode === 'plan'
-                  ? '💾 Save to the story'
-                  : '💾 Add to my notes'}
+              {busy === 'save' ? (
+                'Saving…'
+              ) : draft.mode === 'plan' ? (
+                <>
+                  <Icon name="save" /> Save to the story
+                </>
+              ) : (
+                <>
+                  <Icon name="save" /> Add to my notes
+                </>
+              )}
             </button>
             <button type="button" disabled={busy !== null} onClick={() => setDraft(null)}>
               Discard
@@ -454,7 +481,9 @@ function MapArt({
 
   return (
     <div className="stack">
-      <h3 className="small">🎲 Generated map (free)</h3>
+      <h3 className="small">
+        <Icon name="dice" /> Generated map (free)
+      </h3>
       <div className="scene-quick">
         {MAP_STYLES.map((m) => (
           <button
@@ -464,7 +493,7 @@ function MapArt({
             aria-pressed={style === m.id}
             onClick={() => setStyle(m.id)}
           >
-            {m.icon} {m.label}
+            <Icon name={m.icon} /> {m.label}
           </button>
         ))}
       </div>
@@ -477,7 +506,7 @@ function MapArt({
           disabled={busy !== null}
           onClick={() => setSeed(Math.floor(Math.random() * 1e9))}
         >
-          🎲 Roll again
+          <Icon name="dice" /> Roll again
         </button>
         <button
           type="button"
@@ -492,7 +521,9 @@ function MapArt({
         {cols} × {rows} squares, the same grid as the scene, so tokens stay where they are.
       </p>
 
-      <h3 className="small">🎨 Painted by AI</h3>
+      <h3 className="small">
+        <Icon name="palette" /> Painted by AI
+      </h3>
       <label className="stack small">
         <span>How should it look? (optional; the place&rsquo;s description is used too)</span>
         <textarea
@@ -504,7 +535,13 @@ function MapArt({
         />
       </label>
       <button type="button" disabled={busy !== null} onClick={() => void paint()}>
-        {busy === 'paint' ? 'Painting… (up to a minute)' : '🎨 Paint a map'}
+        {busy === 'paint' ? (
+          'Painting… (up to a minute)'
+        ) : (
+          <>
+            <Icon name="palette" /> Paint a map
+          </>
+        )}
       </button>
       <p className="small muted">Each painting uses a little AI credit. Up to 12 a day.</p>
       {painted && (

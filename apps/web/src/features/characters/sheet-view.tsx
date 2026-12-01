@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   ABILITIES,
   ABILITY_NAMES,
@@ -111,7 +112,7 @@ export function SheetView({
   const tabs: SheetTab[] = [
     {
       id: 'actions',
-      icon: '⚔',
+      icon: 'swords',
       label: 'Actions',
       content: (
         <ActionsTab
@@ -128,7 +129,7 @@ export function SheetView({
       ? [
           {
             id: 'spells',
-            icon: '✨',
+            icon: 'sparkles',
             label: 'Spells',
             content: (
               <SpellsTab
@@ -144,14 +145,14 @@ export function SheetView({
       : []),
     {
       id: 'backpack',
-      icon: '🎒',
+      icon: 'backpack',
       label: 'Backpack',
       content: <BackpackPanel campaignId={campaignId} actorId={sheet.id} canEdit={canEdit} />,
     },
-    { id: 'features', icon: '🧬', label: 'Features', content: <FeaturesTab d={d} /> },
+    { id: 'features', icon: 'dna', label: 'Features', content: <FeaturesTab d={d} /> },
     {
       id: 'about',
-      icon: '📜',
+      icon: 'scroll',
       label: 'About',
       content: <AboutTab d={d} sheet={sheet} wishMode={wishMode} />,
     },
@@ -317,7 +318,10 @@ export function SheetView({
                 className="sheet-tab"
                 onClick={() => setTab(t.id)}
               >
-                <span aria-hidden="true">{t.icon}</span> {t.label}
+                <span aria-hidden="true">
+                  <Icon name={t.icon} />
+                </span>{' '}
+                {t.label}
               </button>
             ))}
           </div>
@@ -619,7 +623,9 @@ function AboutTab({
     <div className="about-grid">
       <section className="sheet-box wide wish-box" aria-label="Magic item wishes">
         <div className="sheet-box-head">
-          <h3>🎁 Magic item wishes</h3>
+          <h3>
+            <Icon name="gift" /> Magic item wishes
+          </h3>
           <span className="muted small">
             {wishMode === 'dm'
               ? 'Only you and this player see these'

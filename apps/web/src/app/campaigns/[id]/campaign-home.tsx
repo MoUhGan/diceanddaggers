@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from '../../../features/ui/icon';
 import { Lobby } from './lobby/lobby';
 
 import {
@@ -139,19 +140,19 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
         <div className="home-top-actions">
           {c.canEdit && (
             <button type="button" onClick={() => setPopup('settings')}>
-              ⚙ Campaign settings
+              <Icon name="settings" /> Campaign settings
             </button>
           )}
           {c.canInvite && (
             <button type="button" onClick={() => setPopup('invites')}>
-              ✉ Invite players
+              <Icon name="mail" /> Invite players
             </button>
           )}
           <Link
             href={`/campaigns/${encodeURIComponent(c.id)}/play`}
             className="button-link primary join-table"
           >
-            ▶ Join the table
+            <Icon name="play" /> Join the table
           </Link>
         </div>
       </header>
@@ -161,7 +162,7 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
       <div className="home-panels">
         <section className="dash-panel" aria-labelledby="ready-panel">
           <h2 id="ready-panel" className="dash-panel-title">
-            🎲 Ready check
+            <Icon name="dice" /> Ready check
           </h2>
           <div className="dash-panel-body">
             <div className="home-ready">
@@ -173,7 +174,7 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
 
         <section className="dash-panel" aria-labelledby="members-panel">
           <h2 id="members-panel" className="dash-panel-title">
-            👥 Members
+            <Icon name="users" /> Members
           </h2>
           <div className="dash-panel-body">
             <MemberPanel campaignId={c.id} archived={c.status === 'archived'} />
@@ -182,7 +183,7 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
 
         <section className="dash-panel" aria-labelledby="overview-heading">
           <h2 id="overview-heading" className="dash-panel-title">
-            📜 About
+            <Icon name="scroll" /> About
           </h2>
           <div className="dash-panel-body">
             {c.description ? (
@@ -532,7 +533,9 @@ function StoryStartStrip({ campaignId }: { campaignId: string }) {
   if (!empty) return null;
   return (
     <section className="home-story-start" aria-labelledby="story-start-heading">
-      <h2 id="story-start-heading">📖 This campaign has no story yet</h2>
+      <h2 id="story-start-heading">
+        <Icon name="book" /> This campaign has no story yet
+      </h2>
       <p className="small muted">
         Only you see the story.{' '}
         <Link

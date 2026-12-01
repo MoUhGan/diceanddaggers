@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { ResourceResponse, type CharacterSheet, type ResourceRequest } from '@vtt/shared';
 import { useState } from 'react';
 import { callGameApi, describeFailure } from '../../lib/game-api';
@@ -142,7 +143,7 @@ export function ResourcesPanel({
               onClick={() => void send({ op: 'shortRest', hitDice: Math.min(dice, hdLeft) })}
               title="Spend that many hit dice (rolled for you) and reset short-rest abilities"
             >
-              ☕ Short rest
+              <Icon name="coffee" /> Short rest
             </button>
           </span>
           <button
@@ -153,7 +154,7 @@ export function ResourcesPanel({
                 void send({ op: 'longRest' });
             }}
           >
-            🌙 Long rest
+            <Icon name="moon" /> Long rest
           </button>
         </div>
       </div>

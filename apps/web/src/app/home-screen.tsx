@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../features/ui/icon';
 import {
   CampaignListResponse,
   MyCharactersResponse,
@@ -80,7 +81,7 @@ export function HomeScreen({ name }: { name: string }) {
       ) : last ? (
         <section className="home-continue" aria-labelledby="continue-heading">
           <div className="home-continue-icon" aria-hidden="true">
-            🗡
+            <Icon name="sword" />
           </div>
           <div className="home-continue-text">
             <p className="home-continue-kicker">Continue where you left off</p>
@@ -100,7 +101,7 @@ export function HomeScreen({ name }: { name: string }) {
               href={`/campaigns/${encodeURIComponent(last.id)}/play`}
               className="button-link primary"
             >
-              ▶ Join the table
+              <Icon name="play" /> Join the table
             </Link>
             <Link href={`/campaigns/${encodeURIComponent(last.id)}`} className="button-link">
               Campaign page
@@ -110,7 +111,7 @@ export function HomeScreen({ name }: { name: string }) {
       ) : data ? (
         <section className="home-continue" aria-labelledby="continue-heading">
           <div className="home-continue-icon" aria-hidden="true">
-            🗺
+            <Icon name="map" />
           </div>
           <div className="home-continue-text">
             <p className="home-continue-kicker">Your first adventure</p>
@@ -124,7 +125,7 @@ export function HomeScreen({ name }: { name: string }) {
               ✚ New campaign
             </Link>
             <Link href="/join" className="button-link">
-              🎟 Join with invite
+              <Icon name="ticket" /> Join with invite
             </Link>
           </div>
         </section>
@@ -133,7 +134,7 @@ export function HomeScreen({ name }: { name: string }) {
       <nav className="home-doors" aria-label="Main menu">
         <Link href="/campaigns" className="home-door">
           <span className="home-door-icon" aria-hidden="true">
-            🗺
+            <Icon name="map" />
           </span>
           <strong>Your campaigns</strong>
           <small>
@@ -146,7 +147,7 @@ export function HomeScreen({ name }: { name: string }) {
         </Link>
         <Link href="/characters" className="home-door">
           <span className="home-door-icon" aria-hidden="true">
-            🛡
+            <Icon name="shield" />
           </span>
           <strong>Your characters</strong>
           <small>
@@ -166,7 +167,7 @@ export function HomeScreen({ name }: { name: string }) {
         </Link>
         <Link href="/join" className="home-door">
           <span className="home-door-icon" aria-hidden="true">
-            🎟
+            <Icon name="ticket" />
           </span>
           <strong>Join with invite</strong>
           <small>Use a DM&rsquo;s link</small>
@@ -174,7 +175,9 @@ export function HomeScreen({ name }: { name: string }) {
       </nav>
 
       <p className="home-footer">
-        <Link href="/profile">⚙ Account</Link>
+        <Link href="/profile">
+          <Icon name="settings" /> Account
+        </Link>
       </p>
     </div>
   );

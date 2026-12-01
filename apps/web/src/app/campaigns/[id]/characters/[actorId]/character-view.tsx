@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../../features/ui/icon';
 import {
   CampaignDetail,
   CharacterReadinessResponse,
@@ -156,7 +157,9 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
         {builderOpen && (
           <div className="char-step">
             <div className="char-step-text">
-              <strong>🛠 Character builder</strong>
+              <strong>
+                <Icon name="wrench" /> Character builder
+              </strong>
               <span className="muted small">
                 {e.sheet.build === null
                   ? 'Class, species, abilities and spells, step by step.'
@@ -302,7 +305,7 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
             />
           ) : undefined
         }
-        extraTabs={[{ id: 'edit', icon: '✏️', label: 'Edit', content: editor }]}
+        extraTabs={[{ id: 'edit', icon: 'pencil', label: 'Edit', content: editor }]}
         startTab={
           e.sheet.status === 'draft' || e.sheet.status === 'changes_requested' ? 'edit' : undefined
         }

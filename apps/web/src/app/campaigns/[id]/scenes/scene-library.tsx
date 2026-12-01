@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import { CampaignDetail, Scene, SceneListResponse } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -122,7 +123,7 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
       <div className={`home-panels scenes-panels${archived.length ? ' with-archive' : ''}`}>
         <section className="dash-panel" aria-labelledby="scenes-heading">
           <h2 id="scenes-heading" className="dash-panel-title">
-            🗺 Your maps
+            <Icon name="map" /> Your maps
           </h2>
           <div className="dash-panel-body">
             {live.length === 0 ? (
@@ -162,7 +163,7 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
         {archived.length > 0 && (
           <section className="dash-panel" aria-labelledby="archived-scenes-heading">
             <h2 id="archived-scenes-heading" className="dash-panel-title">
-              🗄 Archived
+              <Icon name="archive" /> Archived
             </h2>
             <div className="dash-panel-body">
               <ul className="member-list" aria-label="Archived scenes">
@@ -486,7 +487,7 @@ function SceneCard({
           href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${s.id}`}
           aria-label={`Open map view of ${s.name}`}
         >
-          🔍 Open
+          <Icon name="search" /> Open
         </Link>
         {!readOnly && (
           <button type="button" onClick={() => setEditing(true)}>

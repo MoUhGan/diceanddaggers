@@ -21,8 +21,10 @@ export type RenderToken = {
   inFog?: boolean;
   /** The viewer's own token (drawn in the "mine" colour). */
   mine?: boolean;
-  /** Condition icons shown on the token (e.g. "🤢😵"), from the combat tracker. */
-  badges?: string | undefined;
+  /** Condition icons shown on the token (image URLs, e.g. SVG data URLs), from the combat tracker. */
+  badges?: readonly string[] | undefined;
+  /** The mark drawn over a down or dead token (an image URL). */
+  stateIcon?: string | undefined;
   /** Its turn in combat: drawn with a gold ring. */
   active?: boolean | undefined;
   /** A picture to show inside the token (character portrait), loaded once and cached. */

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import {
   CHAT_BODY_MAX,
   MemberListResponse,
@@ -117,7 +118,7 @@ export function ChatPanel({
             return (
               <li key={`log-${it.l.id}`} className="chat2-battle" data-battle="yes">
                 <span className="chat2-battle-round" aria-hidden="true">
-                  ⚔ R{it.l.round}
+                  <Icon name="swords" /> R{it.l.round}
                 </span>{' '}
                 <span>
                   <LogText text={it.l.text} colors={colors} />
@@ -164,7 +165,7 @@ export function ChatPanel({
                     )}
                     {m.to && (
                       <span className="chat2-whisper-tag">
-                        🔒{' '}
+                        <Icon name="lock" />{' '}
                         {mine ? (
                           <>
                             to <Who person={m.to} />
@@ -201,12 +202,14 @@ export function ChatPanel({
             aria-label="Who sees it"
             title={whisperTo ? `Whisper to ${whisperTo.displayName}` : 'Everyone'}
           >
-            <option value="">👥 Everyone</option>
+            <option value="">
+              <Icon name="users" /> Everyone
+            </option>
             {members
               .filter((m) => !m.isSelf)
               .map((m) => (
                 <option key={m.profileId} value={m.profileId}>
-                  🔒 {m.displayName}
+                  <Icon name="lock" /> {m.displayName}
                 </option>
               ))}
           </select>

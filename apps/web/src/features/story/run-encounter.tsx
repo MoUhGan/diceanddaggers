@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { creatureName, parseMonsterList } from '@vtt/game-engine';
 import { useState } from 'react';
 import type { CommandResult } from '../live/use-campaign-live';
@@ -110,9 +111,14 @@ export function RunEncounterButton({
     <div className="run-encounter stack small">
       <div className="row">
         <button type="button" className="primary" disabled={busy} onClick={() => void run()}>
-          {busy
-            ? 'Adding…'
-            : `⚔ ${combatRunning ? 'Add to combat' : 'Run this encounter'} (${total})`}
+          {busy ? (
+            'Adding…'
+          ) : (
+            <>
+              <Icon name="swords" /> {combatRunning ? 'Add to combat' : 'Run this encounter'} (
+              {total})
+            </>
+          )}
         </button>
         {combatRunning || !onItsMap ? (
           <label>
@@ -129,7 +135,7 @@ export function RunEncounterButton({
               checked={bringPlayers}
               onChange={(e) => setBringPlayers(e.target.checked)}
             />{' '}
-            📣 bring the players to this map
+            <Icon name="megaphone" /> bring the players to this map
           </label>
         )}
         {!combatRunning && !onItsMap && (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   checkBuild,
   deriveSheet,
@@ -296,7 +297,7 @@ export function TurnPanel({
     for (const a of d.attacks) {
       chips.attacks.push({
         key: `w:${a.name}`,
-        icon: '⚔',
+        icon: 'swords',
         name: a.name,
         detail: `${signed(a.bonus)} · ${a.damage}`,
         cost: 'attack',
@@ -326,7 +327,7 @@ export function TurnPanel({
           : null;
       chips.spells.push({
         key: `s:${s.id}`,
-        icon: fx.heal ? '✚' : '✦',
+        icon: fx.heal ? 'heal' : 'sparkle',
         name: s.name,
         detail: `${s.level === 0 ? 'cantrip' : `L${s.level} · ${left ?? 0} left`}${fx.damage ? ` · ${fx.damage.dice} ${fx.damage.type}` : fx.heal ? ` · heals ${fx.heal.dice}` : ''}`,
         cost: spellCost(s),
@@ -354,7 +355,7 @@ export function TurnPanel({
     )) {
       chips.attacks.push({
         key: `m:${a.name}`,
-        icon: a.toHit !== null ? '⚔' : '✦',
+        icon: a.toHit !== null ? 'swords' : 'sparkle',
         name: a.name,
         detail:
           (a.toHit !== null
@@ -393,7 +394,7 @@ export function TurnPanel({
       const why = offhandRefusal(economy.log, d.attacks, a);
       chips.bonus.push({
         key: `o:${a.name}`,
-        icon: '🗡',
+        icon: 'sword',
         name: `${a.name} (off-hand)`,
         detail: `${signed(a.bonus)} · ${a.offhandDamage ?? ''}`,
         cost: 'bonus',
@@ -434,7 +435,7 @@ export function TurnPanel({
     if (has('Second Wind'))
       auto.push({
         feature: 'second-wind',
-        icon: '❤',
+        icon: 'heart',
         name: 'Second Wind',
         detail: `heal 1d10+${d.level}`,
         max: secondWindUses(d.level),
@@ -442,7 +443,7 @@ export function TurnPanel({
     if (has('Rage'))
       auto.push({
         feature: 'rage',
-        icon: '😤',
+        icon: 'angry',
         name: 'Rage',
         detail: `+${rageDamage(d.level)} damage, resist B/P/S`,
         max: rageUses(d.level),
@@ -450,21 +451,21 @@ export function TurnPanel({
     if (has('Cunning Action')) {
       auto.push({
         feature: 'cunning-dash',
-        icon: '💨',
+        icon: 'wind',
         name: 'Dash',
         detail: 'Cunning Action: double move',
         max: 0,
       });
       auto.push({
         feature: 'cunning-disengage',
-        icon: '🏃',
+        icon: 'rabbit',
         name: 'Disengage',
         detail: 'Cunning Action: no opportunity attacks',
         max: 0,
       });
       auto.push({
         feature: 'cunning-hide',
-        icon: '🫥',
+        icon: 'eye-off',
         name: 'Hide',
         detail: 'Cunning Action: try to hide',
         max: 0,
@@ -492,7 +493,7 @@ export function TurnPanel({
     for (const f of d.features.filter((x) => isBonusFeature(x.summary) && !handled.has(x.name))) {
       chips.bonus.push({
         key: `f:${f.name}`,
-        icon: '⚡',
+        icon: 'zap',
         name: f.name,
         detail: short(f.summary),
         cost: 'bonus',
@@ -539,7 +540,7 @@ export function TurnPanel({
   const coach: { tone: 'start' | 'more' | 'done'; text: string } | null = deathSaves
     ? null
     : leftParts.length === 0
-      ? { tone: 'done', text: "That's everything for this turn. Press End turn ▶" }
+      ? { tone: 'done', text: "That's everything for this turn. Press End turn." }
       : freshTurn
         ? {
             tone: 'start',
@@ -628,7 +629,7 @@ export function TurnPanel({
             className={`panel-hp${hp.current <= 0 ? ' down' : hp.current <= hp.max / 2 ? ' low' : ''}`}
             title={`${hp.current} of ${hp.max} HP${hp.temp ? `, ${hp.temp} temporary` : ''}`}
           >
-            ❤ {hp.current}/{hp.max}
+            <Icon name="heart" /> {hp.current}/{hp.max}
             {hp.temp > 0 && <span className="temp-hp">+{hp.temp}</span>}
           </span>
         )}
@@ -642,7 +643,11 @@ export function TurnPanel({
           {collapsed ? '▴' : '▾'}
         </button>
         <EconomyPips e={economy} onRestore={onRestore} />
-        {movementLeftFt !== null && <span className="small muted">🥾 {movementLeftFt} ft</span>}
+        {movementLeftFt !== null && (
+          <span className="small muted">
+            <Icon name="footprints" /> {movementLeftFt} ft
+          </span>
+        )}
         <span className="seg" role="radiogroup" aria-label="Roll with">
           <SlidingPill />
           {(['normal', 'adv', 'dis'] as const).map((e) => (
@@ -686,7 +691,7 @@ export function TurnPanel({
             className={`tray-roll${coach?.tone === 'done' ? ' end-ready' : ''}`}
             onClick={endTurn}
           >
-            ⏭ End turn
+            <Icon name="skip-forward" /> End turn
           </button>
         </span>
       </div>
@@ -735,7 +740,9 @@ export function TurnPanel({
               className={`turn-tile${canMove ? '' : ' used'}`}
               title="Drag your token on the map: the green area is how far you can go"
             >
-              <span className="turn-tile-head">🥾 Move</span>
+              <span className="turn-tile-head">
+                <Icon name="footprints" /> Move
+              </span>
               <span className="turn-tile-body">
                 {canMove ? `${moveLeft} ft left` : '✓ Used up'}
               </span>
@@ -747,7 +754,9 @@ export function TurnPanel({
             onClick={() => setTab(tabs.includes('attacks') ? 'attacks' : 'actions')}
             title="Your one action this turn: attack, cast a spell, Dash, Dodge, Help…"
           >
-            <span className="turn-tile-head">⚔ Action</span>
+            <span className="turn-tile-head">
+              <Icon name="swords" /> Action
+            </span>
             <span className="turn-tile-body">
               {actionLeft
                 ? 'Attack, spell, Dash…'
@@ -768,7 +777,9 @@ export function TurnPanel({
                 : 'Some classes and spells give bonus actions; you have none right now'
             }
           >
-            <span className="turn-tile-head">⚡ Bonus</span>
+            <span className="turn-tile-head">
+              <Icon name="zap" /> Bonus
+            </span>
             <span className="turn-tile-body">
               {economy.bonusUsed
                 ? '✓ Done'
@@ -801,24 +812,24 @@ export function TurnPanel({
             {deathSaves.failures === 2 && ' One more failure and you die.'}
           </span>
           <span className="panel-dying-pips">
-            ✔{' '}
+            <Icon name="check" />{' '}
             {[0, 1, 2].map((i) => (
               <span key={`s${i}`} className={`pip ok${i < deathSaves.successes ? ' on' : ''}`} />
             ))}{' '}
-            ✖{' '}
+            <Icon name="x" />{' '}
             {[0, 1, 2].map((i) => (
               <span key={`f${i}`} className={`pip bad${i < deathSaves.failures ? ' on' : ''}`} />
             ))}
           </span>
           {onDeathSave && (
             <button type="button" className="tray-roll" onClick={onDeathSave}>
-              🎲 Roll death save
+              <Icon name="dice" /> Roll death save
             </button>
           )}
         </div>
       ) : collapsed ? null : choosing ? (
         <div className="turn-panel-choosing" role="status">
-          🎯 <strong>{choosing.label}</strong>:{' '}
+          <Icon name="crosshair" /> <strong>{choosing.label}</strong>:{' '}
           {choosing.targeting.area
             ? `place the ${choosing.targeting.area.feet}-ft ${choosing.targeting.area.shape} and click`
             : choosing.heal
@@ -860,7 +871,7 @@ export function TurnPanel({
                       setAreaPicks(new Set());
                     }}
                   >
-                    🎲 Roll
+                    <Icon name="dice" /> Roll
                   </button>
                 </>
               ) : (
@@ -873,7 +884,7 @@ export function TurnPanel({
                       className="target-chip"
                       onClick={() => onTargets([t.id])}
                     >
-                      🎯 {t.name}
+                      <Icon name="crosshair" /> {t.name}
                     </button>
                   ))}
                 </>
@@ -894,13 +905,17 @@ export function TurnPanel({
                 className={shown === t ? 'on' : ''}
                 onClick={() => setTab(t)}
               >
-                {t === 'attacks'
-                  ? 'Attacks'
-                  : t === 'spells'
-                    ? 'Spells'
-                    : t === 'bonus'
-                      ? '⚡ Bonus'
-                      : 'Actions'}
+                {t === 'attacks' ? (
+                  'Attacks'
+                ) : t === 'spells' ? (
+                  'Spells'
+                ) : t === 'bonus' ? (
+                  <>
+                    <Icon name="zap" /> Bonus
+                  </>
+                ) : (
+                  'Actions'
+                )}
               </button>
             ))}
           </div>
@@ -935,7 +950,7 @@ export function TurnPanel({
                     }
                   >
                     <span className="chip-icon" aria-hidden="true">
-                      {c.icon}
+                      <Icon name={c.icon} />
                     </span>
                     <span className="chip-text">
                       <strong>{c.name}</strong>
@@ -960,7 +975,9 @@ export function TurnPanel({
                     onClick={onDash}
                     disabled={!canUse(economy, 'action')}
                   >
-                    <span className="chip-icon">💨</span>
+                    <span className="chip-icon">
+                      <Icon name="wind" />
+                    </span>
                     <span className="chip-text">
                       <strong>Dash</strong>
                       <small>double your movement</small>
@@ -969,9 +986,9 @@ export function TurnPanel({
                 )}
                 {(
                   [
-                    ['dodge', '🛡', 'Dodge', 'attacks on you have disadvantage'],
-                    ['disengage', '🏃', 'Disengage', 'no opportunity attacks'],
-                    ['help', '🤝', 'Help', 'give an ally advantage'],
+                    ['dodge', 'shield', 'Dodge', 'attacks on you have disadvantage'],
+                    ['disengage', 'rabbit', 'Disengage', 'no opportunity attacks'],
+                    ['help', 'handshake', 'Help', 'give an ally advantage'],
                   ] as const
                 ).map(([k, icon, name, detail]) => (
                   <button
@@ -981,7 +998,9 @@ export function TurnPanel({
                     disabled={!canUse(economy, 'action')}
                     onClick={() => onStandard(k)}
                   >
-                    <span className="chip-icon">{icon}</span>
+                    <span className="chip-icon">
+                      <Icon name={icon} />
+                    </span>
                     <span className="chip-text">
                       <strong>{name}</strong>
                       <small>{detail}</small>
@@ -991,8 +1010,8 @@ export function TurnPanel({
                 {onSpend &&
                   (
                     [
-                      ['Hide', '🫥', 'try to stay unseen (roll Stealth)'],
-                      ['Use an object', '🧪', 'drink a potion, open a door, pull a lever'],
+                      ['Hide', 'eye-off', 'try to stay unseen (roll Stealth)'],
+                      ['Use an object', 'flask', 'drink a potion, open a door, pull a lever'],
                     ] as const
                   ).map(([name, icon, detail]) => (
                     <button
@@ -1002,7 +1021,9 @@ export function TurnPanel({
                       disabled={!canUse(economy, 'action')}
                       onClick={() => onSpend('action', name)}
                     >
-                      <span className="chip-icon">{icon}</span>
+                      <span className="chip-icon">
+                        <Icon name={icon} />
+                      </span>
                       <span className="chip-text">
                         <strong>{name}</strong>
                         <small>{detail}</small>

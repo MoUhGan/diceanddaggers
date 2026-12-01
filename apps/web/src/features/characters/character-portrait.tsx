@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { AssetAccess } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
 import { callGameApi, describeFailure } from '../../lib/game-api';
@@ -110,7 +111,11 @@ export function PortraitUpload({
   return (
     <div className={`portrait-upload${compact ? ' compact' : ''}`}>
       <label className="button-link portrait-upload-btn">
-        {busy ?? (hasPortrait ? '📷 Change picture' : '📷 Upload your own picture')}
+        {busy ?? (
+          <>
+            <Icon name="camera" /> {hasPortrait ? 'Change picture' : 'Upload your own picture'}
+          </>
+        )}
         <input
           ref={input}
           type="file"

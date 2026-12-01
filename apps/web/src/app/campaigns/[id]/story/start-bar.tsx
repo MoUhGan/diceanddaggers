@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import { CampaignDetail, CharacterReadinessResponse, type StoryDoc } from '@vtt/shared';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -116,12 +117,24 @@ export function StartBar({
               title="A map scene for every place in the story, monsters hidden"
               onClick={onBuildMaps}
             >
-              {building ? '⏳ Building maps…' : mapsDone ? '🗺 Maps built ✓' : '🗺 Build the maps'}
+              {building ? (
+                <>
+                  <Icon name="hourglass" /> Building maps…
+                </>
+              ) : mapsDone ? (
+                <>
+                  <Icon name="map" /> Maps built <Icon name="check" />
+                </>
+              ) : (
+                <>
+                  <Icon name="map" /> Build the maps
+                </>
+              )}
             </button>
           )}
           {campaign.canInvite && (
             <button type="button" onClick={() => setInviting(true)}>
-              ✉ Invite players
+              <Icon name="mail" /> Invite players
               {players && (
                 <span className="start-bar-count">
                   {' '}
@@ -144,11 +157,17 @@ export function StartBar({
             disabled={starting}
             onClick={() => void start()}
           >
-            {starting
-              ? 'Opening the table…'
-              : needsActivating
-                ? '▶ Start campaign'
-                : '▶ Go to the table'}
+            {starting ? (
+              'Opening the table…'
+            ) : needsActivating ? (
+              <>
+                <Icon name="play" /> Start campaign
+              </>
+            ) : (
+              <>
+                <Icon name="play" /> Go to the table
+              </>
+            )}
           </button>
         )}
       </div>

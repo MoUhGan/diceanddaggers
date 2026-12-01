@@ -532,30 +532,34 @@ export async function createMapRenderer(
           }
         }
         g.alpha = 0.7;
-        const mark = new Text({
-          text: t.state === 'dead' ? '💀' : '✖',
-          style: {
-            fontFamily: 'system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif',
-            fontSize: Math.max(12, r * 1.1),
-            fill: 0xef4444,
-            stroke: { color: 0x000000, width: Math.max(2, cell * 0.05) },
-          },
-        });
-        mark.anchor.set(0.5);
-        c.addChild(mark);
+        const markTex = t.stateIcon ? tokenTexture(t.stateIcon) : null;
+        if (markTex) {
+          const mark = new Sprite(markTex);
+          mark.anchor.set(0.5);
+          mark.width = mark.height = Math.max(14, r * 1.1);
+          c.addChild(mark);
+        }
       }
-      if (t.badges) {
-        const badge = new Text({
-          text: t.badges,
-          style: {
-            fontFamily: 'system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif',
-            fontSize: Math.max(10, cell * 0.3),
-            stroke: { color: 0x000000, width: Math.max(2, cell * 0.04) },
-          },
+      if (t.badges?.length) {
+        // Condition icons in small dark discs along the token's top right.
+        const size = Math.max(10, cell * 0.26);
+        t.badges.forEach((url, i) => {
+          const tex = tokenTexture(url);
+          const x = r * 0.45 + size / 2 + i * size * 1.1;
+          const y = -r * 0.45 - size / 2;
+          c.addChild(
+            new Graphics()
+              .circle(x, y, size * 0.62)
+              .fill({ color: 0x111111, alpha: 0.85 })
+              .stroke({ width: Math.max(1, cell * 0.015), color: 0xffffff, alpha: 0.6 }),
+          );
+          if (!tex) return;
+          const icon = new Sprite(tex);
+          icon.anchor.set(0.5);
+          icon.position.set(x, y);
+          icon.width = icon.height = size * 0.82;
+          c.addChild(icon);
         });
-        badge.anchor.set(0, 1);
-        badge.position.set(r * 0.45, -r * 0.45);
-        c.addChild(badge);
       }
       if (t.label && t.id === hoveredId) {
         // Only on hover, so names never clutter the table; a fixed size on screen.

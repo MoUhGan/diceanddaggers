@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { CharacterResponse, missingFields, type CharacterSheet } from '@vtt/shared';
 import { useState } from 'react';
 import { callGameApi, GameApiError } from '../../lib/game-api';
@@ -74,7 +75,9 @@ export function ReadyCheck({
   return (
     <div className="char-step" data-testid="ready-check">
       <div className="char-step-text">
-        <strong>✅ Ready check</strong>
+        <strong>
+          <Icon name="check-circle" /> Ready check
+        </strong>
         {missing.length === 0 ? (
           <span className="muted small" data-testid="missing-none">
             Everything required is filled in.

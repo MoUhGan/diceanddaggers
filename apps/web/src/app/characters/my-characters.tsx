@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../features/ui/icon';
 import { MyCharactersResponse, type MyCharacter } from '@vtt/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -99,11 +100,11 @@ export function MyCharacters() {
               // Made before joining a table (owner request 2026-11-23): join one, then bring
               // this character from that campaign's Characters page.
               <Link href="/join" className="character-card-campaign small">
-                🎟 Join a table, then ⇪ bring {c.name}
+                <Icon name="ticket" /> Join a table, then <Icon name="bring-in" /> bring {c.name}
               </Link>
             ) : (
               <Link href={`/campaigns/${c.campaign.id}`} className="character-card-campaign small">
-                ⚔ {c.campaign.name}
+                <Icon name="swords" /> {c.campaign.name}
               </Link>
             )}
           </li>

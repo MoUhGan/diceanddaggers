@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { obituaryTitle } from '@vtt/game-engine';
 import { MemorialResponse, type CombatView, type DeathRecord } from '@vtt/shared';
 import Link from 'next/link';
@@ -91,7 +92,7 @@ export function ObituaryCard({
   return (
     <article className="obituary" aria-label={`Obituary of ${d.name}`}>
       <p className="obituary-rip" aria-hidden="true">
-        ✝
+        <Icon name="cross" />
       </p>
       <h2 className="obituary-title">
         {obituaryTitle(d.name, d.details.classLabel ?? null, d.details.level ?? null)}
@@ -142,7 +143,7 @@ export function ObituaryCard({
       </dl>
       {d.revivedAt && (
         <p className="obituary-revived">
-          ✨ Came back from death{d.revivedHow ? ` (${d.revivedHow})` : ''}.
+          <Icon name="sparkles" /> Came back from death{d.revivedHow ? ` (${d.revivedHow})` : ''}.
         </p>
       )}
       {error && (
@@ -322,7 +323,7 @@ function DeathScreen({
             <strong>What now?</strong>
             <div className="row">
               <button type="button" className="primary" onClick={onClose}>
-                👁 Watch the table
+                <Icon name="eye" /> Watch the table
               </button>
               <Link
                 className="button-link"
@@ -331,7 +332,7 @@ function DeathScreen({
                 ✚ Roll a new character
               </Link>
               <button type="button" onClick={onClose} title="The DM may still bring you back">
-                🙏 Wait for a miracle
+                <Icon name="hand-heart" /> Wait for a miracle
               </button>
             </div>
             <p className="small muted">
@@ -350,54 +351,66 @@ function DeathScreen({
 
 type Aftermath = NonNullable<CombatView['aftermath']>;
 const AFTERMATH_TEXT: Record<Aftermath, { icon: string; title: string; sub: string }> = {
-  victory: { icon: '🏆', title: 'Victory!', sub: 'The enemies are defeated.' },
+  victory: { icon: 'trophy', title: 'Victory!', sub: 'The enemies are defeated.' },
   captured: {
-    icon: '⛓',
+    icon: 'link',
     title: 'Captured',
     sub: 'The heroes wake up in chains, prisoners of their enemies…',
   },
   robbed: {
-    icon: '💰',
+    icon: 'coins',
     title: 'Robbed and left for dead',
     sub: 'Hours later the heroes wake, bruised, with their purses empty…',
   },
   tpk: {
-    icon: '⚰',
+    icon: 'cross',
     title: 'And so the tale ends',
     sub: 'Here the story of these heroes comes to its close.',
   },
   enemies_fled: {
-    icon: '🏃',
+    icon: 'rabbit',
     title: 'The enemies flee!',
     sub: 'They scatter and run. The fight is over.',
   },
-  surrendered: { icon: '🏳', title: 'They surrender', sub: 'The enemies throw down their weapons.' },
-  peace: { icon: '🤝', title: 'Peace is made', sub: 'Weapons are lowered. The talking starts.' },
-  heroes_fled: { icon: '💨', title: 'The heroes escape!', sub: 'They live to fight another day.' },
-  ended: { icon: '🏁', title: 'The fight is over', sub: '' },
+  surrendered: {
+    icon: 'flag-white',
+    title: 'They surrender',
+    sub: 'The enemies throw down their weapons.',
+  },
+  peace: {
+    icon: 'handshake',
+    title: 'Peace is made',
+    sub: 'Weapons are lowered. The talking starts.',
+  },
+  heroes_fled: {
+    icon: 'wind',
+    title: 'The heroes escape!',
+    sub: 'They live to fight another day.',
+  },
+  ended: { icon: 'flag', title: 'The fight is over', sub: '' },
 };
 
 /** Endings the DM can choose at any time (owner request 2026-11-20). */
 export const END_ANY_TIME = [
-  ['enemies_fled', '🏃', 'The enemies fled', 'They run away; the heroes hold the field.'],
-  ['surrendered', '🏳', 'They surrendered', 'The enemies give up (prisoners, questions…).'],
-  ['peace', '🤝', 'We made peace', 'Both sides stop; time to talk.'],
-  ['heroes_fled', '💨', 'The heroes got away', 'The party escapes the fight.'],
-  ['ended', '🏁', 'Just end it', 'No story moment: the fight is simply over.'],
+  ['enemies_fled', 'rabbit', 'The enemies fled', 'They run away; the heroes hold the field.'],
+  ['surrendered', 'flag-white', 'They surrendered', 'The enemies give up (prisoners, questions…).'],
+  ['peace', 'handshake', 'We made peace', 'Both sides stop; time to talk.'],
+  ['heroes_fled', 'wind', 'The heroes got away', 'The party escapes the fight.'],
+  ['ended', 'flag', 'Just end it', 'No story moment: the fight is simply over.'],
 ] as const;
 
 const FALLEN_CHOICES = [
-  ['captured', '⛓', 'Captured', 'The fight ends. The dying wake up in chains with 1 HP.'],
+  ['captured', 'link', 'Captured', 'The fight ends. The dying wake up in chains with 1 HP.'],
   [
     'robbed',
-    '💰',
+    'coins',
     'Robbed and left for dead',
     'The fight ends. The dying wake later with 1 HP and empty pockets.',
   ],
-  ['rescue', '🛡', 'Rescue arrives', 'The fight goes on: pick who comes to help.'],
-  ['divine', '✨', 'Divine intervention', 'Pick a fallen hero: they rise with 1 HP.'],
-  ['tpk', '⚰', 'This is the end', 'The fight ends with an epilogue. The campaign stays saved.'],
-  ['keep', '⚔', 'Keep fighting', 'Turns go on (the enemies may finish off the dying).'],
+  ['rescue', 'shield', 'Rescue arrives', 'The fight goes on: pick who comes to help.'],
+  ['divine', 'sparkles', 'Divine intervention', 'Pick a fallen hero: they rise with 1 HP.'],
+  ['tpk', 'cross', 'This is the end', 'The fight ends with an epilogue. The campaign stays saved.'],
+  ['keep', 'swords', 'Keep fighting', 'Turns go on (the enemies may finish off the dying).'],
 ] as const;
 
 /**
@@ -466,7 +479,7 @@ export function FightEnd({
       >
         <div className="fight-end-inner">
           <p className="fight-end-icon" aria-hidden="true">
-            {head.icon}
+            <Icon name={head.icon} />
           </p>
           <h2>{head.title}</h2>
           <p>{head.sub}</p>
@@ -506,9 +519,15 @@ export function FightEnd({
   if (!manage) {
     return (
       <div className="fight-wait" role="status">
-        {combat.outcome === 'fallen'
-          ? '💀 All the heroes have fallen… the DM decides what happens next.'
-          : '🏆 The enemies are down! Waiting for the DM…'}
+        {combat.outcome === 'fallen' ? (
+          <>
+            <Icon name="skull" /> All the heroes have fallen… the DM decides what happens next.
+          </>
+        ) : (
+          <>
+            <Icon name="trophy" /> The enemies are down! Waiting for the DM…
+          </>
+        )}
       </div>
     );
   }
@@ -522,13 +541,17 @@ export function FightEnd({
       >
         {combat.outcome === 'fallen' ? (
           <>
-            <h2>💀 All the heroes have fallen</h2>
+            <h2>
+              <Icon name="skull" /> All the heroes have fallen
+            </h2>
             <p className="small muted">
               Turns are paused. What happens now is up to you: the rules leave it to the DM.
             </p>
             {divine ? (
               <div className="fight-divine">
-                <p className="small">✨ The gods are watching. Who rises with 1 HP?</p>
+                <p className="small">
+                  <Icon name="sparkles" /> The gods are watching. Who rises with 1 HP?
+                </p>
                 <div className="fight-choices">
                   {combat.combatants
                     .filter((c) => c.deathSaves !== null && c.hp?.current === 0)
@@ -547,7 +570,7 @@ export function FightEnd({
                         }
                       >
                         <span className="chip-icon" aria-hidden="true">
-                          {(c.deathSaves?.failures ?? 0) >= 3 ? '🕯' : '✨'}
+                          <Icon name={(c.deathSaves?.failures ?? 0) >= 3 ? 'flame' : 'sparkles'} />
                         </span>
                         <span className="chip-text">
                           <strong>{c.name}</strong>
@@ -580,7 +603,7 @@ export function FightEnd({
                     onClick={() => void choose(choice)}
                   >
                     <span className="chip-icon" aria-hidden="true">
-                      {icon}
+                      <Icon name={icon} />
                     </span>
                     <span className="chip-text">
                       <strong>{label}</strong>
@@ -593,7 +616,9 @@ export function FightEnd({
           </>
         ) : (
           <>
-            <h2>🏆 Victory!</h2>
+            <h2>
+              <Icon name="trophy" /> Victory!
+            </h2>
             <p className="small muted">
               Every enemy is down
               {combat.victoryXp ? ` (worth ${combat.victoryXp} XP by the SRD)` : ''}.
@@ -604,10 +629,10 @@ export function FightEnd({
                 className="primary"
                 onClick={() => void act({ action: 'outcome', choice: 'victory' })}
               >
-                🏆 End the fight
+                <Icon name="trophy" /> End the fight
               </button>
               <button type="button" onClick={() => void act({ action: 'outcome', choice: 'keep' })}>
-                ⚔ Keep going (more are coming)
+                <Icon name="swords" /> Keep going (more are coming)
               </button>
             </div>
           </>

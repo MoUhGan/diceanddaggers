@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { crValue, parseMonsterList } from '@vtt/game-engine';
 import type { StoryChapter, StoryDoc, StoryLoot } from '@vtt/shared';
 import { useState, type ReactNode } from 'react';
@@ -44,7 +45,9 @@ export function ChapterView({
   const hl = (text: string) => <Highlight text={text} names={magic.map((m) => m.name)} />;
   // Every encounter of the chapter in one list, with the place it happens (owner request
   // 2026-11-22): the DM sees what to prepare and what each fight drops.
-  const encounters = c.locations.flatMap((l) => l.encounters.map((e) => ({ ...e, where: l.name, sceneId: l.sceneId })));
+  const encounters = c.locations.flatMap((l) =>
+    l.encounters.map((e) => ({ ...e, where: l.name, sceneId: l.sceneId })),
+  );
   // A battle has creatures; an old "encounter" without any (a crowd, a skill challenge) goes
   // under More details instead.
   const battles = encounters.filter((e) =>
@@ -63,7 +66,7 @@ export function ChapterView({
   const parts: { id: string; icon: string; label: string; count: number; body: ReactNode }[] = [
     {
       id: 'scenes',
-      icon: '🎬',
+      icon: 'clapperboard',
       label: 'Scenes',
       count: c.scenes.length,
       body: (
@@ -81,7 +84,7 @@ export function ChapterView({
     },
     {
       id: 'places',
-      icon: '📍',
+      icon: 'pin',
       label: 'Places',
       count: c.locations.length,
       body: (
@@ -95,7 +98,7 @@ export function ChapterView({
                     className="story-map-link small"
                     href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${encodeURIComponent(l.sceneId)}`}
                   >
-                    🗺 Open map
+                    <Icon name="map" /> Open map
                   </a>
                 )}
                 {l.description && <p>{l.description}</p>}
@@ -109,7 +112,7 @@ export function ChapterView({
     },
     {
       id: 'npcs',
-      icon: '🎭',
+      icon: 'drama',
       label: 'NPCs',
       count: npcs.length,
       body: (
@@ -130,7 +133,7 @@ export function ChapterView({
     },
     {
       id: 'secrets',
-      icon: '🔍',
+      icon: 'search',
       label: 'Secrets & clues',
       count: c.secrets.length,
       body: (
@@ -150,7 +153,7 @@ export function ChapterView({
     },
     {
       id: 'items',
-      icon: '🎒',
+      icon: 'backpack',
       label: 'Items',
       count: plain.length,
       body: (
@@ -170,7 +173,7 @@ export function ChapterView({
     },
     {
       id: 'encounters',
-      icon: '⚔',
+      icon: 'swords',
       label: 'Other encounters',
       count: calm.length,
       body: (
@@ -179,7 +182,10 @@ export function ChapterView({
             {calm.map((e, n) => (
               <li key={e.id ?? `calm-${n}`}>
                 <strong>{e.name || 'Encounter'}</strong>
-                <span className="muted"> · 📍 {e.where}</span>
+                <span className="muted">
+                  {' '}
+                  · <Icon name="pin" /> {e.where}
+                </span>
                 {e.monsters && <p className="muted">{e.monsters}</p>}
                 {e.notes && <DmNote label="Notes">{hl(e.notes)}</DmNote>}
               </li>
@@ -190,7 +196,7 @@ export function ChapterView({
     },
     {
       id: 'outcomes',
-      icon: '⚖',
+      icon: 'scale',
       label: 'Outcomes',
       count: (c.outcomes.success ? 1 : 0) + (c.outcomes.failure ? 1 : 0),
       body: (
@@ -233,7 +239,10 @@ export function ChapterView({
       {magic.length > 0 && (
         <section className="story-magic" aria-label="Magic items to find (DM only)">
           <p className="story-magic-tag">
-            <span aria-hidden="true">✨</span> Magic items to find · DM only
+            <span aria-hidden="true">
+              <Icon name="sparkles" />
+            </span>{' '}
+            Magic items to find · DM only
           </p>
           <ul className="plain story-magic-list">
             {magic.map((it) => (
@@ -246,7 +255,7 @@ export function ChapterView({
                     <GiveLootButton
                       campaignId={campaignId}
                       className="small story-magic-give"
-                      label="🎁 Give"
+                      label="Give"
                       title={`Give ${it.name} to a character`}
                       preset={{
                         name: it.name,
@@ -284,7 +293,8 @@ export function ChapterView({
       {battles.length > 0 && (
         <section className="story-card story-battle" aria-label="The battle">
           <p className="story-card-tag">
-            🗡 {battles.length === 1 ? 'The battle' : `Battles (${battles.length})`}
+            <Icon name="sword" />{' '}
+            {battles.length === 1 ? 'The battle' : `Battles (${battles.length})`}
           </p>
           {battles.length > 1 && (
             <EnemyRoster texts={battles.map((e) => e.monsters)} partyLevel={partyLevel} />
@@ -297,7 +307,9 @@ export function ChapterView({
                   {e.name || 'Battle'}
                 </strong>
                 {e.difficulty && <span className="chip">{e.difficulty}</span>}
-                <span className="muted">📍 {e.where}</span>
+                <span className="muted">
+                  <Icon name="pin" /> {e.where}
+                </span>
               </p>
               {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
               {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId)}
@@ -312,10 +324,16 @@ export function ChapterView({
 
       {c.meeting.npc && (
         <section className="story-card story-meeting" aria-label="The meeting">
-          <p className="story-card-tag">🗣 The meeting</p>
+          <p className="story-card-tag">
+            <Icon name="speech" /> The meeting
+          </p>
           <p className="story-encounter-head">
             <strong>{c.meeting.npc}</strong>
-            {c.meeting.where && <span className="muted">📍 {c.meeting.where}</span>}
+            {c.meeting.where && (
+              <span className="muted">
+                <Icon name="pin" /> {c.meeting.where}
+              </span>
+            )}
           </p>
           {c.meeting.setup && <blockquote className="read-aloud">{c.meeting.setup}</blockquote>}
           <dl className="meeting-facts">
@@ -349,7 +367,9 @@ export function ChapterView({
 
       {parts.length > 0 && (
         <details className="fold story-more" open={openParts}>
-          <summary>📖 More details</summary>
+          <summary>
+            <Icon name="book" /> More details
+          </summary>
           <div className="fold-body">
             <StoryParts parts={parts} />
           </div>
@@ -380,7 +400,10 @@ function StoryParts({
             className="story-parts-tab"
             onClick={() => setPicked(p.id)}
           >
-            <span aria-hidden="true">{p.icon}</span> {p.label}
+            <span aria-hidden="true">
+              <Icon name={p.icon} />
+            </span>{' '}
+            {p.label}
             <span className="story-parts-n">{p.count}</span>
           </button>
         ))}
@@ -404,7 +427,8 @@ function Highlight({ text, names }: { text: string; names: string[] }) {
       {parts.map((p, i) =>
         i % 2 === 1 ? (
           <mark key={i} className="story-magic-mark" title="Magic item">
-            ✨{p}
+            <Icon name="sparkles" />
+            {p}
           </mark>
         ) : (
           p
@@ -509,7 +533,9 @@ function LootList({
   return (
     <div className="story-loot">
       <p className="story-loot-title">
-        <strong>💰 Loot if defeated</strong>
+        <strong>
+          <Icon name="coins" /> Loot if defeated
+        </strong>
       </p>
       <ul className="plain">
         {loot.map((x, i) => {
@@ -518,7 +544,11 @@ function LootList({
             : undefined;
           return (
             <li key={`${x.name}-${i}`} className={x.magic ? 'story-loot-magic' : undefined}>
-              {x.magic ? <span aria-hidden="true">✨ </span> : null}
+              {x.magic ? (
+                <span aria-hidden="true">
+                  <Icon name="sparkles" />{' '}
+                </span>
+              ) : null}
               <strong>{x.name}</strong>
               {x.amount ? <span> ({x.amount})</span> : null}
               {x.droppedBy ? <span className="muted"> — from {x.droppedBy}</span> : null}
@@ -527,7 +557,7 @@ function LootList({
                 <GiveLootButton
                   campaignId={campaignId}
                   className="small story-loot-give"
-                  label="🎁 Give"
+                  label="Give"
                   title={`Give ${x.name} to a character`}
                   preset={{
                     name: x.name,

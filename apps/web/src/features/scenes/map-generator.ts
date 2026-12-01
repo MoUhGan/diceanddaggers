@@ -6,10 +6,10 @@
  */
 
 export const MAP_STYLES = [
-  { id: 'dungeon', label: 'Dungeon rooms', icon: '🏰' },
-  { id: 'cave', label: 'Cave', icon: '🪨' },
-  { id: 'forest', label: 'Forest clearing', icon: '🌲' },
-  { id: 'tavern', label: 'Tavern', icon: '🍺' },
+  { id: 'dungeon', label: 'Dungeon rooms', icon: 'castle' },
+  { id: 'cave', label: 'Cave', icon: 'mountain' },
+  { id: 'forest', label: 'Forest clearing', icon: 'tree' },
+  { id: 'tavern', label: 'Tavern', icon: 'beer' },
 ] as const;
 export type MapStyle = (typeof MAP_STYLES)[number]['id'];
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   ABILITIES,
   CharacterResponse,
@@ -345,7 +346,13 @@ export function SheetEditor({
             title="Name, scores, HP, Armor Class, appearance and story"
             onClick={() => setFormOpen((o) => !o)}
           >
-            {formOpen ? 'Done editing' : '✏️ Edit details'}
+            {formOpen ? (
+              'Done editing'
+            ) : (
+              <>
+                <Icon name="pencil" /> Edit details
+              </>
+            )}
           </button>
           {actions}
         </div>

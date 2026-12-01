@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   BACKPACK_ITEM_KINDS,
   CharacterListResponse,
@@ -28,7 +29,7 @@ export function GiveLootButton({
   campaignId,
   className,
   preset,
-  label = '🎁 Give items or gold',
+  label = 'Give items or gold',
   title,
 }: {
   campaignId: string;
@@ -48,7 +49,7 @@ export function GiveLootButton({
         title={title}
         onClick={() => setOpen(true)}
       >
-        {label}
+        <Icon name="gift" /> {label}
       </button>
       {open && (
         <GiveLoot
@@ -184,7 +185,9 @@ function GiveLoot({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="give-loot-head">
-          <h2 id="give-loot-h">🎁 Give items or gold</h2>
+          <h2 id="give-loot-h">
+            <Icon name="gift" /> Give items or gold
+          </h2>
           <button type="button" className="small" aria-label="Close" onClick={onClose}>
             ✕
           </button>
@@ -257,7 +260,7 @@ function GiveLoot({
                 <option value="">Guess from the name</option>
                 {BACKPACK_ITEM_KINDS.map((k) => (
                   <option key={k} value={k}>
-                    {KIND_TEXT[k].icon} {KIND_TEXT[k].label}
+                    {KIND_TEXT[k].label}
                   </option>
                 ))}
               </select>
@@ -339,11 +342,7 @@ function GiveLoot({
             disabled={busy || !ready}
             onClick={() => void give()}
           >
-            {busy
-              ? 'Giving…'
-              : picked.size > 1
-                ? `🎁 Give to ${picked.size} characters`
-                : '🎁 Give'}
+            {busy ? 'Giving…' : picked.size > 1 ? `Give to ${picked.size} characters` : 'Give'}
           </button>
           <button type="button" onClick={onClose}>
             Done

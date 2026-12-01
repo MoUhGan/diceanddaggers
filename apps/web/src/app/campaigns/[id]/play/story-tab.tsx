@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import { StoryResponse, type StoryDoc } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -115,7 +116,7 @@ export function StoryTab({
       </div>
       <div className="row">
         <button type="button" disabled={busy || i === 0} onClick={() => void goTo(i - 1)}>
-          ◀
+          <Icon name="chevron-left" />
         </button>
         <strong className="story-tab-chapter">
           {i + 1}/{story.chapters.length} · {c.title}
@@ -125,7 +126,7 @@ export function StoryTab({
           disabled={busy || i === story.chapters.length - 1}
           onClick={() => void goTo(i + 1)}
         >
-          ▶
+          <Icon name="play" />
         </button>
       </div>
       {error && (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   critDamage,
   monsterActionTargeting,
@@ -154,7 +155,7 @@ export function MonsterRolls({
                       })
                     }
                   >
-                    🎯
+                    <Icon name="crosshair" />
                   </button>
                 )}
                 {a.toHit !== null && (

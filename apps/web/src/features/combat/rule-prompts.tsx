@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   concentrationDc,
   monsterActions,
@@ -142,7 +143,7 @@ export function RulePrompts({
           text: `Three successful death saves: ${c.name} stops dying but stays at 0 HP, unconscious, and regains 1 HP after 1d4 hours (SRD). Healing wakes them sooner.`,
           actions: [
             {
-              label: '⚕ Wake with 1 HP now',
+              label: 'Wake with 1 HP now',
               run: () => act({ action: 'revive', combatantId: c.id }),
             },
           ],
@@ -323,7 +324,7 @@ export function RulePrompts({
         <div key={p.id} className={`rule-card tone-${p.tone}`} role="status">
           <div className="rule-card-head">
             <strong>
-              {p.tone === 'warn' ? '⚠ ' : p.tone === 'rule' ? '📜 ' : 'ℹ '}
+              <Icon name={p.tone === 'warn' ? 'warning' : p.tone === 'rule' ? 'scroll' : 'info'} />{' '}
               {p.title}
             </strong>
             <button

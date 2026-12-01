@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { GrantMilestoneResponse } from '@vtt/shared';
 import { useState } from 'react';
 import { callGameApi, describeFailure } from '../../lib/game-api';
@@ -45,7 +46,7 @@ export function MilestoneButton({ campaignId, level }: { campaignId: string; lev
         onClick={() => void grant()}
         data-testid="grant-milestone"
       >
-        ⬆ Level the party to {level}
+        <Icon name="upload" /> Level the party to {level}
       </button>
       {note && (
         <span

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import type { StoryStartChoice } from './story-start';
 
 export const STORY_START_CHOICES: {
@@ -10,13 +11,13 @@ export const STORY_START_CHOICES: {
 }[] = [
   {
     id: 'ai',
-    icon: '✨',
+    icon: 'sparkles',
     title: 'Create with AI',
     text: 'Give a theme and a tone; the AI writes a first draft for you to review.',
   },
   {
     id: 'upload',
-    icon: '📁',
+    icon: 'folder',
     title: 'Upload a story file',
     text: 'Fill in the template yourself or with any AI chat, then upload it.',
   },
@@ -52,7 +53,9 @@ export function StoryStartCards({
           data-picked={busy === c.id}
           onClick={() => onPick(c.id)}
         >
-          <span className="story-start-icon">{c.icon}</span>
+          <span className="story-start-icon">
+            <Icon name={c.icon} />
+          </span>
           <strong>{busy === c.id ? 'Starting…' : c.title}</strong>
           <small>{c.text}</small>
         </button>

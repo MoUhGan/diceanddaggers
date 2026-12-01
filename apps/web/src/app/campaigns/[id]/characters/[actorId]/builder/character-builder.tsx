@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../../../features/ui/icon';
 import {
   ABILITIES,
   ABILITY_INFO,
@@ -617,7 +618,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   return (
                     <div className="ability-suggest" role="note">
                       <p>
-                        💡 <strong>Suggested for a {cls.name}</strong>{' '}
+                        <Icon name="lightbulb" /> <strong>Suggested for a {cls.name}</strong>{' '}
                         <span className="muted">· main ability: {cls.primary}</span>
                       </p>
                       {want ? (
@@ -642,7 +643,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                           className="small"
                           onClick={() => set({ baseScores: { ...want } })}
                         >
-                          ✨ Use this suggestion
+                          <Icon name="sparkles" /> Use this suggestion
                         </button>
                       )}
                     </div>

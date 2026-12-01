@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import { CampaignDetail } from '@vtt/shared';
 import { useEffect, useState } from 'react';
 import { ObituaryCard, useMemorial } from '../../../../features/combat/fate';
@@ -22,7 +23,9 @@ export function MemorialList({ campaignId }: { campaignId: string }) {
   }, [campaignId]);
   return (
     <section aria-labelledby="memorial-title" className="memorial">
-      <h1 id="memorial-title">🕯 Memorial</h1>
+      <h1 id="memorial-title">
+        <Icon name="flame" /> Memorial
+      </h1>
       <p className="muted">
         The heroes who fell in this campaign. May their dice roll higher elsewhere.
       </p>

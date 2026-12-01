@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import type { InitiativeThrow, RollEntry } from '@vtt/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { DieKind } from './dice3d/shapes';
@@ -378,7 +379,9 @@ export function DiceOverlay({
             onClick={() => settle(true)}
           />
           <div className="dice-armed-hint">
-            <strong>🎲 Click the dice to roll</strong>
+            <strong>
+              <Icon name="dice" /> Click the dice to roll
+            </strong>
             {(() => {
               const { dice, bonus } = diceSummary(armed);
               return (
@@ -410,7 +413,9 @@ export function DiceOverlay({
         <div className="dice-overlay init-throw-wrap" aria-live="polite">
           <div className="dice-toast init-throw" data-testid="initiative-throw">
             <p className="init-throw-title">
-              <strong>🎲 Initiative</strong>
+              <strong>
+                <Icon name="dice" /> Initiative
+              </strong>
               <button
                 type="button"
                 className="link-button small"

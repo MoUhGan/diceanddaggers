@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import type { RollEntry, RollMode } from '@vtt/shared';
 import { useState } from 'react';
 import { followUpFor } from './follow-ups';
@@ -177,7 +178,7 @@ export function RollCard({
                 )
               }
             >
-              🎲 Roll {nat === 20 ? 'crit ' : ''}damage
+              <Icon name="dice" /> Roll {nat === 20 ? 'crit ' : ''}damage
             </button>
           )}
         </div>

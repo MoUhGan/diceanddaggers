@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { useState } from 'react';
 import { useMyCharacter } from './turn-panel';
 
@@ -51,7 +52,7 @@ export function InitiativePrompt({
         aria-labelledby="init-prompt-title"
       >
         <p className="initiative-prompt-icon" aria-hidden="true">
-          ⚔
+          <Icon name="swords" />
         </p>
         <h2 id="init-prompt-title">Roll for initiative!</h2>
         <p className="muted">
@@ -74,10 +75,10 @@ export function InitiativePrompt({
               disabled={busy}
               onClick={() => void run(onRoll)}
             >
-              🎲 Roll initiative
+              <Icon name="dice" /> Roll initiative
             </button>
             <button type="button" disabled={busy} onClick={() => setOwn(true)}>
-              🎯 I&rsquo;ll roll my own dice
+              <Icon name="crosshair" /> I&rsquo;ll roll my own dice
             </button>
           </div>
         ) : (

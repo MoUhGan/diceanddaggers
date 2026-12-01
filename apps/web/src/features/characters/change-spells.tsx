@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   levelNeeds,
   spellCounts,
@@ -87,7 +88,7 @@ export function ChangeSpells({
     return (
       <p>
         <button type="button" className="button-link" onClick={start}>
-          ✏️ Change spells
+          <Icon name="pencil" /> Change spells
         </button>{' '}
         <span className="muted small">
           {draft

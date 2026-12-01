@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import type { CombatView } from '@vtt/shared';
 
 /**
@@ -40,8 +41,8 @@ export function EconomyPips({
     label: string;
     used: boolean;
   }[] = [
-    { kind: 'action', icon: '⚔', label: action, used: e.actionUsed && e.attacksLeft === 0 },
-    { kind: 'bonus', icon: '⚡', label: 'Bonus', used: e.bonusUsed },
+    { kind: 'action', icon: 'swords', label: action, used: e.actionUsed && e.attacksLeft === 0 },
+    { kind: 'bonus', icon: 'zap', label: 'Bonus', used: e.bonusUsed },
     { kind: 'reaction', icon: '↺', label: 'Reaction', used: e.reactionUsed },
   ];
   return (
@@ -57,7 +58,9 @@ export function EconomyPips({
             aria-label={title}
             onClick={() => onRestore(p.kind)}
           >
-            <span aria-hidden="true">{p.icon}</span>
+            <span aria-hidden="true">
+              <Icon name={p.icon} />
+            </span>
             {!compact && ` ${p.label}`}
           </button>
         ) : (
@@ -67,7 +70,9 @@ export function EconomyPips({
             title={title}
             aria-label={title}
           >
-            <span aria-hidden="true">{p.icon}</span>
+            <span aria-hidden="true">
+              <Icon name={p.icon} />
+            </span>
             {!compact && ` ${p.label}`}
           </span>
         );

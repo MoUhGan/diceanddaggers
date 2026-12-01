@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { callGameApi, describeFailure, GameApiError } from '../../lib/game-api';
@@ -60,7 +61,13 @@ export function DeleteCharacter({
       {!asking ? (
         <div className="row">
           <button type="button" className="danger" onClick={() => setAsking(true)}>
-            {compact ? '🗑 Delete…' : `Delete ${name}…`}
+            {compact ? (
+              <>
+                <Icon name="trash" /> Delete…
+              </>
+            ) : (
+              `Delete ${name}…`
+            )}
           </button>
         </div>
       ) : (

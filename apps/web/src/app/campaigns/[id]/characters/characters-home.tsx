@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import { CharacterResponse, type CharacterSheet } from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -84,7 +85,7 @@ export function CharactersHome({
         ✚ New character
       </button>
       <button type="button" onClick={() => setPopup('bring')}>
-        ⇪ Bring one of yours
+        <Icon name="bring-in" /> Bring one of yours
       </button>
     </div>
   );
@@ -101,7 +102,7 @@ export function CharactersHome({
         {role !== 'spectator' && (
           <section className="dash-panel" aria-labelledby="mine-heading">
             <h2 id="mine-heading" className="dash-panel-title">
-              🛡 Your characters
+              <Icon name="shield" /> Your characters
             </h2>
             <div className="dash-panel-body">
               {d.mine.length === 0 ? (
@@ -136,7 +137,7 @@ export function CharactersHome({
 
         <section className="dash-panel" aria-labelledby="party-heading">
           <h2 id="party-heading" className="dash-panel-title">
-            ⚔ The party
+            <Icon name="swords" /> The party
           </h2>
           <div className="dash-panel-body">
             <Party data={d} />
@@ -146,7 +147,7 @@ export function CharactersHome({
         {c.canReviewCharacters && (
           <section className="dash-panel" aria-labelledby="review-queue-heading">
             <h2 id="review-queue-heading" className="dash-panel-title">
-              📝 Waiting for your review
+              <Icon name="notes" /> Waiting for your review
             </h2>
             <div className="dash-panel-body">
               <ReviewQueue data={d} />
@@ -244,7 +245,13 @@ function CharacterCard({
       <span className="small muted">{nextStep(sheet.status)}</span>
       {pickable && (
         <button type="button" className="primary" disabled={busy} onClick={() => void pick()}>
-          {busy ? 'Choosing…' : `▶ Play ${sheet.name}`}
+          {busy ? (
+            'Choosing…'
+          ) : (
+            <>
+              <Icon name="play" /> Play {sheet.name}
+            </>
+          )}
         </button>
       )}
       {error && (

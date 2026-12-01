@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import type { Scene } from '@vtt/shared';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 
@@ -54,7 +55,7 @@ export function FogControls({
               data-testid="fog-brush-reveal"
               onClick={() => setBrush(brush === 'reveal' ? null : 'reveal')}
             >
-              ☀ Draw to reveal
+              <Icon name="sun" /> Draw to reveal
             </button>
             <button
               type="button"
@@ -62,7 +63,7 @@ export function FogControls({
               data-testid="fog-brush-hide"
               onClick={() => setBrush(brush === 'hide' ? null : 'hide')}
             >
-              🌫 Draw fog
+              <Icon name="fog" /> Draw fog
             </button>
             <button type="button" onClick={() => void send({ op: 'reset', revealAll: true })}>
               Reveal all

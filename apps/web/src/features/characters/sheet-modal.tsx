@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { CharacterListResponse, type CharacterSheet } from '@vtt/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -45,7 +46,7 @@ export function SheetModal({
             href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(sheet.id)}`}
             title="Open the sheet on its own page (edit, level up, PDF)"
           >
-            Open the full page ↗
+            Open the full page <Icon name="external-link" />
           </Link>
           <button type="button" className="small" aria-label="Close the sheet" onClick={onClose}>
             ✕ Close
@@ -91,7 +92,7 @@ export function MySheetButton({ campaignId }: { campaignId: string }) {
   return (
     <>
       <button type="button" className="my-sheet-btn" onClick={() => void openSheet()}>
-        📜 My sheet
+        <Icon name="scroll" /> My sheet
       </button>
       {error && (
         <p className="muted small">Choose the character you play on the Characters page.</p>

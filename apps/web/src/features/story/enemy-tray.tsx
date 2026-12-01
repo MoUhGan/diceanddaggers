@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { parseMonsterList, type EncounterMonster } from '@vtt/game-engine';
 import { StoryResponse, type StoryChapter, type StoryDoc } from '@vtt/shared';
 import { useEffect, useMemo, useState } from 'react';
@@ -142,7 +143,7 @@ export function EnemyTray({
           aria-label={`Place ${d.name} in the middle of the map`}
           onClick={() => onPlace(d)}
         >
-          ＋
+          <Icon name="plus" />
         </button>
       </li>
     );
@@ -152,7 +153,7 @@ export function EnemyTray({
     <details className="enemy-tray" open={defaultOpen}>
       <summary className="enemy-tray-head">
         <span>
-          🧌 <strong>Enemies</strong>
+          <Icon name="skull" /> <strong>Enemies</strong>
           {chapter ? <span className="muted"> · {chapter.title}</span> : null}
         </span>
       </summary>
@@ -161,7 +162,7 @@ export function EnemyTray({
           className="small muted"
           title="The token goes where you drop it and joins the fight with its stats and a rolled initiative. A fight starts if none is running."
         >
-          Drag onto the map, or ＋
+          Drag onto the map, or <Icon name="plus" />
         </span>
         <label className="small">
           <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{' '}
@@ -185,7 +186,9 @@ export function EnemyTray({
                   {encounters.length > 1 ? `Battle ${i + 1}` : 'The battle'}: {e.name}
                 </strong>
                 {e.difficulty ? <span className="muted"> ({e.difficulty})</span> : null}
-                <span className="enemy-tray-where muted">📍 {e.where}</span>
+                <span className="enemy-tray-where muted">
+                  <Icon name="pin" /> {e.where}
+                </span>
               </summary>
               <ul className="plain enemy-tray-list">
                 {e.creatures.map((m, j) => row(m, `${i}-${j}`, m.count))}

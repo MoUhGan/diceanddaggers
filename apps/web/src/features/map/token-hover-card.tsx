@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   checkBuild,
   deriveSheet,
@@ -89,7 +90,9 @@ function CharacterQuickCard({
           <ul className="monster-card-actions">
             {d.attacks.map((a) => (
               <li key={a.name}>
-                <strong>⚔ {a.name}</strong>{' '}
+                <strong>
+                  <Icon name="swords" /> {a.name}
+                </strong>{' '}
                 <span className="muted small">
                   {signed(a.bonus)} to hit · {a.damage}
                 </span>
@@ -119,7 +122,9 @@ function CharacterQuickCard({
                   const fx = spellEffect(s, d.level);
                   return (
                     <li key={s.id}>
-                      <strong>✦ {s.name}</strong>{' '}
+                      <strong>
+                        <Icon name="sparkle" /> {s.name}
+                      </strong>{' '}
                       <span className="muted small">
                         {s.level === 0 ? 'cantrip' : `L${s.level}`}
                         {fx.damage
