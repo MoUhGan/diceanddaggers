@@ -147,6 +147,11 @@ function PlaceMine({
   );
 }
 
+/** Whose damage dice this viewer rolls: their own characters; the DM, the monsters. */
+function rollsFor(c: { isMine: boolean; pc: unknown }, manage: boolean): boolean {
+  return c.isMine || (manage && !c.pc);
+}
+
 export function LiveTable({ campaignId }: { campaignId: string }) {
   const layout = useTableLayout();
   const {
@@ -260,13 +265,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       if (type === 'combat.act' && p.action === 'add') {
         payload = { ...(payload as object), confirmed: true };
       }
-      // Your own attack: a hit waits for you to roll its damage dice (owner request
-      // 2026-12-01). With the dice animation off, damage rolls straight away as before.
+      // Everyone rolls their own damage dice (owner request 2026-12-01): a hit waits for
+      // its attacker's click. Players roll for their characters, the DM for the monsters.
+      const attacker = combatRef.current?.combatants.find((c) => c.id === p.attackerId);
       if (
         type === 'combat.act' &&
         p.action === 'resolve' &&
-        diceWaitOn() &&
-        combatRef.current?.combatants.find((c) => c.id === p.attackerId)?.isMine
+        attacker &&
+        rollsFor(attacker, manageRef.current)
       ) {
         payload = { ...(payload as object), deferDamage: true };
       }
@@ -274,12 +280,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     },
     [rawCommand],
   );
+  const manageRef = useRef(false);
   const joinOkUntil = useRef(0);
   const [joinAsk, setJoinAsk] = useState<{ name: string; done: (yes: boolean) => void } | null>(
     null,
   );
   const scene = snapshot?.scene ?? null;
   const canManage = snapshot?.viewer.canManageScenes ?? false;
+  manageRef.current = canManage;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
   const tokens: AnyToken[] = useMemo(() => snapshot?.tokens ?? [], [snapshot]);
   const objects: AnyObject[] = useMemo(() => snapshot?.objects ?? [], [snapshot]);
@@ -644,7 +652,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   }, [combat]);
   // A hit of yours (owner request 2026-12-01): once the d20 beat the AC, the damage dice come
   // up to click. Cancelled, they wait behind a "Roll damage" button instead.
-  const heldMine = combat?.combatants.find((c) => c.isMine && c.pendingDamage.length > 0) ?? null;
+  const heldMine =
+    combat?.combatants.find((c) => rollsFor(c, canManage) && c.pendingDamage.length > 0) ?? null;
+  // Someone else's hit waiting for its damage dice: the whole table sees it.
+  const heldOther =
+    combat?.combatants.find((c) => !rollsFor(c, canManage) && c.pendingDamage.length > 0) ?? null;
   const heldFirst = heldMine?.pendingDamage[0];
   const heldKey =
     heldMine && heldFirst
@@ -669,7 +681,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [command],
   );
   useEffect(() => {
-    if (!heldMine || !heldKey || heldKey === heldSkipped) return;
+    // With the dice animation off there are no dice to click: the button rolls them.
+    if (!heldMine || !heldKey || heldKey === heldSkipped || !diceWaitOn()) return;
     // Let the attack's d20 land first.
     const t = window.setTimeout(() => void rollHeld(heldMine.id, heldKey), 400);
     return () => window.clearTimeout(t);
@@ -1481,7 +1494,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               }
         }
       />
-      {heldMine && heldFirst && heldKey && heldKey === heldSkipped && (
+      {!heldMine && heldOther?.pendingDamage[0] && (
+        <div className="held-damage" data-testid="held-damage-other" aria-live="polite">
+          <p className="held-damage-other">
+            🎲 <strong>{heldOther.name}</strong> hit {heldOther.pendingDamage[0].target} with{' '}
+            {heldOther.pendingDamage[0].with}
+            {heldOther.pendingDamage[0].crit ? ' (critical!)' : ''}, rolling{' '}
+            {heldOther.pendingDamage[0].dice} damage…
+          </p>
+        </div>
+      )}
+      {heldMine && heldFirst && heldKey && (heldKey === heldSkipped || !diceWaitOn()) && (
         <div className="held-damage" data-testid="held-damage">
           <button
             type="button"

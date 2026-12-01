@@ -10162,3 +10162,12 @@ main.auth-page {
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
   white-space: normal;
 }
+.held-damage-other {
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px;
+  background: var(--surface, #1f1b16);
+  color: var(--text, inherit);
+  border: 1px solid var(--border, rgb(255 255 255 / 0.15));
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+}

@@ -919,15 +919,15 @@ describe('combat lite (MVP-3)', () => {
       hit = me.pendingDamage.length > 0;
     }
     expect(hit).toBe(true);
-    // The hit did no damage yet; the owner and the DM see it held, another player does not.
+    // The hit did no damage yet; the whole table sees it waiting (owner request 2026-12-01).
     let all = must(await view('alice'));
     expect(all.combatants.find((x) => x.id === dummy)?.hp?.current).toBe(200);
     const held = must(all.combatants.find((x) => x.id === wren)).pendingDamage[0];
     expect(held).toMatchObject({ target: 'Straw Dummy', with: 'Greataxe' });
     expect(held?.dice).toMatch(/^\d+d12\+3$/);
     expect(
-      must(must(await view('drew')).combatants.find((x) => x.id === wren)).pendingDamage,
-    ).toEqual([]);
+      must(must(await view('drew')).combatants.find((x) => x.id === wren)).pendingDamage[0],
+    ).toMatchObject({ target: 'Straw Dummy', with: 'Greataxe' });
     // Someone else cannot roll it; the owner can, once.
     expect(await act(drew, { action: 'damage', combatantId: wren })).toMatchObject({ ok: false });
     expect((await act(bob, { action: 'damage', combatantId: wren })).ok).toBe(true);

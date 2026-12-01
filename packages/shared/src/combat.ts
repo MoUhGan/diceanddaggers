@@ -371,7 +371,7 @@ export const CombatantView = z
     statBlock: z.string().nullable(),
     /** DM and the owner: a roll the DM asked for, still to be made. */
     rollRequest: z.object({ label: z.string() }).strict().nullable(),
-    /** DM and the owner: hits whose damage is still to be rolled, oldest first. */
+    /** Hits whose damage is still to be rolled, oldest first (the whole table sees them). */
     pendingDamage: z
       .array(
         z

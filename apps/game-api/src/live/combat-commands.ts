@@ -374,15 +374,13 @@ export function projectCombat(
       economy: x.economy,
       pc: x.pcClass && (manage || mine) ? x.pcClass : null,
       rollRequest: manage || mine ? x.rollRequest : null,
-      pendingDamage:
-        manage || mine
-          ? x.pendingDamage.map((h) => ({
-              target: c.combatants.find((t) => t.id === h.targetId)?.name ?? 'someone',
-              with: h.with,
-              dice: heldDice(h),
-              crit: h.crit,
-            }))
-          : [],
+      // Everyone at the table sees a hit waiting for its damage dice (owner request
+      // 2026-12-01: "for trust issues"), except the DM's secret rolls and hidden targets.
+      pendingDamage: x.pendingDamage.flatMap((h) => {
+        const t = c.combatants.find((y) => y.id === h.targetId);
+        if (!manage && (h.secret || !t || t.isHidden)) return [];
+        return [{ target: t?.name ?? 'someone', with: h.with, dice: heldDice(h), crit: h.crit }];
+      }),
       statBlock: manage ? x.statBlock : null,
       movement:
         x.pcOwnerProfileId && x.speed !== null
