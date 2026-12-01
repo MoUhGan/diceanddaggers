@@ -10517,3 +10517,20 @@ main.scene-wide .scene-page-info {
 main.scene-wide {
   padding-top: 0.5rem;
 }
+/* Just a back button on the map now (owner request 2026-12-01). */
+main.scene-wide .scene-page-head {
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+}
+main.scene-wide .scene-back {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  background: color-mix(in srgb, #11161a 85%, transparent);
+  text-decoration: none;
+}
+main.scene-wide .scene-back:hover {
+  border-color: var(--focus);
+}
