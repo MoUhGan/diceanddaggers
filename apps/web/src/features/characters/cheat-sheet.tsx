@@ -408,7 +408,15 @@ export function CheatSheet({
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {open ? 'Hide details ▲' : 'All attributes ▼'}
+        {open ? (
+          <>
+            Hide details <Icon name="chevron-up" />
+          </>
+        ) : (
+          <>
+            All attributes <Icon name="chevron-down" />
+          </>
+        )}
       </button>
 
       {open && (

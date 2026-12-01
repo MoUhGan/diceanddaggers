@@ -205,7 +205,10 @@ export function SiteNav({ name }: { name: string }) {
             setOpen((o) => !o);
           }}
         >
-          <span aria-hidden="true">☰</span> Menu
+          <span aria-hidden="true">
+            <Icon name="menu" />
+          </span>{' '}
+          Menu
         </button>
         {open && (
           <nav id="site-menu-list" aria-label="Main" className="site-menu-list">

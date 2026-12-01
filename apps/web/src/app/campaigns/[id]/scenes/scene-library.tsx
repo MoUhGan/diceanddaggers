@@ -109,7 +109,7 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
             <span className="muted small">Archived campaign: scenes are read-only.</span>
           ) : (
             <button type="button" className="primary" onClick={() => setCreating(true)}>
-              ✚ New scene
+              <Icon name="plus" /> New scene
             </button>
           )}
         </div>
@@ -131,7 +131,7 @@ export function SceneLibrary({ campaignId }: { campaignId: string }) {
                 <p className="muted">No scenes yet. Make your first map.</p>
                 {!archivedCampaign && (
                   <button type="button" className="primary" onClick={() => setCreating(true)}>
-                    ✚ New scene
+                    <Icon name="plus" /> New scene
                   </button>
                 )}
               </div>
@@ -240,7 +240,7 @@ function Popup({
         onClick={(e) => e.stopPropagation()}
       >
         <button type="button" className="notice-x" aria-label="Close" onClick={onClose}>
-          ✕
+          <Icon name="x" />
         </button>
         {children}
       </div>
@@ -323,7 +323,9 @@ function NewSceneForm({
 
   return (
     <section aria-labelledby="new-scene-heading">
-      <h2 id="new-scene-heading">✚ New scene</h2>
+      <h2 id="new-scene-heading">
+        <Icon name="plus" /> New scene
+      </h2>
       <form className="form" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="scene-name">Scene name</label>
@@ -491,7 +493,7 @@ function SceneCard({
         </Link>
         {!readOnly && (
           <button type="button" onClick={() => setEditing(true)}>
-            ▦ Edit grid
+            <Icon name="grid" /> Edit grid
           </button>
         )}
         {!readOnly && (
@@ -526,7 +528,9 @@ function SceneCard({
             setEditing(false);
           }}
         >
-          <h2 className="grid-popup-title">▦ Grid for {s.name}</h2>
+          <h2 className="grid-popup-title">
+            <Icon name="grid" /> Grid for {s.name}
+          </h2>
           <MapPreview
             campaignId={campaignId}
             assetId={s.backgroundAssetId}

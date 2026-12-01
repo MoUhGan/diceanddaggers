@@ -53,9 +53,12 @@ export function MyCharacters() {
       <section className="card empty-state">
         <h2>No characters yet</h2>
         <p className="muted">
-          Press <strong>✚ New character</strong> above: the character builder walks you through it
-          step by step. You can make one before joining any table, then bring it along when you
-          join.
+          Press{' '}
+          <strong>
+            <Icon name="plus" /> New character
+          </strong>{' '}
+          above: the character builder walks you through it step by step. You can make one before
+          joining any table, then bring it along when you join.
         </p>
       </section>
     );

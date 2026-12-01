@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   CampaignWishesResponse,
   EMPTY_BRIEF,
@@ -628,7 +629,7 @@ export function StoryForge({
                   title={voiceOn ? 'Mute the Keeper' : 'Let the Keeper speak'}
                   onClick={toggleVoice}
                 >
-                  {voiceOn ? '♪ voice on' : '♪ voice off'}
+                  <Icon name="music" /> {voiceOn ? 'voice on' : 'voice off'}
                 </button>
               )}
               <button type="button" className="forge-x" onClick={onClose}>

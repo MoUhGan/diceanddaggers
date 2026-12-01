@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../../../../features/ui/icon';
 import { cellAt, sceneGridBounds, snapCenter } from '@vtt/game-engine';
 import type { RenderObject } from '@vtt/map-renderer';
 import type { Scene } from '@vtt/shared';
@@ -220,16 +221,16 @@ export function ObjectPanel({
       </h2>
       <p className="row" aria-label="Move">
         <button type="button" disabled={busy} onClick={() => nudge(-1, 0)} aria-label="Move left">
-          ←
+          <Icon name="arrow-left" />
         </button>
         <button type="button" disabled={busy} onClick={() => nudge(0, -1)} aria-label="Move up">
-          ↑
+          <Icon name="arrow-up" />
         </button>
         <button type="button" disabled={busy} onClick={() => nudge(0, 1)} aria-label="Move down">
-          ↓
+          <Icon name="arrow-down" />
         </button>
         <button type="button" disabled={busy} onClick={() => nudge(1, 0)} aria-label="Move right">
-          →
+          <Icon name="arrow-right" />
         </button>
       </p>
       <form

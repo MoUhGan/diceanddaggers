@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from './icon';
 import { useEffect, type ReactNode } from 'react';
 
 /**
@@ -33,7 +34,7 @@ export function Popup({
         onClick={(e) => e.stopPropagation()}
       >
         <button type="button" className="notice-x" aria-label="Close" onClick={onClose}>
-          ✕
+          <Icon name="x" />
         </button>
         {children}
       </div>

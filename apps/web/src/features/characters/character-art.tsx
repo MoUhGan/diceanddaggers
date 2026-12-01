@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import { useId } from 'react';
 
 /**
@@ -235,12 +236,12 @@ function PropArt({ prop, o, hand }: { prop: Prop; o: Outfit; hand: [number, numb
           <circle cx="45.5" cy="69" r="2" fill="#3b2410" />
           <g className="ca-float">
             <text x="73" y="38" fontSize="10" fill={o.trim}>
-              ♪
+              <Icon name="music" />
             </text>
           </g>
           <g className="ca-float ca-delay">
             <text x="24" y="32" fontSize="9" fill={o.trim}>
-              ♫
+              <Icon name="music" />
             </text>
           </g>
         </g>

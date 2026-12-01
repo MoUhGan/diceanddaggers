@@ -573,7 +573,7 @@ export function TurnPanel({
           title="Close (click the name in the turn order to bring it back)"
           onClick={onClose}
         >
-          ✕
+          <Icon name="x" />
         </button>
       )}
       <div className="turn-panel-top">
@@ -584,7 +584,7 @@ export function TurnPanel({
           aria-label="Move the turn panel"
           onDoubleClick={dock}
         >
-          ⠿
+          <Icon name="grip" />
         </button>
         {actor.kind === 'pc' && sheet ? (
           <CharacterHover
@@ -640,7 +640,7 @@ export function TurnPanel({
           title={collapsed ? 'Show' : 'Shrink'}
           onClick={() => setCollapsed((c) => !c)}
         >
-          {collapsed ? '▴' : '▾'}
+          <Icon name={collapsed ? 'chevron-up' : 'chevron-down'} />
         </button>
         <EconomyPips e={economy} onRestore={onRestore} />
         {movementLeftFt !== null && (
@@ -683,7 +683,7 @@ export function TurnPanel({
         <span className="turn-panel-end">
           {onUndo && (
             <button type="button" onClick={onUndo} title="Put back the HP from the last action">
-              ↶ Undo
+              <Icon name="undo" /> Undo
             </button>
           )}
           <button
@@ -744,7 +744,13 @@ export function TurnPanel({
                 <Icon name="footprints" /> Move
               </span>
               <span className="turn-tile-body">
-                {canMove ? `${moveLeft} ft left` : '✓ Used up'}
+                {canMove ? (
+                  `${moveLeft} ft left`
+                ) : (
+                  <>
+                    <Icon name="check" /> Used up
+                  </>
+                )}
               </span>
             </span>
           )}
@@ -758,11 +764,15 @@ export function TurnPanel({
               <Icon name="swords" /> Action
             </span>
             <span className="turn-tile-body">
-              {actionLeft
-                ? 'Attack, spell, Dash…'
-                : attacksLeft
-                  ? `${attacksLeft} attack${attacksLeft > 1 ? 's' : ''} left`
-                  : '✓ Done'}
+              {actionLeft ? (
+                'Attack, spell, Dash…'
+              ) : attacksLeft ? (
+                `${attacksLeft} attack${attacksLeft > 1 ? 's' : ''} left`
+              ) : (
+                <>
+                  <Icon name="check" /> Done
+                </>
+              )}
             </span>
           </button>
           <button
@@ -781,19 +791,33 @@ export function TurnPanel({
               <Icon name="zap" /> Bonus
             </span>
             <span className="turn-tile-body">
-              {economy.bonusUsed
-                ? '✓ Done'
-                : bonusNames.length
-                  ? short(joinAnd(bonusNames.slice(0, 2)), 28)
-                  : 'None (normal)'}
+              {economy.bonusUsed ? (
+                <>
+                  <Icon name="check" /> Done
+                </>
+              ) : bonusNames.length ? (
+                short(joinAnd(bonusNames.slice(0, 2)), 28)
+              ) : (
+                'None (normal)'
+              )}
             </span>
           </button>
           <span
             className={`turn-tile turn-tile-small${economy.reactionUsed ? ' used' : ''}`}
             title="Once before your next turn, even on someone else's turn (e.g. an opportunity attack)"
           >
-            <span className="turn-tile-head">↺ Reaction</span>
-            <span className="turn-tile-body">{economy.reactionUsed ? '✓ Used' : 'Ready'}</span>
+            <span className="turn-tile-head">
+              <Icon name="reaction" /> Reaction
+            </span>
+            <span className="turn-tile-body">
+              {economy.reactionUsed ? (
+                <>
+                  <Icon name="check" /> Used
+                </>
+              ) : (
+                'Ready'
+              )}
+            </span>
           </span>
         </div>
       )}

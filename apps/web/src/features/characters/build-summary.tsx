@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '../ui/icon';
 import {
   ABILITY_NAMES,
   checkBuild,
@@ -98,7 +99,8 @@ export function BuildSummary({
       <ul className="sheet-stats small">
         {d.saves.map((s) => (
           <li key={s.ability}>
-            {s.proficient ? '●' : '○'} {ABILITY_NAMES[s.ability]} {signed(s.bonus)}
+            <Icon name={s.proficient ? 'circle-dot' : 'circle'} /> {ABILITY_NAMES[s.ability]}{' '}
+            {signed(s.bonus)}
           </li>
         ))}
       </ul>
@@ -106,7 +108,8 @@ export function BuildSummary({
       <ul className="sheet-stats small">
         {d.skills.map((s) => (
           <li key={s.id}>
-            {s.expertise ? '◆' : s.proficient ? '●' : '○'} {s.name} {signed(s.bonus)}
+            <Icon name={s.expertise ? 'diamond' : s.proficient ? 'circle-dot' : 'circle'} />{' '}
+            {s.name} {signed(s.bonus)}
           </li>
         ))}
       </ul>

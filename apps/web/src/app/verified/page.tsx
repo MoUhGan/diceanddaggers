@@ -1,3 +1,4 @@
+import { Icon } from '../../features/ui/icon';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { safeNextPath } from '../../lib/safe-next';
@@ -33,7 +34,9 @@ export default async function VerifiedPage({
   }
   return (
     <main data-testid="email-verified">
-      <h1>Email verified ✓</h1>
+      <h1>
+        Email verified <Icon name="check" />
+      </h1>
       <p>
         Thanks! Go back to the window where you signed up — it continues by itself within a few
         seconds.

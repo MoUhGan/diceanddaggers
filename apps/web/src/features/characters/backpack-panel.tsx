@@ -202,7 +202,7 @@ export function BackpackPanel({
           </span>
           {canEdit && !adding && (
             <button type="button" className="small" onClick={() => setAdding(true)}>
-              ✚ Add item
+              <Icon name="plus" /> Add item
             </button>
           )}
         </div>
@@ -510,7 +510,7 @@ function AddItem({
       </label>
       <div className="row">
         <button type="submit" className="primary small" disabled={busy || !name.trim()}>
-          ✚ Put in the backpack
+          <Icon name="plus" /> Put in the backpack
         </button>
         <button type="button" className="small" onClick={onCancel}>
           Cancel
@@ -571,7 +571,7 @@ function CoinForm({
           disabled={busy || empty}
           onClick={() => void go(1)}
         >
-          ✚ Add to purse
+          <Icon name="plus" /> Add to purse
         </button>
         <button
           type="button"

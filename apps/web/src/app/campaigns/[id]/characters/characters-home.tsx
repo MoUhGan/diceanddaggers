@@ -82,7 +82,7 @@ export function CharactersHome({
   const actions = canCreateHere && (
     <div className="chars-actions">
       <button type="button" className="primary" onClick={() => setPopup('create')}>
-        ✚ New character
+        <Icon name="plus" /> New character
       </button>
       <button type="button" onClick={() => setPopup('bring')}>
         <Icon name="bring-in" /> Bring one of yours
@@ -171,7 +171,7 @@ export function CharactersHome({
               aria-label="Close"
               onClick={() => setPopup(null)}
             >
-              ✕
+              <Icon name="x" />
             </button>
             {popup === 'create' ? (
               <CreateCharacter campaignId={c.id} first={d.mine.length === 0} />
@@ -240,7 +240,11 @@ function CharacterCard({
       </Link>
       <span className="char-tile-badges">
         <span className={`chip status-${sheet.status}`}>{STATUS_TEXT[sheet.status]}</span>
-        {sheet.isSelected && <span className="chip chip-accent">★ Playing</span>}
+        {sheet.isSelected && (
+          <span className="chip chip-accent">
+            <Icon name="star" /> Playing
+          </span>
+        )}
       </span>
       <span className="small muted">{nextStep(sheet.status)}</span>
       {pickable && (
@@ -375,7 +379,11 @@ function Party({ data }: { data: CampaignCharacters }) {
             </Link>
             <span className="char-tile-badges">
               <span className={`chip status-${e.sheet.status}`}>{STATUS_TEXT[e.sheet.status]}</span>
-              {e.sheet.isSelected && <span className="chip chip-accent">★ Playing</span>}
+              {e.sheet.isSelected && (
+                <span className="chip chip-accent">
+                  <Icon name="star" /> Playing
+                </span>
+              )}
             </span>
           </li>
         ) : (
@@ -396,7 +404,9 @@ function Party({ data }: { data: CampaignCharacters }) {
             </span>
             {e.summary.isSelected && (
               <span className="char-tile-badges">
-                <span className="chip chip-accent">★ Playing</span>
+                <span className="chip chip-accent">
+                  <Icon name="star" /> Playing
+                </span>
               </span>
             )}
           </li>

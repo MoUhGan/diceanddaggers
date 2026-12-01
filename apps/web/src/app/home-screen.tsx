@@ -122,7 +122,7 @@ export function HomeScreen({ name }: { name: string }) {
           </div>
           <div className="home-continue-actions">
             <Link href="/campaigns/new" className="button-link primary">
-              ✚ New campaign
+              <Icon name="plus" /> New campaign
             </Link>
             <Link href="/join" className="button-link">
               <Icon name="ticket" /> Join with invite
@@ -160,7 +160,7 @@ export function HomeScreen({ name }: { name: string }) {
         </Link>
         <Link href="/campaigns/new" className="home-door">
           <span className="home-door-icon" aria-hidden="true">
-            ✚
+            <Icon name="plus" />
           </span>
           <strong>New campaign</strong>
           <small>Be the Dungeon Master</small>

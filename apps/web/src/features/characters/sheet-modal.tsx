@@ -49,7 +49,7 @@ export function SheetModal({
             Open the full page <Icon name="external-link" />
           </Link>
           <button type="button" className="small" aria-label="Close the sheet" onClick={onClose}>
-            ✕ Close
+            <Icon name="x" /> Close
           </button>
         </div>
         <SheetView

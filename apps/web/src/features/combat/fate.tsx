@@ -129,14 +129,14 @@ export function ObituaryCard({
                 className="link-button small"
                 onClick={() => setEditing(d.lastWords)}
               >
-                ✎
+                <Icon name="pen" />
               </button>
             )}
           </dd>
         ) : canEdit ? (
           <dd>
             <button type="button" className="link-button small" onClick={() => setEditing('')}>
-              ✎ Write their last words
+              <Icon name="pen" /> Write their last words
             </button>
           </dd>
         ) : null}
@@ -266,7 +266,7 @@ export function FateMoments({
         <strong className="fate-title">{text.title}</strong>
         <p>{text.sub}</p>
         <button type="button" className="notice-x" aria-label="Close" autoFocus onClick={close}>
-          ✕
+          <Icon name="x" />
         </button>
       </div>
     </div>
@@ -329,7 +329,7 @@ function DeathScreen({
                 className="button-link"
                 href={`/campaigns/${encodeURIComponent(campaignId)}/characters`}
               >
-                ✚ Roll a new character
+                <Icon name="plus" /> Roll a new character
               </Link>
               <button type="button" onClick={onClose} title="The DM may still bring you back">
                 <Icon name="hand-heart" /> Wait for a miracle
@@ -589,7 +589,7 @@ export function FightEnd({
                   disabled={busy}
                   onClick={() => setDivine(false)}
                 >
-                  ← Back to the choices
+                  <Icon name="arrow-left" /> Back to the choices
                 </button>
               </div>
             ) : (

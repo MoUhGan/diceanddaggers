@@ -198,7 +198,7 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
                   className={c.settings.characters[k] ? 'on' : 'off'}
                   title={CHARACTER_SETTING_LABELS[k]}
                 >
-                  <span aria-hidden="true">{c.settings.characters[k] ? '✓' : '✕'}</span>{' '}
+                  <Icon name={c.settings.characters[k] ? 'check' : 'x'} />{' '}
                   {CHARACTER_SETTING_SHORT[k]}
                   <span className="visually-hidden">
                     : {c.settings.characters[k] ? 'yes' : 'no'}
@@ -230,7 +230,7 @@ export function CampaignHome({ campaignId }: { campaignId: string }) {
               aria-label="Close"
               onClick={() => setPopup(null)}
             >
-              ✕
+              <Icon name="x" />
             </button>
             {popup === 'settings' && c.canEdit && (
               <OwnerControls campaign={c} onChange={setCampaign} onReload={load} />

@@ -1578,7 +1578,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               autoFocus
               onClick={() => setNotice(null)}
             >
-              ✕
+              <Icon name="x" />
             </button>
           </div>
         </div>

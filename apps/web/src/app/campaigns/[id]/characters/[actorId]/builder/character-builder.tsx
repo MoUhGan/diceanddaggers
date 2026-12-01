@@ -223,7 +223,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                 onClick={() => setStep(i)}
               >
                 <span className="stepper-dot" aria-hidden="true">
-                  {done && i !== step ? '✓' : i + 1}
+                  {done && i !== step ? <Icon name="check" /> : i + 1}
                 </span>
                 <span className="stepper-label">
                   {s.label}
@@ -1101,7 +1101,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                             )
                           }
                         >
-                          Fix →
+                          Fix <Icon name="arrow-right" />
                         </button>
                       </li>
                     ))}
@@ -1110,7 +1110,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
               ) : (
                 <div className="review-ready">
                   <span className="review-icon ok" aria-hidden="true">
-                    ✓
+                    <Icon name="check" />
                   </span>
                   <div>
                     <strong>Everything is chosen.</strong>
@@ -1147,11 +1147,11 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
           )}
           <div className="builder-nav">
             <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>
-              ← Back
+              <Icon name="arrow-left" /> Back
             </button>
             {step < STEPS.length - 1 && (
               <button type="button" className="primary" onClick={() => setStep(step + 1)}>
-                Next: {STEPS[step + 1]?.label} →
+                Next: {STEPS[step + 1]?.label} <Icon name="arrow-right" />
               </button>
             )}
           </div>
@@ -1252,7 +1252,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
 }
 
 const PRIORITY_TEXT: Record<AbilityPriority, string> = {
-  main: '★ Main',
+  main: 'Main',
   good: 'Important',
   useful: 'Useful',
   low: 'Least needed',
@@ -1289,7 +1289,7 @@ function AbilityTip({
     <span className="ability-tip" tabIndex={0} aria-describedby={id}>
       {info.name}{' '}
       <span className="ability-tip-i" aria-hidden="true">
-        ⓘ
+        <Icon name="info" />
       </span>
       <span role="tooltip" id={id} className="ability-tip-pop">
         <strong>{info.name}</strong> <em>· {info.measures}</em>

@@ -159,11 +159,17 @@ export function RollCard({
                 })
               }
             >
-              {done
-                ? 'Applied ✓'
-                : aimed.heal
-                  ? `✚ Heal ${aimed.target} ${roll.total}`
-                  : `Apply ${roll.total} to ${aimed.target}`}
+              {done ? (
+                <>
+                  Applied <Icon name="check" />
+                </>
+              ) : aimed.heal ? (
+                <>
+                  <Icon name="plus" /> Heal {aimed.target} {roll.total}
+                </>
+              ) : (
+                `Apply ${roll.total} to ${aimed.target}`
+              )}
             </button>
           )}
           {follow && onRoll && (

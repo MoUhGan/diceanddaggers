@@ -90,7 +90,7 @@ export function NewCharacterButtons() {
           <Icon name="bring-in" /> Bring a character
         </button>
         <button type="button" className="primary" onClick={() => setPopup('new')}>
-          ✚ New character
+          <Icon name="plus" /> New character
         </button>
       </div>
       {popup && (
@@ -114,7 +114,7 @@ export function NewCharacterButtons() {
               aria-label="Close"
               onClick={() => setPopup(null)}
             >
-              ✕
+              <Icon name="x" />
             </button>
             {popup === 'import' ? (
               <ImportCharacter />
@@ -126,7 +126,9 @@ export function NewCharacterButtons() {
                   if (name.trim() && !busy) void create();
                 }}
               >
-                <h2>✚ New character</h2>
+                <h2>
+                  <Icon name="plus" /> New character
+                </h2>
                 <label className="field">
                   <span>Character name</span>
                   <input

@@ -333,7 +333,7 @@ export function RulePrompts({
               aria-label="Dismiss"
               onClick={() => setDismissed((d) => new Set(d).add(p.id))}
             >
-              ✕
+              <Icon name="x" />
             </button>
           </div>
           <p className="small">{p.text}</p>

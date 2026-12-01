@@ -33,7 +33,7 @@ const CATEGORY_TEXT: Record<string, string> = {
 };
 const STATUS_TEXT: Record<WishStatus, string> = {
   new: 'Waiting for the DM',
-  planned: '✓ The DM is planning it',
+  planned: 'The DM is planning it',
   declined: 'Not this campaign',
 };
 
@@ -160,7 +160,7 @@ export function WishPicker({
                   disabled={busy || w.status === 'planned'}
                   onClick={() => void mark(w.id, 'planned')}
                 >
-                  ✓ Planned
+                  <Icon name="check" /> Planned
                 </button>
                 <button
                   type="button"
@@ -168,7 +168,7 @@ export function WishPicker({
                   disabled={busy || w.status === 'declined'}
                   onClick={() => void mark(w.id, 'declined')}
                 >
-                  ✗ Not this campaign
+                  <Icon name="x" /> Not this campaign
                 </button>
                 {w.status !== 'new' && (
                   <button
@@ -323,7 +323,7 @@ function IdeaForm({ onAdd, onClose }: { onAdd: (wish: string) => void; onClose: 
       </p>
       <div className="row">
         <button type="submit" className="primary small" disabled={!text.trim()}>
-          ✚ Add this wish
+          <Icon name="plus" /> Add this wish
         </button>
         <button type="button" className="small" onClick={onClose}>
           Cancel
@@ -429,7 +429,13 @@ function ItemSearch({
                     disabled={taken.has(it.id)}
                     onClick={() => onPick(it)}
                   >
-                    {taken.has(it.id) ? 'Wished' : '✚ Wish for this'}
+                    {taken.has(it.id) ? (
+                      'Wished'
+                    ) : (
+                      <>
+                        <Icon name="plus" /> Wish for this
+                      </>
+                    )}
                   </button>
                 </div>
                 {open === it.id && (

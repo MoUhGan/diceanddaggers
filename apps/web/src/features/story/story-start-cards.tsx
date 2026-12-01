@@ -23,7 +23,7 @@ export const STORY_START_CHOICES: {
   },
   {
     id: 'blank',
-    icon: '✎',
+    icon: 'pen',
     title: 'Write it myself',
     text: 'Start with an empty outline and write it by hand.',
   },

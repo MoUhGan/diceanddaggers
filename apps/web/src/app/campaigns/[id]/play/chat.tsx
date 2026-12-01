@@ -241,7 +241,7 @@ export function ChatPanel({
             aria-label="Send"
             title="Send (Enter)"
           >
-            ➤
+            <Icon name="send" />
           </button>
         </form>
       )}

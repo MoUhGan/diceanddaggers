@@ -189,7 +189,7 @@ function GiveLoot({
             <Icon name="gift" /> Give items or gold
           </h2>
           <button type="button" className="small" aria-label="Close" onClick={onClose}>
-            ✕
+            <Icon name="x" />
           </button>
         </div>
 
@@ -331,7 +331,13 @@ function GiveLoot({
 
         {msg && (
           <p className={msg.ok ? 'notice small' : 'alert small'} role={msg.ok ? 'status' : 'alert'}>
-            {msg.ok ? '✓ ' : ''}
+            {msg.ok ? (
+              <>
+                <Icon name="check" />{' '}
+              </>
+            ) : (
+              ''
+            )}
             {msg.text}
           </p>
         )}

@@ -707,12 +707,18 @@ function StoryBody({
                   }}
                 >
                   <span className="story-outline-num">
-                    {stage === ' done' ? <span aria-label={`${i + 1}, done`}>✓</span> : i + 1}
+                    {stage === ' done' ? (
+                      <span aria-label={`${i + 1}, done`}>
+                        <Icon name="check" />
+                      </span>
+                    ) : (
+                      i + 1
+                    )}
                   </span>
                   <span className="story-outline-name">{c.title || 'Untitled chapter'}</span>
                   {stage === ' now' && (
                     <span className="story-outline-now" title="The current chapter">
-                      ★
+                      <Icon name="star" />
                     </span>
                   )}
                 </button>
@@ -755,7 +761,7 @@ function StoryBody({
               }
             }}
           >
-            ✚ Add chapter
+            <Icon name="plus" /> Add chapter
           </button>
         </div>
       </nav>
@@ -830,7 +836,9 @@ function StoryBody({
               <span>
                 Chapter {chapterAt + 1}
                 {chapter.id === story.currentChapterId && (
-                  <span className="chip chip-accent">★ Current</span>
+                  <span className="chip chip-accent">
+                    <Icon name="star" /> Current
+                  </span>
                 )}
               </span>
               <span className="story-chapter-tools">
@@ -843,7 +851,7 @@ function StoryBody({
                   disabled={chapter.id === story.currentChapterId}
                   onClick={() => set({ currentChapterId: chapter.id ?? null })}
                 >
-                  ★
+                  <Icon name="star" />
                 </IconButton>
                 <IconButton
                   tip={chapter.id && editing.has(chapter.id) ? 'Done editing' : 'Edit chapter'}
@@ -866,7 +874,7 @@ function StoryBody({
                     disabled={chapterAt === 0}
                     onClick={() => moveTo(chapterAt, chapterAt - 1)}
                   >
-                    ↑ Move up
+                    <Icon name="arrow-up" /> Move up
                   </button>
                   <button
                     type="button"
@@ -874,7 +882,7 @@ function StoryBody({
                     disabled={chapterAt === story.chapters.length - 1}
                     onClick={() => moveTo(chapterAt, chapterAt + 1)}
                   >
-                    ↓ Move down
+                    <Icon name="arrow-down" /> Move down
                   </button>
                   <button
                     type="button"
@@ -1000,7 +1008,7 @@ function MoreMenu({ label, children }: { label: string; children: React.ReactNod
         data-tip={label}
         onClick={() => setOpen((o) => !o)}
       >
-        ⋯
+        <Icon name="more" />
       </button>
       {open && (
         <div className="more-menu-list" role="menu" onClick={() => setOpen(false)}>
@@ -1043,7 +1051,11 @@ function StoryCover({ story }: { story: StoryDoc }) {
             <Icon name="sparkles" /> {magicCount} magic item{magicCount === 1 ? '' : 's'}
           </span>
         )}
-        {current && <span className="chip chip-accent">★ Now: {current.title}</span>}
+        {current && (
+          <span className="chip chip-accent">
+            <Icon name="star" /> Now: {current.title}
+          </span>
+        )}
       </div>
       {(story.theme || story.tone) && (
         <div className="story-cover-facts">

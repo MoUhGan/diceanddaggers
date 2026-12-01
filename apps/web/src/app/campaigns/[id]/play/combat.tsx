@@ -417,7 +417,7 @@ export function CombatPanel({
                   title="Put back the HP from the last attack or spell"
                   onClick={() => void act({ action: 'undo' })}
                 >
-                  ↶ Undo last attack
+                  <Icon name="undo" /> Undo last attack
                 </button>
               )}
               <button
@@ -564,7 +564,7 @@ function CombatMenu({ children }: { children: ReactNode }) {
   return (
     <details className="combat-menu" ref={ref}>
       <summary aria-label="More combat controls" title="More combat controls">
-        ⋯
+        <Icon name="more" />
       </summary>
       <div
         className="combat-menu-body stack small"
@@ -635,7 +635,7 @@ function Row({
       >
         {placeable && (
           <span className="drag-grip" aria-hidden="true">
-            ⠿
+            <Icon name="grip" />
           </span>
         )}
         <span className="init-badge" title="Initiative">
@@ -676,7 +676,7 @@ function Row({
               {c.deathSaves && <DeathTag d={c.deathSaves} />}
               {c.economy.reactionUsed && (
                 <span className="tag" title="Reaction used this round">
-                  ↺ used
+                  <Icon name="reaction" /> used
                 </span>
               )}
               {c.conditions.map((x) => {
@@ -878,7 +878,7 @@ function CreatureCard({
         )}
         {monster && <span className="small">AC {monster.ac}</span>}
         <button type="button" className="creature-card-x" aria-label="Close" onClick={onClose}>
-          ✕
+          <Icon name="x" />
         </button>
       </div>
       <div className="creature-card-body stack small">

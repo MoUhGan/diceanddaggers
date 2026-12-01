@@ -422,7 +422,7 @@ export function DiceOverlay({
                 aria-label="Close"
                 onClick={() => setInitKey(null)}
               >
-                ✕
+                <Icon name="x" />
               </button>
             </p>
             <ol className="plain init-throw-list">

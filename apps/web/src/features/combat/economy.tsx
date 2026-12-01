@@ -43,7 +43,7 @@ export function EconomyPips({
   }[] = [
     { kind: 'action', icon: 'swords', label: action, used: e.actionUsed && e.attacksLeft === 0 },
     { kind: 'bonus', icon: 'zap', label: 'Bonus', used: e.bonusUsed },
-    { kind: 'reaction', icon: '↺', label: 'Reaction', used: e.reactionUsed },
+    { kind: 'reaction', icon: 'reaction', label: 'Reaction', used: e.reactionUsed },
   ];
   return (
     <span className={`economy${compact ? ' compact' : ''}`} aria-label="Actions left this turn">

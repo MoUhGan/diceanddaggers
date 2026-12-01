@@ -123,7 +123,7 @@ export function EnemyTray({
         title={`Drag ${d.name} onto the map`}
       >
         <span className="drag-grip" aria-hidden="true">
-          ⠿
+          <Icon name="grip" />
         </span>
         <span className="enemy-tray-name">
           <strong>{d.name}</strong>
