@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * The Story Forge (owner request 2026-11-24): the Keeper of Tales, an AI guide in a retro
- * terminal, asks the DM questions act by act and fills in a campaign brief. When the brief is
+ * terminal, asks the DM questions one by one and fills in a campaign brief. When the brief is
  * ready the existing story writer turns it into a draft.
  *
  * The conversation lives in the DM's own browser; each turn sends it to the server, which asks
@@ -10,6 +10,33 @@ import { z } from 'zod';
  */
 
 const text = (max: number) => z.string().max(max).default('');
+
+/**
+ * How long the tale runs (owner request 2026-12-01: a one-shot or a short campaign, chosen
+ * with buttons so the AI never has to guess).
+ */
+export const FORGE_LENGTHS = ['oneshot', 'short', 'campaign', 'long'] as const;
+export type ForgeLength = (typeof FORGE_LENGTHS)[number];
+export const FORGE_LENGTH_INFO: Record<
+  ForgeLength,
+  { label: string; hint: string; chapters: number }
+> = {
+  oneshot: { label: 'One-shot', hint: 'one night, about 3-4 hours', chapters: 1 },
+  short: { label: 'Short', hint: '3 chapters, a few sessions', chapters: 3 },
+  campaign: { label: 'Campaign', hint: '5 chapters', chapters: 5 },
+  long: { label: 'Long', hint: '8 chapters', chapters: 8 },
+};
+export const FORGE_EXPERIENCE = {
+  new: 'New to the game',
+  mixed: 'A mixed group',
+  seasoned: 'Seasoned players',
+} as const;
+export const FORGE_PACE = {
+  balanced: 'Balanced',
+  fight: 'More fighting',
+  talk: 'More talking',
+  explore: 'More exploring',
+} as const;
 
 export const ForgeBrief = z
   .object({
@@ -29,19 +56,25 @@ export const ForgeBrief = z
     players: z.number().int().min(0).max(8).default(0),
     chapters: z.number().int().min(0).max(8).default(0),
     levelRange: text(40),
+    /** Set by the setup buttons, never by the AI. '' = not chosen yet. */
+    length: z.enum(['', ...FORGE_LENGTHS]).default(''),
+    experience: z.enum(['', 'new', 'mixed', 'seasoned']).default(''),
+    pace: z.enum(['', 'balanced', 'fight', 'talk', 'explore']).default(''),
   })
   .strict();
 export type ForgeBrief = z.infer<typeof ForgeBrief>;
 
 export const EMPTY_BRIEF: ForgeBrief = ForgeBrief.parse({});
 
-export const FORGE_ACTS = [
-  'The table',
-  'The taste',
-  'The spark',
-  'The bones',
-  'The heroes',
-] as const;
+/** The parts of the brief the setup buttons own; the AI's copy of them is ignored. */
+export const FORGE_SETUP_KEYS = [
+  'players',
+  'chapters',
+  'levelRange',
+  'length',
+  'experience',
+  'pace',
+] as const satisfies readonly (keyof ForgeBrief)[];
 
 export const ForgeLine = z
   .object({ who: z.enum(['keeper', 'dm']), text: z.string().min(1).max(1500) })
@@ -51,7 +84,7 @@ export type ForgeLine = z.infer<typeof ForgeLine>;
 /** `POST /api/campaigns/:id/story/forge` */
 export const ForgeTurnRequest = z
   .object({
-    act: z.number().int().min(1).max(5),
+    act: z.number().int().min(1).max(8),
     lines: z.array(ForgeLine).min(1).max(80),
     brief: ForgeBrief,
   })
@@ -62,7 +95,8 @@ export const ForgeTurn = z
   .object({
     say: z.string(),
     choices: z.array(z.string()).max(5),
-    act: z.number().int().min(1).max(5),
+    /** Which question is being asked now (1-based). */
+    act: z.number().int().min(1).max(8),
     done: z.boolean(),
     brief: ForgeBrief,
   })
@@ -71,23 +105,36 @@ export type ForgeTurn = z.infer<typeof ForgeTurn>;
 
 export const ForgeTurnResponse = z.object({ data: ForgeTurn }).passthrough();
 
-/** About five minutes (owner choice 2026-11-24): the Keeper finishes by this many answers. */
-export const FORGE_MAX_ANSWERS = 7;
-
 /**
- * Which parts of the brief each of the seven questions fills, in order (owner request
- * 2026-11-24: every question says what it is for). The screen names them after the question
- * and the Keeper is told to write the answer into exactly these fields.
+ * The questions, one thing each, in plain words (owner request 2026-12-01). The screen asks
+ * the first (mood) itself; the server tells the Keeper which one comes next. `fills` are the
+ * parts of the brief the answer goes into.
  */
-export const FORGE_QUESTION_FILLS: readonly (readonly (keyof ForgeBrief)[])[] = [
-  ['players', 'levelRange', 'chapters'],
-  ['genre', 'tone', 'inspirations'],
-  ['avoid', 'extras'],
-  ['premise'],
-  ['title', 'villain'],
-  ['worldRule', 'clock', 'stakes'],
-  ['heroHooks'],
-];
+export const FORGE_QUESTIONS = {
+  mood: { label: 'Mood', fills: ['genre', 'tone', 'inspirations'] },
+  avoid: { label: 'Things to avoid', fills: ['avoid', 'extras'] },
+  idea: { label: 'The idea', fills: ['premise', 'title'] },
+  villain: { label: 'The threat', fills: ['villain'] },
+  world: { label: 'The world', fills: ['worldRule'] },
+  clock: { label: 'The countdown', fills: ['clock', 'stakes'] },
+  heroes: { label: 'The heroes', fills: ['heroHooks'] },
+} as const satisfies Record<string, { label: string; fills: readonly (keyof ForgeBrief)[] }>;
+export type ForgeQuestionId = keyof typeof FORGE_QUESTIONS;
+
+/** Which questions a tale of this length asks: a one-shot gets four, a campaign seven. */
+export function forgePath(length: ForgeBrief['length']): ForgeQuestionId[] {
+  if (length === 'oneshot') return ['mood', 'idea', 'villain', 'heroes'];
+  if (length === 'short') return ['mood', 'avoid', 'idea', 'villain', 'clock', 'heroes'];
+  return ['mood', 'avoid', 'idea', 'villain', 'world', 'clock', 'heroes'];
+}
+
+/** The level range: one level for a one-shot, about a level per chapter otherwise. */
+export function forgeLevels(length: ForgeLength, start: number): string {
+  const from = Math.max(1, Math.min(20, Math.round(start)));
+  const chapters = FORGE_LENGTH_INFO[length].chapters;
+  if (chapters === 1) return String(from);
+  return `${from}-${Math.min(20, from + chapters - 1)}`;
+}
 
 /** The finished brief as the story writer's request (theme, tone, sizes and the full brief). */
 export function briefToGenerate(b: ForgeBrief) {
@@ -101,14 +148,35 @@ export function briefToGenerate(b: ForgeBrief) {
     b.heroHooks && `The heroes: ${b.heroHooks}`,
     b.inspirations && `Mood inspired by (do not copy names): ${b.inspirations}`,
     b.avoid && `Avoid: ${b.avoid}`,
+    b.experience &&
+      `The players: ${FORGE_EXPERIENCE[b.experience]}${b.experience === 'new' ? ' (keep the rules light and make choices clear)' : ''}`,
+    b.pace &&
+      b.pace !== 'balanced' &&
+      `Sessions should lean toward ${FORGE_PACE[b.pace].replace('More ', '')}`,
     b.extras && `Also: ${b.extras}`,
   ].filter(Boolean);
   return {
-    theme: (b.genre || b.title || 'An original fantasy campaign').slice(0, 200),
+    theme: (b.genre || b.title || 'An original fantasy adventure').slice(0, 200),
     tone: b.tone.slice(0, 400),
-    chapters: b.chapters || 4,
+    chapters: b.length === 'oneshot' ? 1 : b.chapters || 4,
     levelRange: b.levelRange || '1-5',
     players: b.players || 4,
+    oneShot: b.length === 'oneshot',
     ideas: lines.join('\n').slice(0, 2000),
   };
 }
+
+/**
+ * The Keeper's voice (owner request 2026-12-01): `POST /api/campaigns/:id/story/forge/voice`
+ * speaks one of the Keeper's lines. `starts[i]` is when character i of the text is spoken
+ * (seconds), so the screen prints the words as he says them.
+ */
+export const ForgeVoiceRequest = z.object({ text: z.string().trim().min(1).max(1500) }).strict();
+export const ForgeVoice = z.object({
+  /** MP3, base64. */
+  audio: z.string(),
+  starts: z.array(z.number()),
+  duration: z.number(),
+});
+export type ForgeVoice = z.infer<typeof ForgeVoice>;
+export const ForgeVoiceResponse = z.object({ data: ForgeVoice }).passthrough();

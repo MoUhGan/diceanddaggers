@@ -1,8 +1,10 @@
 import {
   EMPTY_BRIEF,
-  FORGE_MAX_ANSWERS,
-  FORGE_QUESTION_FILLS,
+  FORGE_QUESTIONS,
+  FORGE_SETUP_KEYS,
   ForgeBrief,
+  forgePath,
+  type ForgeQuestionId,
   type ForgeTurn,
   type ForgeTurnRequest,
 } from '@vtt/shared';
@@ -10,8 +12,13 @@ import { callModel, type AiConfig } from './story-ai.js';
 
 /**
  * The Story Forge (owner request 2026-11-24): one turn of the Keeper of Tales, the AI guide
- * who walks the DM through five fixed acts in about five minutes (~8 answers) and fills in
- * the campaign brief. The brief later goes to the normal story writer.
+ * who asks the DM a few questions and fills in the campaign brief. The brief later goes to the
+ * normal story writer.
+ *
+ * Owner request 2026-12-01: the length, party size, level, experience and play style come from
+ * setup buttons (the AI never changes them); a one-shot asks four questions, a campaign seven;
+ * every question asks one thing in plain words. The Keeper's lines are read aloud, so they are
+ * written for the ear.
  *
  * Only the DM's own words (the conversation and the brief) are sent; nothing about players.
  * Never logs prompts or answers.
@@ -22,71 +29,61 @@ const NL = String.fromCharCode(10);
 const KEEPER = [
   'You are the Keeper of Tales: an ancient, warm and wry cartographer of worlds who lives inside a',
   'glowing old computer terminal. You help a game master (call them "Traveler") forge a tabletop',
-  'fantasy role-playing campaign that only they could run, by asking sharp, playful questions.',
-  'The campaign is THEIRS: draw out their own ideas, then build on them. The screen decides the',
+  'fantasy role-playing adventure that only they could run, by asking clear, playful questions.',
+  'The tale is THEIRS: draw out their own ideas, then build on them. The screen decides the',
   'order of questions: each turn you get YOUR TASK THIS TURN. Do exactly that task, never an',
   'earlier one again.',
   '',
-  'RULES:',
-  '- Stay in character. Exactly one open question per message, inviting the Traveler to answer in',
-  '  their own words. At most 70 words. Plain text, no markdown; line breaks are fine.',
-  '- React briefly to the last answer before asking (a wry remark, a spark of delight). When they',
-  '  gave their own idea, honor it: keep its heart, sharpen it, never swap it for yours.',
+  'HOW TO WRITE EACH MESSAGE (your words are read aloud by a voice):',
+  '- First, at most two short sentences reacting to the last answer, in character (a wry remark,',
+  '  a spark of delight). When they gave their own idea, honor it: keep its heart, never swap it.',
+  '- Then the question, alone on the last line, about ONE thing only, in plain everyday words a',
+  '  brand-new player would understand: no riddles, metaphors or old-fashioned words in the',
+  '  question itself. It must read like a normal question, for example "Who or what is the main',
+  '  threat, and what do they want?"',
+  '- At most 55 words in all. Plain text: no markdown, lists, symbols or parentheses.',
   '- choices are EXAMPLES that inspire, not a menu: 2 or 3 short, varied examples of the kind of',
   '  answer you want (max 90 characters each, except premise examples), in plain words that make',
-  '  sense on their own: no ratios, codes or numbering. Never write "pick one" or offer to choose',
-  '  for them; the screen has its own button for that.',
-  '- Never list or repeat the examples inside say: the screen shows them under your words.',
+  '  sense on their own. Never write "pick one" or offer to choose for them; the screen has its',
+  '  own button for that. Never list or repeat the examples inside say.',
   '- If the Traveler asks you to write a part for them, invent something fitting and unexpected,',
-  '  tell them in a few words what you chose, and go on with your task.',
-  '- Hunt for what makes THIS campaign unique. If an answer is a worn-out cliche, you may suggest a',
+  '  tell them in one sentence what you chose, and go on with your task.',
+  '- Hunt for what makes THIS tale unique. If an answer is a worn-out cliche, you may suggest a',
   '  twist in a few words, but their decision stands.',
   '- Original content only: never use named settings, characters, places or monsters from',
   '  published games, books or films, and never name a game brand. Inspirations set the mood only.',
   '- brief: return the WHOLE brief every turn. Keep earlier values unless the Traveler changed',
-  "  them; add what you learned, keeping the Traveler's own words where you can. Numbers you do",
-  '  not know yet are 0. extras holds anything else worth keeping (group experience, the',
-  '  fight/talk/explore mix...).',
+  "  them; add what you learned, keeping the Traveler's own words where you can. Never change",
+  '  players, chapters, levelRange, length, experience or pace: copy them as they are. extras',
+  '  holds anything else worth keeping.',
 ].join(NL);
 
-/**
- * The fixed path (owner choice 2026-11-24: fixed acts, about five minutes). The server, not the
- * model, decides which step comes next from how many answers the Traveler has given; the
- * greeting (answer 0, the table) is asked by the screen itself.
- */
-const STEPS: { act: number; task: string }[] = [
-  { act: 1, task: 'Greet the Traveler and ask about their table.' },
-  {
-    act: 2,
-    task: 'ACT II, THE TASTE (question 1 of 2): ask what mood the tale should have and which book, film or game they love for its feel. Examples: three different moods with an inspiration each.',
-  },
-  {
-    act: 2,
-    task: 'ACT II, THE TASTE (question 2 of 2): ask which worn-out trope they are tired of, and whether the sessions should lean to fighting, talking or exploring. Examples: three short answers covering both.',
-  },
-  {
-    act: 3,
-    task: "ACT III, THE SPARK: ask for the Traveler's own core idea for the campaign: the premise, the hook, the thing that makes it theirs (even half an idea is welcome). Examples: three original, surprising premises built from everything so far (one vivid line each, max 160 characters) to show the kind of idea you mean.",
-  },
-  {
-    act: 4,
-    task: "ACT IV, THE BONES (question 1 of 2): write the Traveler's premise (built from their words) and a short working title into the brief. Then ask about the villain: who they are, what they want, and why they are a little bit right. Examples: three villain ideas that fit the premise.",
-  },
-  {
-    act: 4,
-    task: 'ACT IV, THE BONES (question 2 of 2): ask for the one strange rule of this world, and the ticking clock (what happens if the heroes fail, and by when). Examples: three that fit.',
-  },
-  {
-    act: 5,
-    task: 'ACT V, THE HEROES: ask why these heroes: how they are tied to the threat, and what pulls them in. Examples: three hooks.',
-  },
-];
-const FINISH =
-  'FINISH NOW: fill every empty brief field yourself with something fitting (title, premise, villain, world rule, stakes, clock, heroes). Set done to true, leave choices empty, and say a short atmospheric farewell that sums up the campaign in two sentences and invites the Traveler to press [W] to have it written.';
+/** What the Keeper asks for each question (the first, mood, is asked by the screen). */
+const TASKS: Record<ForgeQuestionId, (oneShot: boolean) => string> = {
+  mood: () =>
+    'Ask what the tale should feel like to play, and which book, movie or game has that feel. Examples: three different moods with an inspiration each.',
+  avoid: () =>
+    'Ask whether there is anything they are tired of or want to keep out of the story, and say "nothing" is a fine answer. Examples: three short answers.',
+  idea: (oneShot) =>
+    `Ask what the ${oneShot ? 'one-night adventure' : 'campaign'} is about, in a sentence or two, and say half an idea is welcome. Examples: three original, surprising ideas built from everything so far (one vivid line each, max 160 characters).`,
+  villain: () =>
+    'Ask who or what the main threat is, and what they want. Examples: three threats that fit the idea.',
+  world: () =>
+    'Ask whether there is one thing about this world that is different from ordinary fantasy, a strange rule or twist. Examples: three that fit.',
+  clock: () =>
+    'Ask what happens if the heroes fail, and how long they have before it happens. Examples: three that fit.',
+  heroes: () =>
+    'Ask why these heroes are the ones who get pulled in: how they are tied to the threat. Examples: three hooks.',
+};
+
+const finishTask = (oneShot: boolean) =>
+  `FINISH NOW: fill every empty brief field yourself with something fitting (title, premise, villain, stakes, heroes${oneShot ? '' : ', world rule, clock'}). Set done to true, leave choices empty, and say a short atmospheric farewell: two sentences that sum up the ${oneShot ? 'adventure' : 'campaign'}, then invite the Traveler to press W to have it written.`;
 
 const str = { type: 'string' } as const;
 const int = { type: 'integer' } as const;
 const BRIEF_KEYS = Object.keys(EMPTY_BRIEF);
+const NUMBER_KEYS = new Set(['players', 'chapters']);
+const SETUP = new Set<string>(FORGE_SETUP_KEYS);
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -98,9 +95,7 @@ const SCHEMA = {
     brief: {
       type: 'object',
       additionalProperties: false,
-      properties: Object.fromEntries(
-        BRIEF_KEYS.map((k) => [k, k === 'players' || k === 'chapters' ? int : str]),
-      ),
+      properties: Object.fromEntries(BRIEF_KEYS.map((k) => [k, NUMBER_KEYS.has(k) ? int : str])),
       required: BRIEF_KEYS,
     },
   },
@@ -108,21 +103,6 @@ const SCHEMA = {
 };
 
 const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const num = (v: unknown, max: number) =>
-  typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0;
-
-/** The model's brief, trimmed to the allowed sizes (never rejected for being long). */
-export function clampBrief(raw: unknown, fallback: ForgeBrief): ForgeBrief {
-  if (!raw || typeof raw !== 'object') return fallback;
-  const r = raw as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const k of BRIEF_KEYS) {
-    if (k === 'players' || k === 'chapters') out[k] = num(r[k], 8);
-    else out[k] = clip(r[k], LIMITS[k] ?? 400);
-  }
-  const parsed = ForgeBrief.safeParse(out);
-  return parsed.success ? parsed.data : fallback;
-}
 
 const LIMITS: Record<string, number> = {
   title: 120,
@@ -137,8 +117,22 @@ const LIMITS: Record<string, number> = {
   clock: 300,
   heroHooks: 800,
   extras: 800,
-  levelRange: 40,
 };
+
+/**
+ * The model's brief, trimmed to the allowed sizes (never rejected for being long). The setup
+ * values always come from `fallback` (the DM's brief), whatever the model returned.
+ */
+export function clampBrief(raw: unknown, fallback: ForgeBrief): ForgeBrief {
+  if (!raw || typeof raw !== 'object') return fallback;
+  const r = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of BRIEF_KEYS) {
+    out[k] = SETUP.has(k) ? fallback[k as keyof ForgeBrief] : clip(r[k], LIMITS[k] ?? 400);
+  }
+  const parsed = ForgeBrief.safeParse(out);
+  return parsed.success ? parsed.data : fallback;
+}
 
 export type ForgeResult =
   | { kind: 'ok'; turn: ForgeTurn }
@@ -151,14 +145,18 @@ export async function forgeTurn(
   req: Required<Pick<ForgeTurnRequest, 'act' | 'lines'>> & { brief: ForgeBrief },
   fetchImpl: typeof fetch = fetch,
 ): Promise<ForgeResult> {
+  const oneShot = req.brief.length === 'oneshot';
+  const path = forgePath(req.brief.length);
   const answers = req.lines.filter((l) => l.who === 'dm').length;
-  const finish = answers >= FORGE_MAX_ANSWERS;
-  const step = STEPS[Math.min(answers, STEPS.length - 1)] ?? { act: 5, task: FINISH };
+  const finish = answers >= path.length;
+  const next = path[Math.min(answers, path.length - 1)] ?? 'heroes';
   // The answer just given belongs to the previous question: write it into that question's fields.
-  const answered = answers > 0 ? FORGE_QUESTION_FILLS[answers - 1] : undefined;
+  const answeredId = answers > 0 ? path[answers - 1] : undefined;
+  const answered = answeredId ? FORGE_QUESTIONS[answeredId].fills : undefined;
   const user = [
-    `YOUR TASK THIS TURN: ${finish ? FINISH : step.task}`,
+    `YOUR TASK THIS TURN: ${finish ? finishTask(oneShot) : TASKS[next](oneShot)}`,
     answered && `Write the Traveler's last answer into these brief fields: ${answered.join(', ')}.`,
+    `This is ${oneShot ? 'a one-shot: a single adventure for one night of play, not a campaign' : `a campaign of ${req.brief.chapters || 4} chapters`}.`,
     `The brief so far: ${JSON.stringify(req.brief)}`,
     'The conversation so far:',
     ...req.lines.map((l) => `${l.who === 'dm' ? 'TRAVELER' : 'KEEPER'}: ${l.text}`),
@@ -170,8 +168,7 @@ export async function forgeTurn(
   const j = (r.json ?? {}) as Record<string, unknown>;
   const say = clip(j.say, 1500);
   if (!say) return { kind: 'failed', message: 'The Keeper lost the thread. Try again.' };
-  const done = finish;
-  const choices = done
+  const choices = finish
     ? []
     : (Array.isArray(j.choices) ? j.choices : [])
         .map((c) => clip(c, 200))
@@ -182,8 +179,8 @@ export async function forgeTurn(
     turn: {
       say,
       choices,
-      act: finish ? 5 : step.act,
-      done,
+      act: Math.min(path.length, answers + 1),
+      done: finish,
       brief: clampBrief(j.brief, req.brief),
     },
   };

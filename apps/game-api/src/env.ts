@@ -61,6 +61,11 @@ const EnvSchema = z.object({
   OPENAI_MODEL: z.string().min(1).max(100).default('gpt-5.4-mini'),
   /** The model that paints scene maps (owner request 2026-11-24). */
   OPENAI_IMAGE_MODEL: z.string().min(1).max(100).default('gpt-image-2'),
+
+  // The Keeper of Tales' voice (owner request 2026-12-01): server-only; unset = no voice.
+  ELEVENLABS_API_KEY: z.string().min(1).optional(),
+  ELEVENLABS_VOICE_ID: z.string().min(1).max(100).optional(),
+  ELEVENLABS_MODEL: z.string().min(1).max(100).default('eleven_flash_v2_5'),
 });
 
 /** Every variable game-api reads; .env.example must document each one (env-example.test.ts). */
@@ -73,6 +78,7 @@ export const SECRET_ENV_KEYS = [
   'S3_SECRET_ACCESS_KEY',
   'INVITE_CODE_KEY',
   'OPENAI_API_KEY',
+  'ELEVENLABS_API_KEY',
 ];
 
 export type Env = {
@@ -94,6 +100,8 @@ export type Env = {
   inviteCodeKey: Buffer | null;
   /** AI helper, or null when no key is set. */
   ai: { apiKey: string; model: string; imageModel?: string } | null;
+  /** The Keeper's voice, or null when no ElevenLabs key and voice are set. */
+  voice: { apiKey: string; voiceId: string; model: string } | null;
   gameAccess: {
     publicKeys: PublicEd25519Jwk[];
     issuer: string;
@@ -183,6 +191,14 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     ai: e.OPENAI_API_KEY
       ? { apiKey: e.OPENAI_API_KEY, model: e.OPENAI_MODEL, imageModel: e.OPENAI_IMAGE_MODEL }
       : null,
+    voice:
+      e.ELEVENLABS_API_KEY && e.ELEVENLABS_VOICE_ID
+        ? {
+            apiKey: e.ELEVENLABS_API_KEY,
+            voiceId: e.ELEVENLABS_VOICE_ID,
+            model: e.ELEVENLABS_MODEL,
+          }
+        : null,
     inviteCodeKey: e.INVITE_CODE_KEY
       ? createHash('sha256').update(e.INVITE_CODE_KEY, 'utf8').digest()
       : null,

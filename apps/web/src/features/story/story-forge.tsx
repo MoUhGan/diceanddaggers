@@ -3,14 +3,21 @@
 import {
   CampaignWishesResponse,
   EMPTY_BRIEF,
-  FORGE_ACTS,
-  FORGE_MAX_ANSWERS,
-  FORGE_QUESTION_FILLS,
+  FORGE_EXPERIENCE,
+  FORGE_LENGTH_INFO,
+  FORGE_LENGTHS,
+  FORGE_PACE,
+  FORGE_QUESTIONS,
   ForgeBrief,
   ForgeTurnResponse,
+  ForgeVoiceResponse,
   StoryDoc,
   briefToGenerate,
+  forgeLevels,
+  forgePath,
+  type ForgeLength,
   type ForgeLine,
+  type ForgeVoice,
 } from '@vtt/shared';
 import { VT323 } from 'next/font/google';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,9 +27,14 @@ const pixel = VT323({ weight: '400', subsets: ['latin'], display: 'swap' });
 
 /**
  * The Story Forge (owner request 2026-11-24): the Keeper of Tales, an AI guide in a glowing
- * old terminal, walks the DM through five fixed acts in about five minutes and fills in the
- * campaign brief beside the screen. "Write my campaign" hands the brief to the story writer;
- * the draft then shows in the usual preview (never saved without the DM).
+ * old terminal, asks the DM a few questions and fills in the brief beside the screen. "Write"
+ * hands the brief to the story writer; the draft then shows in the usual preview (never saved
+ * without the DM).
+ *
+ * Owner request 2026-12-01: the length (one-shot to long campaign), players, level, experience
+ * and play style are picked with buttons first; a one-shot asks four questions, a campaign
+ * seven, each in plain words. The Keeper speaks with a voice, and his words print as he says
+ * them (the DM can turn the voice off).
  *
  * The conversation is kept in this browser (localStorage), so the DM can leave and return.
  */
@@ -35,6 +47,15 @@ type Saved = {
   done: boolean;
   choices: string[];
 };
+type Setup = {
+  length: ForgeLength | '';
+  players: number;
+  level: number;
+  experience: keyof typeof FORGE_EXPERIENCE;
+  pace: keyof typeof FORGE_PACE;
+};
+
+const NL = String.fromCharCode(10);
 
 /** Block letters for the title banner (5 rows each). */
 const FONT: Record<string, string[]> = {
@@ -60,7 +81,7 @@ function banner(word: string): string {
         })
         .join('  '),
     )
-    .join(String.fromCharCode(10));
+    .join(NL);
 }
 const LOGO_TOP = banner('DICE &');
 const LOGO_BOTTOM = banner('DAGGERS');
@@ -71,20 +92,28 @@ const BOOT = [
   '> sharpening the quill...',
   '> the Keeper stirs.',
 ];
-const GREETING = [
-  'Ah... a new hand at the table.',
-  '',
-  'Welcome, Traveler, to the Forge of Worlds. Every legend began as a question, and I keep a few.',
-  'Answer true and we shall find the tale that only you could tell.',
-  '',
-  'First, your table: how many heroes, how seasoned are they, and how long shall this tale run?',
-  'Tell me in your own words.',
-].join(String.fromCharCode(10));
-const FIRST_CHOICES = [
-  '4 seasoned players · levels 1-5 · 4 chapters',
-  '5 players, a mixed group · levels 1-10 · 6 chapters',
-  '3 brand-new players · levels 1-3 · 2 chapters',
-  'A one-shot for any group: 1 chapter, one night',
+
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+
+/** The Keeper's first words, after the setup: who the tale is for, then the first question. */
+function greeting(b: ForgeBrief): string {
+  const heroes = `${NUMBER_WORDS[b.players] ?? b.players} hero${b.players === 1 ? '' : 'es'}`;
+  const table =
+    b.length === 'oneshot'
+      ? `A single night's tale for ${heroes} of level ${b.levelRange}. Short tales burn brightest.`
+      : `A tale of ${NUMBER_WORDS[b.chapters] ?? b.chapters} chapters for ${heroes}, starting at level ${b.levelRange.split('-')[0]}.`;
+  return [
+    'Ah... a new hand at the table.',
+    '',
+    `Welcome, Traveler, to the Forge of Worlds. ${table}`,
+    '',
+    'First: what should this tale feel like to play? Name a book, movie or game with that feel.',
+  ].join(NL);
+}
+const MOOD_CHOICES = [
+  'Creepy and tense, like a ghost story',
+  'Swashbuckling fun, like a pirate movie',
+  'Grim and desperate, like a war story',
 ];
 /** The DM hands this part to the Keeper (owner request 2026-11-24: answer it yourself, or not). */
 const KEEPER_WRITES =
@@ -95,11 +124,9 @@ const HELP = [
   '  1-3        copy that example into your answer to change it',
   '  /keeper    let the Keeper write this part',
   '  /back      undo your last answer',
-  '  /write     write the campaign now',
+  '  /write     write it now',
   '  /restart   start over',
-].join(String.fromCharCode(10));
-
-const TABLE_KEYS: (keyof ForgeBrief)[] = ['players', 'levelRange', 'chapters'];
+].join(NL);
 
 const BRIEF_ROWS: { key: keyof ForgeBrief; label: string }[] = [
   { key: 'title', label: 'Title' },
@@ -109,21 +136,21 @@ const BRIEF_ROWS: { key: keyof ForgeBrief; label: string }[] = [
   { key: 'worldRule', label: 'World rule' },
   { key: 'villain', label: 'Villain' },
   { key: 'stakes', label: 'Stakes' },
-  { key: 'clock', label: 'Ticking clock' },
+  { key: 'clock', label: 'Countdown' },
   { key: 'heroHooks', label: 'The heroes' },
   { key: 'inspirations', label: 'Mood from' },
   { key: 'avoid', label: 'Avoid' },
   { key: 'extras', label: 'Also' },
 ];
+/** Rows a shorter tale never asks about. */
+const HIDDEN_ROWS: Partial<Record<ForgeLength, (keyof ForgeBrief)[]>> = {
+  oneshot: ['worldRule', 'clock', 'avoid'],
+  short: ['worldRule'],
+};
 
 const storeKey = (id: string) => `forge:${id}`;
-const fresh = (): Saved => ({
-  lines: [{ who: 'keeper', text: GREETING }],
-  brief: EMPTY_BRIEF,
-  act: 1,
-  done: false,
-  choices: FIRST_CHOICES,
-});
+const VOICE_KEY = 'forge:voice';
+const fresh = (): Saved => ({ lines: [], brief: EMPTY_BRIEF, act: 1, done: false, choices: [] });
 function readSaved(j: Partial<Saved> | null | undefined): Saved | null {
   if (!j) return null;
   const brief = ForgeBrief.safeParse(j.brief);
@@ -153,7 +180,15 @@ function load(id: string): { state: Saved; history: Saved[] } | null {
   }
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+/** How many characters of the line have been spoken by `t` seconds. */
+function spokenBy(v: ForgeVoice, length: number, t: number): number {
+  if (v.starts.length === length) {
+    let n = 0;
+    while (n < length && (v.starts[n] ?? Infinity) <= t) n += 1;
+    return n;
+  }
+  return v.duration > 0 ? Math.floor((length * t) / v.duration) : length;
+}
 
 export function StoryForge({
   campaignId,
@@ -165,13 +200,23 @@ export function StoryForge({
   onClose: () => void;
 }) {
   // Read the saved conversation once, before anything can be written back (the Forge only
-  // mounts in the browser, after the DM opens it).
+  // mounts in the browser, after the DM opens it). Conversations from before the setup buttons
+  // (no length) start over.
   const [resumed] = useState(() => {
     const found = load(campaignId);
-    return found && found.state.lines.some((l) => l.who === 'dm') ? found : null;
+    return found && found.state.brief.length && found.state.lines.some((l) => l.who === 'dm')
+      ? found
+      : null;
   });
   const [state, setState] = useState<Saved>(() => resumed?.state ?? fresh());
   const [history, setHistory] = useState<Saved[]>(() => resumed?.history ?? []);
+  const [setup, setSetup] = useState<Setup>({
+    length: '',
+    players: 4,
+    level: 1,
+    experience: 'mixed',
+    pace: 'balanced',
+  });
   const [boot, setBoot] = useState<string[] | null>(null);
   const [notes, setNotes] = useState<{ after: number; text: string }[]>(() => {
     if (!resumed) return [];
@@ -190,18 +235,111 @@ export function StoryForge({
   const [editing, setEditing] = useState<keyof ForgeBrief | null>(null);
   const [wishes, setWishes] = useState(0);
   const [useWishes, setUseWishes] = useState(true);
+  // The voice: on unless the DM turned it off; `voiceless` once the server says it has none.
+  const [voiceOn, setVoiceOn] = useState(() => {
+    try {
+      return localStorage.getItem(VOICE_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [voiceless, setVoiceless] = useState(false);
+  /** 'wait' while the voice is fetched, 'speak' while it plays (the words follow the voice). */
+  const [voice, setVoice] = useState<null | 'wait' | 'speak'>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const speakSeq = useRef(0);
   const screenRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const bootTimer = useRef<number | null>(null);
-  /** Any key or click: show everything at once (stops the boot lines too). */
+
+  /** Stop following the voice; with `silence`, also stop the sound. */
+  const stopFollowing = useCallback((silence: boolean) => {
+    speakSeq.current += 1;
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    if (silence && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setVoice(null);
+  }, []);
+
+  /** Any key or click: show everything at once (the voice keeps talking). */
   const skip = () => {
     if (bootTimer.current !== null) window.clearInterval(bootTimer.current);
     bootTimer.current = null;
     setBoot(null);
+    stopFollowing(false);
     setTyped(Infinity);
   };
 
-  // A new conversation boots up and greets; a resumed one just shows where it was.
+  /**
+   * Show the Keeper's new line: spoken, with the words printed as he says them, or typed out
+   * when the voice is off or not available.
+   */
+  const present = useCallback(
+    async (text: string) => {
+      stopFollowing(true);
+      setTyped(0);
+      if (!voiceOn || voiceless) return;
+      const seq = speakSeq.current;
+      setVoice('wait');
+      try {
+        const { json } = await callGameApi(
+          `/api/campaigns/${encodeURIComponent(campaignId)}/story/forge/voice`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text }),
+          },
+        );
+        if (seq !== speakSeq.current) return;
+        const v = ForgeVoiceResponse.parse(json).data;
+        const audio = new Audio(`data:audio/mpeg;base64,${v.audio}`);
+        audioRef.current = audio;
+        await audio.play();
+        if (seq !== speakSeq.current) return;
+        setVoice('speak');
+        const follow = () => {
+          if (seq !== speakSeq.current) return;
+          if (audio.ended) {
+            setTyped(Infinity);
+            setVoice(null);
+            frameRef.current = null;
+            return;
+          }
+          setTyped(spokenBy(v, text.length, audio.currentTime));
+          frameRef.current = requestAnimationFrame(follow);
+        };
+        frameRef.current = requestAnimationFrame(follow);
+      } catch (err) {
+        if (err instanceof GameApiError && err.failure.status === 503) setVoiceless(true);
+        // No voice this time: the words type out as before.
+        if (seq === speakSeq.current) setVoice(null);
+      }
+    },
+    [campaignId, stopFollowing, voiceOn, voiceless],
+  );
+
+  // Silence when the Forge closes.
+  useEffect(() => () => stopFollowing(true), [stopFollowing]);
+
+  const toggleVoice = () => {
+    const on = !voiceOn;
+    setVoiceOn(on);
+    try {
+      localStorage.setItem(VOICE_KEY, on ? 'on' : 'off');
+    } catch {
+      /* not remembered: fine */
+    }
+    if (!on) {
+      stopFollowing(true);
+      setTyped(Infinity);
+    }
+  };
+
+  // A new conversation boots up; a resumed one just shows where it was.
   useEffect(() => {
     if (resumed) return;
     const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -214,7 +352,6 @@ export function StoryForge({
         window.clearInterval(t);
         bootTimer.current = null;
         setBoot(null);
-        setTyped(0);
       } else setBoot(BOOT.slice(0, i));
     }, 450);
     bootTimer.current = t;
@@ -251,14 +388,14 @@ export function StoryForge({
     };
   }, [campaignId]);
 
-  // Type out the Keeper's latest line.
+  // Type out the Keeper's latest line (unless the voice is leading it).
   const last = state.lines[state.lines.length - 1];
   const lastKeeper = last?.who === 'keeper' ? last.text : '';
   useEffect(() => {
-    if (typed >= lastKeeper.length) return;
+    if (voice || typed >= lastKeeper.length) return;
     const t = window.setTimeout(() => setTyped((n) => n + 2), 16);
     return () => window.clearTimeout(t);
-  }, [typed, lastKeeper]);
+  }, [typed, lastKeeper, voice]);
   const typing = boot !== null || typed < lastKeeper.length;
 
   // Follow the newest line.
@@ -267,15 +404,43 @@ export function StoryForge({
     if (el) el.scrollTop = el.scrollHeight;
   }, [state.lines.length, typed, boot, busy, error, notes]);
 
+  const inSetup = !state.brief.length;
   useEffect(() => {
-    if (!busy) inputRef.current?.focus();
-  }, [busy, state.lines.length]);
+    if (!busy && !inSetup) inputRef.current?.focus();
+  }, [busy, state.lines.length, inSetup]);
+
+  const begin = () => {
+    if (!setup.length || busy) return;
+    const chapters = FORGE_LENGTH_INFO[setup.length].chapters;
+    const brief: ForgeBrief = {
+      ...EMPTY_BRIEF,
+      length: setup.length,
+      players: setup.players,
+      chapters,
+      levelRange: forgeLevels(setup.length, setup.level),
+      experience: setup.experience,
+      pace: setup.pace,
+    };
+    const text = greeting(brief);
+    skip();
+    setHistory((h) => [...h, state]);
+    setState({
+      lines: [{ who: 'keeper', text }],
+      brief,
+      act: 1,
+      done: false,
+      choices: MOOD_CHOICES,
+    });
+    void present(text);
+  };
 
   const say = useCallback(
     async (answer: string) => {
       if (busy) return;
       const before = state;
       const lines: ForgeLine[] = [...before.lines, { who: 'dm', text: answer.slice(0, 1500) }];
+      stopFollowing(true);
+      setTyped(Infinity);
       setHistory((h) => [...h, before]);
       setState({ ...before, lines, choices: [] });
       setBusy('think');
@@ -290,7 +455,6 @@ export function StoryForge({
           },
         );
         const turn = ForgeTurnResponse.parse(json).data;
-        setTyped(0);
         setState({
           lines: [...lines, { who: 'keeper', text: turn.say }],
           brief: turn.brief,
@@ -298,6 +462,7 @@ export function StoryForge({
           done: turn.done,
           choices: turn.choices,
         });
+        void present(turn.say);
       } catch (err) {
         // Put the answer back so nothing is lost.
         setHistory((h) => h.slice(0, -1));
@@ -312,11 +477,13 @@ export function StoryForge({
         setBusy(null);
       }
     },
-    [busy, campaignId, state],
+    [busy, campaignId, state, present, stopFollowing],
   );
 
   const write = async () => {
     if (busy) return;
+    stopFollowing(true);
+    setTyped(Infinity);
     setBusy('write');
     setError(null);
     try {
@@ -348,6 +515,7 @@ export function StoryForge({
   const back = () => {
     const prev = history[history.length - 1];
     if (!prev || busy) return;
+    stopFollowing(true);
     setHistory((h) => h.slice(0, -1));
     setState(prev);
     setTyped(Infinity);
@@ -357,19 +525,18 @@ export function StoryForge({
   const restart = () => {
     if (busy) return;
     if (!window.confirm('Start over? The conversation and the brief are cleared.')) return;
+    stopFollowing(true);
     setHistory([]);
     setNotes([]);
     setState(fresh());
-    setTyped(0);
+    setTyped(Infinity);
     setError(null);
   };
 
   const submit = (raw: string) => {
     const text = raw.trim();
-    if (!text || busy) return;
-    if (typing) {
-      skip();
-    }
+    if (!text || busy || inSetup) return;
+    if (typing) skip();
     const cmd = text.toLowerCase();
     setInput('');
     if (cmd === '/help') {
@@ -394,20 +561,20 @@ export function StoryForge({
     void say(text);
   };
 
-  // Escape closes; any key finishes the typing.
+  // Escape closes; any key finishes the words on screen.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !editing) onClose();
-      else if (typing && e.key !== 'Tab') {
-        skip();
-      }
+      else if (typing && e.key !== 'Tab') skip();
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, [onClose, typing, editing]);
 
+  const path = forgePath(state.brief.length);
   const answers = state.lines.filter((l) => l.who === 'dm').length;
-  const actName = FORGE_ACTS[Math.max(0, Math.min(4, state.act - 1))] ?? '';
+  const current = Math.min(answers, path.length - 1);
+  const currentId = path[current];
   const bar = (n: number, of: number) =>
     '▓'.repeat(Math.min(of, n)) + '░'.repeat(Math.max(0, of - n));
   const shownLines: Shown[] = [];
@@ -419,11 +586,25 @@ export function StoryForge({
   const lastIndex = state.lines.length - 1;
   // The parts of the brief the question being asked now will fill.
   const filling = new Set<keyof ForgeBrief>(
-    state.done ? [] : (FORGE_QUESTION_FILLS[answers] ?? []),
+    state.done || inSetup || !currentId ? [] : FORGE_QUESTIONS[currentId].fills,
   );
+  const lengthNow = inSetup ? setup.length : state.brief.length;
+  const hidden = new Set(lengthNow ? (HIDDEN_ROWS[lengthNow] ?? []) : []);
+  // While setting up, the brief shows the choices so far.
+  const shownLength = inSetup ? setup.length : state.brief.length;
+  const shownPlayers = inSetup ? setup.players : state.brief.players;
+  const shownLevels = inSetup
+    ? setup.length
+      ? forgeLevels(setup.length, setup.level)
+      : String(setup.level)
+    : state.brief.levelRange;
+  const oneShot = shownLength === 'oneshot';
+  const writeLabel = oneShot ? 'Write my one-shot' : 'Write my campaign';
 
   const setBriefField = (k: keyof ForgeBrief, v: string) =>
     setState((s) => ({ ...s, brief: { ...s.brief, [k]: v } }));
+
+  const pick = <K extends keyof Setup>(k: K, v: Setup[K]) => setSetup((s) => ({ ...s, [k]: v }));
 
   return (
     <div
@@ -436,18 +617,29 @@ export function StoryForge({
         <section className="forge-crt" aria-label="The Keeper of Tales">
           <div className="forge-bezel-top">
             <span>THE FORGE OF WORLDS</span>
-            <button type="button" className="forge-x" onClick={onClose}>
-              [ESC] close
-            </button>
+            <span className="forge-bezel-btns">
+              {!voiceless && (
+                <button
+                  type="button"
+                  className="forge-x"
+                  aria-pressed={voiceOn}
+                  title={voiceOn ? 'Mute the Keeper' : 'Let the Keeper speak'}
+                  onClick={toggleVoice}
+                >
+                  {voiceOn ? '♪ voice on' : '♪ voice off'}
+                </button>
+              )}
+              <button type="button" className="forge-x" onClick={onClose}>
+                [ESC] close
+              </button>
+            </span>
           </div>
           <div
             className="forge-screen"
             ref={screenRef}
             onClick={() => {
-              if (typing) {
-                skip();
-              }
-              inputRef.current?.focus();
+              if (typing) skip();
+              if (!inSetup) inputRef.current?.focus();
             }}
           >
             <div className="forge-logo" role="img" aria-label="Dice and Daggers">
@@ -463,6 +655,100 @@ export function StoryForge({
                 ))}
                 <span className="forge-cursor">█</span>
               </div>
+            ) : inSetup ? (
+              <form
+                className="forge-setup"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  begin();
+                }}
+              >
+                <p className="forge-line">Before we begin, Traveler: tell me about your table.</p>
+                <fieldset>
+                  <legend>HOW LONG IS THE TALE?</legend>
+                  {FORGE_LENGTHS.map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      className="forge-pick"
+                      aria-pressed={setup.length === l}
+                      onClick={() => pick('length', l)}
+                    >
+                      {FORGE_LENGTH_INFO[l].label}
+                      <small>{FORGE_LENGTH_INFO[l].hint}</small>
+                    </button>
+                  ))}
+                </fieldset>
+                <fieldset>
+                  <legend>HOW MANY PLAYERS?</legend>
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className="forge-pick"
+                      aria-pressed={setup.players === n}
+                      onClick={() => pick('players', n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </fieldset>
+                <fieldset>
+                  <legend>STARTING LEVEL</legend>
+                  <button
+                    type="button"
+                    className="forge-pick"
+                    aria-label="Lower starting level"
+                    disabled={setup.level <= 1}
+                    onClick={() => pick('level', setup.level - 1)}
+                  >
+                    -
+                  </button>
+                  <span className="forge-level" aria-live="polite">
+                    {setup.level}
+                  </span>
+                  <button
+                    type="button"
+                    className="forge-pick"
+                    aria-label="Raise starting level"
+                    disabled={setup.level >= 20}
+                    onClick={() => pick('level', setup.level + 1)}
+                  >
+                    +
+                  </button>
+                </fieldset>
+                <fieldset>
+                  <legend>HOW EXPERIENCED ARE THEY?</legend>
+                  {(Object.keys(FORGE_EXPERIENCE) as Setup['experience'][]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="forge-pick"
+                      aria-pressed={setup.experience === k}
+                      onClick={() => pick('experience', k)}
+                    >
+                      {FORGE_EXPERIENCE[k]}
+                    </button>
+                  ))}
+                </fieldset>
+                <fieldset>
+                  <legend>WHAT SHOULD THE SESSIONS LEAN TOWARD?</legend>
+                  {(Object.keys(FORGE_PACE) as Setup['pace'][]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="forge-pick"
+                      aria-pressed={setup.pace === k}
+                      onClick={() => pick('pace', k)}
+                    >
+                      {FORGE_PACE[k]}
+                    </button>
+                  ))}
+                </fieldset>
+                <button type="submit" className="forge-begin" disabled={!setup.length}>
+                  {setup.length ? '[ENTER] Begin' : 'Choose how long the tale is'}
+                </button>
+              </form>
             ) : (
               <>
                 {shownLines.map((l, i) => {
@@ -533,7 +819,7 @@ export function StoryForge({
                     )}
                     {state.done && (
                       <button type="button" className="forge-go" onClick={() => void write()}>
-                        [W] Write my campaign
+                        [W] {writeLabel}
                       </button>
                     )}
                   </div>
@@ -558,12 +844,14 @@ export function StoryForge({
               ref={inputRef}
               value={input}
               maxLength={1500}
-              disabled={busy !== null}
+              disabled={busy !== null || inSetup}
               aria-label="Your answer to the Keeper"
               placeholder={
-                state.done
-                  ? 'W to write it, or keep talking…'
-                  : 'Type your answer here… (or /keeper, /help)'
+                inSetup
+                  ? 'Choose above, then Begin'
+                  : state.done
+                    ? 'W to write it, or keep talking…'
+                    : 'Type your answer here… (or /keeper, /help)'
               }
               onChange={(e) => setInput(e.target.value)}
               autoComplete="off"
@@ -572,26 +860,25 @@ export function StoryForge({
           </form>
           <div className="forge-status" aria-label="Progress">
             <span>
-              ACT {ROMAN[state.act - 1]}/V {bar(state.act, 5)} · {actName.toUpperCase()}
+              {inSetup
+                ? 'SETUP'
+                : state.done
+                  ? `READY TO WRITE ${bar(path.length, path.length)}`
+                  : `QUESTION ${current + 1} OF ${path.length} ${bar(current + 1, path.length)} · ${(currentId ? FORGE_QUESTIONS[currentId].label : '').toUpperCase()}`}
             </span>
-            <span>
-              ANSWERS {Math.min(answers, FORGE_MAX_ANSWERS)}/{FORGE_MAX_ANSWERS}
-            </span>
+            <span>{voice === 'wait' ? 'THE KEEPER DRAWS BREATH…' : ''}</span>
             <span className="forge-cmds">/keeper /back /write /help</span>
           </div>
         </section>
 
-        <aside className="forge-brief" aria-label="Campaign brief">
-          <h2>≡ CAMPAIGN BRIEF ≡</h2>
-          <p
-            className="forge-brief-nums"
-            data-filling={TABLE_KEYS.some((k) => filling.has(k)) || undefined}
-          >
-            {state.brief.players || '?'} heroes · levels {state.brief.levelRange || '?'} ·{' '}
-            {state.brief.chapters || '?'} chapters
+        <aside className="forge-brief" aria-label="Brief">
+          <h2>≡ {oneShot ? 'ONE-SHOT' : 'CAMPAIGN'} BRIEF ≡</h2>
+          <p className="forge-brief-nums">
+            {shownLength ? FORGE_LENGTH_INFO[shownLength].label : '?'} · {shownPlayers || '?'}{' '}
+            heroes · {shownLevels.includes('-') ? 'levels' : 'level'} {shownLevels || '?'}
           </p>
           <dl>
-            {BRIEF_ROWS.map(({ key, label }) => {
+            {BRIEF_ROWS.filter(({ key }) => !hidden.has(key)).map(({ key, label }) => {
               const v = String(state.brief[key] ?? '');
               return (
                 <div
@@ -648,11 +935,11 @@ export function StoryForge({
             disabled={busy !== null || answers === 0}
             onClick={() => void write()}
           >
-            {busy === 'write' ? 'Writing…' : '[W] Write my campaign'}
+            {busy === 'write' ? 'Writing…' : `[W] ${writeLabel}`}
           </button>
           <p className="forge-fine">
-            Only your own answers go to the AI service. The draft is shown to you before anything is
-            saved.
+            Only your own answers go to the AI service, and only the Keeper&rsquo;s lines go to the
+            voice service. The draft is shown to you before anything is saved.
           </p>
         </aside>
       </div>

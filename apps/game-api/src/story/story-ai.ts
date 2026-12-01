@@ -29,6 +29,8 @@ export const GenerateStoryRequest = z
     ideas: z.string().trim().max(2000).default(''),
     /** Build each hero's magic item from the players' wishes (owner request 2026-11-22). */
     useWishes: z.boolean().default(false),
+    /** One night's adventure instead of a campaign (owner request 2026-12-01). */
+    oneShot: z.boolean().default(false),
   })
   .strict();
 
@@ -155,6 +157,19 @@ const OUTLINE = [
   'and what happens on success or failure.',
 ].join(' ');
 
+/** A one-shot (owner request 2026-12-01): one tight adventure for a single session. */
+const ONE_SHOT = [
+  RULES,
+  'Write a ONE-SHOT: a complete adventure played in a single session of about 3-4 hours, not a campaign.',
+  'It begins, builds and ends tonight; never mention later chapters, sequels or a larger campaign.',
+  'Give a premise (1 short paragraph), a short read-aloud intro for the players, and exactly ONE chapter',
+  'that holds the whole adventure: a goal, a hook, a summary of what happens from start to finish',
+  '(a full paragraph of 5-8 sentences), 3 short scenes in play order ending in the climax, 2-3 locations',
+  '(each with a description, 2-3 sentences of read-aloud text and DM notes), the ONE battle as the climax',
+  '(monsters, difficulty, tactics, loot) in the final location, the ONE meeting, 1-3 important NPCs',
+  '(motive and a secret), items, 1-3 secrets/clues with how players find them, and what happens on success or failure.',
+].join(' ');
+
 const EXPAND = [
   RULES,
   'You are given a campaign and ONE of its chapters. Rewrite that chapter in much more detail so the',
@@ -179,10 +194,10 @@ export function userPrompt(r: GenerateStoryRequest, wishes: StoryWish[] = []): s
   return [
     `Theme: ${r.theme}`,
     r.tone ? `Tone: ${r.tone}` : 'Tone: your choice, fitting the theme',
-    `Number of chapters: ${r.chapters}`,
+    r.oneShot ? 'Length: a one-shot, exactly 1 chapter' : `Number of chapters: ${r.chapters}`,
     `Character levels: ${r.levelRange}`,
     `Party size: ${r.players} players`,
-    `Magic items: exactly ${r.players} in the whole campaign, one for each player character (magic=true), spread over the chapters,` +
+    `Magic items: exactly ${r.players} in the whole ${r.oneShot ? 'adventure' : 'campaign'}, one for each player character (magic=true), spread over the ${r.oneShot ? 'scenes' : 'chapters'},` +
       ' each found or looted at a memorable story moment (a defeated villain, a hidden shrine, a grateful NPC) and suited to a different kind of hero.',
     r.ideas ? `The game master's ideas to include: ${r.ideas}` : '',
     wishLines.length
@@ -284,7 +299,7 @@ export async function generateStoryDraft(
 ): Promise<GenerateResult> {
   const r = await callModel(
     cfg,
-    OUTLINE,
+    req.oneShot ? ONE_SHOT : OUTLINE,
     userPrompt(req, wishes),
     'campaign_story',
     SCHEMA,

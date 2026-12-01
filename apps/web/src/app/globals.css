@@ -10171,3 +10171,74 @@ main.auth-page {
   border: 1px solid var(--border, rgb(255 255 255 / 0.15));
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
 }
+
+/* Story Forge setup: length, players, level, experience, play style as buttons (owner request 2026-12-01). */
+.forge-bezel-btns {
+  display: flex;
+  gap: 1.2rem;
+}
+.forge-setup {
+  margin: 0.4rem 0 1rem;
+}
+.forge-setup fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  margin: 0 0 0.8rem;
+  padding: 0;
+}
+.forge-setup legend {
+  padding: 0;
+  margin-bottom: 0.3rem;
+  color: var(--amber-dim);
+  letter-spacing: 0.15em;
+  font-size: 0.95em;
+}
+.forge-pick,
+.forge-begin {
+  background: none;
+  border: 1px solid var(--amber-dim);
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  padding: 0.1rem 0.65rem;
+  cursor: pointer;
+  text-align: left;
+}
+.forge-pick small {
+  display: block;
+  font-size: 0.72em;
+  color: var(--amber-dim);
+}
+.forge-pick:hover,
+.forge-pick:focus-visible,
+.forge-begin:hover,
+.forge-begin:focus-visible {
+  border-color: var(--amber);
+  outline: none;
+}
+.forge-pick[aria-pressed='true'] {
+  background: var(--amber);
+  color: var(--phosphor-bg);
+  text-shadow: none;
+}
+.forge-pick[aria-pressed='true'] small {
+  color: var(--phosphor-bg);
+}
+.forge-pick:disabled,
+.forge-begin:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.forge-level {
+  min-width: 2.5ch;
+  text-align: center;
+}
+.forge-begin {
+  margin-top: 0.3rem;
+  border-color: var(--amber);
+  color: var(--amber-pale);
+  font-size: 1.15em;
+}
