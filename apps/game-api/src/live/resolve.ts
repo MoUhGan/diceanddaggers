@@ -562,49 +562,20 @@ export async function resolveAction(args: {
     return Math.max(0, Math.round(cells - (pa.size - 1) / 2 - (pb.size - 1) / 2)) * pa.upc;
   };
   /** Roll the damage (doubled dice on a crit), with the target's resistances. */
-  const damage = async (t: CanonicalCombatant, crit: boolean, factor: number) => {
-    let total = 0;
-    const parts: string[] = [];
-    for (const dmg of plan.damage) {
-      const r = await roll(
-        crit ? critDamage(dmg.dice) : dmg.dice,
-        `${attacker.name}'s ${plan.name}${crit ? ' (critical)' : ''}: ${dmg.type} to ${t.name}`,
-      );
-      let amount = Math.floor(r.total * factor);
-      const monster = t.pcOwnerProfileId ? null : monsterForCombatant(t.statBlock ?? t.name);
-      if (monster) amount = adjustDamage(amount, dmg.type, monster).amount;
-      // Raging (SRD 5.2.1): resistance to Bludgeoning, Piercing and Slashing damage.
-      else if (
-        t.conditions.includes('Raging') &&
-        /^(bludgeoning|piercing|slashing)$/i.test(dmg.type)
-      )
-        amount = Math.floor(amount / 2);
-      total += amount;
-      parts.push(`${amount} ${dmg.type}`.trim());
-    }
-    if (total > 0)
-      await applyHp(tx, t, -total, {
-        crit,
-        source: {
-          by: attacker.name,
-          with: plan.name,
-          type: plan.damage[0]?.type ?? '',
-          round: combat.round,
-        },
-      });
-    return `${total} ${plan.damage.length === 1 ? (plan.damage[0]?.type ?? '').toLowerCase() : ''} damage`
-      .replace(/\s+/g, ' ')
-      .replace(/^(\d+) damage$/, '$1 damage');
-  };
-  /** "Goblin A falls!" / "Wren is down!" / "… is bloodied." (no numbers for the table). */
-  const status = (t: CanonicalCombatant) => {
-    if (t.hpMax === null || t.hpCurrent === null) return '';
-    if (t.hpCurrent <= 0) return t.pcOwnerProfileId ? ` ${t.name} is down!` : ` ${t.name} falls!`;
-    if (t.hpCurrent <= t.hpMax / 2) return ` ${t.name} is bloodied.`;
-    return '';
-  };
-  const hpNote = (t: CanonicalCombatant) =>
-    t.hpMax !== null && t.hpCurrent !== null ? ` [${t.name} ${t.hpCurrent}/${t.hpMax} HP]` : '';
+  const damage = (t: CanonicalCombatant, crit: boolean, factor: number) =>
+    dealDamage({
+      tx,
+      roll,
+      attacker,
+      t,
+      name: plan.name,
+      damage: plan.damage,
+      crit,
+      factor,
+      round: combat.round,
+    });
+  /** Hits whose damage the player rolls with its own click. */
+  const held: HeldHit[] = [];
   const log = (t: CanonicalCombatant, text: string, dmExtra: string) =>
     writeLog(tx, encounterId, combat.round, {
       text,
@@ -636,6 +607,13 @@ export async function resolveAction(args: {
       const rolled = ` (rolled ${r.total} vs AC ${ac}${why})`;
       if (!hit) {
         await log(t, `${attacker.name} attacks ${t.name} with ${plan.name} and misses.`, rolled);
+      } else if (plan.damage.length && p.deferDamage) {
+        held.push({ targetId: t.id, with: plan.name, damage: plan.damage, crit, secret });
+        await log(
+          t,
+          `${attacker.name} ${crit ? 'lands a critical hit on' : 'hits'} ${t.name} with ${plan.name}.`,
+          rolled,
+        );
       } else if (plan.damage.length) {
         const dealt = await damage(t, crit, 1);
         await log(
@@ -687,6 +665,156 @@ export async function resolveAction(args: {
       await log(t, `${attacker.name} uses ${plan.name} on ${t.name}.`, '');
     }
   }
+  if (held.length) {
+    await tx.query(
+      `UPDATE combatants SET pending_damage = pending_damage || $2::jsonb WHERE id = $1`,
+      [attacker.id, JSON.stringify(held)],
+    );
+  }
+  return { rolls };
+}
+
+/** A hit whose damage is still to be rolled (kept on the attacker's combatant row). */
+export type HeldHit = {
+  targetId: string;
+  with: string;
+  damage: { dice: string; type: string }[];
+  crit: boolean;
+  secret: boolean;
+};
+export const heldDice = (h: HeldHit): string =>
+  h.damage.map((d) => (h.crit ? critDamage(d.dice) : d.dice)).join('+');
+export function parseHeld(v: unknown): HeldHit[] {
+  return Array.isArray(v) ? (v as HeldHit[]) : [];
+}
+
+/** "Goblin A falls!" / "Wren is down!" / "… is bloodied." (no numbers for the table). */
+function status(t: CanonicalCombatant): string {
+  if (t.hpMax === null || t.hpCurrent === null) return '';
+  if (t.hpCurrent <= 0) return t.pcOwnerProfileId ? ` ${t.name} is down!` : ` ${t.name} falls!`;
+  if (t.hpCurrent <= t.hpMax / 2) return ` ${t.name} is bloodied.`;
+  return '';
+}
+const hpNote = (t: CanonicalCombatant) =>
+  t.hpMax !== null && t.hpCurrent !== null ? ` [${t.name} ${t.hpCurrent}/${t.hpMax} HP]` : '';
+
+/** Roll damage (doubled dice on a crit) against one target, with its resistances, and apply it. */
+async function dealDamage(a: {
+  tx: Queryable;
+  roll: (expression: string, reason: string) => Promise<{ total: number }>;
+  attacker: CanonicalCombatant;
+  t: CanonicalCombatant;
+  name: string;
+  damage: { dice: string; type: string }[];
+  crit: boolean;
+  factor: number;
+  round: number;
+}): Promise<string> {
+  const { t, crit } = a;
+  let total = 0;
+  for (const dmg of a.damage) {
+    const r = await a.roll(
+      crit ? critDamage(dmg.dice) : dmg.dice,
+      `${a.attacker.name}'s ${a.name}${crit ? ' (critical)' : ''}: ${dmg.type} to ${t.name}`,
+    );
+    let amount = Math.floor(r.total * a.factor);
+    const monster = t.pcOwnerProfileId ? null : monsterForCombatant(t.statBlock ?? t.name);
+    if (monster) amount = adjustDamage(amount, dmg.type, monster).amount;
+    // Raging (SRD 5.2.1): resistance to Bludgeoning, Piercing and Slashing damage.
+    else if (t.conditions.includes('Raging') && /^(bludgeoning|piercing|slashing)$/i.test(dmg.type))
+      amount = Math.floor(amount / 2);
+    total += amount;
+  }
+  if (total > 0)
+    await applyHp(a.tx, t, -total, {
+      crit,
+      source: { by: a.attacker.name, with: a.name, type: a.damage[0]?.type ?? '', round: a.round },
+    });
+  return `${total} ${a.damage.length === 1 ? (a.damage[0]?.type ?? '').toLowerCase() : ''} damage`
+    .replace(/\s+/g, ' ')
+    .replace(/^(\d+) damage$/, '$1 damage');
+}
+
+/**
+ * Roll the damage of the attacker's oldest held hit (owner request 2026-12-01): its player
+ * (any time, so a reaction's hit works too) or the DM. Applies it like a resolved hit.
+ */
+export async function rollHeldDamage(args: {
+  tx: Queryable;
+  campaignId: string;
+  combat: CanonicalCombat;
+  encounterId: string;
+  profileId: string;
+  manage: boolean;
+  combatantId: string;
+}): Promise<{ rolls: RollEntry[] } | Rejection> {
+  const { tx, combat, encounterId, profileId, manage } = args;
+  const find = (id: string) => combat.combatants.find((x) => x.id === id.toLowerCase());
+  const attacker = find(args.combatantId);
+  if (!attacker || (!manage && attacker.isHidden))
+    return reject('NOT_FOUND', 'That combatant is not in this combat.');
+  if (!manage && attacker.pcOwnerProfileId !== profileId)
+    return reject('FORBIDDEN', 'You can only roll for your own character.');
+  const list = parseHeld(
+    (
+      await tx.query<{ pending_damage: unknown }>(
+        `SELECT pending_damage FROM combatants WHERE id = $1 FOR UPDATE`,
+        [attacker.id],
+      )
+    ).rows[0]?.pending_damage,
+  );
+  const [h, ...rest] = list;
+  if (!h) return reject('VALIDATION_FAILED', 'There is no damage to roll.');
+  await tx.query(`UPDATE combatants SET pending_damage = $2::jsonb WHERE id = $1`, [
+    attacker.id,
+    JSON.stringify(rest),
+  ]);
+  const t = find(h.targetId);
+  if (!t) return { rolls: [] }; // the target left the fight: nothing to hit
+  const secret = h.secret;
+  const rolls: RollEntry[] = [];
+  const roll = async (expression: string, reason: string) => {
+    const r = await recordRoll(
+      tx,
+      args.campaignId,
+      profileId,
+      expression,
+      reason,
+      secret ? 'dm_only' : 'public',
+    );
+    rolls.push(r.entry);
+    return r;
+  };
+  await tx.query(`UPDATE combat_encounters SET last_undo = $2::jsonb WHERE id = $1`, [
+    encounterId,
+    JSON.stringify([
+      {
+        id: t.id,
+        actorId: t.pcOwnerProfileId ? t.actorId : null,
+        hp: t.hpCurrent,
+        temp: t.tempHp,
+        ds: t.death.successes,
+        df: t.death.failures,
+      },
+    ]),
+  ]);
+  const dealt = await dealDamage({
+    tx,
+    roll,
+    attacker,
+    t,
+    name: h.with,
+    damage: h.damage,
+    crit: h.crit,
+    factor: 1,
+    round: combat.round,
+  });
+  const text = `${attacker.name}'s ${h.with} deals ${dealt} to ${t.name}.${status(t)}`;
+  await writeLog(tx, encounterId, combat.round, {
+    text,
+    dmText: `${text}${hpNote(t)}`,
+    dmOnly: attacker.isHidden || t.isHidden || h.secret,
+  });
   return { rolls };
 }
 

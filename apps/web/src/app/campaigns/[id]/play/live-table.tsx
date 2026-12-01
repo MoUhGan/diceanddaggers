@@ -57,6 +57,7 @@ import { SlidingPill } from '../../../../features/ui/sliding-pill';
 import {
   armDice,
   diceKinds,
+  diceWaitOn,
   DiceOverlay,
   fighterColor,
 } from '../../../../features/dice/dice-overlay';
@@ -174,6 +175,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         use?: { name?: string; id?: string };
         scope?: string;
         natural?: number;
+        attackerId?: string;
+        combatantId?: string;
       };
       let kinds: DieKind[] | null = null;
       let label = '';
@@ -185,6 +188,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       } else if (type === 'combat.act' && p.action === 'resolve') {
         kinds = ['d20'];
         label = p.use?.name ?? p.use?.id?.replace(/-/g, ' ') ?? 'Attack';
+      } else if (type === 'combat.act' && p.action === 'damage') {
+        // A hit's damage, rolled with its own click (owner request 2026-12-01).
+        const h = combatRef.current?.combatants.find((c) => c.id === p.combatantId)
+          ?.pendingDamage[0];
+        if (h) {
+          kinds = diceKinds(h.dice);
+          expression = h.dice;
+          label = `${h.with} damage to ${h.target}${h.crit ? ' (critical!)' : ''}`;
+        }
       } else if (type === 'combat.act' && p.action === 'deathSave') {
         kinds = ['d20'];
         label = 'Death saving throw';
@@ -211,7 +223,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           expression = `${n}d20`;
         }
       }
-      if (kinds && !(await armDice(label, kinds, expression, colors))) {
+      if (
+        kinds &&
+        !(await armDice(
+          label,
+          kinds,
+          expression,
+          colors,
+          type === 'combat.act' && p.action === 'damage',
+        ))
+      ) {
         return { ok: false, code: 'VALIDATION_FAILED', message: 'Roll cancelled.' };
       }
       // Joining a fight in progress needs the DM's OK (owner request 2026-11-28). One yes
@@ -238,6 +259,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       }
       if (type === 'combat.act' && p.action === 'add') {
         payload = { ...(payload as object), confirmed: true };
+      }
+      // Your own attack: a hit waits for you to roll its damage dice (owner request
+      // 2026-12-01). With the dice animation off, damage rolls straight away as before.
+      if (
+        type === 'combat.act' &&
+        p.action === 'resolve' &&
+        diceWaitOn() &&
+        combatRef.current?.combatants.find((c) => c.id === p.attackerId)?.isMine
+      ) {
+        payload = { ...(payload as object), deferDamage: true };
       }
       return rawCommand(type, payload, expectedVersion);
     },
@@ -611,6 +642,38 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   useEffect(() => {
     combatRef.current = combat;
   }, [combat]);
+  // A hit of yours (owner request 2026-12-01): once the d20 beat the AC, the damage dice come
+  // up to click. Cancelled, they wait behind a "Roll damage" button instead.
+  const heldMine = combat?.combatants.find((c) => c.isMine && c.pendingDamage.length > 0) ?? null;
+  const heldFirst = heldMine?.pendingDamage[0];
+  const heldKey =
+    heldMine && heldFirst
+      ? `${heldMine.id}:${heldMine.pendingDamage.length}:${heldFirst.with}:${heldFirst.target}`
+      : null;
+  const [heldSkipped, setHeldSkipped] = useState<string | null>(null);
+  const heldBusy = useRef(false);
+  const rollHeld = useCallback(
+    async (combatantId: string, key: string) => {
+      if (heldBusy.current) return;
+      heldBusy.current = true;
+      try {
+        const r = await command('combat.act', { action: 'damage', combatantId });
+        if (!r.ok) {
+          setHeldSkipped(key);
+          if (r.message !== 'Roll cancelled.') setNotice(r.message);
+        }
+      } finally {
+        heldBusy.current = false;
+      }
+    },
+    [command],
+  );
+  useEffect(() => {
+    if (!heldMine || !heldKey || heldKey === heldSkipped) return;
+    // Let the attack's d20 land first.
+    const t = window.setTimeout(() => void rollHeld(heldMine.id, heldKey), 400);
+    return () => window.clearTimeout(t);
+  }, [heldMine, heldKey, heldSkipped, rollHeld]);
   // A fight starting opens everyone's Combat tab (owner decision 2026-11-19). Only on the
   // change from "no fight" to "fight": loading a page mid-fight keeps the remembered tab.
   const hadCombat = useRef<boolean | null>(null);
@@ -1418,6 +1481,21 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               }
         }
       />
+      {heldMine && heldFirst && heldKey && heldKey === heldSkipped && (
+        <div className="held-damage" data-testid="held-damage">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setHeldSkipped(null);
+              void rollHeld(heldMine.id, heldKey);
+            }}
+          >
+            🎲 Roll damage: {heldFirst.with} → {heldFirst.target} ({heldFirst.dice}
+            {heldFirst.crit ? ', critical' : ''})
+          </button>
+        </div>
+      )}
       {status === 'error' && (
         <p role="alert" className="alert">
           Could not reach the game. It will retry automatically.

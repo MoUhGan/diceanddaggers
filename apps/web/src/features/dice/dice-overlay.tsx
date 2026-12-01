@@ -39,6 +39,8 @@ type ArmRequest = {
   expression?: string | undefined;
   /** One colour per die (a bulk initiative roll). */
   colors?: readonly number[] | undefined;
+  /** Wait for dice already being thrown to land first (a hit's damage after its d20). */
+  afterThrows?: boolean | undefined;
   done: (go: boolean) => void;
 };
 const ARM_EVENT = 'vtt:dice-arm';
@@ -53,6 +55,7 @@ export function armDice(
   kinds: DieKind[],
   expression?: string,
   colors?: readonly number[],
+  afterThrows?: boolean,
 ): Promise<boolean> {
   if (!overlayMounted || !diceAnimationOn() || !can3d() || !kinds.length) {
     return Promise.resolve(true);
@@ -60,7 +63,7 @@ export function armDice(
   return new Promise((done) => {
     window.dispatchEvent(
       new CustomEvent<ArmRequest>(ARM_EVENT, {
-        detail: { label, kinds, expression, colors, done },
+        detail: { label, kinds, expression, colors, afterThrows, done },
       }),
     );
   });
@@ -184,14 +187,27 @@ export function DiceOverlay({
     overlayMounted = true;
     const arm = (e: Event) => {
       const req = (e as CustomEvent<ArmRequest>).detail;
-      armGen.current++;
-      setArmed((prev) => {
-        prev?.done(false); // a newer roll replaces one still waiting
-        return req;
+      const show = () => {
+        armGen.current++;
+        setArmed((prev) => {
+          prev?.done(false); // a newer roll replaces one still waiting
+          return req;
+        });
+        void getStage()
+          .then((st) => st?.ready(req.kinds, req.colors))
+          .catch(() => req.done(true));
+      };
+      if (!req.afterThrows) {
+        show();
+        return;
+      }
+      // After the throws queued so far, with a moment to read the landed dice.
+      queue.current = queue.current.then(async () => {
+        if (performance.now() - lastThrow.current < 6000) {
+          await new Promise((r) => window.setTimeout(r, 900));
+        }
+        show();
       });
-      void getStage()
-        .then((st) => st?.ready(req.kinds, req.colors))
-        .catch(() => req.done(true));
     };
     const disarm = () => {
       setArmed((prev) => {

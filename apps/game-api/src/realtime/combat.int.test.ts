@@ -862,6 +862,80 @@ describe('combat lite (MVP-3)', () => {
     );
     expect(hp.rows[0]?.hp_current).toBeGreaterThanOrEqual(3); // 1 + (1d10 + 1)
   });
+  it('a hit waits for its damage roll: the player rolls it with its own click', async () => {
+    await h.pool.query(
+      `UPDATE actors SET sheet_data = jsonb_build_object('build', $2::jsonb) WHERE id = $1`,
+      [
+        pc,
+        JSON.stringify({
+          ruleset: 'srd-5.2.1',
+          classId: 'barbarian',
+          classSkills: ['perception', 'nature'],
+          classEquipment: 'A',
+          backgroundId: 'soldier',
+          abilityBonus: { mode: 'two-one', plus2: 'str', plus1: 'con' },
+          backgroundEquipment: 'A',
+          speciesId: 'human',
+          size: 'medium',
+          speciesSkill: 'survival',
+          speciesFeat: 'alert',
+          abilityMethod: 'standard',
+          baseScores: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+          languages: ['Dwarvish', 'Orc'],
+        }),
+      ],
+    );
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    const drew = await clients.connect('drew');
+    await join(dm, A());
+    await join(bob, A());
+    await join(drew, A());
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    // Not an SRD creature: AC 10, so +5 hits on 5 or more.
+    await act(dm, { action: 'add', name: 'Straw Dummy', hpMax: 200, initiative: 1 });
+    const c = must(await view('alice'));
+    const dummy = c.combatants.find((x) => x.name === 'Straw Dummy')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), wren],
+    );
+    // Nothing held yet: nothing to roll.
+    expect(await act(bob, { action: 'damage', combatantId: wren })).toMatchObject({ ok: false });
+    let hit = false;
+    for (let i = 0; i < 12 && !hit; i++) {
+      await act(dm, { action: 'restore', combatantId: wren, kind: 'action' });
+      const r = await act(bob, {
+        action: 'resolve',
+        attackerId: wren,
+        targetIds: [dummy],
+        use: { kind: 'weapon', name: 'Greataxe' },
+        deferDamage: true,
+      });
+      expect(r.ok).toBe(true);
+      const me = must(must(await view('bob')).combatants.find((x) => x.id === wren));
+      hit = me.pendingDamage.length > 0;
+    }
+    expect(hit).toBe(true);
+    // The hit did no damage yet; the owner and the DM see it held, another player does not.
+    let all = must(await view('alice'));
+    expect(all.combatants.find((x) => x.id === dummy)?.hp?.current).toBe(200);
+    const held = must(all.combatants.find((x) => x.id === wren)).pendingDamage[0];
+    expect(held).toMatchObject({ target: 'Straw Dummy', with: 'Greataxe' });
+    expect(held?.dice).toMatch(/^\d+d12\+3$/);
+    expect(
+      must(must(await view('drew')).combatants.find((x) => x.id === wren)).pendingDamage,
+    ).toEqual([]);
+    // Someone else cannot roll it; the owner can, once.
+    expect(await act(drew, { action: 'damage', combatantId: wren })).toMatchObject({ ok: false });
+    expect((await act(bob, { action: 'damage', combatantId: wren })).ok).toBe(true);
+    all = must(await view('alice'));
+    expect(all.combatants.find((x) => x.id === dummy)?.hp?.current).toBeLessThan(200);
+    expect(must(all.combatants.find((x) => x.id === wren)).pendingDamage).toEqual([]);
+    expect(await act(bob, { action: 'damage', combatantId: wren })).toMatchObject({ ok: false });
+  });
   it('opportunity attacks: off-turn, resolved with the reaction, once per round', async () => {
     const dm = await clients.connect('alice');
     await join(dm, A());

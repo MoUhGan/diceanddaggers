@@ -211,6 +211,13 @@
       "when": 1795444152986,
       "tag": "0029_character_library",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796128528828,
+      "tag": "0030_pending_damage",
+      "breakpoints": true
     }
   ]
 }

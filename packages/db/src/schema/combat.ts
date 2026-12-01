@@ -86,6 +86,13 @@ export const combatants = pgTable(
     freeRolls: integer('free_rolls').notNull().default(0),
     /** The DM asked its player for a roll: { label }. */
     rollRequest: jsonb('roll_request').$type<{ label: string }>(),
+    /**
+     * Hits whose damage its player has yet to roll (owner request 2026-12-01): the attack
+     * roll beat the AC, then the player clicks to roll the damage dice.
+     */
+    pendingDamage: jsonb('pending_damage')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** What it spent this turn and on what, e.g. [{ kind: 'bonus', note: 'spell:1:Healing Word' }]. */
     turnLog: jsonb('turn_log')
       .$type<{ kind: string; note: string }[]>()

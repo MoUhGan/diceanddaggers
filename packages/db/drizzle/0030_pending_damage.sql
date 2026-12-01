@@ -1,0 +1,1 @@
+ALTER TABLE "combatants" ADD COLUMN "pending_damage" jsonb DEFAULT '[]'::jsonb NOT NULL;

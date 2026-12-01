@@ -44,6 +44,10 @@ import {
   spendEconomy,
   undoLast,
   writeLog,
+  heldDice,
+  parseHeld,
+  rollHeldDamage,
+  type HeldHit,
 } from './resolve.js';
 
 /**
@@ -84,6 +88,8 @@ export type CanonicalCombatant = {
   };
   pcClass: { classId: string | null; level: number } | null;
   rollRequest: { label: string } | null;
+  /** Hits whose damage is still to be rolled (oldest first). */
+  pendingDamage: HeldHit[];
   /** The SRD stat block (kept when renamed). */
   statBlock: string | null;
   /** Walking speed in feet (player characters: from the sheet). */
@@ -188,6 +194,7 @@ export async function loadCombat(
     a_class: string | null;
     turn_log: { kind: string; note: string }[] | null;
     roll_request: { label: string } | null;
+    pending_damage: unknown;
     stat_block: string | null;
     a_speed: string | null;
     a_temp: number | null;
@@ -205,7 +212,7 @@ export async function loadCombat(
             c.temp_hp AS c_temp, a.temp_hp AS a_temp,
             c.death_successes, c.death_failures, c.death_last_roll,
             c.movement_used, c.knockdowns, c.dashed, a.speed->>'walk' AS a_speed,
-            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log, c.roll_request, c.stat_block,
+            c.action_used, c.attacks_left, c.bonus_used, c.reaction_used, c.turn_log, c.roll_request, c.pending_damage, c.stat_block,
             a.level AS a_level, a.sheet_data->'build'->>'classId' AS a_class,
             c.conditions, c.condition_rounds, c.is_hidden, c.notes, c.created_at
        FROM combatants c
@@ -266,6 +273,7 @@ export async function loadCombat(
       },
       pcClass: pc ? { classId: r.a_class, level: r.a_level ?? 1 } : null,
       rollRequest: r.roll_request,
+      pendingDamage: parseHeld(r.pending_damage),
       statBlock: r.stat_block,
       speed: pc ? Number(r.a_speed) || 30 : null,
       creatureSpeed: pc ? null : creatureSpeedFt(monsterForCombatant(r.stat_block ?? r.name)),
@@ -366,6 +374,15 @@ export function projectCombat(
       economy: x.economy,
       pc: x.pcClass && (manage || mine) ? x.pcClass : null,
       rollRequest: manage || mine ? x.rollRequest : null,
+      pendingDamage:
+        manage || mine
+          ? x.pendingDamage.map((h) => ({
+              target: c.combatants.find((t) => t.id === h.targetId)?.name ?? 'someone',
+              with: h.with,
+              dice: heldDice(h),
+              crit: h.crit,
+            }))
+          : [],
       statBlock: manage ? x.statBlock : null,
       movement:
         x.pcOwnerProfileId && x.speed !== null
@@ -505,7 +522,8 @@ async function advanceTurn(
   if (order[i]) {
     await tx.query(
       `UPDATE combatants SET movement_used = 0, dashed = false, action_used = false, attacks_left = 0,
-              bonus_used = false, reaction_used = false, turn_log = '[]'::jsonb WHERE id = $1`,
+              bonus_used = false, reaction_used = false, turn_log = '[]'::jsonb,
+              pending_damage = '[]'::jsonb WHERE id = $1`,
       [order[i]?.id],
     );
   }
@@ -885,6 +903,20 @@ async function act(
         return reject('FORBIDDEN', 'You can do that on your turn.');
       }
       const r = await useBonusFeature(tx, campaignId, enc, x, p.feature, access.profileId);
+      if ('reject' in r) return r;
+      newRolls = r.rolls;
+      break;
+    }
+    case 'damage': {
+      const r = await rollHeldDamage({
+        tx,
+        campaignId,
+        combat,
+        encounterId: enc.id,
+        profileId: access.profileId,
+        manage,
+        combatantId: p.combatantId,
+      });
       if ('reject' in r) return r;
       newRolls = r.rolls;
       break;

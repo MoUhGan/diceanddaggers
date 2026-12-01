@@ -10148,3 +10148,17 @@ main.auth-page {
 .combat .reveal-all {
   margin: 0.4rem 0 0;
 }
+
+/* A hit's damage still to roll (owner request 2026-12-01): a button over the table. */
+.held-damage {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: calc(100vw - 32px);
+}
+.held-damage button {
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  white-space: normal;
+}

@@ -227,8 +227,15 @@ export const CombatAction = z.discriminatedUnion('action', [
       cover: z.enum(['none', 'half', 'three-quarters']).default('none'),
       /** DM: keep the rolls between the DM and the roller. */
       secret: z.boolean().default(false),
+      /**
+       * Roll the damage of a hit as its own click (owner request 2026-12-01): a hit is held
+       * until the 'damage' action rolls it.
+       */
+      deferDamage: z.boolean().default(false),
     })
     .strict(),
+  /** Roll the damage of the attacker's next held hit (see resolve's deferDamage). */
+  z.object({ action: z.literal('damage'), combatantId: z.uuid() }).strict(),
   /** Dodge, Disengage or Help (SRD 5.2.1 actions): spends the action, marks it until its next turn. */
   z
     .object({
@@ -364,6 +371,14 @@ export const CombatantView = z
     statBlock: z.string().nullable(),
     /** DM and the owner: a roll the DM asked for, still to be made. */
     rollRequest: z.object({ label: z.string() }).strict().nullable(),
+    /** DM and the owner: hits whose damage is still to be rolled, oldest first. */
+    pendingDamage: z
+      .array(
+        z
+          .object({ target: z.string(), with: z.string(), dice: z.string(), crit: z.boolean() })
+          .strict(),
+      )
+      .default([]),
     /** DM and the owner: a player character's class and level (for rule prompts). */
     pc: z.object({ classId: z.string().nullable(), level: z.number().int() }).strict().nullable(),
     /** Player characters: movement this turn in feet (speed doubles with Dash). */
