@@ -32,7 +32,11 @@ export function monsterAttacksPerAction(m: Pick<MonsterDef, 'actions'>): number 
   return Math.max(1, n);
 }
 
-type OffhandWeapon = { name: string; offhandDamage?: string | undefined; count?: number | undefined };
+type OffhandWeapon = {
+  name: string;
+  offhandDamage?: string | undefined;
+  count?: number | undefined;
+};
 /**
  * Why this Light weapon's extra attack is not allowed now (SRD 5.2.1 Light property), or
  * null: it must be Light, this turn's Attack action must already have used a Light weapon,
