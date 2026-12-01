@@ -3,6 +3,7 @@
 import {
   checkBuild,
   deriveSheet,
+  conditionalDamageLabel,
   monsterActions,
   monsterActionTargeting,
   offhandRefusal,
@@ -362,6 +363,7 @@ export function TurnPanel({
               ? `DC ${a.save.dc} ${a.save.ability}`
               : '') +
           (a.damage.length ? ` · ${a.damage.map((x) => `${x.dice} ${x.type}`).join(' + ')}` : '') +
+          conditionalDamageLabel(a) +
           (a.section !== 'action' ? ` · ${a.section}` : ''),
         cost: monsterCost(a.section, a.toHit !== null),
         tip: {

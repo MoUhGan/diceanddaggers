@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  conditionalDamageLabel,
+  creatureSpeedFt,
+  hitDamage,
   monsterActions,
   monsterForCombatant,
   parseMonsterAction,
@@ -87,5 +90,54 @@ describe('walkSpeedFt (monster movement on its turn)', () => {
     expect(walkSpeedFt('10 ft., Fly 90 ft. (hover)')).toBe(10);
     expect(walkSpeedFt('Swim 40 ft.')).toBeNull();
     expect(walkSpeedFt(undefined)).toBeNull();
+  });
+});
+
+describe('conditional damage (owner report 2026-12-01)', () => {
+  const facts = {
+    advantage: false,
+    selfBloodied: false,
+    targetBloodied: false,
+    targetGrappled: false,
+  };
+  const action = (monster: string, name: string) => {
+    const m = monsterForCombatant(monster);
+    const a = m ? monsterActions(m).find((x) => x.name === name) : undefined;
+    if (!a) throw new Error(monster + ' ' + name);
+    return a;
+  };
+  it("a goblin's Scimitar adds its 1d4 only with Advantage", () => {
+    const a = action('Goblin Warrior', 'Scimitar');
+    expect(a.damage).toEqual([{ dice: '1d6+2', type: 'Slashing' }]);
+    expect(hitDamage(a, facts)).toEqual([{ dice: '1d6+2', type: 'Slashing' }]);
+    expect(hitDamage(a, { ...facts, advantage: true })).toEqual([
+      { dice: '1d6+2', type: 'Slashing' },
+      { dice: '1d4', type: 'Slashing' },
+    ]);
+    expect(conditionalDamageLabel(a)).toBe(' (+1d4 Slashing if the attack roll had Advantage)');
+  });
+  it('a Bloodied swarm deals its smaller damage instead', () => {
+    const lines = MONSTERS.flatMap((m) =>
+      monsterActions(m).filter((a) => a.extraDamage.some((x) => /swarm is Bloodied/.test(x.when))),
+    );
+    expect(lines.length).toBeGreaterThan(0);
+    const a = lines[0];
+    if (!a) return;
+    expect(a.damage).toHaveLength(1);
+    const alt = a.extraDamage[0];
+    expect(alt?.instead).toBe(true);
+    expect(hitDamage(a, { ...facts, selfBloodied: true })).toEqual([
+      { dice: alt?.dice, type: alt?.type },
+    ]);
+  });
+  it('a charge bonus (moving 20+ feet) is never added by itself', () => {
+    const charged = MONSTERS.flatMap((m) =>
+      monsterActions(m).filter((a) => a.extraDamage.some((x) => /moved 20[+] feet/.test(x.when))),
+    );
+    expect(charged.length).toBeGreaterThan(0);
+    for (const a of charged) expect(hitDamage(a, { ...facts, advantage: true })).toEqual(a.damage);
+  });
+  it('a flying-only creature moves at its fly speed', () => {
+    expect(creatureSpeedFt({ speed: '0 ft., Fly 60 ft.' } as never)).toBe(60);
   });
 });

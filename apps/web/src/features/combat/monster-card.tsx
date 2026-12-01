@@ -1,6 +1,6 @@
 'use client';
 
-import { monsterActions, type MonsterDef } from '@vtt/game-engine';
+import { conditionalDamageLabel, monsterActions, type MonsterDef } from '@vtt/game-engine';
 
 /**
  * A monster's SRD 5.2.1 stat block as a card (owner request 2026-11-18: hover the name in the
@@ -96,6 +96,7 @@ export function MonsterCard({
               {a.damage.length
                 ? ` · ${a.damage.map((d) => `${d.dice} ${d.type}`).join(' + ')}`
                 : ''}
+              {conditionalDamageLabel(a)}
             </span>
           </li>
         ))}

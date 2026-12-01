@@ -198,6 +198,25 @@ export function MonsterRolls({
                     {crit ? critDamage(d.dice) : d.dice} {d.type}
                   </button>
                 ))}
+                {/* Damage that counts only sometimes: its own button, saying when. */}
+                {a.extraDamage.map((d, j) => (
+                  <button
+                    key={`x${j}`}
+                    type="button"
+                    className="roll-btn dmg"
+                    disabled={busy}
+                    title={`${d.instead ? 'Instead: ' : 'Extra: '}${d.dice} ${d.type} if ${d.when}`}
+                    onClick={() =>
+                      void go(
+                        crit ? critDamage(d.dice) : d.dice,
+                        `${a.name} ${d.type} damage if ${d.when}${crit ? ' (critical)' : ''}`,
+                      )
+                    }
+                  >
+                    {d.instead ? 'or ' : '+'}
+                    {crit ? critDamage(d.dice) : d.dice} {d.type} if {d.when}
+                  </button>
+                ))}
               </div>
             </li>
           ))}

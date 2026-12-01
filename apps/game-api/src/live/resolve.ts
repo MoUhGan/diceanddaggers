@@ -3,6 +3,7 @@ import {
   adjustDamage,
   critDamage,
   deriveSheet,
+  hitDamage,
   monsterActions,
   monsterForCombatant,
   offhandRefusal,
@@ -383,6 +384,8 @@ export async function resolveAction(args: {
     damage: { dice: string; type: string }[];
     save: { ability: string; dc: number; half: boolean } | null;
     heal: string | null;
+    /** A creature's damage for one hit, with its conditional parts ("if it had Advantage"). */
+    hitParts?: (t: CanonicalCombatant, advantage: boolean) => { dice: string; type: string }[];
     slotLevel: number;
     /** How it reaches: melee, ranged, or either (thrown weapons, "Melee or Ranged"). */
     reach: 'melee' | 'ranged' | 'either';
@@ -409,6 +412,16 @@ export async function resolveAction(args: {
                 : 'action',
       toHit: a.toHit,
       damage: a.damage,
+      hitParts: (t, advantage) => {
+        const bloodied = (x: CanonicalCombatant) =>
+          x.hpMax !== null && x.hpCurrent !== null && x.hpCurrent <= x.hpMax / 2;
+        return hitDamage(a, {
+          advantage,
+          selfBloodied: bloodied(attacker),
+          targetBloodied: bloodied(t),
+          targetGrappled: has(t, 'grappled'),
+        });
+      },
       save: a.save
         ? { ability: a.save.ability, dc: a.save.dc, half: /Success: Half damage/i.test(a.text) }
         : null,
@@ -562,14 +575,19 @@ export async function resolveAction(args: {
     return Math.max(0, Math.round(cells - (pa.size - 1) / 2 - (pb.size - 1) / 2)) * pa.upc;
   };
   /** Roll the damage (doubled dice on a crit), with the target's resistances. */
-  const damage = (t: CanonicalCombatant, crit: boolean, factor: number) =>
+  const damage = (
+    t: CanonicalCombatant,
+    crit: boolean,
+    factor: number,
+    parts: { dice: string; type: string }[] = plan.damage,
+  ) =>
     dealDamage({
       tx,
       roll,
       attacker,
       t,
       name: plan.name,
-      damage: plan.damage,
+      damage: parts,
       crit,
       factor,
       round: combat.round,
@@ -605,17 +623,18 @@ export async function resolveAction(args: {
       const autoCrit = hit && close && (has(t, 'paralyzed') || has(t, 'unconscious'));
       const crit = r.nat === 20 || autoCrit;
       const rolled = ` (rolled ${r.total} vs AC ${ac}${why})`;
+      const parts = plan.hitParts ? plan.hitParts(t, edge === 'adv') : plan.damage;
       if (!hit) {
         await log(t, `${attacker.name} attacks ${t.name} with ${plan.name} and misses.`, rolled);
-      } else if (plan.damage.length && p.deferDamage) {
-        held.push({ targetId: t.id, with: plan.name, damage: plan.damage, crit, secret });
+      } else if (parts.length && p.deferDamage) {
+        held.push({ targetId: t.id, with: plan.name, damage: parts, crit, secret });
         await log(
           t,
           `${attacker.name} ${crit ? 'lands a critical hit on' : 'hits'} ${t.name} with ${plan.name}.`,
           rolled,
         );
-      } else if (plan.damage.length) {
-        const dealt = await damage(t, crit, 1);
+      } else if (parts.length) {
+        const dealt = await damage(t, crit, 1, parts);
         await log(
           t,
           `${attacker.name} ${crit ? 'lands a critical hit on' : 'hits'} ${t.name} with ${plan.name} for ${dealt}.${status(t)}`,
