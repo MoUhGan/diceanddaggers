@@ -383,7 +383,18 @@ export type DerivedSheet = {
   speed: number;
   size: 'small' | 'medium';
   darkvision: number;
-  attacks: { name: string; bonus: number; damage: string }[];
+  attacks: {
+    name: string;
+    bonus: number;
+    damage: string;
+    /**
+     * Light weapons only (SRD 5.2.1): the damage of the extra Bonus Action attack with it,
+     * without a positive ability modifier (Two-Weapon Fighting adds it back).
+     */
+    offhandDamage?: string;
+    /** How many of this weapon the character carries (two daggers: 2). */
+    count?: number;
+  }[];
   /** The chosen spells, with their full SRD entries. */
   spells: {
     cantrips: SpellDef[];
@@ -521,6 +532,14 @@ export function deriveSheet(b: CharacterBuild, history: LevelEntry[] = []): Deri
 
   // Weapon attacks for the weapons you start with (proficiency assumed for class kit).
   const seen = new Set<string>();
+  const carried = (w: { name: string }) =>
+    equipment.reduce((t, i) => {
+      const [n, raw] = parseCount(i);
+      const name = singular(raw);
+      return name === w.name || name.startsWith(`${w.name} `) || name.includes(`(${w.name})`)
+        ? t + n
+        : t;
+    }, 0);
   const attacks = names.flatMap((n) => {
     const w = WEAPONS.find(
       (x) => x.name === n || n.startsWith(`${x.name} `) || n.includes(`(${x.name})`),
@@ -530,7 +549,16 @@ export function deriveSheet(b: CharacterBuild, history: LevelEntry[] = []): Deri
     const ability = w.finesse ? Math.max(m.str, m.dex) : w.kind === 'ranged' ? m.dex : m.str;
     const archery = b.fightingStyle === 'archery' && w.kind === 'ranged' ? 2 : 0;
     const dmg = w.damage === '1' ? '1' : `${w.damage}${ability !== 0 ? signed(ability) : ''}`;
-    return [{ name: w.name, bonus: ability + pb + archery, damage: `${dmg} ${w.damageType}` }];
+    const offMod = b.fightingStyle === 'two-weapon-fighting' ? ability : Math.min(0, ability);
+    const off = w.damage === '1' ? '1' : `${w.damage}${offMod !== 0 ? signed(offMod) : ''}`;
+    return [
+      {
+        name: w.name,
+        bonus: ability + pb + archery,
+        damage: `${dmg} ${w.damageType}`,
+        ...(w.light ? { offhandDamage: `${off} ${w.damageType}`, count: carried(w) } : {}),
+      },
+    ];
   });
 
   const sc = cls.spellcasting;

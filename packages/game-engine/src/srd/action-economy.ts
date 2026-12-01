@@ -31,3 +31,52 @@ export function monsterAttacksPerAction(m: Pick<MonsterDef, 'actions'>): number 
   }
   return Math.max(1, n);
 }
+
+type OffhandWeapon = { name: string; offhandDamage?: string | undefined; count?: number | undefined };
+/**
+ * Why this Light weapon's extra attack is not allowed now (SRD 5.2.1 Light property), or
+ * null: it must be Light, this turn's Attack action must already have used a Light weapon,
+ * and it must be a different one (or a second of the same, e.g. two daggers). `log` is the
+ * turn's spent economy (kind 'attack', note = the weapon's name).
+ */
+export function offhandRefusal(
+  log: readonly { kind: string; note: string }[],
+  attacks: readonly OffhandWeapon[],
+  w: OffhandWeapon,
+): string | null {
+  if (!w.offhandDamage) return `${w.name} is not a Light weapon.`;
+  const lightNames = new Set(attacks.filter((a) => a.offhandDamage).map((a) => a.name));
+  const used = log.filter((x) => x.kind === 'attack' && lightNames.has(x.note)).map((x) => x.note);
+  if (!used.length) return 'Attack with a Light weapon first (your Attack action).';
+  const other = used.some((n) => n !== w.name) || (w.count ?? 1) >= 2;
+  if (!other) return `The extra attack needs a different Light weapon than your ${w.name}.`;
+  return null;
+}
+
+/**
+ * Bonus-action class features that take effect on their own (owner request 2026-11-30),
+ * with their SRD 5.2.1 uses. Cunning Action is Dash, Disengage or Hide as a Bonus Action.
+ */
+export const BONUS_FEATURES = [
+  'second-wind',
+  'rage',
+  'cunning-dash',
+  'cunning-disengage',
+  'cunning-hide',
+] as const;
+export type BonusFeature = (typeof BONUS_FEATURES)[number];
+/** The class feature (by name) each one needs. */
+export const BONUS_FEATURE_SOURCE: Record<BonusFeature, string> = {
+  'second-wind': 'Second Wind',
+  rage: 'Rage',
+  'cunning-dash': 'Cunning Action',
+  'cunning-disengage': 'Cunning Action',
+  'cunning-hide': 'Cunning Action',
+};
+/** Fighter: 2 uses, 3 at level 4, 4 at level 10. */
+export const secondWindUses = (level: number): number => (level >= 10 ? 4 : level >= 4 ? 3 : 2);
+/** Barbarian: 2 rages, 3 at 3, 4 at 6, 5 at 12, 6 at 17. */
+export const rageUses = (level: number): number =>
+  level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
+/** Rage Damage: +2, +3 at 9, +4 at 16. */
+export const rageDamage = (level: number): number => (level >= 16 ? 4 : level >= 9 ? 3 : 2);

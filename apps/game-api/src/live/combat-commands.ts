@@ -14,10 +14,21 @@ import {
   monsterForCombatant,
   creatureSpeedFt,
   withHomebrew,
+  BONUS_FEATURE_SOURCE,
+  rageDamage,
+  rageUses,
+  secondWindUses,
+  type BonusFeature,
   type CharacterBuild,
   type LevelEntry,
 } from '@vtt/game-engine';
-import { CharacterBuildSchema, LevelEntrySchema, type RollEntry } from '@vtt/shared';
+import {
+  CharacterBuildSchema,
+  CharacterResources,
+  EMPTY_RESOURCES,
+  LevelEntrySchema,
+  type RollEntry,
+} from '@vtt/shared';
 import { asEngineHomebrew, loadHomebrew } from '../homebrew/homebrew-routes.js';
 import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
@@ -27,6 +38,7 @@ import { knockdownRule, markRevived, recordDeath } from './deaths.js';
 import {
   applyHp,
   isDeadPc,
+  loadActors,
   recordRoll,
   resolveAction,
   spendEconomy,
@@ -859,8 +871,22 @@ async function act(
       if (!manage && !(mine(x) && combat.activeCombatantId === x.id)) {
         return reject('FORBIDDEN', 'You can Dash on your own turn.');
       }
+      // Dash is an action (SRD); Cunning Action's bonus-action Dash goes through 'feature'.
+      const no = await spendEconomy(tx, x, 'action', 'Dash');
+      if (no) return no;
       await tx.query(`UPDATE combatants SET dashed = true WHERE id = $1`, [x.id]);
       await writeLog(tx, enc.id, enc.round, { text: `${x.name} dashes.`, dmOnly: x.isHidden });
+      break;
+    }
+    case 'feature': {
+      const x = find(p.combatantId);
+      if (!x || (!manage && x.isHidden)) return NOT_FOUND;
+      if (!manage && !(mine(x) && combat.activeCombatantId === x.id)) {
+        return reject('FORBIDDEN', 'You can do that on your turn.');
+      }
+      const r = await useBonusFeature(tx, campaignId, enc, x, p.feature, access.profileId);
+      if ('reject' in r) return r;
+      newRolls = r.rolls;
       break;
     }
     case 'deathSave': {
@@ -1167,6 +1193,117 @@ async function act(
     rolls: newRolls,
     ...(initiativeThrow.length ? { initiativeThrow } : {}),
   };
+}
+
+/**
+ * A bonus-action class feature that takes effect (owner request 2026-11-30). Checks the
+ * character has it and a use is left, spends the bonus action, then: Second Wind heals
+ * 1d10 + level; Rage adds Raging (resistance and Rage Damage apply in attacks); Cunning
+ * Action Dashes, Disengages or Hides.
+ */
+async function useBonusFeature(
+  tx: Queryable,
+  campaignId: string,
+  enc: { id: string; round: number },
+  x: CanonicalCombatant,
+  feature: BonusFeature,
+  profileId: string,
+): Promise<{ rolls: RollEntry[] } | Rejection> {
+  const source = BONUS_FEATURE_SOURCE[feature];
+  const actor =
+    x.actorId && x.pcOwnerProfileId
+      ? (await loadActors(tx, campaignId, [x.actorId])).get(x.actorId)
+      : undefined;
+  const d = actor?.d;
+  if (!actor || !d) {
+    return reject(
+      'VALIDATION_FAILED',
+      'Build this character in the character builder to use its features.',
+    );
+  }
+  if (!d.features.some((f) => f.name === source)) {
+    return reject('VALIDATION_FAILED', `${x.name} does not have ${source}.`);
+  }
+  // Limited uses live in the character's trackers (made with the SRD count when missing).
+  const max =
+    feature === 'second-wind'
+      ? secondWindUses(d.level)
+      : feature === 'rage'
+        ? rageUses(d.level)
+        : 0;
+  let resources: CharacterResources | null = null;
+  if (max) {
+    const parsed = CharacterResources.safeParse(actor.sheet_data.resources);
+    const res = parsed.success ? parsed.data : { ...EMPTY_RESOURCES };
+    const trackers = [...res.trackers];
+    let t = trackers.find((k) => k.name.toLowerCase() === source.toLowerCase());
+    if (!t) {
+      if (trackers.length >= 20)
+        return reject('VALIDATION_FAILED', 'Too many counters on this sheet.');
+      t = { name: source, max, used: 0, reset: feature === 'second-wind' ? 'short' : 'long' };
+      trackers.push(t);
+    }
+    if (t.used >= t.max)
+      return reject('VALIDATION_FAILED', `No uses of ${source} left. Rest to get them back.`);
+    const i = trackers.indexOf(t);
+    trackers[i] = { ...t, used: t.used + 1 };
+    resources = { ...res, trackers };
+  }
+  if (feature === 'rage' && x.conditions.includes('Raging')) {
+    return reject('VALIDATION_FAILED', `${x.name} is already raging.`);
+  }
+  if (feature === 'second-wind' && isDeadPc(x)) {
+    return reject('VALIDATION_FAILED', `${x.name} has died.`);
+  }
+  const label = feature.startsWith('cunning-')
+    ? `Cunning Action: ${feature === 'cunning-dash' ? 'Dash' : feature === 'cunning-disengage' ? 'Disengage' : 'Hide'}`
+    : source;
+  const no = await spendEconomy(tx, x, 'bonus', label);
+  if (no) return no;
+  if (resources) {
+    await tx.query(
+      `UPDATE actors SET sheet_data = jsonb_set(sheet_data, '{resources}', $2::jsonb),
+              version = version + 1, updated_at = now() WHERE id = $1`,
+      [actor.id, JSON.stringify(resources)],
+    );
+  }
+  const rolls: RollEntry[] = [];
+  const addCondition = async (mark: string, rounds: number | null) => {
+    if (x.conditions.includes(mark)) return;
+    await tx.query(
+      `UPDATE combatants SET conditions = conditions || $2::jsonb,
+              condition_rounds = condition_rounds || $3::jsonb WHERE id = $1`,
+      [x.id, JSON.stringify([mark]), JSON.stringify(rounds ? { [mark]: rounds } : {})],
+    );
+    x.conditions = [...x.conditions, mark];
+  };
+  let text: string;
+  if (feature === 'second-wind') {
+    const rolled = await recordRoll(
+      tx,
+      campaignId,
+      profileId,
+      `1d10+${d.level}`,
+      `${x.name}: Second Wind`,
+      'public',
+    );
+    rolls.push(rolled.entry);
+    await applyHp(tx, x, rolled.total);
+    text = `${x.name} catches a Second Wind and regains ${rolled.total} HP.`;
+  } else if (feature === 'rage') {
+    await addCondition('Raging', null);
+    text = `${x.name} flies into a Rage! (+${rageDamage(d.level)} damage on Strength attacks; resists bludgeoning, piercing and slashing.)`;
+  } else if (feature === 'cunning-dash') {
+    await tx.query(`UPDATE combatants SET dashed = true WHERE id = $1`, [x.id]);
+    text = `${x.name} dashes (Cunning Action).`;
+  } else if (feature === 'cunning-disengage') {
+    await addCondition('Disengaged', 1);
+    text = `${x.name} disengages (Cunning Action).`;
+  } else {
+    text = `${x.name} tries to hide (Cunning Action). The DM may ask for a Stealth check.`;
+  }
+  await writeLog(tx, enc.id, enc.round, { text, dmOnly: x.isHidden });
+  return { rolls };
 }
 
 /**

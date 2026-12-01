@@ -1257,6 +1257,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         choosing={choice}
         targets={panelTargets}
         onTargets={pickTargets}
+        onFeature={(feature) =>
+          void command('combat.act', {
+            action: 'feature',
+            combatantId: acting.id,
+            feature,
+          }).then((r) => !r.ok && setNotice(r.message))
+        }
         movementLeftFt={actingMove ? moveLeftFt : null}
         onChoose={choose}
         onStandard={(kind) =>

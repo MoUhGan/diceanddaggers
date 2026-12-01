@@ -769,6 +769,99 @@ describe('combat lite (MVP-3)', () => {
     expect(must(await view('bob')).log.length).toBe(before);
     expect(must(await view('alice')).log.length).toBeGreaterThan(before);
   });
+  it('bonus actions: Rage takes effect, a Light weapon gets its off-hand attack, Second Wind heals', async () => {
+    // Wren becomes a level 1 barbarian with four handaxes (owner request 2026-11-30).
+    const build = {
+      ruleset: 'srd-5.2.1',
+      classId: 'barbarian',
+      classSkills: ['perception', 'nature'],
+      classEquipment: 'A',
+      backgroundId: 'soldier',
+      abilityBonus: { mode: 'two-one', plus2: 'str', plus1: 'con' },
+      backgroundEquipment: 'A',
+      speciesId: 'human',
+      size: 'medium',
+      speciesSkill: 'survival',
+      speciesFeat: 'alert',
+      abilityMethod: 'standard',
+      baseScores: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+      languages: ['Dwarvish', 'Orc'],
+    };
+    await h.pool.query(
+      `UPDATE actors SET sheet_data = jsonb_build_object('build', $2::jsonb) WHERE id = $1`,
+      [pc, JSON.stringify(build)],
+    );
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    await act(dm, { action: 'add', name: 'Goblin Warrior', hpMax: 50, initiative: 1 });
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const wren = c.combatants.find((x) => x.name === 'Wren')?.id ?? '';
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), wren],
+    );
+    const feature = (f: string) => act(bob, { action: 'feature', combatantId: wren, feature: f });
+    // Not a rogue or a fighter: no Cunning Action, no Second Wind.
+    expect(await feature('cunning-dash')).toMatchObject({ ok: false });
+    // Rage: Raging, the bonus action is spent, one of two uses gone.
+    expect((await feature('rage')).ok).toBe(true);
+    let me = must(must(await view('bob')).combatants.find((x) => x.id === wren));
+    expect(me.conditions).toContain('Raging');
+    expect(me.economy.bonusUsed).toBe(true);
+    const sheet = await h.pool.query<{
+      r: { trackers: { name: string; used: number; max: number }[] };
+    }>(`SELECT sheet_data->'resources' AS r FROM actors WHERE id = $1`, [pc]);
+    expect(sheet.rows[0]?.r.trackers).toContainEqual({
+      name: 'Rage',
+      max: 2,
+      used: 1,
+      reset: 'long',
+    });
+
+    // Off-hand: refused before a Light-weapon attack, then allowed (four handaxes).
+    await act(dm, { action: 'restore', combatantId: wren, kind: 'bonus' });
+    const swing = (offhand: boolean) =>
+      act(bob, {
+        action: 'resolve',
+        attackerId: wren,
+        targetIds: [gob],
+        use: { kind: 'weapon', name: 'Handaxe', ...(offhand ? { offhand: true } : {}) },
+      });
+    expect(await swing(true)).toMatchObject({ ok: false });
+    expect((await swing(false)).ok).toBe(true);
+    expect((await swing(true)).ok).toBe(true);
+    me = must(must(await view('bob')).combatants.find((x) => x.id === wren));
+    expect(me.economy.bonusUsed).toBe(true);
+    expect(me.economy.log.map((x) => x.note)).toContain('Handaxe (off-hand)');
+    // Dash now costs the action (it is spent by the attack already).
+    expect(await act(bob, { action: 'dash', combatantId: wren })).toMatchObject({ ok: false });
+
+    // Second Wind: a fighter heals 1d10 + level.
+    await h.pool.query(
+      `UPDATE actors SET hp_current = 1, sheet_data = jsonb_build_object('build', $2::jsonb) WHERE id = $1`,
+      [
+        pc,
+        JSON.stringify({
+          ...build,
+          classId: 'fighter',
+          classSkills: ['perception', 'acrobatics'],
+          fightingStyle: 'defense',
+        }),
+      ],
+    );
+    await act(dm, { action: 'restore', combatantId: wren, kind: 'bonus' });
+    expect((await feature('second-wind')).ok).toBe(true);
+    const hp = await h.pool.query<{ hp_current: number }>(
+      'SELECT hp_current FROM actors WHERE id = $1',
+      [pc],
+    );
+    expect(hp.rows[0]?.hp_current).toBeGreaterThanOrEqual(3); // 1 + (1d10 + 1)
+  });
   it('opportunity attacks: off-turn, resolved with the reaction, once per round', async () => {
     const dm = await clients.connect('alice');
     await join(dm, A());

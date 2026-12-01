@@ -39,7 +39,7 @@ describe('character builder (SRD 5.2.1, level 1)', () => {
       name: 'Greatsword',
       bonus: 5,
       damage: '2d6+3 Slashing',
-    });
+    }); // not Light: no off-hand line
     expect(s.gold).toBe(4 + 14);
     expect(s.languages).toEqual(['Common', 'Dwarvish', 'Orc']);
   });
@@ -66,6 +66,14 @@ describe('character builder (SRD 5.2.1, level 1)', () => {
       fightingStyle: undefined,
     };
     expect(checkBuild(barb)).toEqual([]);
+    // Light handaxes (4 of them) get an off-hand line without the Str bonus (2026-11-30).
+    expect(
+      deriveSheet({ ...barb, classEquipment: 'A' }).attacks.find((x) => x.name === 'Handaxe'),
+    ).toMatchObject({
+      damage: '1d6+3 Slashing',
+      offhandDamage: '1d6 Slashing',
+      count: 4,
+    });
     expect(deriveSheet(barb)).toMatchObject({
       armorClass: 10 + 1 + 2,
       armorClassNote: 'Unarmored Defense',

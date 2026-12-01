@@ -5,10 +5,13 @@ import {
   deriveSheet,
   monsterActions,
   monsterForCombatant,
+  offhandRefusal,
+  rageDamage,
   rollDice,
   spellEffect,
   weaponTargeting,
   withHomebrew,
+  WEAPONS,
   type CharacterBuild,
   type DerivedSheet,
   type LevelEntry,
@@ -266,7 +269,7 @@ type ActorRow = {
   armor_class: number | null;
 };
 
-async function loadActors(tx: Queryable, campaignId: string, ids: string[]) {
+export async function loadActors(tx: Queryable, campaignId: string, ids: string[]) {
   const out = new Map<string, ActorRow & { d: DerivedSheet | null }>();
   if (!ids.length) return out;
   const rows = await tx.query<ActorRow>(
@@ -294,6 +297,23 @@ async function loadActors(tx: Queryable, campaignId: string, ids: string[]) {
     out.set(r.id, { ...r, d });
   }
   return out;
+}
+
+/**
+ * Rage Damage (SRD 5.2.1): while Raging, a Strength-based weapon attack deals extra damage
+ * (+2, +3 at level 9, +4 at 16). Finesse weapons count when Strength is the better score.
+ */
+function withRage(
+  dmg: { dice: string; type: string },
+  attacker: Pick<CanonicalCombatant, 'conditions'>,
+  d: Pick<DerivedSheet, 'level' | 'modifiers'>,
+  weapon: string,
+): { dice: string; type: string } {
+  if (!attacker.conditions.includes('Raging')) return dmg;
+  const w = WEAPONS.find((x) => x.name === weapon);
+  if (!w || w.kind === 'ranged') return dmg;
+  if (w.finesse && d.modifiers.dex > d.modifiers.str) return dmg;
+  return { ...dmg, dice: `${dmg.dice}+${rageDamage(d.level)}` };
 }
 
 const spellCost = (s: SpellDef): EconomyKind =>
@@ -407,11 +427,22 @@ export async function resolveAction(args: {
       const use = p.use;
       const w = d.attacks.find((x) => x.name === use.name);
       if (!w) return reject('VALIDATION_FAILED', `${attacker.name} has no ${p.use.name}.`);
+      if (use.offhand) {
+        const no = offhandRefusal(attacker.economy.log, d.attacks, w);
+        if (no) return reject('VALIDATION_FAILED', no);
+      }
       plan = {
-        name: w.name,
-        cost: p.asReaction ? 'reaction' : 'attack',
+        name: use.offhand ? `${w.name} (off-hand)` : w.name,
+        cost: p.asReaction ? 'reaction' : use.offhand ? 'bonus' : 'attack',
         toHit: w.bonus,
-        damage: [splitDamage(w.damage)],
+        damage: [
+          withRage(
+            splitDamage(use.offhand && w.offhandDamage ? w.offhandDamage : w.damage),
+            attacker,
+            d,
+            w.name,
+          ),
+        ],
         save: null,
         heal: null,
         slotLevel: 0,
@@ -542,6 +573,12 @@ export async function resolveAction(args: {
       let amount = Math.floor(r.total * factor);
       const monster = t.pcOwnerProfileId ? null : monsterForCombatant(t.statBlock ?? t.name);
       if (monster) amount = adjustDamage(amount, dmg.type, monster).amount;
+      // Raging (SRD 5.2.1): resistance to Bludgeoning, Piercing and Slashing damage.
+      else if (
+        t.conditions.includes('Raging') &&
+        /^(bludgeoning|piercing|slashing)$/i.test(dmg.type)
+      )
+        amount = Math.floor(amount / 2);
       total += amount;
       parts.push(`${amount} ${dmg.type}`.trim());
     }

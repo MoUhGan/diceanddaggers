@@ -163,6 +163,18 @@ export const CombatAction = z.discriminatedUnion('action', [
   /** Dash: doubles this turn's movement (its player on their turn, or the DM). */
   z.object({ action: z.literal('dash'), combatantId: z.uuid() }).strict(),
   /**
+   * A bonus-action class feature that takes effect (owner request 2026-11-30): Second Wind
+   * heals, Rage starts raging, Cunning Action Dashes / Disengages / Hides. Costs the bonus
+   * action; limited uses come from the character's trackers.
+   */
+  z
+    .object({
+      action: z.literal('feature'),
+      combatantId: z.uuid(),
+      feature: z.enum(['second-wind', 'rage', 'cunning-dash', 'cunning-disengage', 'cunning-hide']),
+    })
+    .strict(),
+  /**
    * Use part of the turn: 'attack' (one attack of the Attack action; the first one spends the
    * action, Extra Attack / Multiattack give more), 'action', 'bonus' or 'reaction'.
    */
@@ -194,7 +206,17 @@ export const CombatAction = z.discriminatedUnion('action', [
       attackerId: z.uuid(),
       targetIds: z.array(z.uuid()).min(1).max(20),
       use: z.discriminatedUnion('kind', [
-        z.object({ kind: z.literal('weapon'), name: z.string().min(1).max(60) }).strict(),
+        z
+          .object({
+            kind: z.literal('weapon'),
+            name: z.string().min(1).max(60),
+            /**
+             * The Light weapon's extra attack (SRD 5.2.1): a Bonus Action after attacking with a
+             * Light weapon this turn, with a different Light weapon (owner request 2026-11-30).
+             */
+            offhand: z.boolean().optional(),
+          })
+          .strict(),
         z.object({ kind: z.literal('spell'), id: z.string().min(1).max(80) }).strict(),
         z.object({ kind: z.literal('monster'), name: z.string().min(1).max(80) }).strict(),
       ]),

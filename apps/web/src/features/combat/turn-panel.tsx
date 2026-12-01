@@ -5,9 +5,14 @@ import {
   deriveSheet,
   monsterActions,
   monsterActionTargeting,
+  offhandRefusal,
+  rageDamage,
+  rageUses,
+  secondWindUses,
   spellEffect,
   spellTargeting,
   weaponTargeting,
+  type BonusFeature,
   type CharacterBuild,
   type DerivedSheet,
   type LevelEntry,
@@ -35,7 +40,7 @@ export type MenuActor =
   | { kind: 'pc'; name: string; actorId: string | null }
   | { kind: 'monster'; name: string; monster: MonsterDef; tokenId: string | null };
 export type MenuUse =
-  | { kind: 'weapon'; name: string }
+  | { kind: 'weapon'; name: string; offhand?: boolean }
   | { kind: 'spell'; id: string }
   | { kind: 'monster'; name: string };
 export type Edge = 'normal' | 'adv' | 'dis';
@@ -133,6 +138,8 @@ type Chip = {
   disabledWhy?: string | undefined;
   /** A feature with no automatic effect: using it marks the bonus action as used. */
   feature?: boolean;
+  /** A feature that takes effect on its own (Second Wind heals, Rage starts…). */
+  effect?: BonusFeature;
   /** What it does, shown on hover (owner request 2026-11-20). */
   tip?: ActionTipInfo;
 };
@@ -159,6 +166,7 @@ export function TurnPanel({
   onClose,
   targets,
   onTargets,
+  onFeature,
 }: {
   /** Close the panel (clicking the creature's name in the turn order brings it back). */
   onClose?: (() => void) | undefined;
@@ -168,6 +176,8 @@ export function TurnPanel({
    */
   targets?: readonly { id: string; name: string }[] | undefined;
   onTargets?: ((ids: string[]) => void) | undefined;
+  /** Use a bonus-action class feature that takes effect (Second Wind, Rage, Cunning Action). */
+  onFeature?: ((f: BonusFeature) => void) | undefined;
   /** Its HP (numbers for its owner and the DM). */
   hp: { current: number; max: number; temp: number } | null;
   /** At 0 HP: its death saves, and the button to roll one. */
@@ -375,7 +385,109 @@ export function TurnPanel({
   // spells and monster bonus actions (also in their own tabs) and class / species features.
   chips.bonus = [...chips.attacks, ...chips.spells].filter((c) => c.cost === 'bonus');
   if (actor.kind === 'pc' && d) {
-    for (const f of d.features.filter((x) => isBonusFeature(x.summary))) {
+    // The Light weapon's extra attack (SRD 5.2.1, owner request 2026-11-30): a Bonus Action
+    // after attacking with a Light weapon, with a different one; no positive modifier to damage.
+    for (const a of d.attacks.filter((x) => x.offhandDamage)) {
+      const why = offhandRefusal(economy.log, d.attacks, a);
+      chips.bonus.push({
+        key: `o:${a.name}`,
+        icon: '🗡',
+        name: `${a.name} (off-hand)`,
+        detail: `${signed(a.bonus)} · ${a.offhandDamage ?? ''}`,
+        cost: 'bonus',
+        tip: {
+          title: `${a.name} (off-hand)`,
+          kind: 'Bonus action · Light weapon',
+          facts: [
+            ['To hit', signed(a.bonus)],
+            ['Damage', a.offhandDamage ?? ''],
+          ],
+          effect:
+            'After you attack with a Light weapon, one extra attack with a different Light weapon. Your ability modifier is not added to its damage (unless it is negative).',
+        },
+        choice: {
+          use: { kind: 'weapon', name: a.name, offhand: true },
+          label: `${a.name} (off-hand)`,
+          targeting: weaponTargeting(a.name) ?? { rangeFt: 5 },
+          heal: false,
+        },
+        disabledWhy: why ?? undefined,
+      });
+    }
+  }
+  if (actor.kind === 'pc' && d) {
+    // Features that take effect on their own (owner request 2026-11-30).
+    const left = (name: string, max: number) => {
+      const t = sheet?.resources.trackers.find((k) => k.name.toLowerCase() === name.toLowerCase());
+      return t ? t.max - t.used : max;
+    };
+    const auto: {
+      feature: BonusFeature;
+      icon: string;
+      name: string;
+      detail: string;
+      max: number;
+    }[] = [];
+    const has = (n: string) => d.features.some((x) => x.name === n);
+    if (has('Second Wind'))
+      auto.push({
+        feature: 'second-wind',
+        icon: '❤',
+        name: 'Second Wind',
+        detail: `heal 1d10+${d.level}`,
+        max: secondWindUses(d.level),
+      });
+    if (has('Rage'))
+      auto.push({
+        feature: 'rage',
+        icon: '😤',
+        name: 'Rage',
+        detail: `+${rageDamage(d.level)} damage, resist B/P/S`,
+        max: rageUses(d.level),
+      });
+    if (has('Cunning Action')) {
+      auto.push({
+        feature: 'cunning-dash',
+        icon: '💨',
+        name: 'Dash',
+        detail: 'Cunning Action: double move',
+        max: 0,
+      });
+      auto.push({
+        feature: 'cunning-disengage',
+        icon: '🏃',
+        name: 'Disengage',
+        detail: 'Cunning Action: no opportunity attacks',
+        max: 0,
+      });
+      auto.push({
+        feature: 'cunning-hide',
+        icon: '🫥',
+        name: 'Hide',
+        detail: 'Cunning Action: try to hide',
+        max: 0,
+      });
+    }
+    for (const a of auto) {
+      const n = a.max ? left(a.feature === 'rage' ? 'Rage' : 'Second Wind', a.max) : null;
+      chips.bonus.push({
+        key: `b:${a.feature}`,
+        icon: a.icon,
+        name: a.name,
+        detail: n !== null ? `${a.detail} · ${n} left` : a.detail,
+        cost: 'bonus',
+        effect: a.feature,
+        choice: {
+          use: { kind: 'weapon', name: a.name },
+          label: a.name,
+          targeting: { rangeFt: 0 },
+          heal: false,
+        },
+        disabledWhy: n !== null && n <= 0 ? 'No uses left. Rest to get them back.' : undefined,
+      });
+    }
+    const handled = new Set(['Second Wind', 'Rage', 'Cunning Action']);
+    for (const f of d.features.filter((x) => isBonusFeature(x.summary) && !handled.has(x.name))) {
       chips.bonus.push({
         key: `f:${f.name}`,
         icon: '⚡',
@@ -402,7 +514,9 @@ export function TurnPanel({
   const tabs = (['attacks', 'spells', 'bonus', 'actions'] as const).filter(
     (t) => t === 'actions' || chips[t].length > 0,
   );
-  const bonusNames = chips.bonus.map((c) => c.name);
+  // Only what can be used now counts as "a bonus action left" (an off-hand attack waits for
+  // a Light-weapon attack first).
+  const bonusNames = chips.bonus.filter((c) => !c.disabledWhy).map((c) => c.name);
 
   // ---- What is left of the turn, in plain words (checklist + coach line) ----
   const moveLeft = movementLeftFt ?? 0;
@@ -811,9 +925,11 @@ export function TurnPanel({
                           : `${c.name}: choose, then click a target`)
                     }
                     onClick={() =>
-                      c.feature
-                        ? onSpend?.('bonus', c.name)
-                        : onChoose({ ...c.choice, edge, secret, cover })
+                      c.effect
+                        ? onFeature?.(c.effect)
+                        : c.feature
+                          ? onSpend?.('bonus', c.name)
+                          : onChoose({ ...c.choice, edge, secret, cover })
                     }
                   >
                     <span className="chip-icon" aria-hidden="true">

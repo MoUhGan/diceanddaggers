@@ -122,6 +122,8 @@ export type WeaponDef = {
   damageType: 'Bludgeoning' | 'Piercing' | 'Slashing';
   /** Finesse: use the better of Str and Dex. Thrown melee weapons still use Str. */
   finesse?: true;
+  /** Light (SRD 5.2.1): after attacking with one, an extra Bonus Action attack with another. */
+  light?: true;
 };
 export const WEAPONS: WeaponDef[] = [
   {
@@ -129,6 +131,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Club',
     category: 'simple',
     kind: 'melee',
+    light: true,
     damage: '1d4',
     damageType: 'Bludgeoning',
   },
@@ -137,6 +140,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Dagger',
     category: 'simple',
     kind: 'melee',
+    light: true,
     damage: '1d4',
     damageType: 'Piercing',
     finesse: true,
@@ -154,6 +158,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Handaxe',
     category: 'simple',
     kind: 'melee',
+    light: true,
     damage: '1d6',
     damageType: 'Slashing',
   },
@@ -170,6 +175,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Light Hammer',
     category: 'simple',
     kind: 'melee',
+    light: true,
     damage: '1d4',
     damageType: 'Bludgeoning',
   },
@@ -194,6 +200,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Sickle',
     category: 'simple',
     kind: 'melee',
+    light: true,
     damage: '1d4',
     damageType: 'Slashing',
   },
@@ -340,6 +347,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Scimitar',
     category: 'martial',
     kind: 'melee',
+    light: true,
     damage: '1d6',
     damageType: 'Slashing',
     finesse: true,
@@ -349,6 +357,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Shortsword',
     category: 'martial',
     kind: 'melee',
+    light: true,
     damage: '1d6',
     damageType: 'Piercing',
     finesse: true,
@@ -399,6 +408,7 @@ export const WEAPONS: WeaponDef[] = [
     name: 'Hand Crossbow',
     category: 'martial',
     kind: 'ranged',
+    light: true,
     damage: '1d6',
     damageType: 'Piercing',
   },
