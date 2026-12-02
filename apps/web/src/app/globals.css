@@ -5269,6 +5269,10 @@ button.eco-pip.used:hover {
   color: #ef4444;
   font-variant-numeric: tabular-nums;
 }
+/* Why damage was halved, doubled or blocked (resistance, vulnerability, immunity). */
+.chat2-battle .log-resist {
+  color: #facc15;
+}
 .chat2-battle .log-heal {
   color: #4ade80;
   font-variant-numeric: tabular-nums;

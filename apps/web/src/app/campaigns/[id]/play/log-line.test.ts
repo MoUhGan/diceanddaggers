@@ -16,7 +16,7 @@ describe('battle lines in the chat', () => {
     expect(out).toContain('<strong class="log-name" style="color:#c084fc">Goblin A</strong>');
     expect(out).toContain('<strong class="log-damage">9 slashing damage</strong>');
   });
-  it('leaves the explanation of halved damage and other numbers plain', () => {
+  it('shows the explanation of halved damage yellow', () => {
     const out = html(
       "gward's Dagger deals 3 piercing damage (rolled 7, halved: Specter resists piercing) to Specter.",
       [
@@ -25,7 +25,15 @@ describe('battle lines in the chat', () => {
       ],
     );
     expect(out).toContain('<strong class="log-damage">3 piercing damage</strong>');
-    expect(out).toContain('(rolled <span class="log-num">7</span>, halved:');
+    expect(out).toContain(
+      '<span class="log-resist">(rolled 7, halved: Specter resists piercing)</span>',
+    );
+  });
+  it('leaves other numbers plain', () => {
+    const out = html('Skeleton A hits gward. (rolled 22 vs AC 13)', [['gward', '#22c55e']]);
+    expect(out).toContain(
+      '(rolled <span class="log-num">22</span> vs AC <span class="log-num">13</span>)',
+    );
   });
   it('shows healing green', () => {
     const out = html('Wren regains 5 HP.', [['Wren', '#22c55e']]);

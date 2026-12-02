@@ -16,11 +16,13 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const DAMAGE = String.raw`\d+(?: [a-z]+)? damage`;
 /** "regains 5 HP". */
 const HEALING = String.raw`regains \d+ HP`;
+/** "(rolled 7, halved: Specter resists piercing)": why the damage differs from the dice. */
+const RESIST = String.raw`\(rolled \d+, [^)]*\)`;
 
 export function LogText({ text, colors }: { text: string; colors: NameColors }): ReactNode {
   const names = [...colors.keys()].filter(Boolean).sort((a, b) => b.length - a.length);
   const pattern = new RegExp(
-    `${names.length ? `(${names.map(escape).join('|')})` : '(?!)'}|(${DAMAGE})|(${HEALING})|(\\d+(?:/\\d+)?)`,
+    `${names.length ? `(${names.map(escape).join('|')})` : '(?!)'}|(${DAMAGE})|(${HEALING})|(${RESIST})|(\\d+(?:/\\d+)?)`,
     'g',
   );
   const out: ReactNode[] = [];
@@ -47,10 +49,16 @@ export function LogText({ text, colors }: { text: string; colors: NameColors }):
           {m[3]}
         </strong>,
       );
+    } else if (m[4]) {
+      out.push(
+        <span key={k++} className="log-resist">
+          {m[4]}
+        </span>,
+      );
     } else {
       out.push(
         <span key={k++} className="log-num">
-          {m[4]}
+          {m[5]}
         </span>,
       );
     }
