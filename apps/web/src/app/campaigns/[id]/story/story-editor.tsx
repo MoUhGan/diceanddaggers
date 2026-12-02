@@ -240,7 +240,9 @@ export function StoryEditor({
       if (d.unpainted.length === 0) {
         setNotice({
           ok: true,
-          text: made ? `${made}Find them on the Scenes tab.` : 'Every place already has its map. Find them on the Scenes tab.',
+          text: made
+            ? `${made}Find them on the Scenes tab.`
+            : 'Every place already has its map. Find them on the Scenes tab.',
         });
         return;
       }
@@ -253,7 +255,10 @@ export function StoryEditor({
       );
       setNotice(
         r.failed === 0
-          ? { ok: true, text: `${made}Painted ${r.painted} map${r.painted === 1 ? '' : 's'}. Find them on the Scenes tab.` }
+          ? {
+              ok: true,
+              text: `${made}Painted ${r.painted} map${r.painted === 1 ? '' : 's'}. Find them on the Scenes tab.`,
+            }
           : {
               ok: r.painted > 0,
               text: `${made}Painted ${r.painted} of ${r.painted + r.failed} maps; the rest are plain grids for now (${describeFailure(r.firstError)}). Press Build the maps again to retry, or paint one on its scene.`,
@@ -1519,6 +1524,11 @@ function ChapterEditor({
   );
 }
 
+/**
+ * Recurring NPCs (owner request 2026-12-02): read-only cards showing everything, so nothing is
+ * changed by accident and no text is cut off. The pencil opens a pop-up to edit one; Add NPC
+ * opens the same pop-up for a new one.
+ */
 function NpcList({
   list,
   onChange,
@@ -1526,49 +1536,141 @@ function NpcList({
   list: StoryDoc['npcs'];
   onChange: (l: StoryDoc['npcs']) => void;
 }) {
+  type Npc = StoryDoc['npcs'][number];
+  /** The NPC being edited: an existing one's index, or a new one (index -1). */
+  const [edit, setEdit] = useState<{ at: number; npc: Npc } | null>(null);
+  const save = () => {
+    if (!edit) return;
+    const npc = { ...edit.npc, name: edit.npc.name.trim() || 'Unnamed NPC' };
+    onChange(edit.at < 0 ? [...list, npc] : list.map((x, j) => (j === edit.at ? npc : x)));
+    setEdit(null);
+  };
+  const put = (patch: Partial<Npc>) =>
+    setEdit((e) => (e ? { ...e, npc: { ...e.npc, ...patch } } : e));
   return (
-    <Rows
-      items={list}
-      onChange={onChange}
-      blank={() => ({
-        id: newId(),
-        name: 'New NPC',
-        role: '',
-        description: '',
-        motive: '',
-        secret: '',
-      })}
-      addLabel="+ NPC"
-      render={(n, put) => (
-        <>
-          <div className="field-row">
-            <Text label="Name" value={n.name} onChange={(v) => put({ ...n, name: v })} max={120} />
-            <Text label="Role" value={n.role} onChange={(v) => put({ ...n, role: v })} />
-          </div>
-          <Text
-            label="Description"
-            value={n.description}
-            onChange={(v) => put({ ...n, description: v })}
-            multiline
-          />
-          <div className="field-row">
+    <div className="npc-board">
+      {list.length === 0 && (
+        <p className="muted">No recurring NPCs yet. Add the faces the party will meet again.</p>
+      )}
+      <ul className="plain npc-cards">
+        {list.map((n, i) => (
+          <li key={n.id} className="npc-card">
+            <div className="npc-card-head">
+              <div className="npc-card-title">
+                <strong>{n.name || 'Unnamed NPC'}</strong>
+                {n.role && <span className="npc-card-role">{n.role}</span>}
+              </div>
+              <button
+                type="button"
+                className="icon-button npc-card-edit"
+                aria-label={`Edit ${n.name}`}
+                title="Edit"
+                onClick={() => setEdit({ at: i, npc: n })}
+              >
+                <Icon name="pencil" />
+              </button>
+            </div>
+            {n.description && <p className="npc-card-text">{n.description}</p>}
+            {n.motive && (
+              <p className="npc-card-text">
+                <span className="npc-card-label">Wants</span> {n.motive}
+              </p>
+            )}
+            {n.secret && (
+              <p className="npc-card-text npc-card-secret">
+                <span className="npc-card-label">
+                  <Icon name="lock" /> Secret
+                </span>{' '}
+                {n.secret}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div>
+        <button
+          type="button"
+          onClick={() =>
+            setEdit({
+              at: -1,
+              npc: { id: newId(), name: '', role: '', description: '', motive: '', secret: '' },
+            })
+          }
+        >
+          <Icon name="plus" /> Add NPC
+        </button>
+      </div>
+      {edit && (
+        <Popup
+          label={edit.at < 0 ? 'New NPC' : `Edit ${edit.npc.name}`}
+          onClose={() => setEdit(null)}
+          wide
+        >
+          <h2 className="grid-popup-title">
+            <Icon name="drama" /> {edit.at < 0 ? 'New NPC' : 'Edit NPC'}
+          </h2>
+          <form
+            className="form stack npc-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+          >
+            <div className="field-row">
+              <Text
+                label="Name"
+                value={edit.npc.name}
+                onChange={(v) => put({ name: v })}
+                max={120}
+              />
+              <Text label="Role" value={edit.npc.role} onChange={(v) => put({ role: v })} />
+            </div>
+            <Text
+              label="Description"
+              value={edit.npc.description}
+              onChange={(v) => put({ description: v })}
+              multiline
+            />
             <Text
               label="Wants"
-              value={n.motive}
-              onChange={(v) => put({ ...n, motive: v })}
+              value={edit.npc.motive}
+              onChange={(v) => put({ motive: v })}
               max={1000}
+              multiline
             />
             <Text
               label="Secret"
               dm
-              value={n.secret}
-              onChange={(v) => put({ ...n, secret: v })}
+              value={edit.npc.secret}
+              onChange={(v) => put({ secret: v })}
               max={1000}
+              multiline
             />
-          </div>
-        </>
+            <div className="actions npc-form-actions">
+              <button type="submit" className="primary">
+                {edit.at < 0 ? 'Add NPC' : 'Save'}
+              </button>
+              <button type="button" onClick={() => setEdit(null)}>
+                Cancel
+              </button>
+              {edit.at >= 0 && (
+                <button
+                  type="button"
+                  className="danger subtle-danger npc-form-delete"
+                  onClick={() => {
+                    if (!window.confirm(`Remove ${edit.npc.name || 'this NPC'}?`)) return;
+                    onChange(list.filter((_, j) => j !== edit.at));
+                    setEdit(null);
+                  }}
+                >
+                  <Icon name="trash" /> Remove
+                </button>
+              )}
+            </div>
+          </form>
+        </Popup>
       )}
-    />
+    </div>
   );
 }
 

@@ -10767,3 +10767,116 @@ main.scene-wide .scene-back:hover {
   flex-wrap: wrap;
   gap: 0.3rem;
 }
+
+/* Recurring NPCs: read-only cards, every word visible; editing in a pop-up (2026-12-02). */
+.npc-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.npc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+.npc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 25%, transparent);
+  background: color-mix(in srgb, var(--surface) 90%, black);
+  min-width: 0;
+}
+.npc-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.npc-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1;
+  min-width: 0;
+}
+.npc-card-title strong {
+  font-size: 1.05rem;
+  color: var(--focus);
+  overflow-wrap: anywhere;
+}
+.npc-card-role {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.npc-card-edit {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border-radius: 999px;
+}
+.npc-card-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.npc-card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-right: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--focus);
+}
+.npc-card-secret {
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.4rem;
+  border-left: 3px solid #e5484d;
+  background: color-mix(in srgb, #e5484d 9%, transparent);
+}
+.npc-card-secret .npc-card-label {
+  color: #f87171;
+}
+.npc-form textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.npc-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.npc-form-delete {
+  margin-left: auto;
+}
+.npc-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.npc-form .field input,
+.npc-form .field textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.npc-form .field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.form.npc-form {
+  max-width: none;
+}
