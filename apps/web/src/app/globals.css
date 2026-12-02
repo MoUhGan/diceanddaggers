@@ -10748,3 +10748,22 @@ main.scene-wide .scene-back:hover {
   padding: 0.25rem 0.6rem;
   font-size: 0.82rem;
 }
+
+/* Your own Party row is highlighted instead of a "you" chip (owner request 2026-12-02). */
+.party-row.is-self {
+  margin: 0.1rem 0;
+  padding: 0.3rem 0.5rem 0.3rem 0.6rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--focus) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--focus);
+}
+.party-row.is-self .party-name,
+.party-row.is-self .party-name strong {
+  color: var(--focus);
+}
+.party-row .party-name {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}

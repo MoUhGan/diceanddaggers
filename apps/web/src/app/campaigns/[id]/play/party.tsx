@@ -157,7 +157,7 @@ export function Party({
                   key={m.profileId}
                   data-profile-id={m.profileId}
                   data-presence={status}
-                  className="party-row"
+                  className={m.isSelf ? "party-row is-self" : "party-row"}
                   title={`${ROLE_TEXT[m.role]} · ${STATUS_TEXT[status]}`}
                 >
                   <span className={`presence-dot presence-${status}`} aria-hidden="true" />
@@ -184,7 +184,7 @@ export function Party({
                         </CharacterHover>
                       );
                     })()}
-                    {m.isSelf && <span className="chip chip-accent">you</span>}
+                    {m.isSelf && <span className="visually-hidden"> (you)</span>}
                     {m.role === 'co_dm' && <span className="chip chip-muted">co-DM</span>}
                   </span>
                   <span className="muted small">{STATUS_TEXT[status]}</span>
