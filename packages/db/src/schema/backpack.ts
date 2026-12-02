@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { campaigns } from './campaigns';
 import { actors } from './characters';
+import { profiles } from './core';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -129,5 +130,35 @@ export const characterWishes = pgTable(
     ),
     index('character_wishes_actor_idx').on(t.actorId, t.sortOrder),
     index('character_wishes_campaign_idx').on(t.campaignId),
+  ],
+);
+
+/**
+ * "The DM gave you …" (owner request 2026-12-02): one row per gift to a player's character,
+ * for the pop-up on that player's screen. Only the profile it is for reads it; it stays until
+ * they close the pop-up, so a player who was away still sees it when they come back.
+ */
+export const lootNotices = pgTable(
+  'loot_notices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => actors.id, { onDelete: 'cascade' }),
+    /** The player who owns the character (at the time of the gift). */
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    /** What was given, e.g. "+1 Longsword and 50 GP". */
+    text: text('text').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    seenAt: ts('seen_at'),
+  },
+  (t) => [
+    check('loot_notices_text_length', sql`length(${t.text}) BETWEEN 1 AND 500`),
+    index('loot_notices_unseen_idx').on(t.profileId, t.campaignId, t.createdAt),
   ],
 );

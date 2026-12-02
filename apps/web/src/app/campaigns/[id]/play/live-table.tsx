@@ -55,6 +55,7 @@ import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { MySheetButton } from '../../../../features/characters/sheet-modal';
 import { DownBanner } from '../../../../features/combat/down-banner';
+import { GiftPopup } from '../../../../features/characters/gift-popup';
 import { LevelUpCallout } from '../../../../features/characters/level-up-callout';
 import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
@@ -1517,8 +1518,10 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           }}
         />
       )}
-      {/* "Who downed whom", across the top of every screen. */}
+      {/* "Who downed whom", a pop-up in the middle of every screen. */}
       <DownBanner log={combat?.log} colors={nameColors} />
+      {/* "You received a gift!" when the DM gives this player's character something. */}
+      {myCharacter && <GiftPopup campaignId={campaignId} />}
       {/* Rolls show as 3D dice whether or not a map is up. */}
       <DiceOverlay
         rolls={rolls}

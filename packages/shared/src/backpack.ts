@@ -241,3 +241,28 @@ export const CampaignWishesResponse = z
 /** One backpack item's own fields (no ids): used by character files. */
 export const BackpackItemFields = z.object(itemFields).strict();
 export type BackpackItemFields = z.infer<typeof BackpackItemFields>;
+
+/**
+ * "The DM gave you …" pop-ups (owner request 2026-12-02). GET /api/campaigns/:campaignId/
+ * loot/notices: this viewer's own gifts not yet dismissed, oldest first. POST …/loot/notices/
+ * seen {ids}: dismiss them (only the viewer's own; other ids are ignored).
+ */
+export const LootNotice = z
+  .object({
+    id: z.uuid(),
+    actorId: z.uuid(),
+    /** The character who received it. */
+    characterName: z.string(),
+    /** What was given, e.g. "+1 Longsword and 50 GP". */
+    text: z.string(),
+    at: z.string(),
+  })
+  .strict();
+export type LootNotice = z.infer<typeof LootNotice>;
+export const LootNoticesResponse = z
+  .object({
+    data: z.array(LootNotice),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
+export const LootNoticesSeenRequest = z.object({ ids: z.array(z.uuid()).min(1).max(20) }).strict();

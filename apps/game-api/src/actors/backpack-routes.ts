@@ -11,6 +11,7 @@ import {
   BackpackRequest,
   CharacterBuildSchema,
   COIN_KINDS,
+  LootNoticesSeenRequest,
   LootRequest,
   type CoinKind,
   ERROR_CODES,
@@ -52,7 +53,7 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
     campaignId: string,
     actorId: string,
     a: CampaignAccess,
-  ): Promise<{ sheet: Record<string, unknown> }> {
+  ): Promise<{ sheet: Record<string, unknown>; owner: string | null }> {
     const row = (
       await q.query<{ owner_profile_id: string | null; sheet_data: Record<string, unknown> }>(
         `SELECT owner_profile_id, sheet_data FROM actors
@@ -65,7 +66,26 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
       // Another player's backpack does not exist for this viewer.
       throw notFound();
     }
-    return { sheet: row.sheet_data };
+    return { sheet: row.sheet_data, owner: row.owner_profile_id };
+  }
+
+  /**
+   * "The DM gave you …" (owner request 2026-12-02): a pop-up for the character's player when
+   * someone else (the DM side) puts something in their backpack. Not for one's own changes.
+   */
+  async function notify(
+    tx: Queryable,
+    campaignId: string,
+    actorId: string,
+    owner: string | null,
+    giver: string,
+    text: string,
+  ): Promise<void> {
+    if (!owner || owner === giver || !text) return;
+    await tx.query(
+      `INSERT INTO loot_notices (campaign_id, actor_id, profile_id, text) VALUES ($1, $2, $3, $4)`,
+      [campaignId, actorId, owner, text.slice(0, 500)],
+    );
   }
 
   /** Make sure the purse exists; copy the builder's starting gear and gold in once. */
@@ -216,7 +236,7 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
     }
     const p = parsed.data;
     const out = await inTx(async (tx) => {
-      const { sheet } = await guard(tx, campaignId, actorId, a);
+      const { sheet, owner } = await guard(tx, campaignId, actorId, a);
       await ensure(tx, campaignId, actorId, sheet); // also locks the purse row
       const attunedCount = async (except?: string) =>
         Number(
@@ -258,6 +278,14 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
             ],
           );
           message = `${i.name} goes into the backpack.`;
+          await notify(
+            tx,
+            campaignId,
+            actorId,
+            owner,
+            a.profileId,
+            (i.quantity ?? 1) > 1 ? `${i.quantity} × ${i.name}` : i.name,
+          );
           break;
         }
         case 'update': {
@@ -353,6 +381,17 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
             [actorId, next.cp, next.sp, next.ep, next.gp, next.pp],
           );
           message = said.length ? `Purse: ${said.join(', ')}.` : 'No change.';
+          // Coins added by the DM side (not taken away) are a gift.
+          await notify(
+            tx,
+            campaignId,
+            actorId,
+            owner,
+            a.profileId,
+            COIN_KINDS.filter((k) => (p.delta[k] ?? 0) > 0)
+              .map((k) => `${p.delta[k]} ${k.toUpperCase()}`)
+              .join(', '),
+          );
           break;
         }
       }
@@ -397,8 +436,13 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
       const ids = [...new Set(p.actorIds.map((x) => x.toLowerCase()))];
       const given = await inTx(async (tx) => {
         const rows = (
-          await tx.query<{ id: string; name: string; sheet_data: Record<string, unknown> }>(
-            `SELECT id, name, sheet_data FROM actors
+          await tx.query<{
+            id: string;
+            name: string;
+            sheet_data: Record<string, unknown>;
+            owner_profile_id: string | null;
+          }>(
+            `SELECT id, name, sheet_data, owner_profile_id FROM actors
               WHERE campaign_id = $1 AND kind = 'pc' AND id = ANY($2::uuid[])
               ORDER BY id`,
             [campaignId, ids],
@@ -471,6 +515,7 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
             `UPDATE actor_purses SET version = version + 1, updated_at = now() WHERE actor_id = $1`,
             [id],
           );
+          await notify(tx, campaignId, id, r.owner_profile_id, a.profileId, parts.join(' and '));
           out.push({ actorId: id, name: r.name, text: parts.join(' and ') || 'nothing' });
         }
         return out;
@@ -483,6 +528,69 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
         },
         meta: { requestId: req.id },
       };
+    },
+  );
+
+  /** "The DM gave you …": this viewer's own gifts not yet dismissed (owner request 2026-12-02). */
+  app.get(
+    '/api/campaigns/:campaignId/loot/notices',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const a = await loadCampaignAccess(db, campaignId, requirePrincipal(req.principal).profileId);
+      if (!a) throw notFound();
+      const rows = await db.query<{
+        id: string;
+        actor_id: string;
+        name: string;
+        text: string;
+        created_at: Date;
+      }>(
+        `SELECT n.id, n.actor_id, a.name, n.text, n.created_at
+           FROM loot_notices n JOIN actors a ON a.id = n.actor_id
+          WHERE n.campaign_id = $1 AND n.profile_id = $2 AND n.seen_at IS NULL
+            AND a.owner_profile_id = $2
+          ORDER BY n.created_at, n.id LIMIT 10`,
+        [campaignId, a.profileId],
+      );
+      reply.header('cache-control', 'private, no-store');
+      return {
+        data: rows.rows.map((r) => ({
+          id: r.id,
+          actorId: r.actor_id,
+          characterName: r.name,
+          text: r.text,
+          at: r.created_at.toISOString(),
+        })),
+        meta: { requestId: req.id },
+      };
+    },
+  );
+  /** Dismiss gift pop-ups: only the viewer's own (anyone else's ids change nothing). */
+  app.post(
+    '/api/campaigns/:campaignId/loot/notices/seen',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const a = await loadCampaignAccess(db, campaignId, requirePrincipal(req.principal).profileId);
+      if (!a) throw notFound();
+      const parsed = LootNoticesSeenRequest.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ApiError(
+          422,
+          ERROR_CODES.VALIDATION_FAILED,
+          'That is not a list of notices.',
+          {},
+          validationDetails(parsed.error.issues),
+        );
+      }
+      await db.query(
+        `UPDATE loot_notices SET seen_at = now()
+          WHERE campaign_id = $1 AND profile_id = $2 AND id = ANY($3::uuid[]) AND seen_at IS NULL`,
+        [campaignId, a.profileId, parsed.data.ids],
+      );
+      reply.code(204);
+      return reply.send();
     },
   );
 }

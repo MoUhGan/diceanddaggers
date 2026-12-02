@@ -1,7 +1,7 @@
 /** The backpack (owner request 2026-11-22): owner or DM only; coins never go negative. */
 import { randomUUID } from 'node:crypto';
 import { runMigrations } from '@vtt/db/migrate';
-import { BackpackResponse, CharacterResponse } from '@vtt/shared';
+import { BackpackResponse, CharacterResponse, LootNoticesResponse } from '@vtt/shared';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -169,5 +169,52 @@ describe('backpack', () => {
     expect([a1.purse.gp, a1.purse.sp, a2.purse.gp, a2.purse.sp]).toEqual([13, 3, 12, 3]);
     expect(a1.items.map((i) => [i.name, i.kind])).toEqual([['Potion of Healing', 'potion']]);
     expect(a2.items).toHaveLength(1);
+  });
+
+  it('a gift pops up for its player only, once, until they press OK', async () => {
+    const made = await w.as(app, 'bob', 'POST', `/api/campaigns/${A()}/actors`, {
+      body: { name: 'Wren', hpMax: 10, hpCurrent: 10, level: 1 },
+      headers: { 'idempotency-key': randomUUID() },
+    });
+    const d = CharacterResponse.parse(made.json()).data;
+    const id = d.view === 'full' ? d.sheet.id : '';
+    const notices = async (who: IdentityName) => {
+      const r = await w.as(app, who, 'GET', `/api/campaigns/${A()}/loot/notices`);
+      return r.statusCode === 200
+        ? LootNoticesResponse.parse(r.json()).data
+        : (r.statusCode as unknown as never);
+    };
+    // The player's own changes are not gifts.
+    await post('bob', id, { op: 'add', item: { name: 'Rope' } });
+    await post('bob', id, { op: 'coins', delta: { gp: 3 } });
+    expect(await notices('bob')).toEqual([]);
+
+    // The DM gives (from the Give pop-up, and straight into the backpack); taking coins away is
+    // not a gift.
+    await w.as(app, 'alice', 'POST', `/api/campaigns/${A()}/loot`, {
+      body: { actorIds: [id], item: { name: 'Bag of Holding', quantity: 1 }, coins: { gp: 50 } },
+    });
+    await post('alice', id, { op: 'add', item: { name: 'Torch', quantity: 2 } });
+    await post('alice', id, { op: 'coins', delta: { gp: -1 } });
+    const mine = await notices('bob');
+    expect(mine.map((n) => [n.characterName, n.text])).toEqual([
+      ['Wren', 'Bag of Holding and 50 GP'],
+      ['Wren', '2 × Torch'],
+    ]);
+
+    // Nobody else sees them: the DM, another member, an outsider (not a member: 404).
+    expect(await notices('alice')).toEqual([]);
+    expect(await notices('carmen')).toEqual([]);
+    expect((await w.as(app, 'erin', 'GET', `/api/campaigns/${A()}/loot/notices`)).statusCode).toBe(
+      404,
+    );
+    // Someone else cannot dismiss them.
+    const seen = (who: IdentityName, ids: string[]) =>
+      w.as(app, who, 'POST', `/api/campaigns/${A()}/loot/notices/seen`, { body: { ids } });
+    expect((await seen('alice', [mine[0]?.id ?? ''])).statusCode).toBe(204);
+    expect(await notices('bob')).toHaveLength(2);
+    // OK dismisses one.
+    expect((await seen('bob', [mine[0]?.id ?? ''])).statusCode).toBe(204);
+    expect((await notices('bob')).map((n) => n.text)).toEqual(['2 × Torch']);
   });
 });

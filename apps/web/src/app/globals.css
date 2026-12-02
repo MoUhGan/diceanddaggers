@@ -11117,3 +11117,70 @@ main.scene-wide .scene-back:hover {
     }
   }
 }
+
+/* "You received a gift!" in the middle of the player's screen (owner request 2026-12-02). */
+.gift-pop-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1960;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.gift-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: min(30rem, 90vw);
+  padding: 1.4rem 2.2rem 1.5rem;
+  border-radius: 1.1rem;
+  text-align: center;
+  background: var(--surface);
+  border: 2px solid var(--focus);
+  box-shadow:
+    0 20px 50px rgb(0 0 0 / 0.65),
+    0 0 30px color-mix(in srgb, var(--focus) 40%, transparent);
+  pointer-events: auto;
+  animation: gift-pop-in 0.35s ease-out;
+}
+.gift-pop h2,
+.gift-pop p {
+  margin: 0;
+}
+.gift-pop h2 {
+  font-size: 1.4rem;
+}
+.gift-pop-icon svg {
+  width: 2.8rem;
+  height: 2.8rem;
+  color: var(--focus);
+}
+.gift-pop-what {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--focus);
+}
+.gift-pop .primary {
+  margin-top: 0.5rem;
+  min-width: 6rem;
+}
+@keyframes gift-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-pop {
+    animation: none;
+  }
+}
