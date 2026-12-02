@@ -6220,6 +6220,59 @@ button.turn-tile:hover {
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
   font-weight: 600;
 }
+/* "The enemies are down! Waiting for the DM…" as a pop-up in the middle (owner request
+   2026-12-02). Only the card takes clicks; the table stays usable around it. */
+.fight-wait-pop-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.fight-wait-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: min(30rem, 90vw);
+  padding: 1.4rem 2.2rem 1.5rem;
+  border-radius: 1.1rem;
+  text-align: center;
+  background: var(--surface);
+  border: 2px solid var(--focus);
+  box-shadow:
+    0 20px 50px rgb(0 0 0 / 0.65),
+    0 0 26px color-mix(in srgb, var(--focus) 35%, transparent);
+  pointer-events: auto;
+  animation: tip-in 0.25s ease-out;
+}
+.fight-wait-pop.fallen {
+  border-color: #b91c1c;
+  box-shadow:
+    0 20px 50px rgb(0 0 0 / 0.65),
+    0 0 26px rgb(220 38 38 / 0.35);
+}
+.fight-wait-pop h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.fight-wait-pop p {
+  margin: 0;
+}
+.fight-wait-pop-icon svg {
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--focus);
+}
+.fight-wait-pop.fallen .fight-wait-pop-icon svg {
+  color: #f87171;
+}
+.fight-wait-pop .primary {
+  margin-top: 0.5rem;
+  min-width: 6rem;
+}
 .fight-end {
   position: fixed;
   inset: 0;
@@ -10928,37 +10981,40 @@ main.scene-wide .scene-back:hover {
   max-width: none;
 }
 
-/* "Who downed whom" across the top of every screen (owner request 2026-12-02): fades in,
-   holds, and fades out over 3 seconds. */
+/* "Who downed whom": a pop-up in the middle of every screen (owner requests 2026-12-02).
+   Pops in, holds 5 seconds, fades out (6 seconds in all). */
 .down-banner-wrap {
   position: fixed;
-  top: 4.5rem;
-  left: 0;
-  right: 0;
+  inset: 0;
   z-index: 1950;
   display: flex;
+  align-items: center;
   justify-content: center;
   pointer-events: none;
 }
 .down-banner {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
-  max-width: min(42rem, 92vw);
-  padding: 0.65rem 1.4rem;
-  border-radius: 999px;
-  font-size: 1.15rem;
+  gap: 0.5rem;
+  max-width: min(36rem, 90vw);
+  padding: 1.3rem 2.2rem 1.4rem;
+  border-radius: 1.1rem;
+  font-size: 1.45rem;
+  line-height: 1.3;
   text-align: center;
   color: var(--text);
-  background: linear-gradient(90deg, rgb(60 8 8 / 0.92), rgb(28 10 10 / 0.95), rgb(60 8 8 / 0.92));
-  border: 1px solid #b91c1c;
+  background: radial-gradient(ellipse at center, rgb(70 10 10 / 0.95), rgb(24 8 8 / 0.96));
+  border: 2px solid #b91c1c;
   box-shadow:
-    0 12px 32px rgb(0 0 0 / 0.55),
-    0 0 18px rgb(220 38 38 / 0.35);
-  animation: down-banner 3s ease-in-out forwards;
+    0 20px 50px rgb(0 0 0 / 0.65),
+    0 0 30px rgb(220 38 38 / 0.4);
+  animation: down-banner 6s ease-in-out forwards;
 }
 .down-banner > svg {
   flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
   color: #f87171;
 }
 .down-banner-name {
@@ -10966,33 +11022,38 @@ main.scene-wide .scene-back:hover {
 }
 .down-banner-with {
   color: var(--muted);
+  font-size: 1.1rem;
 }
 @keyframes down-banner {
   0% {
     opacity: 0;
-    transform: translateY(-0.8rem);
+    transform: scale(0.8);
   }
-  15%,
-  80% {
+  6% {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1.04);
+  }
+  9%,
+  92% {
+    opacity: 1;
+    transform: scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-0.4rem);
+    transform: scale(0.96);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .down-banner {
-    animation: down-banner-fade 3s linear forwards;
+    animation: down-banner-fade 6s linear forwards;
   }
   @keyframes down-banner-fade {
     0%,
     100% {
       opacity: 0;
     }
-    10%,
-    85% {
+    6%,
+    92% {
       opacity: 1;
     }
   }

@@ -6,11 +6,11 @@ import { Icon } from '../ui/icon';
 
 type Down = { key: string; by: string; with: string; target: string };
 
-/** How long each banner stays, fade in and out included (owner request 2026-12-02). */
-export const DOWN_BANNER_MS = 3000;
+/** How long each pop-up stays: pops in, holds 5 seconds, fades out (owner request 2026-12-02). */
+export const DOWN_BANNER_MS = 6000;
 
 /**
- * "gward downs the Specter" across the top of every screen when an attack or spell drops an
+ * "gward downed Specter" as a pop-up in the middle of every screen when an attack or spell drops an
  * enemy to 0 HP (owner request 2026-12-02). Driven by the battle log this viewer receives, so
  * a hidden creature's fall (a DM-only line) only shows on the DM's screen. Lines already in
  * the log when the table opens are not replayed; several at once show one after another.

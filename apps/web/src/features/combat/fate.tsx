@@ -431,6 +431,13 @@ export function FightEnd({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string | null>(null);
+  /** A player put the "waiting for the DM" pop-up away (back to the small pill at the top). */
+  const [waitTucked, setWaitTucked] = useState<string | null>(null);
+  // Once the DM has decided (or the fight goes on), the next decision pops up again.
+  const outcomeOpen = !!combat?.outcomeOpen;
+  useEffect(() => {
+    if (!outcomeOpen) setWaitTucked(null);
+  }, [outcomeOpen]);
   const [busy, setBusy] = useState(false);
   /** "Divine intervention": the DM picks which fallen hero rises. */
   const [divine, setDivine] = useState(false);
@@ -517,9 +524,35 @@ export function FightEnd({
 
   if (!combat.outcomeOpen) return null;
   if (!manage) {
+    const fallen = combat.outcome === 'fallen';
+    const outcomeKey = combat.outcome ?? 'open';
+    // A pop-up in the middle of the screen (owner request 2026-12-02); OK puts it away into
+    // the small pill at the top, which stays until the DM decides.
+    if (waitTucked !== outcomeKey) {
+      return (
+        <div className="fight-wait-pop-wrap">
+          <div
+            className={`fight-wait-pop${fallen ? ' fallen' : ''}`}
+            role="alertdialog"
+            aria-label={fallen ? 'All the heroes have fallen' : 'The enemies are down'}
+          >
+            <p className="fight-wait-pop-icon" aria-hidden="true">
+              <Icon name={fallen ? 'skull' : 'trophy'} />
+            </p>
+            <h2>{fallen ? 'All the heroes have fallen…' : 'The enemies are down!'}</h2>
+            <p className="muted">
+              {fallen ? 'The DM decides what happens next.' : 'Waiting for the DM…'}
+            </p>
+            <button type="button" className="primary" onClick={() => setWaitTucked(outcomeKey)}>
+              OK
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="fight-wait" role="status">
-        {combat.outcome === 'fallen' ? (
+        {fallen ? (
           <>
             <Icon name="skull" /> All the heroes have fallen… the DM decides what happens next.
           </>
