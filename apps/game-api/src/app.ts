@@ -20,6 +20,7 @@ import { registerRollRoutes } from './live/roll-routes.js';
 import { registerChatRoutes } from './live/chat-routes.js';
 import { registerCombatRoutes } from './live/combat-routes.js';
 import { registerStoryRoutes } from './story/story-routes.js';
+import { registerStoryTableRoutes } from './story/story-table-routes.js';
 import { registerForgeVoiceRoute, type speakKeeper } from './story/forge-voice.js';
 import { registerBuildScenesRoute } from './story/build-scenes.js';
 import {
@@ -29,6 +30,7 @@ import {
 } from './scenes/scene-helper.js';
 import { registerMemorialRoutes } from './live/memorial-routes.js';
 import type { expandChapterDraft, generateStoryDraft } from './story/story-ai.js';
+import type { writeTransition } from './story/story-transition.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
 import { registerLevelRoutes } from './actors/level-routes.js';
 import { registerCharacterFileRoutes } from './actors/character-file-routes.js';
@@ -91,6 +93,7 @@ export type BuildAppOptions = {
   /** AI story drafting (tests pass a fake; production uses OpenAI). */
   storyGenerator?: typeof generateStoryDraft;
   storyExpander?: typeof expandChapterDraft;
+  storyTransition?: typeof writeTransition;
   /** Tests: stands in for ElevenLabs. */
   forgeSpeaker?: typeof speakKeeper;
   /** Test seams for the scene helper and painter (owner request 2026-11-24). */
@@ -283,6 +286,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.accessDb) registerMemorialRoutes(app, opts.accessDb);
   if (opts.accessDb)
     registerStoryRoutes(app, opts.accessDb, env.ai, opts.storyGenerator, opts.storyExpander);
+  if (opts.accessDb) registerStoryTableRoutes(app, opts.accessDb, env.ai, opts.storyTransition);
   if (opts.accessDb) registerForgeVoiceRoute(app, opts.accessDb, env.voice, opts.forgeSpeaker);
   // Token assignment picker (T2.34); registered with the scene routes.
   if (opts.sceneStore && opts.accessDb)

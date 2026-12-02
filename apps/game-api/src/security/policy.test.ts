@@ -201,6 +201,7 @@ describe('every /api route declares its access policy — T1.16', () => {
         'GET /api/campaigns/:campaignId/members → members.read',
         'PATCH /api/campaigns/:campaignId/members/:profileId → members.manage',
         'DELETE /api/campaigns/:campaignId/members/:profileId → members.read',
+        'POST /api/campaigns/:campaignId/members/:profileId/leave-table → campaign.read',
         'GET /api/campaigns/:campaignId/invites → invites.manage',
         'POST /api/campaigns/:campaignId/invites → invites.manage',
         'DELETE /api/campaigns/:campaignId/invites/:inviteId → invites.manage',
@@ -229,6 +230,12 @@ describe('every /api route declares its access policy — T1.16', () => {
         'POST /api/campaigns/:campaignId/story/expand → campaign.read',
         'POST /api/campaigns/:campaignId/story/forge → campaign.read',
         'POST /api/campaigns/:campaignId/story/forge/voice → campaign.read',
+        // The story at the table (owner request 2026-12-02): DM side or own cards, in the handler.
+        'POST /api/campaigns/:campaignId/story/progress → campaign.read',
+        'POST /api/campaigns/:campaignId/story/cards → campaign.read',
+        'GET /api/campaigns/:campaignId/story/cards → campaign.read',
+        'POST /api/campaigns/:campaignId/story/cards/seen → campaign.read',
+        'POST /api/campaigns/:campaignId/story/transition → campaign.read',
         // Any member; the picker (no ?kind) re-checks scenes.manage, the store decides the rest.
         'GET /api/campaigns/:campaignId/actors → campaign.read',
         'POST /api/campaigns/:campaignId/actors → campaign.read',

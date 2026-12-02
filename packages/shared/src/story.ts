@@ -153,6 +153,11 @@ export const StoryChapter = z
       .object({ success: T(2000), failure: T(2000) })
       .strict()
       .default({ success: '', failure: '' }),
+    /**
+     * Story beats ticked off at the table (owner request 2026-12-02): ids of this chapter's
+     * scenes and encounters that have happened. "What's next?" points at the first one left.
+     */
+    done: z.array(z.string().max(40)).max(100).default([]),
   })
   .strict();
 
@@ -405,3 +410,68 @@ export const BuildScenesResponse = z
   })
   .strict();
 export type BuildScenesResponse = z.infer<typeof BuildScenesResponse>;
+
+/**
+ * Tick a story beat (a scene or an encounter id of one chapter) done or not done:
+ * `POST …/story/progress`. No If-Match: the server changes only that tick, so it never
+ * clashes with an edit on the Story page. DM side only. Answers like `GET …/story`.
+ */
+export const StoryProgressRequest = z
+  .object({
+    chapterId: z.string().min(1).max(40),
+    beatId: z.string().min(1).max(40),
+    done: z.boolean(),
+  })
+  .strict();
+
+/**
+ * A story card on every player's screen (owner request 2026-12-02): a new chapter's title
+ * with its opening, or a piece of narration the DM reads out. The DM writes or reviews every
+ * word before sending; nothing from the DM-only story reaches players on its own.
+ *
+ *   POST …/story/cards         {kind, title, text}  DM side only
+ *   GET  …/story/cards         this viewer's cards not yet closed (last day, oldest first)
+ *   POST …/story/cards/seen    {ids}                close them (only for this viewer)
+ */
+export const StoryCardKind = z.enum(['chapter', 'narration']);
+export const SendStoryCardRequest = z
+  .object({
+    kind: StoryCardKind,
+    title: z.string().trim().max(160).default(''),
+    text: z.string().trim().max(4000).default(''),
+  })
+  .strict()
+  .refine((c) => c.title.length > 0 || c.text.length > 0, { message: 'Write something to send.' });
+export const StoryCard = z
+  .object({
+    id: z.uuid(),
+    kind: StoryCardKind,
+    title: z.string(),
+    text: z.string(),
+    at: z.string(),
+  })
+  .strict();
+export type StoryCard = z.infer<typeof StoryCard>;
+export const StoryCardsResponse = z
+  .object({
+    data: z.array(StoryCard),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();
+export const StoryCardsSeenRequest = z.object({ ids: z.array(z.uuid()).min(1).max(20) }).strict();
+
+/** `POST …/story/transition`: an AI draft of a few sentences from one beat to the next. */
+export const StoryTransitionRequest = z
+  .object({
+    /** What just happened at the table, in the DM's words (who fell, what was found…). */
+    happened: z.string().trim().max(1000).default(''),
+    /** Where the story goes next: the next beat's title and text. */
+    next: z.string().trim().min(1).max(3000),
+  })
+  .strict();
+export const StoryTransitionResponse = z
+  .object({
+    data: z.object({ text: z.string() }).strict(),
+    meta: z.object({ requestId: z.string() }).strict(),
+  })
+  .strict();

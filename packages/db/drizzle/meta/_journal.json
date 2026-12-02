@@ -232,6 +232,13 @@
       "when": 1796242404456,
       "tag": "0032_loot_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796244714545,
+      "tag": "0033_story_cards",
+      "breakpoints": true
     }
   ]
 }

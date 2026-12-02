@@ -21,13 +21,23 @@ export function ChapterView({
   campaignId,
   encounterAction,
   partyLevel,
+  done,
+  onToggleBeat,
+  sendAction,
 }: {
   /** Table view: a control per encounter (e.g. "Run this encounter"), given its monster text. */
   encounterAction?: (
     monsters: string,
     partyLevel: number | undefined,
     sceneId: string | undefined,
+    encounterId: string | undefined,
   ) => ReactNode;
+  /** Table view: ids of the scenes and battles already played (ticked). */
+  done?: string[];
+  /** Table view: tick a scene or battle done; shows the tick boxes. */
+  onToggleBeat?: (beatId: string, done: boolean) => void;
+  /** Table view: a "Send to players" control beside text meant to be read out. */
+  sendAction?: (title: string, text: string) => ReactNode;
   /** The party's level in this chapter: invented creatures get stand-ins that fit it. */
   partyLevel?: number | undefined;
   /** Set for the DM: shows the milestone button. */
@@ -38,6 +48,18 @@ export function ChapterView({
   /** Open every part (handy when there is room). */
   openParts?: boolean;
 }) {
+  const doneSet = new Set(done ?? []);
+  const tickBox = (id: string | undefined, label: string) =>
+    onToggleBeat && id ? (
+      <input
+        type="checkbox"
+        className="beat-tick"
+        checked={doneSet.has(id)}
+        aria-label={`${label}: done`}
+        title="Tick when this has happened at the table"
+        onChange={(e) => onToggleBeat(id, e.target.checked)}
+      />
+    ) : null;
   const npcs = [...c.npcs, ...recurringNpcs];
   const magic = c.items.filter((it) => it.magic);
   const plain = c.items.filter((it) => !it.magic);
@@ -73,7 +95,8 @@ export function ChapterView({
         <>
           <ol className="story-list story-scenes">
             {c.scenes.map((sc) => (
-              <li key={sc.id ?? sc.title}>
+              <li key={sc.id ?? sc.title} className={sc.id && doneSet.has(sc.id) ? 'is-done' : ''}>
+                {tickBox(sc.id, sc.title)}
                 <strong>{sc.title}</strong>
                 {sc.description && <p className="story-text">{hl(sc.description)}</p>}
               </li>
@@ -103,6 +126,7 @@ export function ChapterView({
                 )}
                 {l.description && <p>{l.description}</p>}
                 {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
+                {l.readAloud && sendAction?.(l.name, l.readAloud)}
                 {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
               </li>
             ))}
@@ -203,7 +227,8 @@ export function ChapterView({
         <>
           {c.outcomes.success && (
             <p>
-              <strong>Success:</strong> {c.outcomes.success}
+              <strong>Success:</strong> {c.outcomes.success}{' '}
+              {sendAction?.('Victory', c.outcomes.success)}
             </p>
           )}
           {c.outcomes.failure && (
@@ -231,7 +256,7 @@ export function ChapterView({
       )}
       {c.hook && (
         <p>
-          <strong>Hook:</strong> {c.hook}
+          <strong>Hook:</strong> {c.hook} {sendAction?.('', c.hook)}
         </p>
       )}
       {c.summary && <p className="story-text">{hl(c.summary)}</p>}
@@ -300,8 +325,12 @@ export function ChapterView({
             <EnemyRoster texts={battles.map((e) => e.monsters)} partyLevel={partyLevel} />
           )}
           {battles.map((e, n) => (
-            <div key={e.id ?? `${e.where}-${n}`} className="story-encounter">
+            <div
+              key={e.id ?? `${e.where}-${n}`}
+              className={`story-encounter${e.id && doneSet.has(e.id) ? ' is-done' : ''}`}
+            >
               <p className="story-encounter-head">
+                {tickBox(e.id, e.name || 'Battle')}
                 <strong>
                   {battles.length > 1 ? `${n + 1}. ` : ''}
                   {e.name || 'Battle'}
@@ -312,7 +341,7 @@ export function ChapterView({
                 </span>
               </p>
               {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
-              {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId)}
+              {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId, e.id)}
               {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
               {e.loot.length > 0 && (
                 <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
@@ -336,6 +365,7 @@ export function ChapterView({
             )}
           </p>
           {c.meeting.setup && <blockquote className="read-aloud">{c.meeting.setup}</blockquote>}
+          {c.meeting.setup && sendAction?.(c.meeting.where || c.meeting.npc, c.meeting.setup)}
           <dl className="meeting-facts">
             {c.meeting.wants && (
               <>

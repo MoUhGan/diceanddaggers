@@ -65,6 +65,7 @@ function blankChapter(n: number): StoryChapter {
     secrets: [],
     meeting: { npc: '', where: '', setup: '', wants: '', knows: '', gives: '', howToGet: '' },
     outcomes: { success: '', failure: '' },
+    done: [],
   };
 }
 

@@ -11184,3 +11184,160 @@ main.scene-wide .scene-back:hover {
     animation: none;
   }
 }
+
+/* Story cards: a chapter title or narration on every player's screen (owner request 2026-12-02). */
+.tale-card-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1955;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.45);
+}
+.tale-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(34rem, 92vw);
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+  padding: 1.6rem 2rem 1.5rem;
+  border-radius: 1rem;
+  text-align: center;
+  background: var(--surface);
+  border: 2px solid color-mix(in srgb, #e3b964 70%, var(--focus));
+  box-shadow:
+    0 22px 60px rgb(0 0 0 / 0.7),
+    0 0 34px color-mix(in srgb, #e3b964 30%, transparent);
+  animation: tale-card-in 0.6s ease-out;
+}
+.tale-card h2,
+.tale-card p {
+  margin: 0;
+}
+.tale-card-icon svg {
+  width: 2.4rem;
+  height: 2.4rem;
+  color: #e3b964;
+}
+.tale-card-kicker {
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e3b964;
+}
+.tale-card-chapter h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.8rem;
+  line-height: 1.2;
+}
+.tale-card-text {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.12rem;
+  line-height: 1.55;
+  font-style: italic;
+  white-space: pre-line;
+}
+.tale-card .primary {
+  margin-top: 0.6rem;
+  min-width: 8rem;
+}
+@keyframes tale-card-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tale-card {
+    animation: none;
+  }
+}
+
+/* The DM's "What's next?" guide and the send dialogs. */
+.whats-next,
+.story-send {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1.2rem 1.3rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--focus);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.6);
+}
+.story-send {
+  z-index: 1;
+}
+.notice-backdrop:has(.story-send) {
+  z-index: 1600;
+}
+.whats-next h2,
+.story-send h2,
+.whats-next p {
+  margin: 0;
+}
+.story-send textarea,
+.story-send input:not([type='checkbox']) {
+  width: 100%;
+}
+.story-send-ai {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+.story-send-ai label {
+  flex: 1;
+}
+.whats-next-beats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+}
+.whats-next-beats li {
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.4rem;
+  border: 1px solid transparent;
+}
+.whats-next-beats li.is-next {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 10%, transparent);
+}
+.whats-next-beats li.is-done span:not(.chip),
+.story-scenes li.is-done strong,
+.story-encounter.is-done .story-encounter-head strong {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.whats-next-up {
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 50%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.whats-next-send {
+  flex-wrap: wrap;
+}
+.story-progress {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.beat-tick {
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+.story-send-btn {
+  margin-left: 0.3rem;
+}

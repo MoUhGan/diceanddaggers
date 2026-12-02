@@ -56,6 +56,8 @@ import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { MySheetButton } from '../../../../features/characters/sheet-modal';
 import { DownBanner } from '../../../../features/combat/down-banner';
 import { GiftPopup } from '../../../../features/characters/gift-popup';
+import { StoryCardPopup } from '../../../../features/story/story-card-popup';
+import { WhatsNext } from '../../../../features/story/table-story';
 import { LevelUpCallout } from '../../../../features/characters/level-up-callout';
 import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
@@ -648,6 +650,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // Clicking a token that is in the fight opens the Combat tab at its card (owner request
   // 2026-11-22); other tokens open the Map tab's token tools as before.
   const [combatFocus, setCombatFocus] = useState<{ id: string; at: number } | null>(null);
+  // "What's next?" (owner request 2026-12-02): opens for the DM when they close a fight (not
+  // after the whole party fell), and from the Story tab.
+  const [whatsNext, setWhatsNext] = useState<null | 'fight' | 'tab'>(null);
+  const fightWas = useRef<{ aftermath: string | null } | null>(null);
+  useEffect(() => {
+    const was = fightWas.current;
+    fightWas.current = combat ? { aftermath: combat.aftermath ?? null } : null;
+    if (was && !combat && canManage && was.aftermath !== 'tpk') setWhatsNext('fight');
+  }, [combat, canManage]);
   const [addSignal, setAddSignal] = useState(0);
   /** Combatants whose initiative pop-up this player skipped (rolling their own way). */
   const combatRef = useRef(combat);
@@ -1522,6 +1533,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       <DownBanner log={combat?.log} colors={nameColors} />
       {/* "You received a gift!" when the DM gives this player's character something. */}
       {myCharacter && <GiftPopup campaignId={campaignId} />}
+      {/* A chapter title or narration the DM sends to every screen. */}
+      {!canManage && <StoryCardPopup campaignId={campaignId} />}
+      {isDmSide && whatsNext && (
+        <WhatsNext
+          campaignId={campaignId}
+          fightEnded={whatsNext === 'fight'}
+          onClose={() => setWhatsNext(null)}
+          activeSceneId={scene?.isActive ? scene.id : null}
+          activate={activate}
+        />
+      )}
       {/* Rolls show as 3D dice whether or not a map is up. */}
       <DiceOverlay
         rolls={rolls}
@@ -2074,6 +2096,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   }}
                   activeSceneId={scene?.isActive ? scene.id : null}
                   activate={activate}
+                  onWhatsNext={() => setWhatsNext('tab')}
                 />
               </div>
             )}
