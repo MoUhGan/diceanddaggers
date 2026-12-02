@@ -1,7 +1,14 @@
 'use client';
 
 import type { SpellDef } from '@vtt/game-engine';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -24,17 +31,9 @@ export type ActionTipInfo = {
 };
 
 const DELAY_MS = 280;
-const WIDTH = 280;
-
-/** The first sentence of a text, at most about 160 characters (owner request 2026-12-02). */
-export function firstSentence(text: string, max = 160): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  const m = /^.+?[.!?](?=\s|$)/.exec(flat);
-  const one = m ? m[0] : flat;
-  if (one.length <= max) return one;
-  const cut = one.slice(0, max);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20)).replace(/[,;:]$/, '')}…`;
-}
+/** Time to move the mouse from the name onto the card before it closes. */
+const HIDE_MS = 250;
+const WIDTH = 340;
 
 export function spellTip(s: SpellDef, effect?: string): ActionTipInfo {
   const school = s.school.charAt(0).toUpperCase() + s.school.slice(1);
@@ -42,10 +41,10 @@ export function spellTip(s: SpellDef, effect?: string): ActionTipInfo {
     title: s.name,
     kind: s.level === 0 ? `${school} cantrip` : `Level ${s.level} ${school}`,
     facts: [
+      ['Casting time', s.castingTime],
       ['Range', s.range],
-      ...(/^1 action$|^action$/i.test(s.castingTime)
-        ? []
-        : [['Cast', s.castingTime] as [string, string]]),
+      ['Duration', s.duration],
+      ['Components', s.components],
     ],
     tags: [s.concentration ? 'Concentration' : null, s.ritual ? 'Ritual' : null].filter(
       (x): x is string => !!x,
@@ -65,24 +64,31 @@ export function ActionTip({ info, children }: { info: ActionTipInfo; children: R
     },
     [],
   );
+  const open = pos !== null;
+  // The card is a React child of the anchor (through a portal), so moving onto it counts as
+  // staying on the anchor: it stays open while the mouse is on the name or on the card.
   const show = () => {
     if (timer.current) clearTimeout(timer.current);
+    if (open) return;
     timer.current = setTimeout(() => {
-      // The anchor has no box of its own (display: contents): measure the chip inside it.
+      // The anchor has no box of its own (display: contents): measure the name inside it.
       const r = (ref.current?.firstElementChild ?? ref.current)?.getBoundingClientRect();
       if (!r) return;
       const w = Math.min(WIDTH, window.innerWidth - 16);
-      // Beside the chip when there is room (the turn panel sits low and right), else above.
+      // Beside the name when there is room (the turn panel sits low and right), else after it.
       const left =
-        r.left - w - 10 >= 8 ? r.left - w - 10 : Math.min(r.right + 10, window.innerWidth - w - 8);
-      const top = Math.max(8, Math.min(r.top - 40, window.innerHeight - 380));
-      setPos({ left, top, width: w, maxHeight: window.innerHeight - top - 12 });
+        r.left - w - 8 >= 8 ? r.left - w - 8 : Math.min(r.right + 8, window.innerWidth - w - 8);
+      const maxHeight = Math.min(Math.round(window.innerHeight * 0.6), window.innerHeight - 16);
+      const top = Math.max(8, Math.min(r.top - 40, window.innerHeight - maxHeight - 8));
+      setPos({ left, top, width: w, maxHeight });
     }, DELAY_MS);
   };
   const hide = () => {
     if (timer.current) clearTimeout(timer.current);
-    setPos(null);
+    timer.current = setTimeout(() => setPos(null), HIDE_MS);
   };
+  /** Clicks and presses on the card must not reach the action button it belongs to. */
+  const stop = (e: SyntheticEvent) => e.stopPropagation();
   const host =
     typeof document === 'undefined' ? null : (document.fullscreenElement ?? document.body);
   return (
@@ -98,20 +104,39 @@ export function ActionTip({ info, children }: { info: ActionTipInfo; children: R
       {pos &&
         host &&
         createPortal(
-          <div className="action-tip" style={pos} role="tooltip">
+          <div
+            className="action-tip"
+            style={pos}
+            role="tooltip"
+            onClick={stop}
+            onPointerDown={stop}
+            onMouseDown={stop}
+          >
             <strong className="action-tip-title">{info.title}</strong>
-            {(() => {
-              const line = [
-                info.kind,
-                ...(info.facts ?? []).map(([k, v]) => (v ? `${k} ${v}` : '')),
-                ...(info.tags ?? []),
-              ].filter(Boolean);
-              return line.length ? (
-                <span className="action-tip-kind">{line.join(' · ')}</span>
-              ) : null;
-            })()}
+            {info.kind && <span className="action-tip-kind">{info.kind}</span>}
+            {info.tags && info.tags.length > 0 && (
+              <span className="action-tip-tags">
+                {info.tags.map((t) => (
+                  <span key={t} className="chip">
+                    {t}
+                  </span>
+                ))}
+              </span>
+            )}
+            {info.facts && info.facts.some(([, v]) => v) && (
+              <dl className="action-tip-facts">
+                {info.facts
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+              </dl>
+            )}
             {info.effect && <p className="action-tip-effect">{info.effect}</p>}
-            {info.text && <p className="action-tip-text">{firstSentence(info.text)}</p>}
+            {info.text && <p className="action-tip-text">{info.text}</p>}
           </div>,
           host,
         )}

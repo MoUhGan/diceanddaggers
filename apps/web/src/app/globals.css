@@ -6989,7 +6989,10 @@ main.home-wide {
   border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
   font-size: 0.85rem;
-  pointer-events: none;
+  /* The mouse can move onto the card and scroll a long description (owner request 2026-12-02). */
+  pointer-events: auto;
+  overscroll-behavior: contain;
+  cursor: default;
   animation: tip-in 0.16s ease-out;
 }
 @keyframes tip-in {

@@ -406,7 +406,8 @@ export function TurnPanel({
             ['To hit', signed(a.bonus)],
             ['Damage', a.offhandDamage ?? ''],
           ],
-          effect: 'One extra attack with your other Light weapon, without your ability bonus.',
+          effect:
+            'After you attack with a Light weapon, one extra attack with a different Light weapon. Your ability modifier is not added to its damage (unless it is negative).',
         },
         choice: {
           use: { kind: 'weapon', name: a.name, offhand: true },
@@ -502,7 +503,8 @@ export function TurnPanel({
           title: f.name,
           kind: `Bonus action · ${f.source}`,
           text: f.summary,
-          effect: 'Uses your bonus action.',
+          effect:
+            'Using it marks your bonus action as used. Apply the effect from your sheet, or ask the DM.',
         },
         choice: {
           use: { kind: 'weapon', name: f.name },
