@@ -58,7 +58,19 @@ export type Choice = {
   cover: Cover;
   /** Healing: aim at allies. */
   heal: boolean;
+  /** A spell's short description, shown while choosing its target (owner request 2026-12-02). */
+  summary?: { effect?: string | undefined; facts: string; text: string } | undefined;
 };
+
+/** The first sentence of a spell's text, at most about 200 characters. */
+export function firstSentence(text: string, max = 200): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const m = /^.+?[.!?](?=\s|$)/.exec(flat);
+  const one = m ? m[0] : flat;
+  if (one.length <= max) return one;
+  const cut = one.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20)).replace(/[,;:]$/, '')}…`;
+}
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const PANEL_POS = 'vtt.turnPanelPos';
@@ -344,6 +356,21 @@ export function TurnPanel({
           label: s.name,
           targeting: spellTargeting(s),
           heal: !!fx.heal,
+          summary: {
+            effect: fx.damage
+              ? `Deals ${fx.damage.dice} ${fx.damage.type} damage.`
+              : fx.heal
+                ? `Heals ${fx.heal.dice}.`
+                : undefined,
+            facts: [
+              s.level === 0 ? 'Cantrip' : `Level ${s.level}`,
+              s.range,
+              s.concentration ? 'Concentration' : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            text: firstSentence(s.description),
+          },
         },
         disabledWhy: left !== null && left <= 0 ? 'No slots of this level left' : undefined,
       });
@@ -862,6 +889,13 @@ export function TurnPanel({
           <button type="button" className="link-button small" onClick={() => onChoose(null)}>
             Cancel
           </button>
+          {choosing.summary && (
+            <div className="turn-panel-spell-info" data-testid="choosing-spell-info">
+              <span className="muted small">{choosing.summary.facts}</span>
+              {choosing.summary.effect && <strong>{choosing.summary.effect}</strong>}
+              <span className="small">{choosing.summary.text}</span>
+            </div>
+          )}
           {onTargets && targets && (
             <div className="turn-panel-targets" role="group" aria-label="Targets">
               {targets.length === 0 ? (
