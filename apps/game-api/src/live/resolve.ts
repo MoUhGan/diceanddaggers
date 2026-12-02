@@ -731,17 +731,33 @@ async function dealDamage(a: {
 }): Promise<string> {
   const { t, crit } = a;
   let total = 0;
+  // Why the damage differs from the dice (resistance, immunity, vulnerability), for the log.
+  let rolled = 0;
+  const notes: string[] = [];
   for (const dmg of a.damage) {
     const r = await a.roll(
       crit ? critDamage(dmg.dice) : dmg.dice,
       `${a.attacker.name}'s ${a.name}${crit ? ' (critical)' : ''}: ${dmg.type} to ${t.name}`,
     );
     let amount = Math.floor(r.total * a.factor);
+    rolled += amount;
+    const type = dmg.type.toLowerCase();
     const monster = t.pcOwnerProfileId ? null : monsterForCombatant(t.statBlock ?? t.name);
-    if (monster) amount = adjustDamage(amount, dmg.type, monster).amount;
+    if (monster) {
+      const before = amount;
+      amount = adjustDamage(amount, dmg.type, monster).amount;
+      if (amount === 0 && before > 0) notes.push(`${t.name} is immune to ${type}`);
+      else if (amount < before) notes.push(`halved: ${t.name} resists ${type}`);
+      else if (amount > before) notes.push(`doubled: ${t.name} is vulnerable to ${type}`);
+    }
     // Raging (SRD 5.2.1): resistance to Bludgeoning, Piercing and Slashing damage.
-    else if (t.conditions.includes('Raging') && /^(bludgeoning|piercing|slashing)$/i.test(dmg.type))
+    else if (
+      t.conditions.includes('Raging') &&
+      /^(bludgeoning|piercing|slashing)$/i.test(dmg.type)
+    ) {
       amount = Math.floor(amount / 2);
+      notes.push(`halved: ${t.name} is Raging`);
+    }
     total += amount;
   }
   if (total > 0)
@@ -749,9 +765,11 @@ async function dealDamage(a: {
       crit,
       source: { by: a.attacker.name, with: a.name, type: a.damage[0]?.type ?? '', round: a.round },
     });
-  return `${total} ${a.damage.length === 1 ? (a.damage[0]?.type ?? '').toLowerCase() : ''} damage`
-    .replace(/\s+/g, ' ')
-    .replace(/^(\d+) damage$/, '$1 damage');
+  const dealt =
+    `${total} ${a.damage.length === 1 ? (a.damage[0]?.type ?? '').toLowerCase() : ''} damage`
+      .replace(/\s+/g, ' ')
+      .replace(/^(\d+) damage$/, '$1 damage');
+  return notes.length ? `${dealt} (rolled ${rolled}, ${notes.join('; ')})` : dealt;
 }
 
 /**

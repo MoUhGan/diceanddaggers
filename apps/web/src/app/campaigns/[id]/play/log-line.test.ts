@@ -7,20 +7,35 @@ const html = (text: string, colors: [string, string][]) =>
   renderToStaticMarkup(createElement(LogText, { text, colors: new Map(colors) }));
 
 describe('battle lines in the chat', () => {
-  it('colours each name, and the numbers in the colour of the one acting', () => {
+  it('colours each name in its own colour and the damage red', () => {
     const out = html('Wren hits Goblin A with Longsword for 9 slashing damage.', [
       ['Wren', '#22c55e'],
-      ['Goblin A', '#f87171'],
+      ['Goblin A', '#c084fc'],
     ]);
-    expect(out).toContain('<strong style="color:#22c55e">Wren</strong>');
-    expect(out).toContain('<strong style="color:#f87171">Goblin A</strong>');
-    expect(out).toContain('<strong class="log-num" style="color:#22c55e">9</strong>');
+    expect(out).toContain('<strong class="log-name" style="color:#22c55e">Wren</strong>');
+    expect(out).toContain('<strong class="log-name" style="color:#c084fc">Goblin A</strong>');
+    expect(out).toContain('<strong class="log-damage">9 slashing damage</strong>');
+  });
+  it('leaves the explanation of halved damage and other numbers plain', () => {
+    const out = html(
+      "gward's Dagger deals 3 piercing damage (rolled 7, halved: Specter resists piercing) to Specter.",
+      [
+        ['gward', '#22c55e'],
+        ['Specter', '#c084fc'],
+      ],
+    );
+    expect(out).toContain('<strong class="log-damage">3 piercing damage</strong>');
+    expect(out).toContain('(rolled <span class="log-num">7</span>, halved:');
+  });
+  it('shows healing green', () => {
+    const out = html('Wren regains 5 HP.', [['Wren', '#22c55e']]);
+    expect(out).toContain('<strong class="log-heal">regains 5 HP</strong>');
   });
   it('prefers the longest name (Goblin AB over Goblin A)', () => {
     const out = html('Goblin AB falls!', [
       ['Goblin A', '#111111'],
       ['Goblin AB', '#222222'],
     ]);
-    expect(out).toContain('<strong style="color:#222222">Goblin AB</strong>');
+    expect(out).toContain('<strong class="log-name" style="color:#222222">Goblin AB</strong>');
   });
 });

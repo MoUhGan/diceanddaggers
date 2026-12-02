@@ -1179,7 +1179,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         : renderTokens,
     [renderTokens, targetable],
   );
-  // Colours for names in the chat's battle lines: players' token colours, the DM's creatures red.
+  // Colours for names in the chat's battle lines: players' token colours, the DM's creatures
+  // violet (red is kept for damage, so a name never looks like a number of hit points).
   const nameColors = useMemo(() => {
     const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
     const m = new Map<string, string>();
@@ -1189,7 +1190,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       const pc =
         c.movement !== null || c.pc !== null || (actorId && tokenPortraits.pcs.has(actorId));
       const picked = actorId ? tokenPortraits.colors.get(actorId) : undefined;
-      m.set(c.name, pc ? (picked !== undefined ? hex(picked) : '#60a5fa') : '#f87171');
+      m.set(c.name, pc ? (picked !== undefined ? hex(picked) : '#60a5fa') : '#c084fc');
     }
     return m;
   }, [combat, tokens, tokenPortraits]);

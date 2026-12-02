@@ -5264,6 +5264,15 @@ button.eco-pip.used:hover {
 .chat2-battle .log-num {
   font-variant-numeric: tabular-nums;
 }
+/* Damage red, healing green; names keep their own colours (owner request 2026-12-02). */
+.chat2-battle .log-damage {
+  color: #ef4444;
+  font-variant-numeric: tabular-nums;
+}
+.chat2-battle .log-heal {
+  color: #4ade80;
+  font-variant-numeric: tabular-nums;
+}
 /* HP as numbers only (no bars): coloured by how hurt. */
 .turn-order .to-hpnum.mid {
   color: var(--focus);
