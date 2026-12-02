@@ -679,6 +679,56 @@ describe('combat lite (MVP-3)', () => {
       }),
     ).toMatchObject({ ok: false });
   });
+  it('a killing blow on an enemy says who downed whom, on every screen; once only', async () => {
+    const dm = await clients.connect('alice');
+    await join(dm, A());
+    const act = (payload: unknown) => command(dm, A(), 'combat.act', payload);
+    expect((await act({ action: 'start', addSceneTokens: true })).ok).toBe(true);
+    for (const [name, hpMax] of [
+      ['Goblin Warrior', 10],
+      ['Goblin Boss', 1],
+    ] as const) {
+      await act({ action: 'add', confirmed: true, name, hpMax, initiative: 20 });
+    }
+    const c = must(await view('alice'));
+    const gob = c.combatants.find((x) => x.name === 'Goblin Warrior')?.id ?? '';
+    const boss = c.combatants.find((x) => x.name === 'Goblin Boss')?.id ?? '';
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), gob],
+    );
+    // Any hit drops the 1-HP boss.
+    let hp = 1;
+    for (let i = 0; i < 25 && hp > 0; i++) {
+      expect(
+        (
+          await act({
+            action: 'resolve',
+            attackerId: gob,
+            targetIds: [boss],
+            use: { kind: 'monster', name: 'Scimitar' },
+          })
+        ).ok,
+      ).toBe(true);
+      hp = must(await view('alice')).combatants.find((x) => x.id === boss)?.hp?.current ?? 0;
+      await act({ action: 'restore', combatantId: gob, kind: 'action' });
+    }
+    expect(hp).toBe(0);
+    const down = { by: 'Goblin Warrior', with: 'Scimitar', target: 'Goblin Boss' };
+    for (const who of ['alice', 'bob'] as const) {
+      const lines = must(await view(who)).log.filter((l) => l.down);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.down).toEqual(down);
+    }
+    // Hitting it again while it is down does not announce it again.
+    await act({
+      action: 'resolve',
+      attackerId: gob,
+      targetIds: [boss],
+      use: { kind: 'monster', name: 'Scimitar' },
+    });
+    expect(must(await view('bob')).log.filter((l) => l.down)).toHaveLength(1);
+  });
   it('Dodge: spends the action, and attacks against a dodging creature roll at disadvantage', async () => {
     const dm = await clients.connect('alice');
     const bob = await clients.connect('bob');

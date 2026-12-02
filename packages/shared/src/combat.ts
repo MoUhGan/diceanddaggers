@@ -462,7 +462,18 @@ export const CombatView = z
     /** The battle log, newest first, as this viewer may read it. */
     log: z.array(
       z
-        .object({ id: z.uuid(), round: z.number().int(), text: z.string(), at: z.string() })
+        .object({
+          id: z.uuid(),
+          round: z.number().int(),
+          text: z.string(),
+          /** This line's damage dropped an enemy to 0 HP: the "who downed whom" banner. */
+          down: z
+            .object({ by: z.string(), with: z.string(), target: z.string() })
+            .strict()
+            .nullable()
+            .default(null),
+          at: z.string(),
+        })
         .strict(),
     ),
     /** In turn order (initiative high → low). */

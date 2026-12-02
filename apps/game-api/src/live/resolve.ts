@@ -182,6 +182,10 @@ export async function applyHp(
       [x.id, delta, temp],
     );
   }
+  // An enemy dropped to 0 by someone's attack or spell: the log line says who (the banner).
+  if (!pc && before > 0 && after === 0 && opts.source) {
+    x.downedBy = { by: opts.source.by, with: opts.source.with };
+  }
   // Keep the in-memory copy current for a second hit in the same action.
   x.hpCurrent = after;
   x.tempHp = temp;
@@ -599,6 +603,7 @@ export async function resolveAction(args: {
       text,
       dmText: `${text}${dmExtra}`,
       dmOnly: attacker.isHidden || t.isHidden || secret,
+      down: takeDown(t),
     });
 
   // Save spells and area effects roll damage once for everyone (SRD); attacks roll per target.
@@ -851,6 +856,7 @@ export async function rollHeldDamage(args: {
     text,
     dmText: `${text}${hpNote(t)}`,
     dmOnly: attacker.isHidden || t.isHidden || h.secret,
+    down: takeDown(t),
   });
   return { rolls };
 }
@@ -897,20 +903,34 @@ export async function undoLast(tx: Queryable, encounterId: string): Promise<Reje
 }
 
 /** One line of the battle log (combat Phase D). */
+/** The "who downed whom" for this target, once (cleared so a later line does not repeat it). */
+function takeDown(t: CanonicalCombatant): { by: string; with: string; target: string } | null {
+  const d = t.downedBy;
+  t.downedBy = undefined;
+  return d ? { ...d, target: t.name } : null;
+}
+
 export async function writeLog(
   tx: Queryable,
   encounterId: string,
   round: number,
-  e: { text: string; dmText?: string | undefined; dmOnly?: boolean | undefined },
+  e: {
+    text: string;
+    dmText?: string | undefined;
+    dmOnly?: boolean | undefined;
+    down?: { by: string; with: string; target: string } | null | undefined;
+  },
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO combat_log (encounter_id, round, text, dm_text, dm_only) VALUES ($1, $2, $3, $4, $5)`,
+    `INSERT INTO combat_log (encounter_id, round, text, dm_text, dm_only, down)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
     [
       encounterId,
       round,
       e.text.slice(0, 400),
       e.dmText && e.dmText !== e.text ? e.dmText.slice(0, 500) : null,
       !!e.dmOnly,
+      e.down ? JSON.stringify(e.down) : null,
     ],
   );
 }

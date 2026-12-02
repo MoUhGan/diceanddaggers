@@ -64,6 +64,8 @@ import {
 export type CanonicalCombatant = {
   id: string;
   name: string;
+  /** In memory only: an enemy this action just dropped to 0 HP, and by whom (for the banner). */
+  downedBy?: { by: string; with: string } | undefined;
   initiative: number | null;
   tokenId: string | null;
   tokenPartyVisible: boolean;
@@ -128,6 +130,7 @@ export type CanonicalCombat = {
     text: string;
     dmText: string | null;
     dmOnly: boolean;
+    down: { by: string; with: string; target: string } | null;
     at: string;
   }[];
   combatants: CanonicalCombatant[];
@@ -290,9 +293,10 @@ export async function loadCombat(
     text: string;
     dm_text: string | null;
     dm_only: boolean;
+    down: { by?: unknown; with?: unknown; target?: unknown } | null;
     created_at: Date;
   }>(
-    `SELECT id, round, text, dm_text, dm_only, created_at FROM combat_log
+    `SELECT id, round, text, dm_text, dm_only, down, created_at FROM combat_log
       WHERE encounter_id = $1 ORDER BY created_at DESC, id DESC LIMIT 60`,
     [e.id],
   );
@@ -303,6 +307,14 @@ export async function loadCombat(
       text: r.text,
       dmText: r.dm_text,
       dmOnly: r.dm_only,
+      down:
+        r.down && typeof r.down.by === 'string' && typeof r.down.target === 'string'
+          ? {
+              by: r.down.by,
+              with: typeof r.down.with === 'string' ? r.down.with : '',
+              target: r.down.target,
+            }
+          : null,
       at: r.created_at.toISOString(),
     })),
     id: e.id,
@@ -447,6 +459,7 @@ export function projectCombat(
         id: l.id,
         round: l.round,
         text: manage ? (l.dmText ?? l.text) : l.text,
+        down: l.down,
         at: l.at,
       })),
     combatants: view,

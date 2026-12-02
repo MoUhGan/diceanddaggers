@@ -10927,3 +10927,73 @@ main.scene-wide .scene-back:hover {
 .form.npc-form {
   max-width: none;
 }
+
+/* "Who downed whom" across the top of every screen (owner request 2026-12-02): fades in,
+   holds, and fades out over 3 seconds. */
+.down-banner-wrap {
+  position: fixed;
+  top: 4.5rem;
+  left: 0;
+  right: 0;
+  z-index: 1950;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.down-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(42rem, 92vw);
+  padding: 0.65rem 1.4rem;
+  border-radius: 999px;
+  font-size: 1.15rem;
+  text-align: center;
+  color: var(--text);
+  background: linear-gradient(90deg, rgb(60 8 8 / 0.92), rgb(28 10 10 / 0.95), rgb(60 8 8 / 0.92));
+  border: 1px solid #b91c1c;
+  box-shadow:
+    0 12px 32px rgb(0 0 0 / 0.55),
+    0 0 18px rgb(220 38 38 / 0.35);
+  animation: down-banner 3s ease-in-out forwards;
+}
+.down-banner > svg {
+  flex: none;
+  color: #f87171;
+}
+.down-banner-name {
+  font-weight: 800;
+}
+.down-banner-with {
+  color: var(--muted);
+}
+@keyframes down-banner {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.8rem);
+  }
+  15%,
+  80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .down-banner {
+    animation: down-banner-fade 3s linear forwards;
+  }
+  @keyframes down-banner-fade {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    10%,
+    85% {
+      opacity: 1;
+    }
+  }
+}

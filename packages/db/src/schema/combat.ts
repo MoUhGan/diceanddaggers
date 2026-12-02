@@ -147,6 +147,11 @@ export const combatLog = pgTable(
     text: text('text').notNull(),
     dmText: text('dm_text'),
     dmOnly: boolean('dm_only').notNull().default(false),
+    /**
+     * Set when this line's damage dropped an enemy to 0 HP (owner request 2026-12-02): who did
+     * it, with what, and to whom, for the "who downed whom" banner on every screen.
+     */
+    down: jsonb('down').$type<{ by: string; with: string; target: string }>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('combat_log_encounter_idx').on(t.encounterId, t.createdAt)],
