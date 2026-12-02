@@ -147,7 +147,14 @@ export function SheetView({
       id: 'backpack',
       icon: 'backpack',
       label: 'Backpack',
-      content: <BackpackPanel campaignId={campaignId} actorId={sheet.id} canEdit={canEdit} />,
+      content: (
+        <BackpackPanel
+          campaignId={campaignId}
+          actorId={sheet.id}
+          canEdit={canEdit}
+          manage={wishMode === 'dm'}
+        />
+      ),
     },
     { id: 'features', icon: 'dna', label: 'Features', content: <FeaturesTab d={d} /> },
     {

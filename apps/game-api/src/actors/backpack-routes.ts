@@ -262,13 +262,23 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
         }
         case 'update': {
           const was = (
-            await tx.query<{ name: string; attuned: boolean }>(
-              `SELECT name, attuned FROM actor_items WHERE id = $1 AND actor_id = $2 FOR UPDATE`,
+            await tx.query<{ name: string; attuned: boolean; kind: string }>(
+              `SELECT name, attuned, kind FROM actor_items
+                WHERE id = $1 AND actor_id = $2 FOR UPDATE`,
               [p.id, actorId],
             )
           ).rows[0];
           if (!was) throw notFound();
           const c = p.changes;
+          // A magic item is what the DM handed out (owner request 2026-12-02): its player may
+          // equip and attune it, nothing else. The DM side may change anything.
+          if (
+            was.kind === 'magic' &&
+            !can(a, 'characters.manage_all') &&
+            Object.keys(c).some((k) => k !== 'equipped' && k !== 'attuned')
+          ) {
+            throw forbidden('Magic items cannot be changed. Ask the DM.');
+          }
           if (c.attuned && !was.attuned && (await attunedCount(p.id)) >= MAX_ATTUNED) {
             throw tooMany();
           }
@@ -294,9 +304,18 @@ export function registerBackpackRoutes(app: FastifyInstance, db: TxPool): void {
         }
         case 'remove': {
           const gone = await tx.query<{ name: string }>(
-            `DELETE FROM actor_items WHERE id = $1 AND actor_id = $2 RETURNING name`,
-            [p.id, actorId],
+            `DELETE FROM actor_items WHERE id = $1 AND actor_id = $2
+                AND ($3::boolean OR kind <> 'magic')
+              RETURNING name`,
+            [p.id, actorId, can(a, 'characters.manage_all')],
           );
+          if (!gone.rowCount) {
+            const magic = await tx.query(
+              `SELECT 1 FROM actor_items WHERE id = $1 AND actor_id = $2 AND kind = 'magic'`,
+              [p.id, actorId],
+            );
+            if (magic.rowCount) throw forbidden('Only the DM can take a magic item away.');
+          }
           if (!gone.rowCount) throw notFound();
           message = `${gone.rows[0]?.name ?? 'The item'} is out of the backpack.`;
           break;

@@ -17,6 +17,8 @@ import { callGameApi, describeFailure } from '../../lib/game-api';
 import { ActionTip } from '../combat/action-tip';
 import { itemTip } from './item-tip';
 
+const FOLDED_KEY = 'vtt.backpackFolded';
+
 /** The SRD magic items, for the hover cards: a big list, loaded once when a backpack shows. */
 let magicPromise: Promise<MagicItemDef[]> | null = null;
 function useMagicItems(): MagicItemDef[] | null {
@@ -80,10 +82,13 @@ export function BackpackPanel({
   campaignId,
   actorId,
   canEdit,
+  manage = false,
 }: {
   campaignId: string;
   actorId: string;
   canEdit: boolean;
+  /** The DM side: may change magic items too (players may only equip and attune them). */
+  manage?: boolean;
 }) {
   const url = backpackUrl(campaignId, actorId);
   const [bag, setBagState] = useState<Backpack | null | undefined>(() => seen.get(url));
@@ -99,6 +104,28 @@ export function BackpackPanel({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [coinsOpen, setCoinsOpen] = useState(false);
+  // Sections the viewer folded away (owner request 2026-12-02), remembered on this device.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  const fold = useCallback((kind: string, shut: boolean) => {
+    setFolded((was) => {
+      if (was.has(kind) === shut) return was;
+      const next = new Set(was);
+      if (shut) next.add(kind);
+      else next.delete(kind);
+      try {
+        localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+      } catch {
+        // private mode: just not remembered
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -248,19 +275,29 @@ export function BackpackPanel({
           </p>
         )}
         {groups.map((g) => (
-          <div key={g.kind} className="backpack-group">
-            <h4>
-              <span aria-hidden="true">
+          <details
+            key={g.kind}
+            className={`backpack-group kind-${g.kind}`}
+            open={!folded.has(g.kind)}
+            onToggle={(e) => fold(g.kind, !(e.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary className="backpack-group-head">
+              <span className="backpack-group-icon" aria-hidden="true">
                 <Icon name={KIND_TEXT[g.kind].icon} />
-              </span>{' '}
-              {KIND_TEXT[g.kind].label}
-            </h4>
+              </span>
+              <span className="backpack-group-label">{KIND_TEXT[g.kind].label}</span>
+              <span className="backpack-group-count">
+                {g.items.reduce((n, i) => n + i.quantity, 0)}
+              </span>
+              <span className="backpack-group-chev" aria-hidden="true" />
+            </summary>
             <ul className="plain backpack-items">
               {g.items.map((i) => (
                 <ItemRow
                   key={i.id}
                   item={i}
                   canEdit={canEdit}
+                  manage={manage}
                   busy={busy}
                   attuneFull={attuned.length >= bag.attuneMax}
                   onChange={(changes) => send({ op: 'update', id: i.id, changes })}
@@ -272,7 +309,7 @@ export function BackpackPanel({
                 />
               ))}
             </ul>
-          </div>
+          </details>
         ))}
       </section>
     </div>
@@ -282,6 +319,7 @@ export function BackpackPanel({
 function ItemRow({
   item: i,
   canEdit,
+  manage,
   busy,
   attuneFull,
   onChange,
@@ -289,6 +327,7 @@ function ItemRow({
 }: {
   item: BackpackItem;
   canEdit: boolean;
+  manage: boolean;
   busy: boolean;
   attuneFull: boolean;
   onChange: (changes: Partial<Omit<BackpackItem, 'id'>>) => Promise<boolean>;
@@ -298,10 +337,13 @@ function ItemRow({
   const wearable = ['weapon', 'armor', 'shield', 'magic'].includes(i.kind);
   // What it is, on hovering its name (owner request 2026-12-02).
   const tip = itemTip(i, useMagicItems());
+  // A magic item is the DM's: its player may only equip and attune it (the server agrees).
+  const magic = i.kind === 'magic';
+  const editable = canEdit && (!magic || manage);
   return (
     <li className={`backpack-item${i.equipped ? ' is-equipped' : ''}`}>
       <div className="backpack-line">
-        {canEdit ? (
+        {editable ? (
           <span className="qty-stepper">
             <button
               type="button"
@@ -351,6 +393,17 @@ function ItemRow({
             {i.equipped ? 'Unequip' : 'Equip'}
           </button>
         )}
+        {canEdit && magic && (
+          <button
+            type="button"
+            className="small"
+            disabled={busy || (!i.attuned && attuneFull)}
+            title={!i.attuned && attuneFull ? 'All attunement slots are full' : undefined}
+            onClick={() => void onChange({ attuned: !i.attuned })}
+          >
+            {i.attuned ? 'Unattune' : 'Attune'}
+          </button>
+        )}
       </div>
       {open && (
         <div className="backpack-detail">
@@ -360,7 +413,12 @@ function ItemRow({
             {i.weightLb !== null ? ` · ${i.weightLb} lb each` : ''}
             {i.valueCp !== null ? ` · worth ${formatCp(i.valueCp)} each` : ''}
           </p>
-          {canEdit && (
+          {canEdit && !editable && (
+            <p className="muted small">
+              <Icon name="lock" /> Magic items cannot be changed. Ask the DM.
+            </p>
+          )}
+          {editable && (
             <ItemEditor
               item={i}
               busy={busy}

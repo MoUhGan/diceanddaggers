@@ -89,20 +89,38 @@ describe('backpack', () => {
       (await post('bob', id, { op: 'update', id: swordId, changes: { attuned: true } })).statusCode,
     ).toBe(409);
 
-    // Edit and remove; another character's item id is not found.
-    const edited = bag(
-      await post('bob', id, {
-        op: 'update',
-        id: swordId,
-        changes: { equipped: true, quantity: 2 },
-      }),
+    // A magic item (owner request 2026-12-02): its player may equip (and attune) it, nothing
+    // else; the DM may change or remove it.
+    const equipped = bag(
+      await post('bob', id, { op: 'update', id: swordId, changes: { equipped: true } }),
     );
-    expect(edited.items.find((i) => i.id === swordId)).toMatchObject({
-      equipped: true,
-      quantity: 2,
+    expect(equipped.items.find((i) => i.id === swordId)?.equipped).toBe(true);
+    for (const changes of [{ quantity: 2 }, { name: '+3 Longsword' }, { kind: 'weapon' }]) {
+      expect((await post('bob', id, { op: 'update', id: swordId, changes })).statusCode).toBe(403);
+    }
+    expect((await post('bob', id, { op: 'remove', id: swordId })).statusCode).toBe(403);
+    expect(bag(await get('bob', id)).items.find((i) => i.id === swordId)).toMatchObject({
+      name: '+1 Longsword',
+      quantity: 1,
     });
+    const dmEdit = bag(
+      await post('alice', id, { op: 'update', id: swordId, changes: { quantity: 2 } }),
+    );
+    expect(dmEdit.items.find((i) => i.id === swordId)?.quantity).toBe(2);
+
+    // Ordinary gear: the player edits and removes it; another character's item id is not found.
+    const rope = bag(await post('bob', id, { op: 'add', item: { name: 'Rope', kind: 'gear' } }));
+    const ropeId = rope.items.find((i) => i.name === 'Rope')?.id ?? '';
+    expect(
+      bag(await post('bob', id, { op: 'update', id: ropeId, changes: { quantity: 3 } })).items.find(
+        (i) => i.id === ropeId,
+      )?.quantity,
+    ).toBe(3);
     expect((await post('bob', id, { op: 'remove', id: randomUUID() })).statusCode).toBe(404);
-    const removed = bag(await post('bob', id, { op: 'remove', id: swordId }));
+    expect(
+      bag(await post('bob', id, { op: 'remove', id: ropeId })).items.some((i) => i.id === ropeId),
+    ).toBe(false);
+    const removed = bag(await post('alice', id, { op: 'remove', id: swordId }));
     expect(removed.items.some((i) => i.id === swordId)).toBe(false);
   });
 

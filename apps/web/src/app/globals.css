@@ -8242,15 +8242,87 @@ main.sheet-wide {
   border-color: #b48ef0;
   color: #d4bdfa;
 }
-.backpack-group + .backpack-group {
+/* Backpack sections as standout bars that fold (owner request 2026-12-02). */
+.backpack-group {
+  --kind: var(--focus);
   margin-top: 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--kind) 35%, transparent);
+  background: color-mix(in srgb, var(--kind) 5%, transparent);
+  overflow: hidden;
 }
-.backpack-group h4 {
-  margin: 0 0 0.25rem;
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
+.backpack-group.kind-magic {
+  --kind: #c084fc;
+}
+.backpack-group.kind-weapon {
+  --kind: #f87171;
+}
+.backpack-group.kind-armor,
+.backpack-group.kind-shield {
+  --kind: #60a5fa;
+}
+.backpack-group.kind-potion {
+  --kind: #4ade80;
+}
+.backpack-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: color-mix(in srgb, var(--kind) 16%, transparent);
+  border-left: 4px solid var(--kind);
+}
+.backpack-group-head::-webkit-details-marker {
+  display: none;
+}
+.backpack-group-head:hover {
+  background: color-mix(in srgb, var(--kind) 24%, transparent);
+}
+.backpack-group-head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.backpack-group-icon {
+  display: inline-flex;
+  color: var(--kind);
+}
+.backpack-group-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.backpack-group-label {
+  flex: 1;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--muted);
+}
+.backpack-group-count {
+  min-width: 1.6rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--kind) 28%, transparent);
+}
+.backpack-group-chev {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s ease;
+  opacity: 0.8;
+}
+.backpack-group:not([open]) .backpack-group-chev {
+  transform: rotate(-45deg);
+}
+.backpack-group > .backpack-items {
+  padding: 0.35rem 0.5rem 0.45rem;
 }
 .backpack-item {
   border-radius: 0.45rem;
