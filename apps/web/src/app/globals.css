@@ -4932,21 +4932,10 @@ button.eco-pip.used:hover {
   background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.25), transparent 60%);
   animation: card-in 0.2s ease-out;
 }
-.dice-armed-hit {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(44rem, 90vw);
-  height: min(18rem, 40vh);
-  transform: translate(-50%, -62%);
-  border: 0;
-  border-radius: 2rem;
-  background: transparent;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.dice-armed-hit:focus-visible {
-  outline: 2px dashed var(--focus);
+/* The pointer over a waiting die (they are drawn on a canvas that lets clicks through). */
+body.dice-hover,
+body.dice-hover * {
+  cursor: pointer !important;
 }
 .dice-armed-hint {
   position: absolute;
@@ -4994,18 +4983,6 @@ button.eco-pip.used:hover {
 }
 .dice-armed-for {
   font-size: 0.95rem;
-}
-/* A plain Roll button for mouse and keyboard players (owner request 2026-12-02). */
-.dice-armed-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  margin-top: 0.35rem;
-}
-.dice-armed-roll {
-  min-width: 7rem;
-  font-size: 1.05rem;
-  font-weight: 800;
 }
 @keyframes hint-pulse {
   50% {

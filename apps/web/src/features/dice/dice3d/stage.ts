@@ -17,9 +17,13 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
+  Box3,
+  Raycaster,
   Scene,
   ShadowMaterial,
+  Sphere,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   WebGLRenderer,
   type Material,
@@ -121,6 +125,9 @@ export class DiceStage {
   /** Dice waiting to be clicked (owner request 2026-11-18: you click the dice to roll). */
   private waiting: { group: Group; materials: Material[]; phase: number }[] = [];
   private waitFrame = 0;
+  /** The waiting die under the pointer, drawn a little bigger. */
+  private hovered: Group | null = null;
+  private ray = new Raycaster();
   private start = 0;
   private frame = 0;
   private landed: (() => void) | null = null;
@@ -272,6 +279,8 @@ export class DiceStage {
         w.group.rotation.x += 0.012;
         w.group.rotation.y += 0.018;
         w.group.position.y = 2.2 + Math.sin(t * 2.2 + w.phase) * 0.35;
+        const want = w.group === this.hovered ? 1.18 : 1;
+        w.group.scale.setScalar(w.group.scale.x + (want - w.group.scale.x) * 0.25);
       }
       this.renderer.render(this.scene, this.camera);
       if (this.waiting.length) this.waitFrame = requestAnimationFrame(spin);
@@ -279,8 +288,36 @@ export class DiceStage {
     this.waitFrame = requestAnimationFrame(spin);
   }
 
+  /**
+   * Whether a waiting die is under this screen point (owner request 2026-12-02: you click the
+   * dice themselves to roll). Generous: a little beyond each die's outline counts. Marks the
+   * die under the point as hovered, so it grows while the pointer is on it.
+   */
+  waitingDieAt(clientX: number, clientY: number): boolean {
+    if (!this.waiting.length) return false;
+    const box = this.canvas.getBoundingClientRect();
+    const ndc = new Vector2(
+      ((clientX - box.left) / box.width) * 2 - 1,
+      -((clientY - box.top) / box.height) * 2 + 1,
+    );
+    this.ray.setFromCamera(ndc, this.camera);
+    const sphere = new Sphere();
+    let hit: Group | null = null;
+    for (const w of this.waiting) {
+      new Box3().setFromObject(w.group).getBoundingSphere(sphere);
+      sphere.radius *= 1.15;
+      if (this.ray.ray.intersectsSphere(sphere)) {
+        hit = w.group;
+        break;
+      }
+    }
+    this.hovered = hit;
+    return hit !== null;
+  }
+
   /** Take the waiting dice away (thrown or cancelled). */
   unready(): void {
+    this.hovered = null;
     cancelAnimationFrame(this.waitFrame);
     for (const w of this.waiting) {
       this.scene.remove(w.group);

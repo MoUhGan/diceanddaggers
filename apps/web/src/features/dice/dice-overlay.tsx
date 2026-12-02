@@ -250,8 +250,39 @@ export function DiceOverlay({
         settle(true);
       }
     };
+    // Click the dice themselves (owner request 2026-12-02): the canvas lets clicks through, so
+    // the page's pointer events are checked against the dice. A press on a die is kept from
+    // the map underneath; anywhere else works as usual.
+    const onDie = (e: PointerEvent | MouseEvent) =>
+      !(e.target as Element | null)?.closest?.('.dice-armed-hint') &&
+      !!stage.current?.waitingDieAt(e.clientX, e.clientY);
+    const move = (e: PointerEvent) => {
+      document.body.classList.toggle('dice-hover', onDie(e));
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 || !onDie(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // The click that follows this press must not reach the map once the dice are gone.
+      const once = (c: MouseEvent) => c.stopPropagation();
+      window.addEventListener('click', once, { capture: true, once: true });
+      window.setTimeout(() => window.removeEventListener('click', once, true), 600);
+      settle(true);
+    };
+    const swallow = (e: MouseEvent) => {
+      if (onDie(e)) e.stopPropagation();
+    };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('click', swallow, true);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('click', swallow, true);
+      document.body.classList.remove('dice-hover');
+    };
   });
 
   useEffect(
@@ -372,15 +403,13 @@ export function DiceOverlay({
       <canvas ref={canvas} className="dice-stage" aria-hidden="true" />
       {armed && (
         <div className="dice-armed" role="dialog" aria-label={`Roll: ${armed.label}`}>
-          <button
-            type="button"
-            className="dice-armed-hit"
-            aria-label={`Roll the dice: ${armed.label}`}
-            onClick={() => settle(true)}
-          />
+          {/* Mouse and touch click the 3D dice; this is for the keyboard and screen readers. */}
+          <button type="button" className="sr-only" onClick={() => settle(true)}>
+            Roll the dice: {armed.label}
+          </button>
           <div className="dice-armed-hint">
             <strong>
-              <Icon name="dice" /> Click the dice or press Roll
+              <Icon name="dice" /> Click a die to roll
             </strong>
             {(() => {
               const { dice, bonus } = diceSummary(armed);
@@ -403,19 +432,9 @@ export function DiceOverlay({
                 for <strong>{armed.label}</strong>
               </span>
             )}
-            <span className="dice-armed-actions">
-              <button
-                type="button"
-                className="primary dice-armed-roll"
-                onClick={() => settle(true)}
-                data-testid="dice-roll-button"
-              >
-                <Icon name="dice" /> Roll
-              </button>
-              <button type="button" className="link-button small" onClick={() => settle(false)}>
-                Cancel (Esc)
-              </button>
-            </span>
+            <button type="button" className="link-button small" onClick={() => settle(false)}>
+              Cancel (Esc)
+            </button>
           </div>
         </div>
       )}
