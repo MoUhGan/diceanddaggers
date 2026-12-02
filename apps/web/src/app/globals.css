@@ -10598,3 +10598,81 @@ main.scene-wide .scene-back:hover {
     animation: none;
   }
 }
+
+/* Characters to accept, on the Table's Party tab (owner request 2026-12-02). */
+.party-review {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--focus) 7%, var(--surface));
+}
+.party-review h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--focus);
+}
+.party-review h2 .review-badge {
+  margin-left: 0;
+}
+.party-review > .notice {
+  margin: 0;
+}
+.party-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+}
+.party-review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface) 85%, black);
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.party-review-who {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.party-review-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.party-review-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-review-sheet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+.party-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.party-review-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+}
+.party-review-card textarea {
+  width: 100%;
+  resize: vertical;
+}

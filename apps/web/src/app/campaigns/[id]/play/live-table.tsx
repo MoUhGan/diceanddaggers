@@ -1,5 +1,10 @@
 'use client';
 
+import { PartyReview } from '../../../../features/characters/party-review';
+import {
+  useCampaignDetail,
+  useReviewQueue,
+} from '../../../../features/characters/use-review-count';
 import { Icon, iconImageUrl } from '../../../../features/ui/icon';
 import {
   cellAt,
@@ -709,6 +714,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     });
   }, [campaignId, sceneName, status]);
   useEffect(() => () => setPlace(null), []);
+  // Characters waiting for the DM: a count on the Party tab, where they are accepted.
+  const reviewCampaign = useCampaignDetail(campaignId);
+  const toAccept = useReviewQueue(reviewCampaign, null, 20_000).waiting.length;
   // Unread counts for Chat and Dice: what arrived while that tab was not open.
   const seen = useRef({ chat: -1, dice: -1 });
   if (seen.current.chat < 0 && messages.length) seen.current.chat = messages.length;
@@ -1300,7 +1308,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   if (snapshot && !isDmSide && tab === 'story') setTab('party');
   const myCharacter = !canManage ? (snapshot?.viewer.character ?? null) : null;
   const tabs: { id: TableTab; label: string; badge?: number }[] = [
-    { id: 'party', label: 'Party' },
+    { id: 'party', label: 'Party', badge: toAccept },
     { id: 'combat', label: combat ? 'Combat (in progress)' : 'Combat' },
     { id: 'dice', label: 'Dice', badge: unread.dice },
     { id: 'chat', label: 'Chat', badge: unread.chat },
@@ -1895,6 +1903,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 />
               )}
               {myCharacter && <MySheetButton campaignId={campaignId} />}
+              {isDmSide && <PartyReview campaignId={campaignId} />}
               <Party campaignId={campaignId} presence={presence} />
               {snapshot.viewer.role === 'dm' && <GiveLootButton campaignId={campaignId} />}
               {isDmSide && (
