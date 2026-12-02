@@ -24,7 +24,17 @@ export type ActionTipInfo = {
 };
 
 const DELAY_MS = 280;
-const WIDTH = 340;
+const WIDTH = 280;
+
+/** The first sentence of a text, at most about 160 characters (owner request 2026-12-02). */
+export function firstSentence(text: string, max = 160): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const m = /^.+?[.!?](?=\s|$)/.exec(flat);
+  const one = m ? m[0] : flat;
+  if (one.length <= max) return one;
+  const cut = one.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20)).replace(/[,;:]$/, '')}…`;
+}
 
 export function spellTip(s: SpellDef, effect?: string): ActionTipInfo {
   const school = s.school.charAt(0).toUpperCase() + s.school.slice(1);
@@ -32,10 +42,10 @@ export function spellTip(s: SpellDef, effect?: string): ActionTipInfo {
     title: s.name,
     kind: s.level === 0 ? `${school} cantrip` : `Level ${s.level} ${school}`,
     facts: [
-      ['Casting time', s.castingTime],
       ['Range', s.range],
-      ['Components', s.components],
-      ['Duration', s.duration],
+      ...(/^1 action$|^action$/i.test(s.castingTime)
+        ? []
+        : [['Cast', s.castingTime] as [string, string]]),
     ],
     tags: [s.concentration ? 'Concentration' : null, s.ritual ? 'Ritual' : null].filter(
       (x): x is string => !!x,
@@ -90,28 +100,18 @@ export function ActionTip({ info, children }: { info: ActionTipInfo; children: R
         createPortal(
           <div className="action-tip" style={pos} role="tooltip">
             <strong className="action-tip-title">{info.title}</strong>
-            {info.kind && <span className="action-tip-kind">{info.kind}</span>}
-            {info.tags && info.tags.length > 0 && (
-              <span className="action-tip-tags">
-                {info.tags.map((t) => (
-                  <span key={t} className="chip">
-                    {t}
-                  </span>
-                ))}
-              </span>
-            )}
-            {info.facts && (
-              <dl className="action-tip-facts">
-                {info.facts.map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            {(() => {
+              const line = [
+                info.kind,
+                ...(info.facts ?? []).map(([k, v]) => (v ? `${k} ${v}` : '')),
+                ...(info.tags ?? []),
+              ].filter(Boolean);
+              return line.length ? (
+                <span className="action-tip-kind">{line.join(' · ')}</span>
+              ) : null;
+            })()}
             {info.effect && <p className="action-tip-effect">{info.effect}</p>}
-            {info.text && <p className="action-tip-text">{info.text}</p>}
+            {info.text && <p className="action-tip-text">{firstSentence(info.text)}</p>}
           </div>,
           host,
         )}

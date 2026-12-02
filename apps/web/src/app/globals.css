@@ -4549,17 +4549,6 @@ button.eco-pip.used:hover {
   background: color-mix(in srgb, #ffd54a 10%, transparent);
   animation: card-in 0.2s ease-out;
 }
-/* The picked spell's short description, under "click a target". */
-.turn-panel-spell-info {
-  flex-basis: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.45rem;
-  background: rgb(0 0 0 / 0.22);
-  line-height: 1.35;
-}
 .turn-panel-targets {
   display: flex;
   flex-wrap: wrap;
@@ -6980,6 +6969,12 @@ main.home-wide {
 /* What an action does, on hover (action-tip.tsx; owner request 2026-11-20). */
 .action-tip-anchor {
   display: contents;
+}
+/* A name with a hover card: a dotted underline says "hover me". */
+.has-tip {
+  text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 0.2em;
+  cursor: help;
 }
 .action-tip {
   position: fixed;

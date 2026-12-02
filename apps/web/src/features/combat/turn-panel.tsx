@@ -58,19 +58,9 @@ export type Choice = {
   cover: Cover;
   /** Healing: aim at allies. */
   heal: boolean;
-  /** A spell's short description, shown while choosing its target (owner request 2026-12-02). */
-  summary?: { effect?: string | undefined; facts: string; text: string } | undefined;
+  /** Its short card, shown on hovering its name while choosing a target (owner request 2026-12-02). */
+  tip?: ActionTipInfo | undefined;
 };
-
-/** The first sentence of a spell's text, at most about 200 characters. */
-export function firstSentence(text: string, max = 200): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  const m = /^.+?[.!?](?=\s|$)/.exec(flat);
-  const one = m ? m[0] : flat;
-  if (one.length <= max) return one;
-  const cut = one.slice(0, max);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20)).replace(/[,;:]$/, '')}…`;
-}
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const PANEL_POS = 'vtt.turnPanelPos';
@@ -315,12 +305,11 @@ export function TurnPanel({
         cost: 'attack',
         tip: {
           title: a.name,
-          kind: 'Weapon attack (part of your Attack action)',
+          kind: 'Weapon attack',
           facts: [
             ['To hit', signed(a.bonus)],
             ['Damage', a.damage],
           ],
-          effect: 'Pick it, then click a target in reach on the map.',
         },
         choice: {
           use: { kind: 'weapon', name: a.name },
@@ -356,21 +345,6 @@ export function TurnPanel({
           label: s.name,
           targeting: spellTargeting(s),
           heal: !!fx.heal,
-          summary: {
-            effect: fx.damage
-              ? `Deals ${fx.damage.dice} ${fx.damage.type} damage.`
-              : fx.heal
-                ? `Heals ${fx.heal.dice}.`
-                : undefined,
-            facts: [
-              s.level === 0 ? 'Cantrip' : `Level ${s.level}`,
-              s.range,
-              s.concentration ? 'Concentration' : null,
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            text: firstSentence(s.description),
-          },
         },
         disabledWhy: left !== null && left <= 0 ? 'No slots of this level left' : undefined,
       });
@@ -432,8 +406,7 @@ export function TurnPanel({
             ['To hit', signed(a.bonus)],
             ['Damage', a.offhandDamage ?? ''],
           ],
-          effect:
-            'After you attack with a Light weapon, one extra attack with a different Light weapon. Your ability modifier is not added to its damage (unless it is negative).',
+          effect: 'One extra attack with your other Light weapon, without your ability bonus.',
         },
         choice: {
           use: { kind: 'weapon', name: a.name, offhand: true },
@@ -529,8 +502,7 @@ export function TurnPanel({
           title: f.name,
           kind: `Bonus action · ${f.source}`,
           text: f.summary,
-          effect:
-            'Using it marks your bonus action as used. Apply the effect from your sheet, or ask the DM.',
+          effect: 'Uses your bonus action.',
         },
         choice: {
           use: { kind: 'weapon', name: f.name },
@@ -880,7 +852,15 @@ export function TurnPanel({
         </div>
       ) : collapsed ? null : choosing ? (
         <div className="turn-panel-choosing" role="status">
-          <Icon name="crosshair" /> <strong>{choosing.label}</strong>:{' '}
+          <Icon name="crosshair" />{' '}
+          {choosing.tip ? (
+            <ActionTip info={choosing.tip}>
+              <strong className="has-tip">{choosing.label}</strong>
+            </ActionTip>
+          ) : (
+            <strong>{choosing.label}</strong>
+          )}
+          :{' '}
           {choosing.targeting.area
             ? `place the ${choosing.targeting.area.feet}-ft ${choosing.targeting.area.shape} and click`
             : choosing.heal
@@ -889,13 +869,6 @@ export function TurnPanel({
           <button type="button" className="link-button small" onClick={() => onChoose(null)}>
             Cancel
           </button>
-          {choosing.summary && (
-            <div className="turn-panel-spell-info" data-testid="choosing-spell-info">
-              <span className="muted small">{choosing.summary.facts}</span>
-              {choosing.summary.effect && <strong>{choosing.summary.effect}</strong>}
-              <span className="small">{choosing.summary.text}</span>
-            </div>
-          )}
           {onTargets && targets && (
             <div className="turn-panel-targets" role="group" aria-label="Targets">
               {targets.length === 0 ? (
@@ -1004,25 +977,26 @@ export function TurnPanel({
                         ? onFeature?.(c.effect)
                         : c.feature
                           ? onSpend?.('bonus', c.name)
-                          : onChoose({ ...c.choice, edge, secret, cover })
+                          : onChoose({ ...c.choice, tip: c.tip, edge, secret, cover })
                     }
                   >
                     <span className="chip-icon" aria-hidden="true">
                       <Icon name={c.icon} />
                     </span>
                     <span className="chip-text">
-                      <strong>{c.name}</strong>
+                      {/* The short card shows only while the mouse is on the name. */}
+                      {c.tip ? (
+                        <ActionTip info={c.tip}>
+                          <strong className="has-tip">{c.name}</strong>
+                        </ActionTip>
+                      ) : (
+                        <strong>{c.name}</strong>
+                      )}
                       <small>{c.detail}</small>
                     </span>
                   </button>
                 );
-                return c.tip ? (
-                  <ActionTip key={c.key} info={c.tip}>
-                    {chip}
-                  </ActionTip>
-                ) : (
-                  chip
-                );
+                return chip;
               })}
             {shown === 'actions' && (
               <>

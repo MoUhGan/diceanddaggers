@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstSentence } from './turn-panel';
+import { firstSentence } from './action-tip';
 
 describe("a spell's short description", () => {
   it('keeps the first sentence', () => {
