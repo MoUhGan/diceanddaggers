@@ -147,6 +147,17 @@ export interface CharacterStore {
     actorId: string,
     requestId: string,
   ): Promise<CharacterResult>;
+  /**
+   * The chosen character leaves the table (owner request 2026-12-02): the member's choice is
+   * cleared; the character, its sheet and its status stay. A player for themself; the DM side
+   * (characters.manage_all) for any player. Returns who was affected, to refresh their access.
+   */
+  leaveTable(
+    campaignId: string,
+    profileId: string,
+    targetProfileId: string,
+    requestId: string,
+  ): Promise<{ kind: 'ok'; actorId: string | null } | CharacterFail>;
   /** A reviewer decides on a submitted character (§8.0 C/D, T2.11). */
   review(
     campaignId: string,
@@ -1209,6 +1220,52 @@ export function createCharacterStore(pool: pg.Pool): CharacterStore {
           entry: { view: 'full', sheet: toSheet(row, a) },
           version: Number(row.version),
         };
+      });
+    },
+
+    async leaveTable(campaignId, profileId, targetProfileId, requestId) {
+      return inTransaction(pool, async (c) => {
+        const a = await loadCampaignAccess(c, campaignId, profileId, 'share');
+        if (!a) return { kind: 'not_found' as const };
+        const self = targetProfileId === profileId;
+        if (!self && !can(a, 'characters.manage_all')) {
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.leave_table',
+            target: targetProfileId,
+            requestId,
+          });
+          return {
+            kind: 'forbidden' as const,
+            message: 'Only the DM can send another player’s character away.',
+          };
+        }
+        const member = (
+          await c.query<{ selected: string | null }>(
+            `SELECT selected_actor_id AS selected FROM campaign_members
+              WHERE campaign_id = $1 AND profile_id = $2 AND is_active FOR UPDATE`,
+            [campaignId, targetProfileId],
+          )
+        ).rows[0];
+        if (!member) return { kind: 'not_found' as const };
+        if (member.selected !== null) {
+          await c.query(
+            `UPDATE campaign_members SET selected_actor_id = NULL
+              WHERE campaign_id = $1 AND profile_id = $2`,
+            [campaignId, targetProfileId],
+          );
+          await audit(c, {
+            actor: profileId,
+            campaignId,
+            action: 'character.leave_table',
+            target: member.selected,
+            requestId,
+            outcome: 'success',
+            metadata: { player: targetProfileId },
+          });
+        }
+        return { kind: 'ok' as const, actorId: member.selected };
       });
     },
 

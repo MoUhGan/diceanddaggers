@@ -405,6 +405,23 @@ export function registerActorRoutes(
     },
   );
 
+  // The chosen character leaves the table (owner request 2026-12-02): a player for themself,
+  // the DM side for any player. The character and its sheet stay; only the choice is cleared.
+  app.post(
+    '/api/campaigns/:campaignId/members/:profileId/leave-table',
+    { config: { access: { campaign: 'campaign.read' } } },
+    async (req, reply) => {
+      const campaignId = uuidParam(req, 'campaignId');
+      const me = requirePrincipal(req.principal).profileId;
+      const target = uuidParam(req, 'profileId');
+      const r = await characters.leaveTable(campaignId, me, target, req.id);
+      if (r.kind !== 'ok') refuse(r);
+      revocations.playChanged(campaignId, [target]);
+      reply.header('cache-control', 'private, no-store');
+      return { data: { left: r.actorId !== null }, meta: { requestId: req.id } };
+    },
+  );
+
   // Bring a copy of one of my characters from another campaign (owner request 2026-11-18).
   app.post(
     '/api/campaigns/:campaignId/actors/import',

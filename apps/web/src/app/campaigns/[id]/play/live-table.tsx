@@ -1904,7 +1904,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               )}
               {myCharacter && <MySheetButton campaignId={campaignId} />}
               {isDmSide && <PartyReview campaignId={campaignId} />}
-              <Party campaignId={campaignId} presence={presence} />
+              <Party campaignId={campaignId} presence={presence} dmSide={isDmSide} />
               {snapshot.viewer.role === 'dm' && <GiveLootButton campaignId={campaignId} />}
               {isDmSide && (
                 <details className="fold">

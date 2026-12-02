@@ -10676,3 +10676,75 @@ main.scene-wide .scene-back:hover {
   width: 100%;
   resize: vertical;
 }
+
+/* Leaving the table, on Party rows (owner request 2026-12-02). */
+.party-row {
+  flex-wrap: wrap;
+}
+.party-leave {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+}
+.party-more {
+  position: relative;
+}
+.party-more-button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border-radius: 999px;
+}
+.party-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: 0.3rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  background: var(--surface);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+}
+.party-more-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-content: flex-start;
+  border: 0;
+  background: none;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.85rem;
+  text-align: left;
+}
+.party-more-menu button:hover {
+  background: color-mix(in srgb, var(--focus) 12%, transparent);
+}
+.party-more-menu .danger-text {
+  color: #f87171;
+}
+.party-confirm {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border-radius: 0.45rem;
+  border: 1px solid color-mix(in srgb, #f87171 40%, transparent);
+  background: color-mix(in srgb, #f87171 7%, transparent);
+}
+.party-confirm-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.party-confirm-actions button {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.82rem;
+}
