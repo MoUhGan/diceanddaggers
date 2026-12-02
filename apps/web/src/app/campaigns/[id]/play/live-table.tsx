@@ -54,6 +54,7 @@ import { Party } from './party';
 import { StoryTab } from './story-tab';
 import { CheatSheet } from '../../../../features/characters/cheat-sheet';
 import { MySheetButton } from '../../../../features/characters/sheet-modal';
+import { LevelUpCallout } from '../../../../features/characters/level-up-callout';
 import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { TabIcon } from '../../../../features/live/tab-icons';
@@ -1927,6 +1928,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   onDone={setNotice}
                 />
               )}
+              {myCharacter && <LevelUpCallout campaignId={campaignId} />}
               {myCharacter && <MySheetButton campaignId={campaignId} />}
               {isDmSide && <PartyReview campaignId={campaignId} />}
               <Party campaignId={campaignId} presence={presence} dmSide={isDmSide} />

@@ -29,7 +29,7 @@ export function MilestoneButton({ campaignId, level }: { campaignId: string; lev
       setNote({
         ok: true,
         text: names.length
-          ? `Ready to level up to ${level}: ${names.join(', ')}.`
+          ? `Ready to level up to ${level}: ${names.join(', ')}. Players see “Level up!” on their Party tab.`
           : `Everyone is already at level ${level} or higher.`,
       });
     } catch (err) {

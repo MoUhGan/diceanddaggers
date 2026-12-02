@@ -8342,6 +8342,42 @@ main.sheet-wide {
   gap: 0.8rem;
   margin-bottom: 0.5rem;
 }
+/* "Level up!" on a player's Party tab once the DM grants a milestone level. */
+.level-up-callout {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  margin: 0.2rem 0 0.6rem;
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+  border-radius: 0.7rem;
+  border: 1px solid var(--focus);
+  background: color-mix(in srgb, var(--focus) 18%, transparent);
+  animation: level-up-glow 2s ease-in-out infinite;
+}
+.level-up-callout > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.level-up-callout strong {
+  font-size: 1.05rem;
+  color: var(--focus);
+}
+@keyframes level-up-glow {
+  50% {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--focus) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-up-callout {
+    animation: none;
+  }
+}
+.level-up-modal {
+  width: min(48rem, 100%);
+}
 .my-sheet-btn {
   width: 100%;
   margin: 0.2rem 0 0.6rem;
