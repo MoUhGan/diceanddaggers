@@ -17,8 +17,6 @@ import { callGameApi, describeFailure } from '../../lib/game-api';
 import { ActionTip } from '../combat/action-tip';
 import { itemTip } from './item-tip';
 
-const FOLDED_KEY = 'vtt.backpackFolded';
-
 /** The SRD magic items, for the hover cards: a big list, loaded once when a backpack shows. */
 let magicPromise: Promise<MagicItemDef[]> | null = null;
 function useMagicItems(): MagicItemDef[] | null {
@@ -104,28 +102,6 @@ export function BackpackPanel({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [coinsOpen, setCoinsOpen] = useState(false);
-  // Sections the viewer folded away (owner request 2026-12-02), remembered on this device.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as string[]);
-    } catch {
-      return new Set();
-    }
-  });
-  const fold = useCallback((kind: string, shut: boolean) => {
-    setFolded((was) => {
-      if (was.has(kind) === shut) return was;
-      const next = new Set(was);
-      if (shut) next.add(kind);
-      else next.delete(kind);
-      try {
-        localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
-      } catch {
-        // private mode: just not remembered
-      }
-      return next;
-    });
-  }, []);
 
   useEffect(() => {
     let live = true;
@@ -275,12 +251,7 @@ export function BackpackPanel({
           </p>
         )}
         {groups.map((g) => (
-          <details
-            key={g.kind}
-            className={`backpack-group kind-${g.kind}`}
-            open={!folded.has(g.kind)}
-            onToggle={(e) => fold(g.kind, !(e.currentTarget as HTMLDetailsElement).open)}
-          >
+          <details key={g.kind} className={`backpack-group kind-${g.kind}`}>
             <summary className="backpack-group-head">
               <span className="backpack-group-icon" aria-hidden="true">
                 <Icon name={KIND_TEXT[g.kind].icon} />
