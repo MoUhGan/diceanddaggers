@@ -9,6 +9,7 @@ import { usePlace } from '../../features/live/place-store';
 import { SlidingPill } from '../../features/ui/sliding-pill';
 import { callGameApi } from '../../lib/game-api';
 import { SignOutButton } from './sign-out-button';
+import { useReviewCount } from '../../features/characters/use-review-count';
 
 /**
  * The signed-in header (owner request 2026-11-20: "one place"): where you are in the middle
@@ -18,7 +19,7 @@ import { SignOutButton } from './sign-out-button';
  * every page and API still checks access itself.
  */
 
-type Item = { href: string; label: string; icon?: IconName; exact?: boolean };
+type Item = { href: string; label: string; icon?: IconName; exact?: boolean; badge?: number };
 
 /** Leave time so moving the pointer down into the menu does not close it. */
 const CLOSE_DELAY_MS = 250;
@@ -92,13 +93,15 @@ export function SiteNav({ name }: { name: string }) {
   const campaign = campaignId && c && c.id === campaignId ? c : null;
   const base = campaign ? `/campaigns/${campaign.id}` : '';
   const dmSide = campaign?.myRole === 'dm' || campaign?.myRole === 'co_dm';
+  /** Characters waiting for this person's review. */
+  const toReview = useReviewCount(campaign, path);
   // The character library is not a table: no campaign tabs, just back to Your characters.
   const campaignItems: Item[] = campaign?.isLibrary
     ? [{ href: '/characters', label: 'Your characters', icon: 'shield' }]
     : campaign
       ? [
           { href: base, label: 'Overview', exact: true },
-          { href: `${base}/characters`, label: 'Characters' },
+          { href: `${base}/characters`, label: 'Characters', badge: toReview },
           { href: `${base}/play`, label: 'Table' },
           ...(campaign.canManageScenes ? [{ href: `${base}/scenes`, label: 'Scenes' }] : []),
           ...(dmSide ? [{ href: `${base}/story`, label: 'Story' }] : []),
@@ -150,6 +153,15 @@ export function SiteNav({ name }: { name: string }) {
     >
       {t.icon && <Icon name={t.icon} />}
       {t.label}
+      {!!t.badge && (
+        <span
+          className="review-badge"
+          title={`${t.badge} waiting for your review`}
+          aria-label={`${t.badge} waiting for your review`}
+        >
+          {t.badge}
+        </span>
+      )}
     </Link>
   );
 
@@ -209,6 +221,16 @@ export function SiteNav({ name }: { name: string }) {
             <Icon name="menu" />
           </span>{' '}
           Menu
+          {toReview > 0 && (
+            <span
+              className="review-badge"
+              data-testid="review-badge"
+              title={`${toReview} character${toReview === 1 ? '' : 's'} waiting for your review`}
+              aria-label={`${toReview} character${toReview === 1 ? '' : 's'} waiting for your review`}
+            >
+              {toReview}
+            </span>
+          )}
         </button>
         {open && (
           <nav id="site-menu-list" aria-label="Main" className="site-menu-list">
