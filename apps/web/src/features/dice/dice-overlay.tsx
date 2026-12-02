@@ -380,7 +380,7 @@ export function DiceOverlay({
           />
           <div className="dice-armed-hint">
             <strong>
-              <Icon name="dice" /> Click the dice to roll
+              <Icon name="dice" /> Click the dice or press Roll
             </strong>
             {(() => {
               const { dice, bonus } = diceSummary(armed);
@@ -403,9 +403,19 @@ export function DiceOverlay({
                 for <strong>{armed.label}</strong>
               </span>
             )}
-            <button type="button" className="link-button small" onClick={() => settle(false)}>
-              Cancel (Esc)
-            </button>
+            <span className="dice-armed-actions">
+              <button
+                type="button"
+                className="primary dice-armed-roll"
+                onClick={() => settle(true)}
+                data-testid="dice-roll-button"
+              >
+                <Icon name="dice" /> Roll
+              </button>
+              <button type="button" className="link-button small" onClick={() => settle(false)}>
+                Cancel (Esc)
+              </button>
+            </span>
           </div>
         </div>
       )}
