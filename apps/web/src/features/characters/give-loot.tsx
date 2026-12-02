@@ -97,8 +97,10 @@ function GiveLoot({
             (a, b) => Number(b.isSelected) - Number(a.isSelected) || a.name.localeCompare(b.name),
           );
         setParty(all);
-        // A story item is for one hero: the DM picks who. Otherwise start with the party.
-        if (!preset) setPicked(new Set(all.filter((s) => s.isSelected).map((s) => s.id)));
+        // A story item is for one hero: the DM picks who (already picked when only one hero is
+        // being played). Otherwise start with the party.
+        const playing = all.filter((s) => s.isSelected).map((s) => s.id);
+        if (!preset || playing.length === 1) setPicked(new Set(playing));
       })
       .catch(() => live && setParty([]));
     return () => {
@@ -353,6 +355,13 @@ function GiveLoot({
           <button type="button" onClick={onClose}>
             Done
           </button>
+          {!busy && !ready && party && party.length > 0 && (
+            <span className="muted small" role="note">
+              {picked.size === 0
+                ? 'Tick who gets it above, then press Give.'
+                : 'Add an item or some coins, then press Give.'}
+            </span>
+          )}
         </div>
       </div>
     </div>,

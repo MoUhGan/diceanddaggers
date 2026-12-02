@@ -11,8 +11,27 @@ import {
   type BackpackRequest,
   type CoinKind,
 } from '@vtt/shared';
+import type { MagicItemDef } from '@vtt/game-engine/magic-items';
 import { useCallback, useEffect, useState } from 'react';
 import { callGameApi, describeFailure } from '../../lib/game-api';
+import { ActionTip } from '../combat/action-tip';
+import { itemTip } from './item-tip';
+
+/** The SRD magic items, for the hover cards: a big list, loaded once when a backpack shows. */
+let magicPromise: Promise<MagicItemDef[]> | null = null;
+function useMagicItems(): MagicItemDef[] | null {
+  const [items, setItems] = useState<MagicItemDef[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    (magicPromise ??= import('@vtt/game-engine/magic-items').then((m) => m.MAGIC_ITEMS))
+      .then((m) => live && setItems(m))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return items;
+}
 
 /**
  * The backpack (owner request 2026-11-22): coins by denomination, up to three attuned magic
@@ -83,11 +102,19 @@ export function BackpackPanel({
 
   useEffect(() => {
     let live = true;
-    callGameApi(url)
-      .then(({ json }) => live && setBag(BackpackResponse.parse(json).data.backpack))
-      .catch(() => live && setBag(null));
+    const load = () =>
+      callGameApi(url)
+        .then(({ json }) => live && setBag(BackpackResponse.parse(json).data.backpack))
+        .catch(() => live && setBag(null));
+    void load();
+    // Loot the DM hands out shows up while the backpack is open (owner request 2026-12-02).
+    const timer = window.setInterval(() => void load(), 15_000);
+    const onFocus = () => void load();
+    window.addEventListener('focus', onFocus);
     return () => {
       live = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
     };
   }, [url, setBag]);
 
@@ -269,6 +296,8 @@ function ItemRow({
 }) {
   const [open, setOpen] = useState(false);
   const wearable = ['weapon', 'armor', 'shield', 'magic'].includes(i.kind);
+  // What it is, on hovering its name (owner request 2026-12-02).
+  const tip = itemTip(i, useMagicItems());
   return (
     <li className={`backpack-item${i.equipped ? ' is-equipped' : ''}`}>
       <div className="backpack-line">
@@ -295,14 +324,19 @@ function ItemRow({
         ) : (
           <span className="qty">{i.quantity}×</span>
         )}
-        <button
-          type="button"
-          className="backpack-name link-button"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-        >
-          {i.name}
-        </button>
+        {(() => {
+          const name = (
+            <button
+              type="button"
+              className={`backpack-name link-button${tip ? ' has-tip' : ''}`}
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {i.name}
+            </button>
+          );
+          return tip ? <ActionTip info={tip}>{name}</ActionTip> : name;
+        })()}
         <span className="backpack-tags">
           {i.equipped && <span className="chip chip-accent">Equipped</span>}
           {i.attuned && <span className="chip chip-magic">Attuned</span>}
