@@ -490,6 +490,31 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         });
         at = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
       }
+      // Fog where the enemy stands (owner request 2026-12-02), before its token appears, so the
+      // party finds it by exploring. Fog that was off starts fully revealed. Not for reinforcements
+      // dropped into a fight already running, which the players should see arrive.
+      if (!combatRef.current) {
+        const pos = snapCenter(at, { width: size, height: size });
+        const margin = 2;
+        const x = Math.floor(pos.x - size / 2) - margin;
+        const y = Math.floor(pos.y - size / 2) - margin;
+        const steps = scene.fog.enabled
+          ? []
+          : [
+              { op: 'reset' as const, revealAll: true },
+              { op: 'enable' as const, enabled: true },
+            ];
+        for (const change of [
+          ...steps,
+          { op: 'hide' as const, x, y, w: size + margin * 2, h: size + margin * 2 },
+        ]) {
+          const f = await command('fog.update', { sceneId: scene.id, change });
+          if (!f.ok) {
+            setNotice(f.message);
+            break;
+          }
+        }
+      }
       if (!combatRef.current) {
         const s = await command('combat.act', { action: 'start', addSceneTokens: true });
         if (!s.ok) return setNotice(s.message);

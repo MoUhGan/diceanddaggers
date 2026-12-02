@@ -120,3 +120,54 @@ export const fogUpdate: CommandSpec<FogUpdateCommand, FogChanged> = {
     return { event: { sceneId: s.id, audience: 'dm', payload: { op: change.op } }, data };
   },
 };
+
+/** Cells of fog left around an enemy on every side (owner request 2026-12-02). */
+export const ENEMY_FOG_MARGIN = 2;
+
+/**
+ * The fog box around a token (centre and footprint in cells): its squares plus a margin, in
+ * whole cells, so its centre is well inside and the area around it reads as unexplored.
+ */
+export function enemyFogBox(
+  t: { x: number; y: number; w: number; h: number },
+  margin = ENEMY_FOG_MARGIN,
+): Box {
+  const x = Math.floor(t.x - t.w / 2) - margin;
+  const y = Math.floor(t.y - t.h / 2) - margin;
+  return {
+    x,
+    y,
+    w: Math.ceil(t.x + t.w / 2) + margin - x,
+    h: Math.ceil(t.y + t.h / 2) + margin - y,
+  };
+}
+
+/**
+ * Fog with these boxes covered (owner request 2026-12-02: fog where the enemies are). Fog that
+ * was off starts as "all revealed", so only the boxes are hidden. Boxes that would push the
+ * revealed areas past the limit are skipped rather than failing the whole change.
+ */
+export function fogOverBoxes(
+  fog: { enabled: boolean; reveals: FogRect[] },
+  scene: { width_px: number; height_px: number; grid_cell_px: string | number },
+  boxes: Box[],
+): SceneFog {
+  const cell = Number(scene.grid_cell_px) || 50;
+  let reveals: FogRect[] = fog.enabled
+    ? fog.reveals
+    : [
+        {
+          id: 'all',
+          x: -1,
+          y: -1,
+          w: Math.ceil(scene.width_px / cell) + 2,
+          h: Math.ceil(scene.height_px / cell) + 2,
+        },
+      ];
+  for (const b of boxes) {
+    const next = reveals.flatMap((r) => subtractRect(r, b));
+    if (next.length > FOG_REVEALS_MAX) break;
+    reveals = next;
+  }
+  return { enabled: true, reveals };
+}
