@@ -431,7 +431,7 @@ export function FightEnd({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string | null>(null);
-  /** A player put the "waiting for the DM" pop-up away (back to the small pill at the top). */
+  /** A player closed the "waiting for the DM" pop-up (nothing shows until the DM decides). */
   const [waitTucked, setWaitTucked] = useState<string | null>(null);
   // Once the DM has decided (or the fight goes on), the next decision pops up again.
   const outcomeOpen = !!combat?.outcomeOpen;
@@ -526,8 +526,8 @@ export function FightEnd({
   if (!manage) {
     const fallen = combat.outcome === 'fallen';
     const outcomeKey = combat.outcome ?? 'open';
-    // A pop-up in the middle of the screen (owner request 2026-12-02); OK puts it away into
-    // the small pill at the top, which stays until the DM decides.
+    // A pop-up in the middle of the screen (owner request 2026-12-02); OK closes it, and
+    // nothing else shows until the DM decides.
     if (waitTucked !== outcomeKey) {
       return (
         <div className="fight-wait-pop-wrap">
@@ -550,19 +550,8 @@ export function FightEnd({
         </div>
       );
     }
-    return (
-      <div className="fight-wait" role="status">
-        {fallen ? (
-          <>
-            <Icon name="skull" /> All the heroes have fallen… the DM decides what happens next.
-          </>
-        ) : (
-          <>
-            <Icon name="trophy" /> The enemies are down! Waiting for the DM…
-          </>
-        )}
-      </div>
-    );
+    // Put away with OK: nothing more on screen until the DM decides (owner request 2026-12-02).
+    return null;
   }
   return (
     <div className="notice-backdrop fate-light">

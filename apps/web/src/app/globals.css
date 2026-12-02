@@ -6207,19 +6207,6 @@ button.turn-tile:hover {
 .fight-choice small {
   color: var(--muted);
 }
-.fight-wait {
-  position: fixed;
-  top: calc(var(--header-h) + 0.8rem);
-  left: 50%;
-  z-index: 1400;
-  transform: translateX(-50%);
-  padding: 0.6rem 1.1rem;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--focus);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
-  font-weight: 600;
-}
 /* "The enemies are down! Waiting for the DM…" as a pop-up in the middle (owner request
    2026-12-02). Only the card takes clicks; the table stays usable around it. */
 .fight-wait-pop-wrap {
