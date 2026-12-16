@@ -6,6 +6,7 @@ import {
   type Point,
 } from '@vtt/game-engine';
 import {
+  NO_FIGURE,
   TOKEN_MODEL_CATALOG,
   type TokenChanges,
   type TokenCreateCommand,
@@ -57,7 +58,7 @@ const TOKEN_STATE_SQL = `
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          t.render_settings->>'modelId' AS model_id,
-         a.owner_profile_id AS actor_owner_profile_id,
+         a.owner_profile_id AS actor_owner_profile_id, a.kind AS actor_kind,
          l.layer_key, (l.default_visibility = 'party') AS layer_party, l.is_locked AS layer_locked,
          ${FOGGED_SQL} AS fogged
     FROM tokens t
@@ -496,7 +497,7 @@ const OWNER_FIELDS = new Set<keyof TokenChanges>(['rotation', 'modelId']);
  * only hero figures (monsters and bosses are the DM's). Unknown ids are refused.
  */
 function modelProblem(modelId: string | null | undefined, manager: boolean): Rejection | null {
-  if (modelId === undefined || modelId === null) return null;
+  if (modelId === undefined || modelId === null || modelId === NO_FIGURE) return null;
   const category = TOKEN_MODEL_CATALOG[modelId];
   if (!category)
     return { reject: 'VALIDATION_FAILED', message: 'That figure is not in the library.' };

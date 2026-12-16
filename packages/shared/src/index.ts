@@ -30,5 +30,6 @@ export * from './scene-helper';
 export * from './homebrew';
 export * from './token-models';
 export * from './token-model-catalog';
+export * from './token-model-match';
 export * from './backpack';
 export * from './character-file';

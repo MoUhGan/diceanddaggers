@@ -218,4 +218,43 @@ describe('3D token figures', () => {
     expect((await placeOwn(erin)).ok).toBe(true);
     expect((await tokenOf(finch, keep)).model).toBeNull();
   });
+
+  it('monster tokens wear the figure their name suggests; a flat choice sticks; PCs never auto-match', async () => {
+    const { s: alice } = await joinAs('alice');
+    expect(
+      await command(alice, A(), 'token.create', {
+        sceneId: cave,
+        label: 'Goblin 2',
+        position: { x: 3, y: 3 },
+        size: { width: 1, height: 1 },
+        visibility: 'party',
+      }),
+    ).toMatchObject({ ok: true });
+    const goblin = must(
+      (
+        await h.pool.query<{ id: string }>(
+          `SELECT id FROM tokens WHERE campaign_id = $1 AND label = 'Goblin 2'`,
+          [A()],
+        )
+      ).rows[0],
+    ).id;
+    // Nothing chosen, nothing stored: the name picks the figure, for the DM and players alike.
+    expect((await snapshotOf('alice')).data.tokens.find((x) => x.id === goblin)?.modelId).toBe(
+      'enemy-orc',
+    );
+    expect((await snapshotOf('bob')).data.tokens.find((x) => x.id === goblin)?.modelId).toBe(
+      'enemy-orc',
+    );
+    // The DM chooses a flat token: it stays flat.
+    expect(await setFigure(alice, goblin, 'none')).toMatchObject({ ok: true });
+    expect((await snapshotOf('bob')).data.tokens.find((x) => x.id === goblin)?.modelId).toBeNull();
+    // A player's character named like a monster is never matched by name.
+    await h.pool.query(`UPDATE actors SET name = 'Skeleton' WHERE id = $1`, [wren]);
+    const { s: bob } = await joinAs('bob');
+    expect((await placeOwn(bob)).ok).toBe(true);
+    const mine = await tokenOf(wren);
+    expect(
+      (await snapshotOf('erin')).data.tokens.find((x) => x.id === mine.id)?.modelId,
+    ).toBeNull();
+  });
 });

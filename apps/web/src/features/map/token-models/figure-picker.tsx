@@ -1,6 +1,6 @@
 'use client';
 
-import { TOKEN_MODEL_SIZES, type TokenModelEntry } from '@vtt/shared';
+import { NO_FIGURE, TOKEN_MODEL_SIZES, type TokenModelEntry } from '@vtt/shared';
 import { useEffect, useState } from 'react';
 import { choosableModels, loadModelManifest } from './manifest';
 import type { ModelStageStats } from './stage';
@@ -57,7 +57,7 @@ export function FigurePicker({
   if (!models || models.length === 0) return null;
   const pick = (id: string) => {
     const entry = models.find((m) => m.id === id);
-    const changes: Record<string, unknown> = { modelId: id || null };
+    const changes: Record<string, unknown> = { modelId: id || NO_FIGURE };
     const cells = entry ? TOKEN_MODEL_SIZES[entry.size] : null;
     if (canManage && cells !== null && cells !== size)
       changes.size = { width: cells, height: cells };

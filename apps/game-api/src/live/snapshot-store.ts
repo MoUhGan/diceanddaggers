@@ -45,7 +45,8 @@ const TOKEN_SQL = `
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          t.render_settings->>'modelId' AS model_id,
-         a.owner_profile_id AS actor_owner_profile_id, ${FOGGED_SQL} AS fogged
+         a.owner_profile_id AS actor_owner_profile_id, a.kind AS actor_kind,
+         ${FOGGED_SQL} AS fogged
     FROM tokens t
     JOIN scenes s ON s.id = t.scene_id
     LEFT JOIN actors a ON a.id = t.actor_id AND a.campaign_id = t.campaign_id

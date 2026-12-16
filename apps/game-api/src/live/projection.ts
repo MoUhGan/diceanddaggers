@@ -1,4 +1,5 @@
 import {
+  effectiveFigure,
   ManagerSnapshot,
   MemberSnapshot,
   SNAPSHOT_SCHEMA_VERSION,
@@ -48,6 +49,8 @@ export type TokenRow = {
   version: string;
   /** Its 3D figure (render_settings.modelId), if one was chosen. */
   model_id?: string | null;
+  /** The linked actor's kind (pc, npc…), joined by the loader; null without an actor. */
+  actor_kind?: string | null;
   /** Owner of the linked actor when it is a PC (joined by the loader). */
   actor_owner_profile_id: string | null;
   /** Under fog on its scene (MVP-4), computed by the loader with FOGGED_SQL. */
@@ -163,7 +166,8 @@ const geometry = (t: TokenRow) => ({
   size: { width: Number(t.width_cells), height: Number(t.height_cells) },
   rotation: Number(t.rotation_degrees),
   imageAssetId: t.image_asset_id,
-  modelId: t.model_id ?? null,
+  // Its chosen figure, or for a creature the one its name suggests (owner request 2026-12-16).
+  modelId: effectiveFigure(t.model_id, t.label, t.actor_kind === 'pc'),
 });
 
 export function toManagerToken(t: TokenRow): ManagerToken {
