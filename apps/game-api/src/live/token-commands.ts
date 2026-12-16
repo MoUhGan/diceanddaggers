@@ -20,6 +20,7 @@ import { can, type CampaignAccess } from '../security/capabilities.js';
 import { lockRows, versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
 import { loadCombat, type CanonicalCombat } from './combat-commands.js';
 import { FOGGED_SQL, controls, isManagerView, memberMaySee, type TokenRow } from './projection.js';
+import { startPosition, tokensOnScene } from './start-spots.js';
 
 /**
  * Token commands on the durable pipeline (REALTIME_PROTOCOL.md §7, §8.2; MAP_ENGINE.md §8;
@@ -59,6 +60,7 @@ const TOKEN_STATE_SQL = `
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          t.render_settings->>'modelId' AS model_id,
          a.owner_profile_id AS actor_owner_profile_id, a.kind AS actor_kind,
+         a.sheet_data #>> '{identity,classLabel}' AS actor_class,
          l.layer_key, (l.default_visibility = 'party') AS layer_party, l.is_locked AS layer_locked,
          ${FOGGED_SQL} AS fogged
     FROM tokens t
@@ -85,6 +87,8 @@ type SceneGeo = {
   grid_offset_x: string;
   grid_offset_y: string;
   grid_units_per_cell: string;
+  /** Scene settings (start spots). */
+  settings: unknown;
 };
 
 async function readScene(
@@ -96,7 +100,7 @@ async function readScene(
     (
       await tx.query<SceneGeo>(
         `SELECT id, is_archived, grid_type, width_px, height_px, grid_cell_px::text,
-                grid_offset_x::text, grid_offset_y::text, grid_units_per_cell::text
+                grid_offset_x::text, grid_offset_y::text, grid_units_per_cell::text, settings
            FROM scenes WHERE id = $1 AND campaign_id = $2`,
         [sceneId, campaignId],
       )
@@ -314,12 +318,11 @@ export const tokenPlaceOwn: CommandSpec<TokenPlaceOwnCommand, TokenChange> = {
     if (layer.is_locked) return LAYER_LOCKED;
     const cells = SIZE_CELLS[actor.size ?? ''] ?? 1;
     const f = { width: cells, height: cells };
-    const cell = Number(scene.grid_cell_px);
-    const centre = {
-      x: (scene.width_px - Number(scene.grid_offset_x)) / cell / 2,
-      y: (scene.height_px - Number(scene.grid_offset_y)) / cell / 2,
-    };
-    const pos = place(scene, cmd.payload.position ?? centre, f);
+    // Unless the player chose a square: the free squares nearest the hero start spot.
+    const start =
+      cmd.payload.position ??
+      startPosition(scene, 'heroes', cells, await tokensOnScene(tx, cmd.campaignId, scene.id));
+    const pos = place(scene, start, f);
     if (rejected(pos)) return pos;
     const id = (
       await tx.query<{ id: string }>(

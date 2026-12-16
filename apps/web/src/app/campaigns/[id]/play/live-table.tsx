@@ -63,6 +63,8 @@ import { LevelUpCallout } from '../../../../features/characters/level-up-callout
 import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { FigurePicker } from '../../../../features/map/token-models/figure-picker';
+import { sceneCells, startFor, useSceneStarts } from '../../../../features/map/start-spots';
+import { startSpot } from '@vtt/shared';
 import { useTokenModels } from '../../../../features/map/token-models/use-token-models';
 import type { ModelStageStats } from '../../../../features/map/token-models/stage';
 import { TabIcon } from '../../../../features/live/tab-icons';
@@ -304,6 +306,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const canManage = snapshot?.viewer.canManageScenes ?? false;
   manageRef.current = canManage;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
+  const sceneStarts = useSceneStarts(base, scene, canManage);
   const tokens: AnyToken[] = useMemo(() => snapshot?.tokens ?? [], [snapshot]);
   const objects: AnyObject[] = useMemo(() => snapshot?.objects ?? [], [snapshot]);
 
@@ -786,14 +789,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // Map tools (MVP-4/5). While one is active, clicks on the map go to it, not to selection.
   //   fog (DM): press and drag a box to reveal it (or hide it, with the hide brush);
   //   ruler: two clicks = a measured line (a third starts over); ping: one click.
-  const [tool, setTool] = useState<'none' | 'fog' | 'ruler' | 'ping' | 'aoe'>('none');
+  type MapTool = 'none' | 'fog' | 'ruler' | 'ping' | 'aoe' | 'hero-start' | 'enemy-start';
+  const [tool, setTool] = useState<MapTool>('none');
   // Area-of-effect template (local to this viewer): shape, size in feet, origin and direction.
   const [aoeKind, setAoeKind] = useState<AoeKind>('sphere');
   const [aoeFeet, setAoeFeet] = useState(20);
   const [aoe, setAoe] = useState<{ origin: Point; toward: Point | null } | null>(null);
   const [fogBrush, setFogBrush] = useState<'reveal' | 'hide'>('reveal');
   const [measure, setMeasure] = useState<{ from: Point; to: Point | null } | null>(null);
-  const chooseTool = useCallback((t: 'none' | 'fog' | 'ruler' | 'ping' | 'aoe') => {
+  const chooseTool = useCallback((t: MapTool) => {
     setTool((cur) => (cur === t ? 'none' : t));
     setMeasure(null);
     setAoe(null);
@@ -804,6 +808,14 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       if (!scene) return;
       if (tool === 'ping') {
         ping(scene.id, center(c));
+        return;
+      }
+      if (tool === 'hero-start' || tool === 'enemy-start') {
+        const side = tool === 'hero-start' ? 'heroes' : 'enemies';
+        void sceneStarts.save(side, center(c)).then((problem) => {
+          setNotice(problem);
+          if (!problem) setTool('none');
+        });
         return;
       }
       if (tool === 'aoe') {
@@ -824,7 +836,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         return;
       }
     },
-    [tool, scene, ping, aoeKind],
+    [tool, scene, ping, aoeKind, sceneStarts],
   );
   // Fog brush: the box the DM dragged on the map, revealed or hidden again.
   const fogArea = useCallback(
@@ -1230,6 +1242,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [combat, command],
   );
 
+  const startMarks = useMemo(() => {
+    if (!canManage || !scene) return [];
+    const { cols, rows } = sceneCells(scene);
+    const st = sceneStarts.starts ?? { heroes: null, enemies: null };
+    return (['heroes', 'enemies'] as const).map((side) => ({
+      side,
+      at: startSpot(st, side, cols, rows),
+    }));
+  }, [canManage, scene, sceneStarts.starts]);
   const board = useMemo<MapBoardTokens>(
     () => ({
       tokens: boardTokens,
@@ -1239,6 +1260,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       ghosts,
       fog: fogView,
       onCellClick: pickCell,
+      startMarks,
       onHoverCell: (c) => setHoverCell(c ? { col: c.col, row: c.row } : null),
       onHoverToken: canManage ? setHoverToken : undefined,
       moveRange,
@@ -1287,6 +1309,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       ghosts,
       fogView,
       pickCell,
+      startMarks,
       tool,
       fogBrush,
       fogArea,
@@ -1750,6 +1773,30 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         <Icon name="pin" />
                       </button>
                     )}
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          aria-pressed={tool === 'hero-start'}
+                          aria-label="Hero start"
+                          title="Hero start: where heroes are placed"
+                          className="start-tool start-tool-heroes"
+                          onClick={() => chooseTool('hero-start')}
+                        >
+                          <Icon name="shield" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={tool === 'enemy-start'}
+                          aria-label="Enemy start"
+                          title="Enemy start: where monsters are placed"
+                          className="start-tool start-tool-enemies"
+                          onClick={() => chooseTool('enemy-start')}
+                        >
+                          <Icon name="skull" />
+                        </button>
+                      </>
+                    )}
                   </div>
                   {tool !== 'none' && (
                     <div className="map-tools-status">
@@ -1798,6 +1845,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                               : aoeCaught && aoeCaught.length
                                 ? `Caught: ${aoeCaught.join(', ')}`
                                 : 'Nobody caught.'}
+                        </span>
+                      )}
+                      {(tool === 'hero-start' || tool === 'enemy-start') && (
+                        <span className="small muted" role="status" data-testid="start-tool-status">
+                          {tool === 'hero-start'
+                            ? 'Click the square where heroes start (the green ring).'
+                            : 'Click the square where enemies start (the red ring).'}
                         </span>
                       )}
                       {tool === 'ping' && (
@@ -2220,7 +2274,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       Add a token
                     </summary>
                     <div className="fold-body">
-                      <AddToken scene={scene} command={command} onDone={setNotice} />
+                      <AddToken
+                        scene={scene}
+                        command={command}
+                        onDone={setNotice}
+                        at={() => startFor(scene, sceneStarts.starts, 'enemies', 1, tokens)}
+                      />
                     </div>
                   </details>
                   <details className="fold">
@@ -2407,24 +2466,19 @@ function AddToken({
   scene,
   command,
   onDone,
+  at,
 }: {
   scene: Scene;
   command: Command;
+  /** Where it starts: the free squares by the enemy start spot. */
+  at: () => { x: number; y: number };
   onDone: (msg: string | null) => void;
 }) {
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const place = async () => {
-    // Start in the middle of the map; the DM then drags it where it belongs.
-    const b = sceneGridBounds(scene.dimensions, {
-      cellPixels: scene.grid.cellPixels,
-      originX: scene.grid.originX,
-      originY: scene.grid.originY,
-    });
-    const centre = snapCenter(
-      { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
-      { width: 1, height: 1 },
-    );
+    // Start by the enemy start spot; the DM then drags it where it belongs.
+    const centre = at();
     setBusy(true);
     const r = await command('token.create', {
       sceneId: scene.id,

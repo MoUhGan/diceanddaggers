@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CampaignName } from './campaigns';
+import { SceneStarts, StartSpot } from './scene-starts';
 
 /**
  * Scene contracts (API_CONTRACTS.md §6.2–§6.3, MAP_ENGINE.md, DATABASE_SCHEMA.md §4.2–§4.3)
@@ -93,6 +94,11 @@ export const UpdateSceneRequest = z
     dimensions: Dimensions.optional(),
     sortOrder: z.number().int().min(0).max(100_000).optional(),
     archived: z.boolean().optional(),
+    /** Start spots (owner request 2026-12-16); null clears one back to the default. */
+    starts: z
+      .object({ heroes: StartSpot.nullable().optional(), enemies: StartSpot.nullable().optional() })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: 'Nothing to update.' });
@@ -150,6 +156,8 @@ export const Scene = z
     isActive: z.boolean(),
     layers: z.array(SceneLayer),
     fog: SceneFog,
+    /** Hero and enemy start spots: DM side only (players' views leave it out). */
+    starts: SceneStarts.optional(),
     version: z.number().int().nonnegative(),
     updatedAt: z.string(),
   })

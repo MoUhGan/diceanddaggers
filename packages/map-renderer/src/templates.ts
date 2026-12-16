@@ -25,6 +25,9 @@ export type AoeTemplate = {
  * Squares a token can still reach this turn. With tokenId set, dragging THAT token stops at
  * the edge of the range (owner request 2026-11-20): each square is one cell, diagonals too.
  */
+/** A start spot to mark for the DM (owner request 2026-12-16): heroes green, enemies red. */
+export type StartMark = { at: Point; side: 'heroes' | 'enemies' };
+
 export type MoveRange = {
   center: Point;
   size: number;

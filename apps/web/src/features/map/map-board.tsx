@@ -11,6 +11,7 @@ import type {
   RenderFog,
   RenderObject,
   RenderToken,
+  StartMark,
 } from '@vtt/map-renderer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -62,6 +63,8 @@ export type MapBoardTokens = {
   onHoverToken?: ((tokenId: string | null) => void) | undefined;
   /** Pings to show now (grid units). */
   pings?: readonly Point[];
+  /** Hero and enemy start spots to mark (the DM only). */
+  startMarks?: readonly StartMark[];
   /** Move the selected token by whole cells (keyboard). */
   onNudge: (id: string, dx: number, dy: number) => void;
   /**
@@ -226,6 +229,11 @@ export function MapBoard({
     if (status !== 'ready') return;
     rendererRef.current?.setPings(pings ?? []);
   }, [status, view, pings]);
+  const startMarks = live?.startMarks;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setStartMarks(startMarks ?? []);
+  }, [status, view, startMarks]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setFog(fog);

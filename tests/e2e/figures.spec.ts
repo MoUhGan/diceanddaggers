@@ -76,7 +76,9 @@ test('3D figures: the player picks a hero, the DM sees it drawn, DM figures brin
     const pid = await profileIdForEmail(c, email);
     await seedMember(c, campaignId, pid, 'player');
     await c.query(
-      `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, creation_status) VALUES ($1, $2, 'pc', 'Rowan', 'ready')`,
+      // A ranger: their token wears the ranger figure until they choose another.
+      `INSERT INTO actors (campaign_id, owner_profile_id, kind, name, creation_status, sheet_data)
+       VALUES ($1, $2, 'pc', 'Rowan', 'ready', '{"identity":{"classLabel":"Ranger"}}')`,
       [campaignId, pid],
     );
     return makePlayable(c, campaignId, pid);
@@ -108,6 +110,8 @@ test('3D figures: the player picks a hero, the DM sees it drawn, DM figures brin
   await expect(pick).toBeVisible();
   await expect(pick.locator('optgroup')).toHaveCount(1);
   await expect(pick.locator('optgroup')).toHaveAttribute('label', 'Heroes');
+  await expect(pick).toHaveValue('hero-ranger'); // their class figure, nothing chosen yet
+  await expect.poll(() => figureOf(actorId)).toEqual({ model: null, w: 1 });
   await pick.selectOption({ label: 'Knight' });
   await expect.poll(() => figureOf(actorId)).toEqual({ model: 'hero-knight', w: 1 });
 
@@ -118,6 +122,11 @@ test('3D figures: the player picks a hero, the DM sees it drawn, DM figures brin
   await expect(dmPick).toHaveValue('hero-knight', { timeout: 10_000 });
   await expect(dmPick.locator('optgroup')).toHaveCount(3);
   await expect(dm.getByTestId('figure-stats')).toContainText('1 figures', { timeout: 20_000 });
+  // The DM's start-spot tools (players have none).
+  await dm.getByRole('button', { name: 'Hero start' }).click();
+  await expect(dm.getByTestId('start-tool-status')).toContainText('heroes start');
+  await dm.getByRole('button', { name: 'Hero start' }).click(); // off again
+  await expect(player.getByRole('button', { name: 'Hero start' })).toHaveCount(0);
   await dm.getByTestId('map-board').screenshot({ path: 'test-results/figures-dm-knight.png' });
 
   // The DM gives it a large monster figure: the token grows to 2 × 2 with it.

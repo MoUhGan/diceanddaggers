@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   DEFAULT_LAYERS,
   sanitizeCampaignSettings,
+  savedStarts,
   type CreateSceneBody,
   type FogRect,
   type Scene,
@@ -73,6 +74,8 @@ export type SceneRow = {
   is_active: boolean;
   fog_enabled: boolean;
   fog_reveals: FogRect[];
+  /** Scene settings jsonb (start spots live here). */
+  settings?: unknown;
   version: string;
   updated_at: Date;
 };
@@ -90,6 +93,7 @@ export const SCENE_COLUMNS = `s.id, s.name, s.background_asset_id, s.grid_type, 
   s.grid_cell_px::text, s.grid_offset_x::text, s.grid_offset_y::text, s.grid_units_per_cell::text,
   s.grid_unit_label, s.width_px, s.height_px, s.sort_order, s.is_archived,
   (cs.active_scene_id IS NOT DISTINCT FROM s.id) AS is_active, s.fog_enabled, s.fog_reveals,
+  s.settings,
   s.version::text AS version, s.updated_at`;
 
 export const SCENE_FROM = `FROM scenes s LEFT JOIN campaign_state cs ON cs.campaign_id = s.campaign_id`;
@@ -126,7 +130,8 @@ async function layersFor(
   return out;
 }
 
-export function toScene(r: SceneRow, layers: LayerRow[]): Scene {
+/** `manager`: the DM side, who also gets the start spots. */
+export function toScene(r: SceneRow, layers: LayerRow[], manager = false): Scene {
   return {
     id: r.id,
     name: r.name,
@@ -152,6 +157,7 @@ export function toScene(r: SceneRow, layers: LayerRow[]): Scene {
       isLocked: l.is_locked,
     })),
     fog: { enabled: r.fog_enabled, reveals: r.fog_reveals },
+    ...(manager ? { starts: savedStarts(r.settings) } : {}),
     version: Number(r.version),
     updatedAt: r.updated_at.toISOString(),
   };
@@ -170,7 +176,7 @@ async function readScene(
   );
   const row = r.rows[0];
   if (!row) return null;
-  return toScene(row, (await layersFor(db, [row.id], manager)).get(row.id) ?? []);
+  return toScene(row, (await layersFor(db, [row.id], manager)).get(row.id) ?? [], manager);
 }
 
 /** The background must be a live MAP image of the same campaign; returns its size. */
@@ -228,7 +234,7 @@ export function createSceneStore(pool: pg.Pool): SceneStore {
         r.rows.map((x) => x.id),
         manager,
       );
-      return r.rows.map((row) => toScene(row, layers.get(row.id) ?? []));
+      return r.rows.map((row) => toScene(row, layers.get(row.id) ?? [], manager));
     },
 
     get(campaignId, access, sceneId) {
@@ -391,6 +397,8 @@ export function createSceneStore(pool: pg.Pool): SceneStore {
               height_px = COALESCE($12, height_px),
               sort_order = COALESCE($13, sort_order),
               is_archived = COALESCE($14, is_archived),
+              settings = CASE WHEN $15::jsonb IS NULL THEN settings
+                ELSE jsonb_set(settings, '{starts}', COALESCE(settings->'starts', '{}'::jsonb) || $15::jsonb) END,
               version = version + 1, updated_at = now()
             WHERE id = $1 AND campaign_id = $2`,
           [
@@ -408,6 +416,7 @@ export function createSceneStore(pool: pg.Pool): SceneStore {
             body.dimensions?.heightPixels ?? null,
             body.sortOrder ?? null,
             body.archived ?? null,
+            body.starts ? JSON.stringify(body.starts) : null,
           ],
         );
         const scene = await readScene(c, campaignId, sceneId, true);

@@ -257,4 +257,67 @@ describe('3D token figures', () => {
       (await snapshotOf('erin')).data.tokens.find((x) => x.id === mine.id)?.modelId,
     ).toBeNull();
   });
+
+  it('a hero wears their class figure; heroes line up at the hero start the DM sets', async () => {
+    await h.pool.query(
+      `UPDATE actors SET sheet_data = '{"identity":{"classLabel":"Barbarian"}}' WHERE id = $1`,
+      [wren],
+    );
+    // Default hero start: the left side, mid-height (Cave is 10 × 8 cells).
+    const { s: bob } = await joinAs('bob');
+    expect((await placeOwn(bob)).ok).toBe(true);
+    const mine = await tokenOf(wren);
+    const at = async (id: string) => {
+      const r = must(
+        (
+          await h.pool.query<{ x: string; y: string }>(
+            `SELECT position_x::text AS x, position_y::text AS y FROM tokens WHERE id = $1`,
+            [id],
+          )
+        ).rows[0],
+      );
+      return { x: Number(r.x), y: Number(r.y) };
+    };
+    expect(await at(mine.id)).toEqual({ x: 2.5, y: 4.5 });
+    expect((await snapshotOf('erin')).data.tokens.find((x) => x.id === mine.id)?.modelId).toBe(
+      'hero-barbarian',
+    );
+
+    // The DM moves the hero start to the top-left corner; a player cannot.
+    const scene = async (who: IdentityName) =>
+      (await w.as(h.app, who, 'GET', `/api/campaigns/${A()}/scenes/${cave}`)).json() as {
+        data: { version: number; starts?: unknown };
+      };
+    const setStarts = (who: IdentityName, version: number, starts: object) =>
+      w.as(h.app, who, 'PATCH', `/api/campaigns/${A()}/scenes/${cave}`, {
+        body: { starts },
+        headers: { 'if-match': `"${version}"` },
+      });
+    const v = (await scene('alice')).data.version;
+    expect((await setStarts('erin', v, { heroes: { x: 0.5, y: 0.5 } })).statusCode).toBe(403);
+    const ok = await setStarts('alice', v, { heroes: { x: 0.5, y: 0.5 } });
+    expect(ok.statusCode).toBe(200);
+    expect((ok.json() as { data: { starts: unknown } }).data.starts).toEqual({
+      heroes: { x: 0.5, y: 0.5 },
+      enemies: null,
+    });
+    // Players never get the spots, in the scene list or the table snapshot.
+    expect((await scene('bob')).data.starts).toBeUndefined();
+    expect(JSON.stringify(await snapshotOf('bob'))).not.toContain('starts');
+    expect(JSON.stringify(await snapshotOf('alice'))).toContain('"starts"');
+
+    // Erin places next: beside the spot on the same row, not on top of anything.
+    const { s: erin } = await joinAs('erin');
+    expect((await placeOwn(erin)).ok).toBe(true);
+    expect(await at((await tokenOf(finch)).id)).toEqual({ x: 0.5, y: 0.5 });
+    await h.pool.query(`DELETE FROM tokens WHERE actor_id = $1`, [wren]);
+    const again = (await joinAs('bob')).s;
+    expect((await placeOwn(again)).ok).toBe(true);
+    expect(await at((await tokenOf(wren)).id)).toEqual({ x: 1.5, y: 0.5 });
+
+    // Clearing the spot goes back to the default.
+    const v2 = (await scene('alice')).data.version;
+    expect((await setStarts('alice', v2, { heroes: null })).statusCode).toBe(200);
+    expect((await scene('alice')).data.starts).toEqual({ heroes: null, enemies: null });
+  });
 });

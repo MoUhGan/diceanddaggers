@@ -1,6 +1,9 @@
 import { creatureName, parseMonsterList } from '@vtt/game-engine';
 import {
   DEFAULT_LAYERS,
+  freeSpotNear,
+  savedStarts,
+  startSpot,
   StoryDoc,
   chapterPartyLevel,
   sanitizeCampaignSettings,
@@ -10,6 +13,7 @@ import type { FastifyInstance } from 'fastify';
 import { ApiError } from '../http/api-error.js';
 import { uuidParam } from '../http/params.js';
 import type { TxPool } from '../actors/backpack-routes.js';
+import { tokensOnScene } from '../live/start-spots.js';
 import {
   forbidden,
   loadCampaignAccess,
@@ -83,9 +87,10 @@ export async function insertScene(
 }
 
 /**
- * Stage creatures as HIDDEN tokens (only the DM sees them) in rows on the right side of the
- * map, so the party can enter from the left. Starting combat with the map's tokens gives each
- * one its stat block.
+ * Stage creatures as HIDDEN tokens (only the DM sees them) around the scene's ENEMY start
+ * spot (owner request 2026-12-16; the right side of the map until the DM sets one), on the
+ * nearest free squares, so the party starts at its own spot. Starting combat with the map's
+ * tokens gives each one its stat block.
  */
 export async function stageCreatures(
   c: Queryable,
@@ -96,25 +101,22 @@ export async function stageCreatures(
   cols: number = BUILT_SCENE.cols,
   rows: number = BUILT_SCENE.rows,
 ): Promise<number> {
-  let x = Math.floor(cols * 0.65);
-  let y = 3;
-  let rowHeight = 1;
+  const settings = (
+    await c.query<{ settings: unknown }>(`SELECT settings FROM scenes WHERE id = $1`, [sceneId])
+  ).rows[0]?.settings;
+  const spot = startSpot(savedStarts(settings), 'enemies', cols, rows);
+  const taken = await tokensOnScene(c, campaignId, sceneId);
   let placed = 0;
   for (const cr of creatures) {
-    if (x + cr.size > cols - 1) {
-      x = Math.floor(cols * 0.65);
-      y += rowHeight + 1;
-      rowHeight = 1;
-    }
-    if (y + cr.size > rows - 1) break; // no room left: the DM adds the rest from the tray
+    const at = freeSpotNear(spot, cr.size, taken, cols, rows);
+    if (!at) break; // no room left: the DM adds the rest from the tray
     await c.query(
       `INSERT INTO tokens (campaign_id, scene_id, layer_id, label, position_x, position_y,
                            width_cells, height_cells, visibility)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $7, 'dm')`,
-      [campaignId, sceneId, tokensLayerId, cr.label, x + cr.size / 2, y + cr.size / 2, cr.size],
+      [campaignId, sceneId, tokensLayerId, cr.label, at.x, at.y, cr.size],
     );
-    x += cr.size + 1;
-    rowHeight = Math.max(rowHeight, cr.size);
+    taken.push({ position: at, size: { width: cr.size, height: cr.size } });
     placed++;
   }
   return placed;
@@ -204,7 +206,10 @@ export function registerBuildScenesRoute(app: FastifyInstance, db: TxPool): void
         }
         await c.query('COMMIT');
         reply.header('cache-control', 'private, no-store');
-        return { data: { created, kept, monsters, version, unpainted }, meta: { requestId: req.id } };
+        return {
+          data: { created, kept, monsters, version, unpainted },
+          meta: { requestId: req.id },
+        };
       } catch (err) {
         await c.query('ROLLBACK');
         throw err;

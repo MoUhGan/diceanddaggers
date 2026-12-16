@@ -106,7 +106,7 @@ afterAll(async () => {
 });
 
 describe('placing my character (T2.17)', () => {
-  it('the snapshot names MY character; placing it creates one token at the scene centre, labelled with its name', async () => {
+  it('the snapshot names MY character; placing it creates one token at the hero start, labelled with its name', async () => {
     const { s: bob, snap } = await joinAs('bob');
     expect(snap?.viewer.character).toEqual({ id: wren, name: 'Wren' });
     const ack = await placeOwn(bob);
@@ -121,7 +121,8 @@ describe('placing my character (T2.17)', () => {
         )
       ).rows[0],
     );
-    expect([Number(pos.x), Number(pos.y)]).toEqual([5.5, 4.5]); // 10×8 cells, snapped to a centre
+    // 10×8 cells: the default hero start, on the left side at mid-height (owner request 2026-12-16).
+    expect([Number(pos.x), Number(pos.y)]).toEqual([2.5, 4.5]);
   });
 
   it('never twice: a second click, the same command retried, and a reconnect all leave one token', async () => {

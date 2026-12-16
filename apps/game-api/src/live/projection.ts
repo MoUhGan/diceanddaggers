@@ -51,6 +51,8 @@ export type TokenRow = {
   model_id?: string | null;
   /** The linked actor's kind (pc, npc…), joined by the loader; null without an actor. */
   actor_kind?: string | null;
+  /** The linked character's class label, from its sheet; picks a hero's figure. */
+  actor_class?: string | null;
   /** Owner of the linked actor when it is a PC (joined by the loader). */
   actor_owner_profile_id: string | null;
   /** Under fog on its scene (MVP-4), computed by the loader with FOGGED_SQL. */
@@ -167,7 +169,7 @@ const geometry = (t: TokenRow) => ({
   rotation: Number(t.rotation_degrees),
   imageAssetId: t.image_asset_id,
   // Its chosen figure, or for a creature the one its name suggests (owner request 2026-12-16).
-  modelId: effectiveFigure(t.model_id, t.label, t.actor_kind === 'pc'),
+  modelId: effectiveFigure(t.model_id, t.label, t.actor_kind === 'pc', t.actor_class),
 });
 
 export function toManagerToken(t: TokenRow): ManagerToken {
@@ -229,7 +231,7 @@ export function projectSnapshot(
       ...base,
       stateVersion: String(view.stateVersion),
       activeSceneId: view.activeSceneId,
-      scene: view.scene ? toScene(view.scene, view.layers) : null,
+      scene: view.scene ? toScene(view.scene, view.layers, true) : null,
       tokens: view.scene ? view.tokens.map(toManagerToken) : [],
       objects: view.scene
         ? view.objects.flatMap((o) => {

@@ -149,15 +149,47 @@ export function figureForName(name: string): string | null {
 }
 
 /**
- * The figure a token shows: its own choice; none when it chose a flat token; otherwise, for
- * tokens that are not a player's character, the one its name suggests.
+ * Heroes wear the figure of their class (owner request 2026-12-16). The library has no
+ * cleric, druid, monk or bard figure yet, so those borrow the closest one.
+ */
+const CLASS_FIGURES: readonly (readonly [string, string])[] = [
+  ['barbarian', 'hero-barbarian'],
+  ['rogue', 'hero-rogue'],
+  ['wizard', 'hero-mage'],
+  ['sorcerer', 'hero-mage'],
+  ['warlock', 'hero-mage'],
+  ['ranger', 'hero-ranger'],
+  ['fighter', 'hero-knight'],
+  ['paladin', 'hero-knight'],
+  ['cleric', 'hero-knight'],
+  ['druid', 'hero-ranger'],
+  ['monk', 'hero-rogue-hooded'],
+  ['bard', 'hero-rogue-hooded'],
+];
+
+/** The hero figure for a class ("Barbarian", "Rogue 3", "Fighter / Wizard" takes the first). */
+export function figureForClass(classLabel: string | null | undefined): string | null {
+  if (!classLabel) return null;
+  const w = words(classLabel);
+  let best: { at: number; id: string } | null = null;
+  for (const [cls, id] of CLASS_FIGURES) {
+    const at = w.indexOf(` ${cls} `);
+    if (at >= 0 && (!best || at < best.at)) best = { at, id };
+  }
+  return best && TOKEN_MODEL_CATALOG[best.id] ? best.id : null;
+}
+
+/**
+ * The figure a token shows: its own choice; none when it chose a flat token; a player's
+ * character wears its class figure; any other token the one its name suggests.
  */
 export function effectiveFigure(
   chosen: string | null | undefined,
   label: string,
   isPlayerCharacter: boolean,
+  classLabel?: string | null,
 ): string | null {
   if (chosen === NO_FIGURE) return null;
   if (chosen) return chosen;
-  return isPlayerCharacter ? null : figureForName(label);
+  return isPlayerCharacter ? figureForClass(classLabel) : figureForName(label);
 }

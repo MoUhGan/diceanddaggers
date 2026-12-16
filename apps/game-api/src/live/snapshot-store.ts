@@ -46,6 +46,7 @@ const TOKEN_SQL = `
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          t.render_settings->>'modelId' AS model_id,
          a.owner_profile_id AS actor_owner_profile_id, a.kind AS actor_kind,
+         a.sheet_data #>> '{identity,classLabel}' AS actor_class,
          ${FOGGED_SQL} AS fogged
     FROM tokens t
     JOIN scenes s ON s.id = t.scene_id

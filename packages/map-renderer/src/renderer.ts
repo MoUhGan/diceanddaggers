@@ -12,6 +12,7 @@ import {
   templatePolygon,
   type AoeTemplate,
   type MoveRange,
+  type StartMark,
   type RangeRings,
 } from './templates';
 import {
@@ -115,6 +116,8 @@ export type MapRenderer = {
   setMeasure(line: { from: Point; to: Point } | null): void;
   /** Pings to show right now (grid units). */
   setPings(points: readonly Point[]): void;
+  /** Hero and enemy start spots (DM view only). */
+  setStartMarks(marks: readonly StartMark[]): void;
   /** An area-of-effect template to draw, or null. */
   setTemplate(t: AoeTemplate | null): void;
   /** Squares a token can still reach this turn: its centre ± cells (grid units). */
@@ -246,6 +249,7 @@ export async function createMapRenderer(
   let measure: { from: Point; to: Point } | null = null;
   let template: AoeTemplate | null = null;
   let pings: readonly Point[] = [];
+  let startMarks: readonly StartMark[] = [];
   /** The token being dragged by THIS viewer, drawn at its snapped target. */
   let dragging: { id: string; target: Point } | null = null;
   let viewLocked = false;
@@ -347,6 +351,16 @@ export async function createMapRenderer(
     const grid = scene?.grid;
     if (!grid) return;
     const cell = grid.cellPixels;
+    // Start spots first, so everything else draws over them: a soft ring and a centre dot.
+    for (const m of startMarks) {
+      const c = gridToPixel(m.at, grid);
+      const colour = m.side === 'heroes' ? 0x66bb6a : 0xe57373;
+      overlayLayer
+        .circle(c.x, c.y, cell * 0.9)
+        .fill({ color: colour, alpha: 0.1 })
+        .stroke({ width: Math.max(2, cell * 0.05), color: colour, alpha: 0.7 });
+      overlayLayer.circle(c.x, c.y, cell * 0.12).fill({ color: colour, alpha: 0.8 });
+    }
     if (area && areaTool) {
       const x0 = Math.min(area.from.col, area.to.col);
       const y0 = Math.min(area.from.row, area.to.row);
@@ -916,6 +930,10 @@ export async function createMapRenderer(
     },
     setPings(next) {
       pings = next;
+      drawOverlay();
+    },
+    setStartMarks(next) {
+      startMarks = next;
       drawOverlay();
     },
     setFog(next) {
