@@ -1,0 +1,823 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "hero-knight",
+      "name": "Knight",
+      "category": "hero",
+      "size": "medium",
+      "file": "hero-knight.glb",
+      "bytes": 341688,
+      "triangles": 5800,
+      "animationLibrary": "kaykit-melee",
+      "animations": {
+        "idle": "Idle_A",
+        "walk": "Walking_A",
+        "run": "Running_A",
+        "attack": "Melee_1H_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "hero-barbarian",
+      "name": "Barbarian",
+      "category": "hero",
+      "size": "medium",
+      "file": "hero-barbarian.glb",
+      "bytes": 386648,
+      "triangles": 7123,
+      "animationLibrary": "kaykit-melee",
+      "animations": {
+        "idle": "Idle_A",
+        "walk": "Walking_A",
+        "run": "Running_A",
+        "attack": "Melee_2H_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "hero-mage",
+      "name": "Mage",
+      "category": "hero",
+      "size": "medium",
+      "file": "hero-mage.glb",
+      "bytes": 352472,
+      "triangles": 6668,
+      "animationLibrary": "kaykit-ranged",
+      "animations": {
+        "idle": "Idle_A",
+        "walk": "Walking_A",
+        "run": "Running_A",
+        "attack": "Ranged_Magic_Shoot",
+        "hit": "Hit_A",
+        "death": "Death_A"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "hero-ranger",
+      "name": "Ranger",
+      "category": "hero",
+      "size": "medium",
+      "file": "hero-ranger.glb",
+      "bytes": 484712,
+      "triangles": 8900,
+      "animationLibrary": "kaykit-ranged",
+      "animations": {
+        "idle": "Idle_A",
+        "walk": "Walking_A",
+        "run": "Running_A",
+        "attack": "Ranged_Bow_Release",
+        "hit": "Hit_A",
+        "death": "Death_A"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "hero-rogue",
+      "name": "Rogue",
+      "category": "hero",
+      "size": "medium",
+      "file": "hero-rogue.glb",
+      "bytes": 409188,
+      "triangles": 7562,
+      "animationLibrary": "kaykit-melee",
+      "animations": {
+        "idle": "Idle_A",
+        "walk": "Walking_A",
+        "run": "Running_A",
+        "attack": "Melee_Dualwield_Attack_Stab",
+        "hit": "Hit_A",
+        "death": "Death_A"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "hero-rogue-hooded",
+      "name": "Hooded Rogue",
+      "category": "hero",
+      "size": "medium",
+      "file": "hero-rogue-hooded.glb",
+      "bytes": 381432,
+      "triangles": 7185,
+      "animationLibrary": "kaykit-melee",
+      "animations": {
+        "idle": "Idle_A",
+        "walk": "Walking_A",
+        "run": "Running_A",
+        "attack": "Melee_Dualwield_Attack_Stab",
+        "hit": "Hit_A",
+        "death": "Death_A"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "enemy-skeleton-warrior",
+      "name": "Skeleton Warrior",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-skeleton-warrior.glb",
+      "bytes": 367484,
+      "triangles": 5934,
+      "animationLibrary": "kaykit-skeleton",
+      "animations": {
+        "idle": "Skeletons_Idle",
+        "walk": "Skeletons_Walking",
+        "attack": "Melee_1H_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Skeletons_Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-skeletons",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Skeletons 1.1 (Free)"
+      }
+    },
+    {
+      "id": "enemy-skeleton-mage",
+      "name": "Skeleton Mage",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-skeleton-mage.glb",
+      "bytes": 265676,
+      "triangles": 4588,
+      "animationLibrary": "kaykit-skeleton",
+      "animations": {
+        "idle": "Skeletons_Idle",
+        "walk": "Skeletons_Walking",
+        "attack": "Melee_1H_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Skeletons_Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-skeletons",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Skeletons 1.1 (Free)"
+      }
+    },
+    {
+      "id": "enemy-skeleton-rogue",
+      "name": "Skeleton Rogue",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-skeleton-rogue.glb",
+      "bytes": 331180,
+      "triangles": 5278,
+      "animationLibrary": "kaykit-skeleton",
+      "animations": {
+        "idle": "Skeletons_Idle",
+        "walk": "Skeletons_Walking",
+        "attack": "Melee_1H_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Skeletons_Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-skeletons",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Skeletons 1.1 (Free)"
+      }
+    },
+    {
+      "id": "enemy-skeleton-minion",
+      "name": "Skeleton Minion",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-skeleton-minion.glb",
+      "bytes": 318520,
+      "triangles": 5288,
+      "animationLibrary": "kaykit-skeleton",
+      "animations": {
+        "idle": "Skeletons_Idle",
+        "walk": "Skeletons_Walking",
+        "attack": "Melee_1H_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Skeletons_Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-skeletons",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Skeletons 1.1 (Free)"
+      }
+    },
+    {
+      "id": "enemy-orc",
+      "name": "Orc",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-orc.glb",
+      "bytes": 512984,
+      "triangles": 7344,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "run": "CharacterArmature|Run",
+        "attack": "CharacterArmature|Punch",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-demon",
+      "name": "Demon",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-demon.glb",
+      "bytes": 485516,
+      "triangles": 6712,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "run": "CharacterArmature|Run",
+        "attack": "CharacterArmature|Punch",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-blue-demon",
+      "name": "Blue Demon",
+      "category": "enemy",
+      "size": "large",
+      "file": "enemy-blue-demon.glb",
+      "bytes": 439488,
+      "triangles": 5800,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "run": "CharacterArmature|Run",
+        "attack": "CharacterArmature|Punch",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-yeti",
+      "name": "Yeti",
+      "category": "enemy",
+      "size": "large",
+      "file": "enemy-yeti.glb",
+      "bytes": 423024,
+      "triangles": 6094,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "run": "CharacterArmature|Run",
+        "attack": "CharacterArmature|Punch",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-giant-frog",
+      "name": "Giant Frog",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-giant-frog.glb",
+      "bytes": 379892,
+      "triangles": 5016,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "run": "CharacterArmature|Run",
+        "attack": "CharacterArmature|Punch",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-shadow-imp",
+      "name": "Shadow Imp",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-shadow-imp.glb",
+      "bytes": 203360,
+      "triangles": 3192,
+      "animations": {
+        "idle": "CharacterArmature|Flying_Idle",
+        "walk": "CharacterArmature|Fast_Flying",
+        "attack": "CharacterArmature|Headbutt",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-skull-bat",
+      "name": "Skull Bat",
+      "category": "enemy",
+      "size": "small",
+      "file": "enemy-skull-bat.glb",
+      "bytes": 232384,
+      "triangles": 3144,
+      "animations": {
+        "idle": "CharacterArmature|Flying_Idle",
+        "walk": "CharacterArmature|Fast_Flying",
+        "attack": "CharacterArmature|Headbutt",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-crowned-gargoyle",
+      "name": "Crowned Gargoyle",
+      "category": "enemy",
+      "size": "large",
+      "file": "enemy-crowned-gargoyle.glb",
+      "bytes": 310836,
+      "triangles": 5864,
+      "animations": {
+        "idle": "CharacterArmature|Flying_Idle",
+        "walk": "CharacterArmature|Fast_Flying",
+        "attack": "CharacterArmature|Headbutt",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-dragon-wyrmling",
+      "name": "Dragon Wyrmling",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-dragon-wyrmling.glb",
+      "bytes": 251540,
+      "triangles": 4562,
+      "animations": {
+        "idle": "CharacterArmature|Flying_Idle",
+        "walk": "CharacterArmature|Fast_Flying",
+        "attack": "CharacterArmature|Headbutt",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1.3,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-slime",
+      "name": "Green Slime",
+      "category": "enemy",
+      "size": "small",
+      "file": "enemy-slime.glb",
+      "bytes": 74812,
+      "triangles": 1520,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "attack": "CharacterArmature|Bite_Front",
+        "hit": "CharacterArmature|HitRecieve",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-spiked-slime",
+      "name": "Spiked Slime",
+      "category": "enemy",
+      "size": "small",
+      "file": "enemy-spiked-slime.glb",
+      "bytes": 185820,
+      "triangles": 4888,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "attack": "CharacterArmature|Bite_Front",
+        "hit": "CharacterArmature|HitRecieve",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "enemy-myconid",
+      "name": "Mushroom Folk",
+      "category": "enemy",
+      "size": "small",
+      "file": "enemy-myconid.glb",
+      "bytes": 149516,
+      "triangles": 3072,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "attack": "CharacterArmature|Bite_Front",
+        "hit": "CharacterArmature|HitRecieve",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "boss-dragon",
+      "name": "Dragon",
+      "category": "boss",
+      "size": "huge",
+      "file": "boss-dragon.glb",
+      "bytes": 436000,
+      "triangles": 7438,
+      "animations": {
+        "idle": "CharacterArmature|Flying_Idle",
+        "walk": "CharacterArmature|Fast_Flying",
+        "attack": "CharacterArmature|Headbutt",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    },
+    {
+      "id": "boss-mushroom-king",
+      "name": "Mushroom King",
+      "category": "boss",
+      "size": "large",
+      "file": "boss-mushroom-king.glb",
+      "bytes": 444228,
+      "triangles": 6044,
+      "animations": {
+        "idle": "CharacterArmature|Idle",
+        "walk": "CharacterArmature|Walk",
+        "run": "CharacterArmature|Run",
+        "attack": "CharacterArmature|Punch",
+        "hit": "CharacterArmature|HitReact",
+        "death": "CharacterArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file.",
+        "pack": "Quaternius Ultimate Monsters Bundle (glTF, updated 2022-10-22)"
+      }
+    }
+  ],
+  "animationLibraries": [
+    {
+      "id": "kaykit-melee",
+      "files": [
+        "anim-rig-medium-general.glb",
+        "anim-rig-medium-movementbasic.glb",
+        "anim-rig-medium-combatmelee.glb"
+      ],
+      "bytes": 2517280,
+      "clips": [
+        "Death_A",
+        "Death_A_Pose",
+        "Death_B",
+        "Death_B_Pose",
+        "Hit_A",
+        "Hit_B",
+        "Idle_A",
+        "Idle_B",
+        "Interact",
+        "Jump_Full_Long",
+        "Jump_Full_Short",
+        "Jump_Idle",
+        "Jump_Land",
+        "Jump_Start",
+        "Melee_1H_Attack_Chop",
+        "Melee_1H_Attack_Jump_Chop",
+        "Melee_1H_Attack_Slice_Diagonal",
+        "Melee_1H_Attack_Slice_Horizontal",
+        "Melee_1H_Attack_Stab",
+        "Melee_2H_Attack_Chop",
+        "Melee_2H_Attack_Slice",
+        "Melee_2H_Attack_Spin",
+        "Melee_2H_Attack_Spinning",
+        "Melee_2H_Attack_Stab",
+        "Melee_2H_Idle",
+        "Melee_Block",
+        "Melee_Block_Attack",
+        "Melee_Block_Hit",
+        "Melee_Blocking",
+        "Melee_Dualwield_Attack_Chop",
+        "Melee_Dualwield_Attack_Slice",
+        "Melee_Dualwield_Attack_Stab",
+        "Melee_Unarmed_Attack_Kick",
+        "Melee_Unarmed_Attack_Punch_A",
+        "Melee_Unarmed_Idle",
+        "PickUp",
+        "Running_A",
+        "Running_B",
+        "Spawn_Air",
+        "Spawn_Ground",
+        "T-Pose",
+        "Throw",
+        "Use_Item",
+        "Walking_A",
+        "Walking_B",
+        "Walking_C"
+      ],
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Animations 1.1 (Free)"
+      }
+    },
+    {
+      "id": "kaykit-ranged",
+      "files": [
+        "anim-rig-medium-general.glb",
+        "anim-rig-medium-movementbasic.glb",
+        "anim-rig-medium-combatranged.glb"
+      ],
+      "bytes": 2532716,
+      "clips": [
+        "Death_A",
+        "Death_A_Pose",
+        "Death_B",
+        "Death_B_Pose",
+        "Hit_A",
+        "Hit_B",
+        "Idle_A",
+        "Idle_B",
+        "Interact",
+        "Jump_Full_Long",
+        "Jump_Full_Short",
+        "Jump_Idle",
+        "Jump_Land",
+        "Jump_Start",
+        "PickUp",
+        "Ranged_1H_Aiming",
+        "Ranged_1H_Reload",
+        "Ranged_1H_Shoot",
+        "Ranged_1H_Shooting",
+        "Ranged_2H_Aiming",
+        "Ranged_2H_Reload",
+        "Ranged_2H_Shoot",
+        "Ranged_2H_Shooting",
+        "Ranged_Bow_Aiming_Idle",
+        "Ranged_Bow_Draw",
+        "Ranged_Bow_Draw_Up",
+        "Ranged_Bow_Idle",
+        "Ranged_Bow_Release",
+        "Ranged_Bow_Release_Up",
+        "Ranged_Magic_Raise",
+        "Ranged_Magic_Shoot",
+        "Ranged_Magic_Spellcasting",
+        "Ranged_Magic_Spellcasting_Long",
+        "Ranged_Magic_Summon",
+        "Running_A",
+        "Running_B",
+        "Spawn_Air",
+        "Spawn_Ground",
+        "T-Pose",
+        "Throw",
+        "Use_Item",
+        "Walking_A",
+        "Walking_B",
+        "Walking_C"
+      ],
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Animations 1.1 (Free)"
+      }
+    },
+    {
+      "id": "kaykit-skeleton",
+      "files": [
+        "anim-rig-medium-general.glb",
+        "anim-rig-medium-combatmelee.glb",
+        "anim-rig-medium-special.glb"
+      ],
+      "bytes": 2751964,
+      "clips": [
+        "Death_A",
+        "Death_A_Pose",
+        "Death_B",
+        "Death_B_Pose",
+        "EXPERIMENTAL_Medium_Transform",
+        "Hit_A",
+        "Hit_B",
+        "Idle_A",
+        "Idle_B",
+        "Interact",
+        "Melee_1H_Attack_Chop",
+        "Melee_1H_Attack_Jump_Chop",
+        "Melee_1H_Attack_Slice_Diagonal",
+        "Melee_1H_Attack_Slice_Horizontal",
+        "Melee_1H_Attack_Stab",
+        "Melee_2H_Attack_Chop",
+        "Melee_2H_Attack_Slice",
+        "Melee_2H_Attack_Spin",
+        "Melee_2H_Attack_Spinning",
+        "Melee_2H_Attack_Stab",
+        "Melee_2H_Idle",
+        "Melee_Block",
+        "Melee_Block_Attack",
+        "Melee_Block_Hit",
+        "Melee_Blocking",
+        "Melee_Dualwield_Attack_Chop",
+        "Melee_Dualwield_Attack_Slice",
+        "Melee_Dualwield_Attack_Stab",
+        "Melee_Unarmed_Attack_Kick",
+        "Melee_Unarmed_Attack_Punch_A",
+        "Melee_Unarmed_Idle",
+        "PickUp",
+        "Skeletons_Awaken_Floor",
+        "Skeletons_Awaken_Floor_Long",
+        "Skeletons_Awaken_Standing",
+        "Skeletons_Death",
+        "Skeletons_Death_Pose",
+        "Skeletons_Death_Resurrect",
+        "Skeletons_Idle",
+        "Skeletons_Inactive_Floor_Pose",
+        "Skeletons_Inactive_Standing_Pose",
+        "Skeletons_Spawn_Ground",
+        "Skeletons_Taunt",
+        "Skeletons_Taunt_Longer",
+        "Skeletons_Walking",
+        "Spawn_Air",
+        "Spawn_Ground",
+        "T-Pose",
+        "Throw",
+        "Use_Item"
+      ],
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-character-animations",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Animations 1.1 (Free)"
+      }
+    }
+  ]
+}

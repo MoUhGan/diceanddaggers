@@ -46,6 +46,8 @@ export type TokenRow = {
   visibility: 'party' | 'dm' | 'conditional';
   is_locked: boolean;
   version: string;
+  /** Its 3D figure (render_settings.modelId), if one was chosen. */
+  model_id?: string | null;
   /** Owner of the linked actor when it is a PC (joined by the loader). */
   actor_owner_profile_id: string | null;
   /** Under fog on its scene (MVP-4), computed by the loader with FOGGED_SQL. */
@@ -161,6 +163,7 @@ const geometry = (t: TokenRow) => ({
   size: { width: Number(t.width_cells), height: Number(t.height_cells) },
   rotation: Number(t.rotation_degrees),
   imageAssetId: t.image_asset_id,
+  modelId: t.model_id ?? null,
 });
 
 export function toManagerToken(t: TokenRow): ManagerToken {

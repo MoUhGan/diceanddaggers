@@ -5,7 +5,8 @@ import {
   useCampaignDetail,
   useReviewQueue,
 } from '../../../../features/characters/use-review-count';
-import { Icon, iconImageUrl } from '../../../../features/ui/icon';
+import { Icon } from '../../../../features/ui/icon';
+import { iconImageUrl } from '../../../../features/ui/icon-image';
 import {
   cellAt,
   gridDistanceCells,
@@ -61,6 +62,9 @@ import { WhatsNext } from '../../../../features/story/table-story';
 import { LevelUpCallout } from '../../../../features/characters/level-up-callout';
 import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
+import { FigurePicker } from '../../../../features/map/token-models/figure-picker';
+import { useTokenModels } from '../../../../features/map/token-models/use-token-models';
+import type { ModelStageStats } from '../../../../features/map/token-models/stage';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { useTableLayout } from '../../../../features/live/table-layout';
 import { setPlace } from '../../../../features/live/place-store';
@@ -405,6 +409,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     }
     return m;
   }, [combat]);
+  // 3D figures (owner request 2026-12-16): tokens with a model show it, animated by play.
+  const tokenModels = useTokenModels(tokens, tokenStates, combat);
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
@@ -420,6 +426,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         inFog: canManage && inFog(pending.get(t.id) ?? t.position),
         badges: conditionBadges.get(t.id) ?? conditionBadges.get(`name:${t.label}`),
         imageUrl: t.actorId ? tokenPortraits.urls.get(t.actorId) : undefined,
+        model: tokenModels.visual(t.id) ?? undefined,
         // Players' picks; everything the DM controls is red.
         color:
           t.actorId && tokenPortraits.pcs.has(t.actorId)
@@ -446,6 +453,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       tokenStates,
       group,
       combatNames,
+      tokenModels,
     ],
   );
 
@@ -2127,6 +2135,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   onHidden={syncFighterHidden}
                   onDone={setNotice}
                   onClose={() => setSelectedId(null)}
+                  figureStats={tokenModels.stats}
                 />
               )}
               {canManage && selectedObject && (
@@ -2454,11 +2463,14 @@ function TokenPanel({
   onHidden,
   onDone,
   onClose,
+  figureStats,
 }: {
   token: AnyToken;
   canManage: boolean;
   base: string;
   command: Command;
+  /** The 3D figures readout (DM). */
+  figureStats?: () => ModelStageStats | null;
   /** Keep the token's fighter hidden / shown with it. */
   onHidden: (tokenId: string, hidden: boolean) => Promise<void>;
   onDone: (msg: string | null) => void;
@@ -2506,6 +2518,16 @@ function TokenPanel({
       {/* No turn left / right: facing does not matter (owner 2026-11-28). */}
       {!token.controlledByViewer && (
         <p className="muted small">You can look, but this token is not yours to move.</p>
+      )}
+      {token.controlledByViewer && token.version !== undefined && (
+        <FigurePicker
+          modelId={token.modelId ?? null}
+          size={token.size.width}
+          canManage={canManage}
+          busy={busy}
+          onChange={(changes) => void update(changes)}
+          stats={figureStats}
+        />
       )}
       {canManage && manager && (
         <div className="stack">

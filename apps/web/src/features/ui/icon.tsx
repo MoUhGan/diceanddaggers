@@ -126,7 +126,6 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
-import { renderToStaticMarkup } from 'react-dom/server';
 
 /**
  * Icons instead of emoji (owner request 2026-12-01): one set (Lucide, ISC licence), the
@@ -263,7 +262,7 @@ export const ICONS = {
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 
-const lookup = (name: string): LucideIcon =>
+export const lookup = (name: string): LucideIcon =>
   (ICONS as Record<string, LucideIcon | undefined>)[name] ?? Circle;
 
 /** An icon the size of the text around it. Decorative unless it has a `label`. */
@@ -291,17 +290,4 @@ export function Icon({
       focusable={false}
     />
   );
-}
-
-const urls = new globalThis.Map<string, string>();
-/** The icon as an image URL, for the map canvas (tokens), where React cannot draw. */
-export function iconImageUrl(name: string, color = '#ffffff'): string {
-  const key = `${name}|${color}`;
-  const hit = urls.get(key);
-  if (hit) return hit;
-  const C = lookup(name);
-  const svg = renderToStaticMarkup(<C size={64} color={color} strokeWidth={2.4} />);
-  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  urls.set(key, url);
-  return url;
 }

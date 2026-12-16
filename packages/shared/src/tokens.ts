@@ -71,9 +71,19 @@ export const TokenMoveCommand = z
   .strict();
 export type TokenMoveCommand = z.infer<typeof TokenMoveCommand>;
 
-/** Owners may change `rotation` only; everything else needs scene management. */
+/** A 3D token model id from the library (token-models.ts); null takes the model off. */
+export const TokenModelId = z
+  .string()
+  .max(80)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+/**
+ * Owners may change `rotation` and their token's 3D figure (`modelId`, hero figures only);
+ * everything else needs scene management.
+ */
 export const TokenChanges = z
   .object({
+    modelId: TokenModelId.nullable().optional(),
     label: Label.optional(),
     rotation: Rotation.optional(),
     size: TokenSize.optional(),

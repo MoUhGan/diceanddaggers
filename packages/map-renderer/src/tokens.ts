@@ -37,7 +37,15 @@ export type RenderToken = {
   state?: 'down' | 'dead' | undefined;
   /** Part of the DM's group selection: drawn with a blue ring. */
   grouped?: boolean | undefined;
+  /**
+   * A 3D model's live picture (owner request 2026-12-16): drawn standing on the token's
+   * base instead of the portrait. The canvas is redrawn in place; `version` bumps each time.
+   */
+  model?: TokenModelVisual | undefined;
 };
+
+/** A canvas someone else keeps redrawing (the 3D token stage), shown as a token's figure. */
+export type TokenModelVisual = { canvas: HTMLCanvasElement; version: number };
 
 /** Axis-aligned footprint rectangle in grid units: [x0, x1) × [y0, y1). */
 export function footprintRect(t: Pick<RenderToken, 'position' | 'size'>) {

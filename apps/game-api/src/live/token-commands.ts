@@ -5,13 +5,14 @@ import {
   type Footprint,
   type Point,
 } from '@vtt/game-engine';
-import type {
-  TokenChanges,
-  TokenCreateCommand,
-  TokenDeleteCommand,
-  TokenMoveCommand,
-  TokenPlaceOwnCommand,
-  TokenUpdateCommand,
+import {
+  TOKEN_MODEL_CATALOG,
+  type TokenChanges,
+  type TokenCreateCommand,
+  type TokenDeleteCommand,
+  type TokenMoveCommand,
+  type TokenPlaceOwnCommand,
+  type TokenUpdateCommand,
 } from '@vtt/shared';
 import type pg from 'pg';
 import { can, type CampaignAccess } from '../security/capabilities.js';
@@ -55,6 +56,7 @@ const TOKEN_STATE_SQL = `
   SELECT t.id, t.scene_id, t.layer_id, t.actor_id, t.image_asset_id, t.label,
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
+         t.render_settings->>'modelId' AS model_id,
          a.owner_profile_id AS actor_owner_profile_id,
          l.layer_key, (l.default_visibility = 'party') AS layer_party, l.is_locked AS layer_locked,
          ${FOGGED_SQL} AS fogged
@@ -320,9 +322,16 @@ export const tokenPlaceOwn: CommandSpec<TokenPlaceOwnCommand, TokenChange> = {
     if (rejected(pos)) return pos;
     const id = (
       await tx.query<{ id: string }>(
+        // The figure chosen for this character's latest token comes along to the new scene.
         `INSERT INTO tokens (campaign_id, scene_id, layer_id, actor_id, label, position_x, position_y,
-                             width_cells, height_cells, visibility)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'party') RETURNING id`,
+                             width_cells, height_cells, visibility, render_settings)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'party',
+                 COALESCE((SELECT jsonb_build_object('modelId', p.render_settings->'modelId')
+                             FROM tokens p
+                            WHERE p.campaign_id = $1 AND p.actor_id = $4
+                              AND p.render_settings ? 'modelId'
+                            ORDER BY p.updated_at DESC LIMIT 1), '{}'::jsonb))
+         RETURNING id`,
         [cmd.campaignId, scene.id, layer.id, actor.id, actor.name, pos.x, pos.y, cells, cells],
       )
     ).rows[0]?.id;
@@ -480,7 +489,22 @@ async function spendMovement(
   return { ok: true };
 }
 
-const OWNER_FIELDS = new Set<keyof TokenChanges>(['rotation']);
+const OWNER_FIELDS = new Set<keyof TokenChanges>(['rotation', 'modelId']);
+
+/**
+ * May this caller give a token this 3D figure? Any library model for the DM side; players
+ * only hero figures (monsters and bosses are the DM's). Unknown ids are refused.
+ */
+function modelProblem(modelId: string | null | undefined, manager: boolean): Rejection | null {
+  if (modelId === undefined || modelId === null) return null;
+  const category = TOKEN_MODEL_CATALOG[modelId];
+  if (!category)
+    return { reject: 'VALIDATION_FAILED', message: 'That figure is not in the library.' };
+  if (!manager && category !== 'hero') {
+    return { reject: 'FORBIDDEN', message: 'Players can choose hero figures only.' };
+  }
+  return null;
+}
 
 export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
   type: 'token.update',
@@ -506,8 +530,13 @@ export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
     const fields = (Object.keys(ch) as (keyof TokenChanges)[]).filter((k) => ch[k] !== undefined);
     const manager = isManagerView(access);
     if (!manager && (!controls(access, t) || fields.some((f) => !OWNER_FIELDS.has(f)))) {
-      return { reject: 'FORBIDDEN', message: 'You can only turn your own unlocked token.' };
+      return {
+        reject: 'FORBIDDEN',
+        message: 'You can only turn your own unlocked token or change its figure.',
+      };
     }
+    const badModel = modelProblem(ch.modelId, manager);
+    if (badModel) return badModel;
     if (!versionMatches(t.version, cmd.expectedVersion)) return STALE;
 
     let layerId = t.layer_id;
@@ -534,7 +563,11 @@ export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
       `UPDATE tokens
           SET label = $2, rotation_degrees = $3, width_cells = $4, height_cells = $5,
               position_x = $6, position_y = $7, visibility = $8, layer_id = $9,
-              actor_id = $10, is_locked = $11, version = version + 1, updated_at = now()
+              actor_id = $10, is_locked = $11, version = version + 1, updated_at = now(),
+              render_settings = CASE
+                WHEN NOT $12::boolean THEN render_settings
+                WHEN $13::text IS NULL THEN render_settings - 'modelId'
+                ELSE jsonb_set(render_settings, '{modelId}', to_jsonb($13::text)) END
         WHERE id = $1`,
       [
         t.id,
@@ -548,6 +581,8 @@ export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
         layerId,
         ch.actorId !== undefined ? ch.actorId : t.actor_id,
         ch.isLocked ?? t.is_locked,
+        ch.modelId !== undefined,
+        ch.modelId ?? null,
       ],
     );
     const after = await readToken(tx, cmd.campaignId, t.id);

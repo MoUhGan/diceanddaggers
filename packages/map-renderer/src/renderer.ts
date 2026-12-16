@@ -43,6 +43,7 @@ import {
   tokenAt,
   type RenderObject,
   type RenderToken,
+  type TokenModelVisual,
 } from './tokens';
 
 /** What the renderer is allowed to show for one scene. */
@@ -213,6 +214,27 @@ export async function createMapRenderer(
       .catch(() => tokenTextures.set(url, 'failed'));
     return null;
   };
+  // 3D token figures (owner request 2026-12-16): each canvas becomes one texture, sent to
+  // the GPU again only when its version moves on (the 3D stage redraws it in place).
+  const modelTextures = new Map<HTMLCanvasElement, { tex: Texture; version: number }>();
+  const modelTexture = (v: TokenModelVisual): Texture => {
+    let hit = modelTextures.get(v.canvas);
+    if (!hit) {
+      hit = { tex: Texture.from(v.canvas, true), version: v.version };
+      modelTextures.set(v.canvas, hit);
+    }
+    return hit.tex;
+  };
+  const refreshModels = () => {
+    for (const t of tokens) {
+      const hit = t.model ? modelTextures.get(t.model.canvas) : undefined;
+      if (hit && t.model && hit.version !== t.model.version) {
+        hit.version = t.model.version;
+        hit.tex.source.update();
+      }
+    }
+  };
+  app.ticker.add(refreshModels);
   let sceneToken = 0; // guards against an older scene's image arriving late
   let destroyed = false;
   let tokens: readonly RenderToken[] = [];
@@ -448,7 +470,12 @@ export async function createMapRenderer(
       const g = new Graphics();
       g.circle(0, 0, r).fill({
         color: t.state ? 0x6b7280 : (t.color ?? (t.mine ? MINE_COLOR : TOKEN_COLOR)),
-        alpha: t.imageUrl && tokenTextures.get(t.imageUrl) instanceof Texture ? 0 : 0.92,
+        // A 3D figure stands on a see-through base in the token's colour.
+        alpha: t.model
+          ? 0.38
+          : t.imageUrl && tokenTextures.get(t.imageUrl) instanceof Texture
+            ? 0
+            : 0.92,
       });
       g.circle(0, 0, r).stroke({
         width:
@@ -475,7 +502,7 @@ export async function createMapRenderer(
             .stroke({ width: cell * 0.06, color: 0x4fc3f7 }),
         );
       }
-      const tex = t.imageUrl ? tokenTexture(t.imageUrl) : null;
+      const tex = t.imageUrl && !t.model ? tokenTexture(t.imageUrl) : null;
       if (tex) {
         // The picture fills the token circle; the ring stays on top.
         const pic = new Sprite(tex);
@@ -508,6 +535,14 @@ export async function createMapRenderer(
       }
       c.alpha = t.hiddenFromPlayers ? 0.7 : t.inFog ? 0.8 : 1;
       c.addChild(g);
+      if (t.model) {
+        // The figure's picture frames 1.3 × its footprint, seen from the south; lift it so
+        // its feet stand on the base and it rises above the token like a miniature.
+        const fig = new Sprite(modelTexture(t.model));
+        fig.anchor.set(0.5, 0.6);
+        fig.width = fig.height = t.size.width * cell * 1.3;
+        c.addChild(fig);
+      }
       if (concealed) {
         const tag = new Text({
           text: concealed,
@@ -841,6 +876,14 @@ export async function createMapRenderer(
     setTokens(next, selected) {
       tokens = next;
       selectedId = selected;
+      // Free the figures of tokens that no longer have one.
+      const live = new Set(next.flatMap((t) => (t.model ? [t.model.canvas] : [])));
+      for (const [canvasEl, hit] of modelTextures) {
+        if (!live.has(canvasEl)) {
+          hit.tex.destroy(true);
+          modelTextures.delete(canvasEl);
+        }
+      }
       // A drag whose token vanished (deleted, hidden, scene changed) is abandoned.
       if (dragging && !next.some((t) => t.id === dragging?.id)) {
         const id = dragging.id;
@@ -903,6 +946,7 @@ export async function createMapRenderer(
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       app.renderer.off('resize', onResize);
+      app.ticker.remove(refreshModels);
       clearBackground();
       // Frees GPU resources and removes the canvas from the page.
       app.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });

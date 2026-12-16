@@ -5,6 +5,18 @@
       "name": "web",
       "url": "http://localhost:3000",
       "port": 3000
+    },
+    {
+      "name": "web-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@vtt/web", "run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "api-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@vtt/game-api", "run", "dev"],
+      "port": 4000
     }
   ]
 }
