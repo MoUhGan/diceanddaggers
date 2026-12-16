@@ -43,6 +43,27 @@ const figureOf = (actorId: string) =>
     );
     return r.rows[0] ? { model: r.rows[0].model, w: Number(r.rows[0].w) } : null;
   });
+const positionOf = (actorId: string) =>
+  withTestDb(async (c) => {
+    const r = await c.query<{ x: string; y: string }>(
+      `SELECT position_x::text AS x, position_y::text AS y FROM tokens WHERE actor_id = $1`,
+      [actorId],
+    );
+    return r.rows[0] ? { x: Number(r.rows[0].x), y: Number(r.rows[0].y) } : null;
+  });
+/** Page coordinates of a grid point (grid units), from the camera the board reports. */
+async function pagePointOfGrid(page: Page, gx: number, gy: number) {
+  const board = page.getByTestId('map-board');
+  const zoom = Number(await board.getAttribute('data-zoom'));
+  const cx = Number(await board.getAttribute('data-center-x'));
+  const cy = Number(await board.getAttribute('data-center-y'));
+  const box = await page.locator('.map-canvas-host').boundingBox();
+  if (!box) throw new Error('no canvas');
+  return {
+    x: box.x + box.width / 2 + (gx * 50 - cx) * zoom,
+    y: box.y + box.height / 2 + (gy * 50 - cy) * zoom,
+  };
+}
 
 test('3D figures: the player picks a hero, the DM sees it drawn, DM figures bring their size', async ({
   page: dm,
@@ -128,6 +149,22 @@ test('3D figures: the player picks a hero, the DM sees it drawn, DM figures brin
   await dm.getByRole('button', { name: 'Hero start' }).click(); // off again
   await expect(player.getByRole('button', { name: 'Hero start' })).toHaveCount(0);
   await dm.getByTestId('map-board').screenshot({ path: 'test-results/figures-dm-knight.png' });
+
+  // Picking it up like a chess piece: the player drags it with the mouse. Mid-carry, both
+  // maps show it lifted (photos for a look by eye); let go, and it lands and is saved there.
+  expect(await positionOf(actorId)).toEqual({ x: 2.5, y: 4.5 }); // the hero start
+  const from = await pagePointOfGrid(player, 2.5, 4.5);
+  const to = await pagePointOfGrid(player, 6.5, 2.5);
+  await player.mouse.move(from.x, from.y);
+  await player.mouse.down();
+  await player.mouse.move(to.x, to.y, { steps: 14 });
+  await player.waitForTimeout(400);
+  await player.getByTestId('map-board').screenshot({ path: 'test-results/carry-player.png' });
+  await dm.getByTestId('map-board').screenshot({ path: 'test-results/carry-dm.png' });
+  await player.mouse.up();
+  await expect.poll(() => positionOf(actorId)).toEqual({ x: 6.5, y: 2.5 });
+  await player.waitForTimeout(700);
+  await dm.getByTestId('map-board').screenshot({ path: 'test-results/carry-landed-dm.png' });
 
   // The DM gives it a large monster figure: the token grows to 2 × 2 with it.
   await dmPick.selectOption({ label: 'Yeti (large)' });

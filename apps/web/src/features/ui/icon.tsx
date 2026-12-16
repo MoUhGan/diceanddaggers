@@ -124,6 +124,8 @@ import {
   Send,
   Star,
   Undo2,
+  Volume2,
+  VolumeX,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -234,6 +236,8 @@ export const ICONS = {
   upload: Upload,
   user: UserRound,
   users: Users,
+  volume: Volume2,
+  'volume-off': VolumeX,
   wand: Wand,
   'wand-sparkles': WandSparkles,
   warning: TriangleAlert,

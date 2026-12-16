@@ -11,3 +11,4 @@ export type {
 } from './renderer';
 export * from './tokens';
 export * from './templates';
+export * from './motion';

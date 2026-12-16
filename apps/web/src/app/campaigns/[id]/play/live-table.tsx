@@ -64,6 +64,7 @@ import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { FigurePicker } from '../../../../features/map/token-models/figure-picker';
 import { sceneCells, startFor, useSceneStarts } from '../../../../features/map/start-spots';
+import { playTock, useTableSounds } from '../../../../features/map/table-sounds';
 import { startSpot } from '@vtt/shared';
 import { useTokenModels } from '../../../../features/map/token-models/use-token-models';
 import type { ModelStageStats } from '../../../../features/map/token-models/stage';
@@ -307,6 +308,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   manageRef.current = canManage;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
   const sceneStarts = useSceneStarts(base, scene, canManage);
+  const sounds = useTableSounds();
   const tokens: AnyToken[] = useMemo(() => snapshot?.tokens ?? [], [snapshot]);
   const objects: AnyObject[] = useMemo(() => snapshot?.objects ?? [], [snapshot]);
 
@@ -413,7 +415,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     return m;
   }, [combat]);
   // 3D figures (owner request 2026-12-16): tokens with a model show it, animated by play.
-  const tokenModels = useTokenModels(tokens, tokenStates, combat);
+  const tokenModels = useTokenModels(tokens, tokenStates);
   const renderTokens = useMemo<RenderToken[]>(
     () =>
       tokens.map((t) => ({
@@ -1296,6 +1298,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       },
       onDrag: (id, target) => preview(id, target),
       onDrop: (id, target) => void move(id, target),
+      onLand: playTock,
       onNudge: (id, dx, dy) => {
         const t = renderTokens.find((x) => x.id === id);
         if (t) void move(id, { x: t.position.x + dx, y: t.position.y + dy });
@@ -1773,6 +1776,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         <Icon name="pin" />
                       </button>
                     )}
+                    <button
+                      type="button"
+                      aria-pressed={sounds.on}
+                      aria-label="Table sounds"
+                      title={sounds.on ? 'Table sounds: on' : 'Table sounds: off'}
+                      onClick={sounds.toggle}
+                    >
+                      <Icon name={sounds.on ? 'volume' : 'volume-off'} />
+                    </button>
                     {canManage && (
                       <>
                         <button

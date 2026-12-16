@@ -38,6 +38,15 @@ import {
 } from './camera';
 import { squareGridLines } from './grid-lines';
 import {
+  droppingAt,
+  isMoving,
+  motionLook,
+  restingAt,
+  stepMotion,
+  type MotionGoal,
+  type MotionState,
+} from './motion';
+import {
   CLICK_SLOP_PX,
   colorNumber,
   dragTarget,
@@ -83,6 +92,8 @@ export type MapRendererCallbacks = {
   onArea?: (from: Cell, to: Cell, mode: AreaTool) => void;
   /** The token under the mouse changed (null: none). */
   onTokenHover?: (tokenId: string | null) => void;
+  /** A token was set down on the table after being lifted (for the tock). */
+  onTokenLand?: (tokenId: string) => void;
 };
 
 /** Press-and-drag a box of cells (fog): reveal it or hide it again. */
@@ -129,6 +140,8 @@ export type MapRenderer = {
   destroy(): void;
 };
 
+/** How long the dust ring of a landing lasts. */
+const DUST_MS = 380;
 const TOKEN_COLOR = 0xb5651d;
 const MINE_COLOR = 0x3fa34d;
 const SELECTED_COLOR = 0xffd54a;
@@ -180,6 +193,7 @@ export async function createMapRenderer(
   const fogShape = new Graphics();
   fogLayer.addChild(fogBlur, fogTint, fogShape);
   fogLayer.mask = fogShape;
+  const shadowLayer = new Graphics({ label: 'token-shadows' });
   const tokenLayer = new Container({ label: 'tokens' });
   const ghostLayer = new Graphics({ label: 'drag-ghosts' });
   const overlayLayer = new Graphics({ label: 'ruler-and-pings' });
@@ -188,6 +202,7 @@ export async function createMapRenderer(
     gridLayer,
     objectLayer,
     fogLayer,
+    shadowLayer,
     tokenLayer,
     ghostLayer,
     overlayLayer,
@@ -250,8 +265,23 @@ export async function createMapRenderer(
   let template: AoeTemplate | null = null;
   let pings: readonly Point[] = [];
   let startMarks: readonly StartMark[] = [];
-  /** The token being dragged by THIS viewer, drawn at its snapped target. */
-  let dragging: { id: string; target: Point } | null = null;
+  /**
+   * The token being dragged by THIS viewer: `raw` is where the hand holds it (grid units,
+   * not snapped), `target` the square it would land on.
+   */
+  let dragging: { id: string; target: Point; raw: Point } | null = null;
+  // Picking pieces up and setting them down (owner request 2026-12-16), see motion.ts.
+  const motions = new Map<string, MotionState>();
+  /** Each drawn token: its container and radius, so a frame can move it without a redraw. */
+  const drawn = new Map<string, { c: Container; r: number }>();
+  /** Dropped by this viewer: set down there while the server confirms the move. */
+  const pendingDrops = new Map<string, { target: Point; until: number }>();
+  /** Dust rings where pieces landed (map pixels; start time in ms). */
+  let dust: { x: number; y: number; r: number; start: number }[] = [];
+  /** False until this scene's first tokens arrive (those appear in place, no drop-in). */
+  let seeded = false;
+  const reducedMotion =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let viewLocked = false;
   let areaTool: AreaTool | null = null;
   /** The box being dragged right now (cells, inclusive corners). */
@@ -473,12 +503,13 @@ export async function createMapRenderer(
   // ---- tokens --------------------------------------------------------------------------
   function drawTokens(): void {
     tokenLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    drawn.clear();
     hoverLabel = null;
     const grid = scene?.grid;
     if (!grid) return;
     const cell = grid.cellPixels;
     for (const t of tokens) {
-      const at = dragging?.id === t.id ? dragging.target : t.position;
+      const at = t.position; // where it stands; a lifted piece is moved by applyMotion
       const px = gridToPixel(at, grid);
       const r = (Math.min(t.size.width, t.size.height) * cell * 0.85) / 2;
       const g = new Graphics();
@@ -631,7 +662,9 @@ export async function createMapRenderer(
         c.addChild(label);
       }
       tokenLayer.addChild(c);
+      drawn.set(t.id, { c, r });
     }
+    applyMotion();
   }
 
   function drawObjects(): void {
@@ -687,19 +720,112 @@ export async function createMapRenderer(
     }
   }
 
+  // ---- picking pieces up and setting them down ----------------------------------------
+  const same = (a: Point, b: Point) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
+  /** Where each token is heading this frame (map pixels), and whether a hand holds it. */
+  function goalFor(t: RenderToken, now: number): MotionGoal | null {
+    const grid = scene?.grid;
+    if (!grid) return null;
+    if (dragging?.id === t.id) return { ...gridToPixel(dragging.raw, grid), held: true };
+    const drop = pendingDrops.get(t.id);
+    if (drop) {
+      if (now < drop.until && !same(drop.target, t.position))
+        return { ...gridToPixel(drop.target, grid), held: false };
+      pendingDrops.delete(t.id); // confirmed (or refused: it goes back where it stands)
+    }
+    const ghost = ghosts.get(t.id);
+    if (ghost) return { ...gridToPixel(ghost, grid), held: true };
+    return { ...gridToPixel(t.position, grid), held: false };
+  }
+  /** Put every drawn token where its motion says, with its shadow, plus the dust rings. */
+  function applyMotion(): void {
+    const grid = scene?.grid;
+    shadowLayer.clear();
+    if (!grid) return;
+    const cell = grid.cellPixels;
+    for (const [id, d] of drawn) {
+      const m = motions.get(id);
+      if (!m) continue;
+      const look = motionLook(m, cell);
+      d.c.position.set(look.x, look.y);
+      d.c.scale.set(look.scaleX, look.scaleY);
+      d.c.rotation = look.rotation;
+      if (look.shadow) {
+        shadowLayer
+          .ellipse(
+            look.shadow.x,
+            look.shadow.y + d.r * 0.1,
+            d.r * look.shadow.grow,
+            d.r * 0.8 * look.shadow.grow,
+          )
+          .fill({ color: 0x000000, alpha: look.shadow.alpha });
+      }
+    }
+    const now = performance.now();
+    dust = dust.filter((p) => now - p.start < DUST_MS);
+    for (const p of dust) {
+      const k = (now - p.start) / DUST_MS;
+      shadowLayer
+        .circle(p.x, p.y, p.r * (1 + 0.7 * k))
+        .stroke({
+          width: Math.max(1.5, cell * 0.05) * (1 - k),
+          color: 0xd9c7a3,
+          alpha: 0.6 * (1 - k),
+        });
+    }
+  }
+  let wasActive = false;
+  const stepMotions = () => {
+    const grid = scene?.grid;
+    if (!grid || destroyed) return;
+    const now = performance.now();
+    const dt = Math.min(0.1, app.ticker.deltaMS / 1000);
+    let active = dust.length > 0;
+    for (const t of tokens) {
+      const goal = goalFor(t, now);
+      if (!goal) continue;
+      const was = motions.get(t.id) ?? restingAt(goal.x, goal.y);
+      if (
+        was.phase === 'rest' &&
+        was.settle <= 0 &&
+        !goal.held &&
+        was.x === goal.x &&
+        was.y === goal.y
+      ) {
+        motions.set(t.id, was);
+        continue;
+      }
+      const { state, landed } = stepMotion(was, goal, dt, {
+        cell: grid.cellPixels,
+        reduced: reducedMotion,
+      });
+      motions.set(t.id, state);
+      if (landed) {
+        const d = drawn.get(t.id);
+        dust.push({ x: state.x, y: state.y, r: d?.r ?? grid.cellPixels * 0.4, start: now });
+        callbacks.onTokenLand?.(t.id);
+      }
+      if (isMoving(state)) active = true;
+    }
+    // Draw while anything moves, and once more after, so it rests exactly in place.
+    if (active || wasActive) applyMotion();
+    wasActive = active;
+  };
+  app.ticker.add(stepMotions);
+
+  /** While this viewer carries a token: the square it would land on, faintly. */
   function drawGhosts(): void {
     ghostLayer.clear();
     const grid = scene?.grid;
-    if (!grid) return;
-    for (const [id, p] of ghosts) {
-      const t = tokens.find((x) => x.id === id);
-      if (!t || dragging?.id === id) continue;
-      const px = gridToPixel(p, grid);
-      const r = (Math.min(t.size.width, t.size.height) * grid.cellPixels * 0.85) / 2;
-      ghostLayer
-        .circle(px.x, px.y, r)
-        .stroke({ width: grid.cellPixels * 0.05, color: SELECTED_COLOR, alpha: 0.8 });
-    }
+    if (!grid || !dragging) return;
+    const t = tokens.find((x) => x.id === dragging?.id);
+    if (!t) return;
+    const px = gridToPixel(dragging.target, grid);
+    const r = (Math.min(t.size.width, t.size.height) * grid.cellPixels * 0.85) / 2;
+    ghostLayer
+      .circle(px.x, px.y, r)
+      .fill({ color: SELECTED_COLOR, alpha: 0.08 })
+      .stroke({ width: grid.cellPixels * 0.04, color: SELECTED_COLOR, alpha: 0.6 });
   }
 
   // ---- input: drag a token you control; otherwise pan; click selects; wheel zooms ------
@@ -721,8 +847,12 @@ export async function createMapRenderer(
     dragging = null;
     if (!d) return;
     callbacks.onTokenDrag?.(d.id, null);
+    const t = tokens.find((x) => x.id === d.id);
+    if (drop && t && !same(t.position, d.target)) {
+      pendingDrops.set(d.id, { target: d.target, until: performance.now() + 3000 });
+    }
     if (drop) callbacks.onTokenDrop?.(d.id, d.target);
-    drawTokens();
+    drawGhosts();
   };
   /** The cell under a viewport point, pulled onto the map when the pointer is off its edge. */
   const clampedCell = (p: Point): Cell | null => {
@@ -770,12 +900,19 @@ export async function createMapRenderer(
         const t = press.token;
         const g = gridAt(p);
         if (t?.draggable && press.grab && g) {
-          const raw = dragTarget(press.grab, t.position, g, t.size);
+          const snapped = dragTarget(press.grab, t.position, g, t.size);
           // The acting creature can only be dragged as far as its movement left this turn.
-          const target = moveRange?.tokenId === t.id ? clampToRange(raw, moveRange) : raw;
-          if (!dragging || dragging.target.x !== target.x || dragging.target.y !== target.y) {
-            dragging = { id: t.id, target };
-            drawTokens();
+          const target = moveRange?.tokenId === t.id ? clampToRange(snapped, moveRange) : snapped;
+          // In the hand: exactly under the pointer, keeping where it was grabbed.
+          const raw = {
+            x: g.x + (t.position.x - press.grab.x),
+            y: g.y + (t.position.y - press.grab.y),
+          };
+          const changed =
+            !dragging || dragging.target.x !== target.x || dragging.target.y !== target.y;
+          dragging = { id: t.id, target, raw };
+          if (changed) {
+            drawGhosts();
             callbacks.onTokenDrag?.(t.id, target);
           }
         } else if (!t?.draggable && !viewLocked) {
@@ -848,6 +985,10 @@ export async function createMapRenderer(
       backgroundLayer.addChild(plain);
       apply(fitCamera(next, view()));
       dragging = null;
+      motions.clear();
+      pendingDrops.clear();
+      dust = [];
+      seeded = false;
       drawObjects();
       drawFog();
       drawTokens();
@@ -903,6 +1044,18 @@ export async function createMapRenderer(
         const id = dragging.id;
         dragging = null;
         callbacks.onTokenDrag?.(id, null);
+      }
+      const ids = new Set(next.map((t) => t.id));
+      for (const id of [...motions.keys()]) if (!ids.has(id)) motions.delete(id);
+      const grid = scene?.grid;
+      if (grid) {
+        for (const t of next) {
+          if (motions.has(t.id)) continue;
+          const p = gridToPixel(t.position, grid);
+          // A token placed while we watch is set down; the scene's first ones just stand there.
+          motions.set(t.id, seeded && !reducedMotion ? droppingAt(p.x, p.y) : restingAt(p.x, p.y));
+        }
+        if (next.length) seeded = true;
       }
       drawTokens();
       drawGhosts();
@@ -965,6 +1118,7 @@ export async function createMapRenderer(
       canvas.removeEventListener('webglcontextlost', onContextLost);
       app.renderer.off('resize', onResize);
       app.ticker.remove(refreshModels);
+      app.ticker.remove(stepMotions);
       clearBackground();
       // Frees GPU resources and removes the canvas from the page.
       app.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });

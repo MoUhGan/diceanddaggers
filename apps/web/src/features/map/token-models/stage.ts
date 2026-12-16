@@ -134,8 +134,16 @@ export class TokenModelStage {
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private disposed = false;
 
-  /** `onVisual` fires when a token's picture appears or goes away (re-render the map list). */
-  constructor(private readonly onVisual: () => void) {
+  /**
+   * `onVisual` fires when a token's picture appears or goes away (re-render the map list).
+   * `still` (the live table, owner request 2026-12-16): figures are painted miniatures,
+   * posed once in their standing pose and never animated; `act` and `moved` do nothing.
+   * The /dev/models gallery leaves it off to preview the animations.
+   */
+  constructor(
+    private readonly onVisual: () => void,
+    private readonly still = false,
+  ) {
     this.scene.add(new HemisphereLight(0xfff4e0, 0x404858, 2.2));
     const sun = new DirectionalLight(0xffffff, 2.4);
     sun.position.set(-2, 5, 4);
@@ -169,6 +177,7 @@ export class TokenModelStage {
       if (inst) {
         if (inst.spec.state !== s.state) {
           inst.spec = s;
+          if (this.still) continue; // a miniature does not fall over; the map marks it
           inst.frozen = false;
           this.play(inst, s.state ? 'death' : 'idle');
         }
@@ -182,6 +191,7 @@ export class TokenModelStage {
 
   /** Play a one-shot (attack, hit) on a token; it returns to idle (or its death pose). */
   act(tokenId: string, anim: 'attack' | 'hit'): void {
+    if (this.still) return;
     const inst = this.instances.get(tokenId);
     if (!inst || inst.spec.state === 'dead') return;
     inst.frozen = false;
@@ -190,6 +200,7 @@ export class TokenModelStage {
 
   /** The token moved by (dx, dy) cells: face that way and walk (run when far) for a moment. */
   moved(tokenId: string, dx: number, dy: number): void {
+    if (this.still) return;
     const inst = this.instances.get(tokenId);
     if (!inst || inst.spec.state) return;
     if (dx !== 0 || dy !== 0) inst.facing = Math.atan2(dx, dy);
@@ -351,9 +362,16 @@ export class TokenModelStage {
       lastDraw: 0,
     };
     this.instances.set(spec.tokenId, inst);
-    this.play(inst, spec.state ? 'death' : 'idle');
-    // Stagger idles so a crowd does not breathe in unison.
-    inst.mixer.update(Math.random() * 2);
+    if (this.still) {
+      // The first frame of the standing pose, drawn once: a painted miniature.
+      this.play(inst, 'idle');
+      inst.mixer.update(0);
+      inst.frozen = true;
+    } else {
+      this.play(inst, spec.state ? 'death' : 'idle');
+      // Stagger idles so a crowd does not breathe in unison.
+      inst.mixer.update(Math.random() * 2);
+    }
     this.draw(inst);
     this.onVisual();
     this.ensureLoop();

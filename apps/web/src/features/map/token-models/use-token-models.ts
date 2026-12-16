@@ -1,18 +1,15 @@
 'use client';
 
-import { HEALTH_BANDS, type CombatView, type TokenModelManifest } from '@vtt/shared';
+import type { TokenModelManifest } from '@vtt/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadModelManifest } from './manifest';
 import type { ModelStageStats, ModelTokenSpec, TokenModelStage, TokenVisual } from './stage';
 
 /**
  * 3D figures on the live table (owner request 2026-12-16). Keeps one TokenModelStage in
- * step with the scene's tokens and turns what happens in the game into animation:
- * - a token whose position changes walks there (runs if far) and turns to face that way;
- * - a combatant whose turn log gains an attack plays its attack;
- * - a combatant that loses HP (or drops a health band) flinches;
- * - down or dead holds the death pose.
- * Nothing here is authoritative: positions, HP and deaths come from the server as before.
+ * step with the scene's tokens. Figures are still miniatures (owner request the same day:
+ * no walking or actions, like the tabletop game); the map shows a move as the piece being
+ * picked up and set down, and down/dead with its usual marks.
  * The stage loads only when a token on the scene actually has a figure.
  */
 
@@ -43,7 +40,6 @@ export type TokenModels = {
 export function useTokenModels(
   tokens: readonly TokenLike[],
   states: ReadonlyMap<string, 'down' | 'dead'>,
-  combat: CombatView | null,
 ): TokenModels {
   const stage = useRef<TokenModelStage | null>(null);
   const [manifest, setManifest] = useState<TokenModelManifest | null>(null);
@@ -72,7 +68,7 @@ export function useTokenModels(
         import('./stage'),
       ]);
       if (!live || !m) return;
-      const s = new S(() => setVersion((n) => n + 1));
+      const s = new S(() => setVersion((n) => n + 1), true);
       s.setManifest(m);
       stage.current = s;
       setManifest(m);
@@ -97,51 +93,6 @@ export function useTokenModels(
     );
     s.sync(specs);
   }, [tokens, states, manifest]);
-
-  // Moves: compare with where each token was last time.
-  const lastPos = useRef(new Map<string, { x: number; y: number }>());
-  useEffect(() => {
-    const s = stage.current;
-    const next = new Map<string, { x: number; y: number }>();
-    for (const t of tokens) {
-      next.set(t.id, t.position);
-      const was = lastPos.current.get(t.id);
-      if (s && was && t.modelId && (was.x !== t.position.x || was.y !== t.position.y)) {
-        s.moved(t.id, t.position.x - was.x, t.position.y - was.y);
-      }
-    }
-    lastPos.current = next;
-  }, [tokens, manifest]);
-
-  // Attacks and hits, from the combat as the server sends it.
-  const lastCombat = useRef(
-    new Map<string, { log: number; hp: number | null; band: string | null }>(),
-  );
-  useEffect(() => {
-    const s = stage.current;
-    const next = new Map<string, { log: number; hp: number | null; band: string | null }>();
-    const bands: readonly string[] = HEALTH_BANDS;
-    for (const c of combat?.combatants ?? []) {
-      const now = {
-        log: c.economy.log.length,
-        hp: c.hp ? c.hp.current + c.hp.temp : null,
-        band: c.health,
-      };
-      next.set(c.id, now);
-      const was = lastCombat.current.get(c.id);
-      if (!s || !was || !c.tokenId) continue;
-      const newest = c.economy.log[c.economy.log.length - 1];
-      if (now.log > was.log && newest?.kind === 'attack') s.act(c.tokenId, 'attack');
-      const hurt =
-        (now.hp !== null && was.hp !== null && now.hp < was.hp) ||
-        (now.band !== null &&
-          was.band !== null &&
-          bands.indexOf(now.band) > bands.indexOf(was.band) &&
-          bands.indexOf(was.band) >= 0);
-      if (hurt) s.act(c.tokenId, 'hit');
-    }
-    lastCombat.current = next;
-  }, [combat, manifest]);
 
   const visual = useCallback((id: string) => stage.current?.visual(id) ?? null, []);
   const stats = useCallback(() => stage.current?.stats() ?? null, []);

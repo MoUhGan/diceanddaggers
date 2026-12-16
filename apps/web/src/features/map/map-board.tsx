@@ -41,6 +41,8 @@ export type MapBoardTokens = {
   onGroupToggle?: ((id: string) => void) | undefined;
   onDrag: (id: string, target: Point | null) => void;
   onDrop: (id: string, target: Point) => void;
+  /** A token was set down after being lifted (the tock). */
+  onLand?: ((id: string) => void) | undefined;
   /** A click on the map while a tool is active: the cell clicked (fog, ruler, ping). */
   onCellClick?: (cell: Cell) => void;
   /** A tool is active: clicks (even on tokens) go to onCellClick instead of selecting. */
@@ -161,6 +163,7 @@ export function MapBoard({
           },
           onTokenDrag: (id, t) => liveRef.current?.onDrag(id, t),
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
+          onTokenLand: (id) => liveRef.current?.onLand?.(id),
           onArea: (from, to, mode) => liveRef.current?.onArea?.(from, to, mode),
           onTokenHover: (id) => liveRef.current?.onHoverToken?.(id),
           onPointerCell: (c) => {
