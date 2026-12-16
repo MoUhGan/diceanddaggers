@@ -16,17 +16,32 @@ async function register(page: Page, name: string) {
   return email;
 }
 
-async function createCampaign(page: Page, name: string): Promise<string> {
+/**
+ * New campaign asks only how to start the story (owner request 2026-11-24): picking a card
+ * creates a draft and opens the Story page. The story normally names it; here the test names
+ * it in the database so the rest of the lifecycle can be followed by name.
+ */
+async function createCampaign(page: Page, name: string, ownerEmail: string): Promise<string> {
   await page.goto('/campaigns');
   await page.getByRole('link', { name: 'Create Campaign' }).click();
   await expect(page).toHaveURL(/\/campaigns\/new$/);
-  await page.getByLabel('Campaign name').fill(name);
-  await page.getByLabel('Short description (optional)').fill('Goblins. So many goblins.');
   // Double click on purpose: the Idempotency-Key makes it one campaign.
-  await page.getByRole('button', { name: 'Create Campaign' }).dblclick();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: /^Write it myself/ }).dblclick();
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/story/);
+  const id = /\/campaigns\/([0-9a-f-]{36})\//.exec(page.url())?.[1] ?? '';
+  const owned = await withTestDb(async (c) => {
+    const pid = await profileIdForEmail(c, ownerEmail);
+    await c.query(`UPDATE campaigns SET name = $2 WHERE id = $1`, [id, name]);
+    const r = await c.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM campaigns WHERE owner_profile_id = $1 AND deleted_at IS NULL`,
+      [pid],
+    );
+    return Number(r.rows[0]?.n);
+  });
+  expect(owned).toBe(1); // not two
+  await page.goto(`/campaigns/${id}`);
   await expect(page.getByTestId('campaign-title')).toHaveText(name);
-  return page.url().split('/').pop() ?? '';
+  return id;
 }
 
 async function newPlayer(browser: Browser) {
@@ -39,16 +54,16 @@ async function newPlayer(browser: Browser) {
 test('owner: create (double click = one), activate, edit, archive read-only, unarchive', async ({
   page,
 }) => {
-  await register(page, 'Owner One');
+  const ownerEmail = await register(page, 'Owner One');
   const name = `Saga ${randomUUID().slice(0, 6)}`;
-  const id = await createCampaign(page, name);
+  const id = await createCampaign(page, name, ownerEmail);
   await expect(page.getByTestId('campaign-status')).toHaveText('Draft');
 
   await page.goto('/campaigns');
   await expect(page.getByText(name, { exact: true })).toHaveCount(1); // not two
 
   await page.goto(`/campaigns/${id}`);
-  await page.getByRole('button', { name: '⚙ Campaign settings' }).click();
+  await page.getByRole('button', { name: 'Campaign settings' }).click();
   const manage = page.getByRole('region', { name: 'Manage campaign' });
   await manage.getByRole('button', { name: 'Activate campaign' }).click();
   await expect(page.getByTestId('campaign-status')).toHaveText('Active');
@@ -75,9 +90,9 @@ test('delete needs confirmation; deleted campaign disappears for members; owner 
   page,
   browser,
 }) => {
-  await register(page, 'Owner Two');
+  const ownerEmail = await register(page, 'Owner Two');
   const name = `Doomed ${randomUUID().slice(0, 6)}`;
-  const id = await createCampaign(page, name);
+  const id = await createCampaign(page, name, ownerEmail);
   const player = await newPlayer(browser);
   await withTestDb(async (db) =>
     seedMember(db, id, await profileIdForEmail(db, player.email), 'player'),
@@ -88,7 +103,7 @@ test('delete needs confirmation; deleted campaign disappears for members; owner 
   await expect(player.page.getByTestId('campaign-title')).toHaveText(name);
   await expect(player.page.getByRole('region', { name: 'Manage campaign' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: '⚙ Campaign settings' }).click();
+  await page.getByRole('button', { name: 'Campaign settings' }).click();
 
   const manage = page.getByRole('region', { name: 'Manage campaign' });
   await manage.getByRole('button', { name: 'Delete campaign…' }).click();
@@ -118,9 +133,9 @@ test('outsider opening a campaign URL sees "not found", not the campaign', async
   page,
   browser,
 }) => {
-  await register(page, 'Owner Three');
+  const ownerEmail = await register(page, 'Owner Three');
   const name = `Private ${randomUUID().slice(0, 6)}`;
-  const id = await createCampaign(page, name);
+  const id = await createCampaign(page, name, ownerEmail);
   const outsider = await newPlayer(browser);
   await outsider.page.goto(`/campaigns/${id}`);
   await expect(outsider.page.getByTestId('campaign-missing')).toBeVisible();

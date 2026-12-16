@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -28,11 +29,7 @@ test('the lobby leads a player to ready; the DM sees the roster; a spectator onl
   test.setTimeout(120_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `Lobby DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Lobby ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Lobby ${suffix}`);
   const lobby = `/campaigns/${campaignId}`; // the lobby is on the campaign home
 
   const pctx = await browser.newContext();
@@ -61,7 +58,7 @@ test('the lobby leads a player to ready; the DM sees the roster; a spectator onl
   const you = player.getByTestId('lobby-you');
   await expect(you).toContainText('You need a character before you can join the game.');
   await you.getByRole('link', { name: 'Create your character' }).click();
-  await player.getByRole('button', { name: '✚ New character' }).click();
+  await player.getByRole('button', { name: 'New character' }).click();
   await player.getByLabel('Character name').fill('Wren');
   await player.getByRole('button', { name: 'Create character' }).click();
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);

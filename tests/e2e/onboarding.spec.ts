@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,12 +65,8 @@ async function seed(browser: Browser, dm: Page): Promise<Seeded> {
   const tag = randomUUID().slice(0, 6);
   await register(dm, `Onboard DM ${tag}`, '/register');
   await expect(dm).toHaveURL(/:\d+\/$/);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Onboarding ${tag}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
-  await dm.getByRole('button', { name: '✉ Invite players' }).click();
+  const campaignId = await createCampaign(dm, `Onboarding ${tag}`);
+  await dm.getByRole('button', { name: 'Invite players' }).click();
   const invites = dm.getByRole('region', { name: 'Invitations' });
   await invites.getByLabel('Join as').selectOption('player');
   await invites.getByRole('button', { name: 'Create invitation link' }).click();
@@ -90,7 +87,7 @@ async function seed(browser: Browser, dm: Page): Promise<Seeded> {
 
   // Straight to the character form, not the map.
   await guest.getByRole('link', { name: 'Create your character' }).click();
-  await guest.getByRole('button', { name: '✚ New character' }).click();
+  await guest.getByRole('button', { name: 'New character' }).click();
   await guest.getByLabel('Character name').fill('Wren');
   await guest.getByRole('button', { name: 'Create character' }).click();
   await expect(guest).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);

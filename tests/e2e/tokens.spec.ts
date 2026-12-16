@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -51,14 +52,10 @@ test('DM places and assigns tokens; the player moves only their own; hide, lock 
 
   // --- DM: campaign, scene in play ---------------------------------------------------
   await register(dm, 'Token DM');
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Tokens ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Tokens ${suffix}`);
   await dm.goto(`/campaigns/${campaignId}/scenes`);
   if (!(await dm.getByLabel('Scene name').isVisible())) {
-    await dm.getByRole('button', { name: '✚ New scene' }).first().click();
+    await dm.getByRole('button', { name: 'New scene' }).first().click();
   }
   await dm.getByLabel('Scene name').fill(sceneName);
   await dm.getByLabel(/Map image/).setInputFiles({

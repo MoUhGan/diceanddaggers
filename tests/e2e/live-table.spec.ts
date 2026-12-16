@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -30,7 +31,7 @@ async function addScene(
 ) {
   await page.goto(`/campaigns/${campaignId}/scenes`);
   if (!(await page.getByLabel('Scene name').isVisible())) {
-    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+    await page.getByRole('button', { name: 'New scene' }).first().click();
   }
   await page.getByLabel('Scene name').fill(name);
   await page
@@ -49,11 +50,7 @@ test('DM puts scenes in play; the player table follows live and never sees prepa
   const blue = `Secret Blue Hall ${suffix}`;
 
   await register(dm, 'Table DM');
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Table ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Table ${suffix}`);
   await addScene(dm, campaignId, red, [200, 30, 30]);
   await addScene(dm, campaignId, blue, [30, 30, 200]);
 

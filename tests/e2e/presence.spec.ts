@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { makePlayable, profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -35,11 +36,7 @@ test('party list: both online, two tabs count once, closing every tab → offlin
   const playerName = `Presence Player ${suffix}`;
 
   await register(dm, dmName);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Presence ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Presence ${suffix}`);
 
   const ctx = await browser.newContext();
   const player = await ctx.newPage();

@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -64,7 +65,7 @@ async function go(p: Page, campaignName: string, section: 'Characters' | 'Table'
 
 async function create(p: Page, campaignName: string, name: string): Promise<string> {
   await go(p, campaignName, 'Characters');
-  await p.getByRole('button', { name: '✚ New character' }).click();
+  await p.getByRole('button', { name: 'New character' }).click();
   await p.getByLabel('Character name').fill(name);
   await p.getByRole('button', { name: 'Create character' }).click();
   await expect(p).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
@@ -106,11 +107,7 @@ test('approval and waivers decide who reaches the table', async ({ page: dm, bro
   test.setTimeout(150_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `RW DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Review gate ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Review gate ${suffix}`);
 
   const pctx = await browser.newContext();
   const player = await pctx.newPage();

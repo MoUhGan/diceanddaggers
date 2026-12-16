@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -32,11 +33,7 @@ test('fill in a character with autosave; bad values, two tabs and a review lock 
   test.setTimeout(120_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `Editor DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Editor ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Editor ${suffix}`);
 
   const ctx = await browser.newContext();
   const player = await ctx.newPage();
@@ -48,7 +45,7 @@ test('fill in a character with autosave; bad values, two tabs and a review lock 
   player.on('pageerror', (e) => errors.push(e.message));
 
   await player.goto(`/campaigns/${campaignId}/characters`);
-  await player.getByRole('button', { name: '✚ New character' }).click();
+  await player.getByRole('button', { name: 'New character' }).click();
   await player.getByLabel('Character name').fill('Wren');
   await player.getByRole('button', { name: 'Create character' }).click();
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);

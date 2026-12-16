@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -28,11 +29,7 @@ test('direct table URL without a ready character → not-ready screen; a waiver 
   test.setTimeout(90_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `Gate DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Gate ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Gate ${suffix}`);
   const table = `/campaigns/${campaignId}/play`;
 
   const ctx = await browser.newContext();

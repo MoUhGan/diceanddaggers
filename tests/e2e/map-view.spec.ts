@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -25,14 +26,10 @@ async function register(page: Page, name: string) {
 
 async function dmWithRedScene(page: Page): Promise<{ campaignId: string; mapUrl: string }> {
   await register(page, 'Map Viewer');
-  await page.goto('/campaigns/new');
-  await page.getByLabel('Campaign name').fill(`View ${randomUUID().slice(0, 6)}`);
-  await page.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = page.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(page, `View ${randomUUID().slice(0, 6)}`);
   await page.goto(`/campaigns/${campaignId}/scenes`);
   if (!(await page.getByLabel('Scene name').isVisible())) {
-    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+    await page.getByRole('button', { name: 'New scene' }).first().click();
   }
   await page.getByLabel('Scene name').fill('Red Room');
   await page

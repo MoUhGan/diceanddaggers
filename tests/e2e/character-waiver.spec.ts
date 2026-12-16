@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -39,11 +40,7 @@ test('the DM issues and revokes a waiver for an unfinished character', async ({
   test.setTimeout(90_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `Waiver DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Waivers ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Waivers ${suffix}`);
 
   const ctx = await browser.newContext();
   const player = await ctx.newPage();
@@ -56,7 +53,7 @@ test('the DM issues and revokes a waiver for an unfinished character', async ({
   for (const p of [dm, player]) p.on('pageerror', (e) => errors.push(e.message));
 
   await player.goto(`/campaigns/${campaignId}/characters`);
-  await player.getByRole('button', { name: '✚ New character' }).click();
+  await player.getByRole('button', { name: 'New character' }).click();
   await player.getByLabel('Character name').fill('Sketch');
   await player.getByRole('button', { name: 'Create character' }).click();
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
@@ -72,7 +69,7 @@ test('the DM issues and revokes a waiver for an unfinished character', async ({
 
   // Setting on: issue a one-week waiver.
   await dm.goto(`/campaigns/${campaignId}`);
-  await dm.getByRole('button', { name: '⚙ Campaign settings' }).click();
+  await dm.getByRole('button', { name: 'Campaign settings' }).click();
   const manage = dm.getByRole('region', { name: 'Manage campaign' });
   await manage.getByLabel('I may let an incomplete character play temporarily').check();
   await manage.getByRole('button', { name: 'Save changes' }).click();

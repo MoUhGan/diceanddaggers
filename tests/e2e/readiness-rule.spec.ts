@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -23,7 +24,7 @@ async function register(page: Page, name: string) {
 
 async function setRule(dm: Page, campaignId: string, rule: 'Freeform' | 'Tabletop basic') {
   await dm.goto(`/campaigns/${campaignId}`);
-  await dm.getByRole('button', { name: '⚙ Campaign settings' }).click();
+  await dm.getByRole('button', { name: 'Campaign settings' }).click();
   const manage = dm.getByRole('region', { name: 'Manage campaign' });
   await manage.getByLabel('What a character needs to be ready').selectOption({ label: rule });
   await manage.getByRole('button', { name: 'Save changes' }).click();
@@ -37,11 +38,7 @@ test('the DM switches the readiness rule; the player’s ready check follows it'
   test.setTimeout(90_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `Rule DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Rules ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Rules ${suffix}`);
   await expect(dm.getByTestId('readiness-rule')).toContainText('Tabletop basic');
 
   const ctx = await browser.newContext();
@@ -55,7 +52,7 @@ test('the DM switches the readiness rule; the player’s ready check follows it'
 
   // Under Tabletop basic, a name alone is not enough.
   await player.goto(`/campaigns/${campaignId}/characters`);
-  await player.getByRole('button', { name: '✚ New character' }).click();
+  await player.getByRole('button', { name: 'New character' }).click();
   await player.getByLabel('Character name').fill('Moss');
   await player.getByRole('button', { name: 'Create character' }).click();
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
@@ -78,7 +75,7 @@ test('the DM switches the readiness rule; the player’s ready check follows it'
   // Back to Tabletop basic: a new name-only character is held back again.
   await setRule(dm, campaignId, 'Tabletop basic');
   await player.goto(`/campaigns/${campaignId}/characters`);
-  await player.getByRole('button', { name: '✚ New character' }).click();
+  await player.getByRole('button', { name: 'New character' }).click();
   await player.getByLabel('Character name').fill('Fern');
   await player.getByRole('button', { name: 'Create character' }).click();
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);

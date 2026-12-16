@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -22,11 +23,7 @@ async function register(page: Page, name: string) {
 }
 
 async function newCampaign(dm: Page, name: string) {
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(name);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  return dm.url().split('/').pop() ?? '';
+  return createCampaign(dm, name);
 }
 
 const SCRIPT = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=2</script>';
@@ -60,7 +57,7 @@ test('markup in a sheet stays text for the DM; another campaign’s character ca
 
   // The player types markup into their sheet.
   await player.goto(`/campaigns/${campaignA}/characters`);
-  await player.getByRole('button', { name: '✚ New character' }).click();
+  await player.getByRole('button', { name: 'New character' }).click();
   await player.getByLabel('Character name').fill('Wren');
   await player.getByRole('button', { name: 'Create character' }).click();
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);

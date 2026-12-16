@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { latestLinkFor } from './mailpit';
@@ -19,11 +20,8 @@ async function ownerWithInvite(page: Page, role = 'player') {
   const tag = randomUUID().slice(0, 6);
   await register(page, `Owner ${tag}`);
   await expect(page).toHaveURL(/:\d+\/$/);
-  await page.goto('/campaigns/new');
-  await page.getByLabel('Campaign name').fill(`Quest ${tag}`);
-  await page.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  await page.getByRole('button', { name: '✉ Invite players' }).click();
+  await createCampaign(page, `Quest ${tag}`);
+  await page.getByRole('button', { name: 'Invite players' }).click();
   const invites = page.getByRole('region', { name: 'Invitations' });
   await invites.getByLabel('Join as').selectOption(role);
   await invites.getByRole('button', { name: 'Create invitation link' }).click();
@@ -100,12 +98,12 @@ test('opening the link again as a member says "already a member"; a revoked link
 
   // A revoked link: nothing specific is revealed.
   await page.goto(invite.campaignUrl);
-  await page.getByRole('button', { name: '✉ Invite players' }).click();
+  await page.getByRole('button', { name: 'Invite players' }).click();
   const invites = page.getByRole('region', { name: 'Invitations' });
   await invites.getByRole('button', { name: 'Create invitation link' }).click();
   const second = await invites.getByLabel('Invitation link', { exact: true }).inputValue();
   await page.reload();
-  await page.getByRole('button', { name: '✉ Invite players' }).click();
+  await page.getByRole('button', { name: 'Invite players' }).click();
   await page
     .getByRole('region', { name: 'Invitations' })
     .getByTestId('invite-row')

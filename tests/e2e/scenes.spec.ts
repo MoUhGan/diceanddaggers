@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -19,11 +20,7 @@ async function register(page: Page, name: string) {
 
 async function campaignWithScenesPage(page: Page): Promise<string> {
   await register(page, 'Map Maker');
-  await page.goto('/campaigns/new');
-  await page.getByLabel('Campaign name').fill(`Maps ${randomUUID().slice(0, 6)}`);
-  await page.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const id = page.url().split('/').pop() ?? '';
+  const id = await createCampaign(page, `Maps ${randomUUID().slice(0, 6)}`);
   await page.getByRole('button', { name: 'Menu' }).click();
   await page
     .getByRole('navigation', { name: 'Main' })
@@ -41,7 +38,7 @@ test('DM uploads a map, sees it with the grid, adjusts the grid, archives and re
   await expect(page.getByTestId('spoiler-notice')).toContainText('whole image');
 
   if (!(await page.getByLabel('Scene name').isVisible())) {
-    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+    await page.getByRole('button', { name: 'New scene' }).first().click();
   }
 
   await page.getByLabel('Scene name').fill('Goblin Cave');
@@ -87,7 +84,7 @@ test('a blank-grid scene needs no image; a disguised file is refused with a clea
 }) => {
   await campaignWithScenesPage(page);
   if (!(await page.getByLabel('Scene name').isVisible())) {
-    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+    await page.getByRole('button', { name: 'New scene' }).first().click();
   }
   await page.getByLabel('Scene name').fill('Open Field');
   await page.getByLabel('Width (px)').fill('900');
@@ -98,7 +95,7 @@ test('a blank-grid scene needs no image; a disguised file is refused with a clea
   );
 
   if (!(await page.getByLabel('Scene name').isVisible())) {
-    await page.getByRole('button', { name: '✚ New scene' }).first().click();
+    await page.getByRole('button', { name: 'New scene' }).first().click();
   }
 
   await page.getByLabel('Scene name').fill('Trap');

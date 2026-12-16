@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -35,11 +36,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
   test.setTimeout(90_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `Persist DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Persist ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Persist ${suffix}`);
 
   let ctx = await browser.newContext();
   let player = await ctx.newPage();
@@ -49,7 +46,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
   );
 
   await player.goto(`/campaigns/${campaignId}/characters`);
-  await player.getByRole('button', { name: '✚ New character' }).click();
+  await player.getByRole('button', { name: 'New character' }).click();
   await player.getByLabel('Character name').fill('Wren');
   await player.getByRole('button', { name: 'Create character' }).click();
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);

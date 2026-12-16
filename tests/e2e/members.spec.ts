@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -19,11 +20,7 @@ async function register(page: Page, name: string) {
 async function setup(page: Page, browser: Browser) {
   const tag = randomUUID().slice(0, 6);
   await register(page, `Owner ${tag}`);
-  await page.goto('/campaigns/new');
-  await page.getByLabel('Campaign name').fill(`Members ${tag}`);
-  await page.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const id = page.url().split('/').pop() ?? '';
+  const id = await createCampaign(page, `Members ${tag}`);
 
   const context = await browser.newContext();
   const player = await context.newPage();

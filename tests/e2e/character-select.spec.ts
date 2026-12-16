@@ -1,3 +1,4 @@
+import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -23,7 +24,7 @@ async function register(page: Page, name: string) {
 
 async function create(p: Page, campaignId: string, name: string) {
   await p.goto(`/campaigns/${campaignId}/characters`);
-  await p.getByRole('button', { name: '✚ New character' }).click();
+  await p.getByRole('button', { name: 'New character' }).click();
   await p.getByLabel('Character name').fill(name);
   await p.getByRole('button', { name: 'Create character' }).click();
   await expect(p).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
@@ -35,11 +36,7 @@ test('choose which character to play, switch, and it sticks', async ({ page: dm,
   test.setTimeout(90_000);
   const suffix = randomUUID().slice(0, 6);
   await register(dm, `Select DM ${suffix}`);
-  await dm.goto('/campaigns/new');
-  await dm.getByLabel('Campaign name').fill(`Select ${suffix}`);
-  await dm.getByRole('button', { name: 'Create Campaign' }).click();
-  await expect(dm).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-  const campaignId = dm.url().split('/').pop() ?? '';
+  const campaignId = await createCampaign(dm, `Select ${suffix}`);
 
   const ctx = await browser.newContext();
   const player = await ctx.newPage();
