@@ -145,9 +145,15 @@ describe('story at the table', () => {
     expect((await cards('bob')).map((c) => c.text)).toEqual(['The mist parts.']);
     expect(await cards('drew')).toHaveLength(2);
     // A card id from this campaign sent to campaign B's route changes nothing there.
-    const elsewhere = await w.as(app, 'erin', 'POST', `/api/campaigns/${w.campaigns.B.id}/story/cards/seen`, {
-      body: { ids: [mine[1]?.id ?? ''] },
-    });
+    const elsewhere = await w.as(
+      app,
+      'erin',
+      'POST',
+      `/api/campaigns/${w.campaigns.B.id}/story/cards/seen`,
+      {
+        body: { ids: [mine[1]?.id ?? ''] },
+      },
+    );
     expect(elsewhere.statusCode).toBe(204);
     expect(await cards('bob')).toHaveLength(1);
   });

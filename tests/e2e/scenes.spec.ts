@@ -1,4 +1,5 @@
 import { createCampaign } from './fixtures/campaign';
+import { confirmEmail } from './fixtures/confirm-email';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { profileIdForEmail, seedMember, withTestDb } from './fixtures/db';
@@ -14,7 +15,8 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page).toHaveURL(/\/profile\?welcome=1$/);
+  await confirmEmail(page);
   return email;
 }
 

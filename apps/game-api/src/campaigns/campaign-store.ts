@@ -11,6 +11,7 @@ import {
 } from '@vtt/shared';
 import type pg from 'pg';
 import { can } from '../security/capabilities.js';
+import { hasVerifiedEmail } from '../profile/email-verified.js';
 import { accessFromRow } from '../security/campaign-access.js';
 import type {
   CampaignRecord,
@@ -202,6 +203,9 @@ export function createCampaignStore(pool: pg.Pool): CampaignStore {
 
     async create(profileId, body: CreateCampaignBody, idem: IdempotencyScope, requestId) {
       return inTransaction(pool, async (c): Promise<CreateResult> => {
+        // A confirmed email comes first (owner request 2026-12-17), so invitations can reach
+        // and come from a real address.
+        if (!(await hasVerifiedEmail(c, profileId))) return { kind: 'email_unverified' };
         // ADR-034: the key row is inserted in the SAME transaction as the campaign. A
         // concurrent duplicate blocks on the unique index until this commits, then sees
         // the completed row and replays it — so retries never create a second campaign.

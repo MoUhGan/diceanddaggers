@@ -52,11 +52,10 @@ let A = ''; // campaign under test (recreated per test)
 let B = ''; // outsider's campaign
 
 async function seedPerson(p: Person) {
-  await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3)`, [
-    p.id,
-    p.name,
-    `${p.id}@example.test`,
-  ]);
+  await pool.query(
+    `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)`,
+    [p.id, p.name, `${p.id}@example.test`],
+  );
   p.profile =
     (
       await pool.query<{ id: string }>(

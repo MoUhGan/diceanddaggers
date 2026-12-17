@@ -47,11 +47,10 @@ const everyone = [owner, inviter, coDm, player, outsider, busy];
 let A = '';
 
 async function seedPerson(p: Person) {
-  await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3)`, [
-    p.id,
-    p.name,
-    `${p.id}@example.test`,
-  ]);
+  await pool.query(
+    `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)`,
+    [p.id, p.name, `${p.id}@example.test`],
+  );
   p.profile =
     (
       await pool.query<{ id: string }>(
@@ -289,6 +288,44 @@ describe('POST /invites (T1.14)', () => {
       v = CampaignDetail.parse((r.json() as { data: unknown }).data).version;
     }
     expect((await invite(owner, A)).statusCode).toBe(409);
+  });
+});
+
+describe('confirmed email required (owner request 2026-12-17)', () => {
+  it('an unconfirmed account cannot create a campaign or send invitations; nothing is written', async () => {
+    await pool.query(`UPDATE "user" SET email_verified = false WHERE id = $1`, [owner.id]);
+    try {
+      const before = await pool.query(
+        `SELECT count(*)::int AS n FROM campaigns WHERE owner_profile_id = $1`,
+        [owner.profile],
+      );
+      const camp = await call(owner, 'POST', '/api/campaigns', {
+        body: { name: 'Unconfirmed' },
+        headers: { 'idempotency-key': randomUUID() },
+      });
+      expect(camp.statusCode).toBe(403);
+      expect(errorOf(camp).code).toBe('EMAIL_NOT_VERIFIED');
+      const after = await pool.query(
+        `SELECT count(*)::int AS n FROM campaigns WHERE owner_profile_id = $1`,
+        [owner.profile],
+      );
+      expect(after.rows[0]).toEqual(before.rows[0]);
+
+      const inv = await invite(owner, A);
+      expect(inv.statusCode).toBe(403);
+      expect(errorOf(inv).code).toBe('EMAIL_NOT_VERIFIED');
+      const open = await pool.query(
+        `SELECT count(*)::int AS n FROM campaign_invites WHERE campaign_id = $1`,
+        [A],
+      );
+      expect(open.rows[0]).toEqual({ n: 0 });
+
+      // A non-member still sees 404, never the email message.
+      const outside = await invite(outsider, A);
+      expect(outside.statusCode).toBe(404);
+    } finally {
+      await pool.query(`UPDATE "user" SET email_verified = true WHERE id = $1`, [owner.id]);
+    }
   });
 });
 

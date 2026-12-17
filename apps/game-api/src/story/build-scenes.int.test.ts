@@ -103,7 +103,12 @@ describe('build scenes from the story', () => {
       `SELECT label, visibility, width_cells FROM tokens WHERE scene_id = $1 ORDER BY label`,
       [crypt?.sceneId],
     );
-    expect(tokens.rows.map((t) => t.label)).toEqual(['Goblin Warrior', 'Goblin Warrior', 'Goblin Warrior', 'Ogre']);
+    expect(tokens.rows.map((t) => t.label)).toEqual([
+      'Goblin Warrior',
+      'Goblin Warrior',
+      'Goblin Warrior',
+      'Ogre',
+    ]);
     expect(tokens.rows.every((t) => t.visibility === 'dm')).toBe(true);
     expect(Number(tokens.rows[3]?.width_cells)).toBe(2); // the Ogre is Large
 

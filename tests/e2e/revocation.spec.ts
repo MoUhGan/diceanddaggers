@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { confirmEmail } from './fixtures/confirm-email';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -18,7 +19,8 @@ test('sign-out elsewhere disconnects an open live connection within ~15 s', asyn
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page).toHaveURL(/\/profile\?welcome=1$/);
+  await confirmEmail(page);
 
   await page.goto('/');
   await expect(page.getByTestId('realtime-status')).toHaveText('Connected');

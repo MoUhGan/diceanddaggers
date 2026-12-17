@@ -39,10 +39,10 @@ const everyone = [alice, bob, carmen, drew, erin, frank];
 const campaigns: Record<string, string> = {};
 
 async function seedPerson(p: Person) {
-  await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1, $1, $2)`, [
-    p.id,
-    `${p.id}@example.test`,
-  ]);
+  await pool.query(
+    `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $1, $2, true)`,
+    [p.id, `${p.id}@example.test`],
+  );
   const r = await pool.query<{ id: string }>(
     `INSERT INTO profiles (auth_user_id, display_name) VALUES ($1, $1) RETURNING id`,
     [p.id],

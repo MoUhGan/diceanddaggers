@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { confirmEmail } from './fixtures/confirm-email';
 import { expect, test, type Page } from '@playwright/test';
 
 /** T1.10 — own table profile via game-api `GET/PATCH /api/me`, in a real browser. */
@@ -11,7 +12,8 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page).toHaveURL(/\/profile\?welcome=1$/);
+  await confirmEmail(page);
 }
 
 const card = (page: Page) => page.getByRole('region', { name: 'Table profile' });

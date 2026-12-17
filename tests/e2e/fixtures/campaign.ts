@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { confirmEmail } from './confirm-email';
 import { withTestDb } from './db';
 
 /**
@@ -9,6 +10,8 @@ import { withTestDb } from './db';
  * (an unnamed, untouched draft is tidied away after a minute), and opens the campaign home.
  */
 export async function createCampaign(page: Page, name: string): Promise<string> {
+  // Creating a campaign needs a confirmed email (owner request 2026-12-17).
+  await confirmEmail(page);
   await page.goto('/campaigns/new');
   await page.getByRole('button', { name: /^Write it myself/ }).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/story/);

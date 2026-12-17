@@ -1,4 +1,5 @@
 import { openMapFold, openSceneSwitcher } from './fixtures/table';
+import { confirmEmail } from './fixtures/confirm-email';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -19,7 +20,8 @@ async function register(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page).toHaveURL(/\/profile\?welcome=1$/);
+  await confirmEmail(page);
   return email;
 }
 

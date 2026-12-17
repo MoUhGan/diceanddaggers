@@ -21,7 +21,7 @@ async function register(page: Page, a: ReturnType<typeof account>) {
   await page.getByLabel('Password', { exact: true }).fill(a.password);
   await page.getByLabel('Confirm password').fill(a.password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page).toHaveURL(/\/profile\?welcome=1$/);
 }
 
 async function signIn(page: Page, email: string, password: string) {

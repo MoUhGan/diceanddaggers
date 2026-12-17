@@ -76,7 +76,8 @@ export type CreateResult =
   | { kind: 'replay'; status: number; body: unknown }
   | { kind: 'key_reused' }
   | { kind: 'in_progress' }
-  | { kind: 'invalid_ruleset' };
+  | { kind: 'invalid_ruleset' }
+  | { kind: 'email_unverified' };
 
 type Refusal =
   | { kind: 'not_found' }
@@ -348,6 +349,12 @@ export function registerCampaignRoutes(
         throw new ApiError(409, ERROR_CODES.CONFLICT, 'This request is still being processed.');
       case 'invalid_ruleset':
         throw invalidRuleset();
+      case 'email_unverified':
+        throw new ApiError(
+          403,
+          'EMAIL_NOT_VERIFIED',
+          'Confirm your email address before creating a campaign.',
+        );
     }
   });
 

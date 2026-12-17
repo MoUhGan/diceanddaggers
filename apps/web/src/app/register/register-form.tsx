@@ -9,7 +9,11 @@ import { Field, FormError } from '../_components/field';
 export function RegisterForm() {
   const router = useRouter();
   // Where to continue after sign-up (e.g. /join from an invitation); same-origin only.
-  const next = safeNextPath(useSearchParams().get('next'));
+  const asked = useSearchParams().get('next');
+  // A plain sign-up goes to the account page to confirm the email first (owner request
+  // 2026-12-17); one that came from somewhere (an invitation) goes back there, which shows
+  // the same confirm step.
+  const next = asked ? safeNextPath(asked) : '/profile?welcome=1';
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -27,7 +31,7 @@ export function RegisterForm() {
       name: String(f.get('name') ?? '').trim(),
       email: String(f.get('email') ?? '').trim(),
       password,
-      callbackURL: next, // where the confirmation link lands
+      callbackURL: asked ? next : '/profile', // where the confirmation link lands
     });
     setBusy(false);
     if (err) {

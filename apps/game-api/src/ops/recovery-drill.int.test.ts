@@ -99,11 +99,10 @@ beforeAll(async () => {
     await c.query('DELETE FROM profiles WHERE auth_user_id LIKE $1', ['drill_%']);
     await c.query('DELETE FROM "user" WHERE id LIKE $1', ['drill_%']);
     for (const n of [1, 2]) {
-      await c.query(`INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3)`, [
-        `drill_${n}`,
-        `Drill ${n}`,
-        `drill${n}@example.test`,
-      ]);
+      await c.query(
+        `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)`,
+        [`drill_${n}`, `Drill ${n}`, `drill${n}@example.test`],
+      );
       await c.query(`INSERT INTO profiles (auth_user_id, display_name) VALUES ($1, $2)`, [
         `drill_${n}`,
         `Drill ${n}`,

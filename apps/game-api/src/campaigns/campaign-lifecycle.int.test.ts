@@ -40,10 +40,10 @@ const lapsed = person('lapsed'); // inactive member
 const everyone = [owner, player, outsider, lapsed];
 
 async function seedPerson(p: Person) {
-  await pool.query(`INSERT INTO "user" (id, name, email) VALUES ($1, $1, $2)`, [
-    p.id,
-    `${p.id}@example.test`,
-  ]);
+  await pool.query(
+    `INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $1, $2, true)`,
+    [p.id, `${p.id}@example.test`],
+  );
   p.profile =
     (
       await pool.query<{ id: string }>(

@@ -164,6 +164,12 @@ export function registerInviteRoutes(
             'TOO_MANY_OPEN_INVITES',
             'This campaign has too many open invitations. Revoke some first.',
           );
+        case 'email_unverified':
+          throw new ApiError(
+            403,
+            'EMAIL_NOT_VERIFIED',
+            'Confirm your email address before sending invitations.',
+          );
         default:
           return refuse(result);
       }

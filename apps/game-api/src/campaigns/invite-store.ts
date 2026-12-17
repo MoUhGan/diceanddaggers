@@ -14,6 +14,7 @@ import {
   type Queryable,
 } from '../security/campaign-access.js';
 import { resolveInCampaign } from '../security/resource-ancestry.js';
+import { hasVerifiedEmail } from '../profile/email-verified.js';
 import { invitableRoles, isInviteManager, mayHandleInviteFor } from './invite-policy.js';
 
 /**
@@ -49,6 +50,7 @@ export type CreateInviteResult =
   | { kind: 'in_progress' }
   | { kind: 'rate_limited'; retryAfterSeconds: number }
   | { kind: 'too_many_open' }
+  | { kind: 'email_unverified' }
   | Refusal;
 
 export type ListInvitesResult = { kind: 'ok'; invites: InviteRecord[] } | Refusal;
@@ -227,6 +229,8 @@ export function createInviteStore(pool: pg.Pool, codeKey: Buffer | null = null):
             message: 'Unarchive the campaign before inviting people.',
           };
         }
+        // Sending invitations needs a confirmed email (owner request 2026-12-17).
+        if (!(await hasVerifiedEmail(c, actorProfileId))) return { kind: 'email_unverified' };
 
         // Idempotency (ADR-034): same key + same body → replay the stored METADATA.
         await c.query(

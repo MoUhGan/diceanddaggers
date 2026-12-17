@@ -12,8 +12,8 @@ export default function RegisterPage() {
       <GameLogo variant="page" priority />
       <h1>Create your account</h1>
       <p className="muted">
-        We will email you a link to confirm your address. You need a confirmed address to join a
-        campaign.
+        We will email you a link to confirm your address. You need a confirmed address to create a
+        campaign, send invitations or join a campaign.
       </p>
       <Suspense>
         <RegisterForm />
