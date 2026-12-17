@@ -142,6 +142,24 @@ describe('Brevo mailer', () => {
       }),
     ).rejects.toThrow(/^Brevo send failed: HTTP 401$/);
   });
+
+  it("adds Brevo's reason with addresses and links blanked", async () => {
+    const { createBrevoMailer } = await import('./mailer');
+    const bad = (async () =>
+      Response.json(
+        { code: 'unauthorized', message: 'Key not found for p@q.co see https://x.io/a?t=1' },
+        { status: 401 },
+      )) as unknown as typeof fetch;
+    const err = await createBrevoMailer('k', 'a@b.co', bad)
+      .send({ to: 'p@q.co', subject: 'S', text: 'T', html: 'H' })
+      .then(
+        () => new Error('sent'),
+        (e: unknown) => e as Error,
+      );
+    expect(err.message).toBe(
+      'Brevo send failed: HTTP 401 (unauthorized: Key not found for <email> see <url>)',
+    );
+  });
 });
 
 describe('account email templates (T1.03)', () => {

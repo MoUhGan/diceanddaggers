@@ -21,6 +21,25 @@ export function parseFrom(from: string): { name?: string; email: string } {
   return name ? { name, email } : { email };
 }
 
+/**
+ * Brevo's own reason ("Key not found", "unrecognised IP address", "sender not valid"),
+ * short, with email addresses and URLs blanked: never the recipient or a link.
+ */
+async function brevoReason(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { code?: unknown; message?: unknown };
+    const text = [body.code, body.message]
+      .filter((v): v is string => typeof v === 'string')
+      .join(': ')
+      .replace(/\S+@\S+/g, '<email>')
+      .replace(/https?:\/\/\S+/g, '<url>')
+      .slice(0, 200);
+    return text ? ` (${text})` : '';
+  } catch {
+    return '';
+  }
+}
+
 export function createBrevoMailer(apiKey: string, from: string, fetchImpl: typeof fetch = fetch) {
   const sender = parseFrom(from);
   return {
@@ -42,8 +61,7 @@ export function createBrevoMailer(apiKey: string, from: string, fetchImpl: typeo
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) {
-        // Status only: the body could echo the recipient or the link.
-        throw new Error(`Brevo send failed: HTTP ${res.status}`);
+        throw new Error(`Brevo send failed: HTTP ${res.status}${await brevoReason(res)}`);
       }
     },
   };
