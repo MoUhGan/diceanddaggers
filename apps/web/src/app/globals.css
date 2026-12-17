@@ -11341,3 +11341,149 @@ main.scene-wide .scene-back:hover {
 .story-send-btn {
   margin-left: 0.3rem;
 }
+
+/* ---- The Magic Mirror (optional character guide, owner request 2026-12-16) ---- */
+.mirror-invite {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0 1rem;
+}
+.mirror-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: radial-gradient(ellipse at center, rgba(40, 30, 60, 0.92), rgba(5, 5, 10, 0.96));
+}
+.mirror-room {
+  width: min(42rem, 100%);
+  max-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: hidden;
+}
+.mirror-top {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+.mirror-frame {
+  align-self: center;
+  width: 13rem;
+  height: 17rem;
+  flex: none;
+  padding: 0.7rem;
+  border-radius: 50% / 42%;
+  background: linear-gradient(145deg, #e9c77b, #8a6424 45%, #f3d892 60%, #6b4a17);
+  box-shadow:
+    0 0 2.5rem rgba(160, 140, 255, 0.25),
+    inset 0 0 0.6rem rgba(0, 0, 0, 0.6);
+}
+.mirror-glass {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50% / 42%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 40% 30%, #3b4a6b, #141a2b 70%);
+  box-shadow: inset 0 0 1.5rem rgba(0, 0, 0, 0.8);
+}
+.mirror-mist {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(220, 225, 255, 0.55), transparent 45%),
+    radial-gradient(circle at 70% 60%, rgba(200, 210, 255, 0.5), transparent 50%),
+    radial-gradient(circle at 50% 80%, rgba(230, 230, 255, 0.45), transparent 45%);
+  filter: blur(6px);
+  animation: mirror-drift 9s ease-in-out infinite alternate;
+  transition: opacity 1.2s ease;
+  pointer-events: none;
+}
+@keyframes mirror-drift {
+  from {
+    transform: translate(-4%, 2%) rotate(0deg);
+  }
+  to {
+    transform: translate(4%, -3%) rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mirror-mist {
+    animation: none;
+  }
+}
+.mirror-reveal {
+  display: grid;
+  gap: 0.2rem;
+  text-align: center;
+  color: #f3e6c4;
+  text-shadow: 0 0 0.6rem rgba(180, 170, 255, 0.8);
+  padding: 0 1rem;
+}
+.mirror-reveal strong {
+  font-size: 1.25rem;
+}
+.mirror-log {
+  overflow-y: auto;
+  min-height: 6rem;
+  max-height: 14rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.5rem;
+}
+.mirror-says {
+  margin: 0;
+  color: #dcd6ff;
+  font-style: italic;
+}
+.mirror-you {
+  margin: 0;
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+}
+.mirror-answer {
+  display: grid;
+  gap: 0.5rem;
+}
+.mirror-answer .row input {
+  flex: 1;
+  min-width: 10rem;
+}
+.mirror-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.mirror-choices .chip {
+  cursor: pointer;
+}
+.mirror-hero {
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 0.6rem;
+  padding: 0.75rem 1rem;
+}
+.mirror-hero dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 0.8rem;
+  margin: 0;
+}
+.mirror-hero dt {
+  color: var(--muted);
+}
+.mirror-hero dd {
+  margin: 0;
+}

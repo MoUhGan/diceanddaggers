@@ -22,6 +22,8 @@ import { registerCombatRoutes } from './live/combat-routes.js';
 import { registerStoryRoutes } from './story/story-routes.js';
 import { registerStoryTableRoutes } from './story/story-table-routes.js';
 import { registerForgeVoiceRoute, type speakKeeper } from './story/forge-voice.js';
+import { registerMirrorRoutes } from './actors/mirror-routes.js';
+import type { mirrorTurn } from './actors/magic-mirror.js';
 import { registerBuildScenesRoute } from './story/build-scenes.js';
 import {
   registerSceneHelperRoutes,
@@ -96,6 +98,8 @@ export type BuildAppOptions = {
   storyTransition?: typeof writeTransition;
   /** Tests: stands in for ElevenLabs. */
   forgeSpeaker?: typeof speakKeeper;
+  /** Test seam: the Magic Mirror's turn. */
+  mirrorTurn?: typeof mirrorTurn;
   /** Test seams for the scene helper and painter (owner request 2026-11-24). */
   sceneHelper?: typeof sceneHelperTurn;
   scenePainter?: typeof paintScene;
@@ -288,6 +292,15 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     registerStoryRoutes(app, opts.accessDb, env.ai, opts.storyGenerator, opts.storyExpander);
   if (opts.accessDb) registerStoryTableRoutes(app, opts.accessDb, env.ai, opts.storyTransition);
   if (opts.accessDb) registerForgeVoiceRoute(app, opts.accessDb, env.voice, opts.forgeSpeaker);
+  if (opts.accessDb)
+    registerMirrorRoutes(
+      app,
+      opts.accessDb,
+      env.ai,
+      env.mirrorVoice,
+      opts.mirrorTurn,
+      opts.forgeSpeaker,
+    );
   // Token assignment picker (T2.34); registered with the scene routes.
   if (opts.sceneStore && opts.accessDb)
     registerActorRoutes(app, opts.accessDb, opts.characterStore, opts.revocations);

@@ -66,6 +66,8 @@ const EnvSchema = z.object({
   ELEVENLABS_API_KEY: z.string().min(1).optional(),
   ELEVENLABS_VOICE_ID: z.string().min(1).max(100).optional(),
   ELEVENLABS_MODEL: z.string().min(1).max(100).default('eleven_flash_v2_5'),
+  /** The Magic Mirror's own voice (owner request 2026-12-16); unset = the Mirror is silent. */
+  ELEVENLABS_MIRROR_VOICE_ID: z.string().min(1).max(100).optional(),
 });
 
 /** Every variable game-api reads; .env.example must document each one (env-example.test.ts). */
@@ -102,6 +104,8 @@ export type Env = {
   ai: { apiKey: string; model: string; imageModel?: string } | null;
   /** The Keeper's voice, or null when no ElevenLabs key and voice are set. */
   voice: { apiKey: string; voiceId: string; model: string } | null;
+  /** The Magic Mirror's voice (same key, its own voice id), or null. */
+  mirrorVoice: { apiKey: string; voiceId: string; model: string } | null;
   gameAccess: {
     publicKeys: PublicEd25519Jwk[];
     issuer: string;
@@ -196,6 +200,14 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
         ? {
             apiKey: e.ELEVENLABS_API_KEY,
             voiceId: e.ELEVENLABS_VOICE_ID,
+            model: e.ELEVENLABS_MODEL,
+          }
+        : null,
+    mirrorVoice:
+      e.ELEVENLABS_API_KEY && e.ELEVENLABS_MIRROR_VOICE_ID
+        ? {
+            apiKey: e.ELEVENLABS_API_KEY,
+            voiceId: e.ELEVENLABS_MIRROR_VOICE_ID,
             model: e.ELEVENLABS_MODEL,
           }
         : null,

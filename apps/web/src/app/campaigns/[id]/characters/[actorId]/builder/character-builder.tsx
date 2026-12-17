@@ -42,12 +42,13 @@ import { ClassPortrait } from '../../../../../../features/characters/class-portr
 import { BackgroundArt } from '../../../../../../features/characters/background-art/BackgroundArt';
 import { SpeciesPortrait } from '../../../../../../features/characters/species-portraits/SpeciesPortrait';
 import { SpellPicker } from '../../../../../../features/characters/spell-picker';
-import { CharacterResponse, MAX_WISHES } from '@vtt/shared';
+import { CharacterResponse, MAX_WISHES, type MirrorHero } from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { callGameApi, describeFailure } from '../../../../../../lib/game-api';
 import { WishPicker } from '../../../../../../features/characters/wish-picker';
+import { MagicMirror } from '../../../../../../features/characters/magic-mirror';
 
 /**
  * Step-by-step level-1 character builder (SRD 5.2.1). Every number in the preview comes
@@ -128,6 +129,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
   const [rolled, setRolled] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The optional Magic Mirror guide (owner request 2026-12-16).
+  const [mirror, setMirror] = useState(false);
+  const [mirrorNote, setMirrorNote] = useState<string | null>(null);
 
   useEffect(() => {
     callGameApi(url)
@@ -187,6 +191,51 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
     }
   };
 
+  /** The Mirror's hero: save name, looks and story now; pick class, background, species. */
+  const keepHero = async (hero: MirrorHero) => {
+    const { res, json } = await callGameApi(url, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'if-match': `"${loaded.version}"` },
+      body: JSON.stringify({
+        changes: { name: hero.name, appearance: hero.appearance, backstory: hero.backstory },
+      }),
+    });
+    const d = CharacterResponse.parse(json).data;
+    const etag = Number(/\d+/.exec(res.headers.get('etag') ?? '')?.[0] ?? NaN);
+    setLoaded({
+      name: d.view === 'full' ? d.sheet.name : hero.name,
+      version: Number.isFinite(etag) ? etag : d.view === 'full' ? d.sheet.version : loaded.version,
+      portraitAssetId: loaded.portraitAssetId,
+    });
+    const s2 = speciesById(hero.speciesId);
+    setB((cur) => ({
+      ...cur,
+      classId: hero.classId,
+      classSkills: [],
+      classOption: undefined,
+      fightingStyle: undefined,
+      expertise: undefined,
+      classEquipment: 'A',
+      cantrips: [],
+      spells: [],
+      spellbook: [],
+      backgroundId: hero.backgroundId,
+      abilityBonus: { mode: 'one-one-one' },
+      backgroundEquipment: 'A',
+      magicInitiate: undefined,
+      speciesId: hero.speciesId,
+      speciesOption: undefined,
+      speciesSkill: undefined,
+      speciesFeat: undefined,
+      size: s2?.size === 'choice' ? 'medium' : undefined,
+    }));
+    setMirror(false);
+    setStep(0);
+    setMirrorNote(
+      `The Mirror saw ${hero.name}. Their name, looks and story are saved; the class, background and species are picked below. Go through each step to finish (nothing else is saved until you press Save).`,
+    );
+  };
+
   const toggle = (list: SkillId[], id: SkillId, max: number) =>
     list.includes(id) ? list.filter((x) => x !== id) : list.length < max ? [...list, id] : list;
   const bgSkills: SkillId[] = bg ? [...bg.skills] : [];
@@ -209,6 +258,27 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
         Level 1, using the free 5E rules. Saving replaces this character’s class, species,
         background, ability scores, HP, AC and speed.
       </p>
+      <div className="mirror-invite">
+        <button type="button" onClick={() => setMirror(true)}>
+          <Icon name="sparkles" /> Ask the Magic Mirror
+        </button>
+        <span className="muted small">
+          Not sure who to play? Answer a few questions and the Mirror suggests a hero. Optional.
+        </span>
+      </div>
+      {mirrorNote && (
+        <p className="notice small" role="status">
+          {mirrorNote}
+        </p>
+      )}
+      {mirror && (
+        <MagicMirror
+          campaignId={campaignId}
+          actorId={actorId}
+          onKeep={keepHero}
+          onClose={() => setMirror(false)}
+        />
+      )}
       <ol className="stepper" aria-label="Steps">
         {STEPS.map((s, i) => {
           const done = stepProblems(i).length === 0 && i !== REVIEW;
