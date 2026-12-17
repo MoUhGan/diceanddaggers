@@ -66,6 +66,7 @@ export function CombatPanel({
   addSignal,
   offFight = [],
   onHidden,
+  stripShown = false,
 }: {
   /** DM: a fighter was hidden or shown; its token on the map follows. */
   onHidden?: ((c: CombatantView, hidden: boolean) => Promise<void>) | undefined;
@@ -91,6 +92,11 @@ export function CombatPanel({
   canStart: boolean;
   /** Not a spectator. */
   canAct: boolean;
+  /**
+   * The turn-order strip is on screen above the map (combat clean-up E, 2026-12-16): it
+   * already says who acts, so this header doesn't repeat it.
+   */
+  stripShown?: boolean | undefined;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [addScene, setAddScene] = useState(true);
@@ -392,7 +398,7 @@ export function CombatPanel({
           Round {combat.round}
         </h2>
         <p className="small combat-turn" data-testid="combat-turn">
-          {active ? (
+          {active && stripShown && !myTurn ? null : active ? (
             <>
               <strong>{active.name}</strong>
               {myTurn ? ' — your turn!' : '’s turn'}

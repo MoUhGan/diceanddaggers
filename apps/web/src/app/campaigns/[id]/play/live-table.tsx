@@ -2074,6 +2074,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 command={command}
                 canStart={snapshot.viewer.role === 'dm' || snapshot.viewer.role === 'co_dm'}
                 canAct={!isSpectator}
+                stripShown={!!view && !!scene && !!combat?.combatants.length}
                 rolls={rolls}
                 onMap={canManage && scene ? onMapNames : undefined}
                 offFight={offFight}
