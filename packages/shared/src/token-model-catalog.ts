@@ -31,7 +31,6 @@ export const TOKEN_MODEL_CATALOG: Readonly<Record<string, TokenModelCategory>> =
   'enemy-spider': 'enemy',
   'enemy-wolf': 'enemy',
   'enemy-rat': 'enemy',
-  'enemy-ogre': 'enemy',
   'boss-dragon': 'boss',
   'boss-mushroom-king': 'boss',
 };

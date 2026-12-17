@@ -7,6 +7,7 @@ import {
   LoopOnce,
   LoopRepeat,
   OrthographicCamera,
+  PropertyBinding,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -278,6 +279,22 @@ export class TokenModelStage {
       ...files.map((f) => this.gltf(modelUrl(f))),
     ]);
     if (!model) throw new Error('model did not load');
+    // Held weapons and shields (2026-12-16): each goes in its bone slot once, on the template,
+    // so every copy of the figure carries it. A prop that fails to load is simply left out.
+    for (const a of entry.attachments ?? []) {
+      const prop = this.manifest?.props?.find((p) => p.id === a.prop);
+      // The loader strips characters such as '.' from names ("handslot.r" -> "handslotr").
+      const slot =
+        model.scene.getObjectByName(a.slot) ??
+        model.scene.getObjectByName(PropertyBinding.sanitizeNodeName(a.slot));
+      if (!prop || !slot) continue;
+      try {
+        const g = await this.gltf(modelUrl(prop.file));
+        slot.add(g.scene.clone(true));
+      } catch {
+        // drawn without it
+      }
+    }
     const clips = new Map<string, AnimationClip>();
     for (const g of [model, ...libs]) for (const c of g.animations) clips.set(c.name, c);
     let triangles = 0;

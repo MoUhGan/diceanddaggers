@@ -95,6 +95,11 @@ export const TokenModelEntry = z.object({
   rotationOffsetDeg: z.number().default(0),
   /** Extra scale after the model is fitted to its footprint (1 = fit). */
   scale: z.number().positive().default(1),
+  /** Props held in a bone slot (a hero's weapon in "handslot.r"), by prop id. */
+  attachments: z
+    .array(z.object({ prop: z.string(), slot: z.string().min(1).max(60) }))
+    .max(4)
+    .optional(),
   source: TokenModelSource,
 });
 export type TokenModelEntry = z.infer<typeof TokenModelEntry>;
@@ -111,10 +116,20 @@ export const TokenAnimationLibrary = z.object({
 });
 export type TokenAnimationLibrary = z.infer<typeof TokenAnimationLibrary>;
 
+/** A small held object (weapon, shield) that figures can carry in a bone slot. */
+export const TokenModelProp = z.object({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  file: z.string().regex(/^[a-z0-9-]+\.glb$/),
+  bytes: z.number().int().positive(),
+  source: TokenModelSource,
+});
+export type TokenModelProp = z.infer<typeof TokenModelProp>;
+
 export const TokenModelManifest = z.object({
   version: z.literal(1),
   models: z.array(TokenModelEntry),
   animationLibraries: z.array(TokenAnimationLibrary),
+  props: z.array(TokenModelProp).optional(),
 });
 export type TokenModelManifest = z.infer<typeof TokenModelManifest>;
 

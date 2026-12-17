@@ -20,6 +20,16 @@
       },
       "rotationOffsetDeg": 0,
       "scale": 1,
+      "attachments": [
+        {
+          "prop": "prop-sword-1h",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-shield-badge",
+          "slot": "handslot.l"
+        }
+      ],
       "source": {
         "url": "https://kaylousberg.itch.io/kaykit-adventurers",
         "creator": "Kay Lousberg",
@@ -47,6 +57,12 @@
       },
       "rotationOffsetDeg": 0,
       "scale": 1,
+      "attachments": [
+        {
+          "prop": "prop-axe-2h",
+          "slot": "handslot.r"
+        }
+      ],
       "source": {
         "url": "https://kaylousberg.itch.io/kaykit-adventurers",
         "creator": "Kay Lousberg",
@@ -74,6 +90,16 @@
       },
       "rotationOffsetDeg": 0,
       "scale": 1,
+      "attachments": [
+        {
+          "prop": "prop-staff",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-spellbook",
+          "slot": "handslot.l"
+        }
+      ],
       "source": {
         "url": "https://kaylousberg.itch.io/kaykit-adventurers",
         "creator": "Kay Lousberg",
@@ -101,6 +127,12 @@
       },
       "rotationOffsetDeg": 0,
       "scale": 1,
+      "attachments": [
+        {
+          "prop": "prop-bow",
+          "slot": "handslot.l"
+        }
+      ],
       "source": {
         "url": "https://kaylousberg.itch.io/kaykit-adventurers",
         "creator": "Kay Lousberg",
@@ -128,6 +160,16 @@
       },
       "rotationOffsetDeg": 0,
       "scale": 1,
+      "attachments": [
+        {
+          "prop": "prop-dagger",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-dagger",
+          "slot": "handslot.l"
+        }
+      ],
       "source": {
         "url": "https://kaylousberg.itch.io/kaykit-adventurers",
         "creator": "Kay Lousberg",
@@ -155,6 +197,16 @@
       },
       "rotationOffsetDeg": 0,
       "scale": 1,
+      "attachments": [
+        {
+          "prop": "prop-crossbow",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-dagger",
+          "slot": "handslot.l"
+        }
+      ],
       "source": {
         "url": "https://kaylousberg.itch.io/kaykit-adventurers",
         "creator": "Kay Lousberg",
@@ -638,8 +690,8 @@
         "hit": "AnimalArmature|Idle_HitReact_Left",
         "death": "AnimalArmature|Death"
       },
-      "rotationOffsetDeg": 0,
-      "scale": 1,
+      "rotationOffsetDeg": 90,
+      "scale": 1.3,
       "source": {
         "url": "https://poly.pizza/m/P1gU3Qkr9r",
         "creator": "Quaternius",
@@ -663,33 +715,14 @@
         "attack": "RatArmature|Rat_Attack",
         "death": "RatArmature|Rat_Death"
       },
-      "rotationOffsetDeg": 0,
-      "scale": 1,
+      "rotationOffsetDeg": 90,
+      "scale": 1.3,
       "source": {
         "url": "https://poly.pizza/m/iltq5bVNaV",
         "creator": "Quaternius",
         "license": "CC0-1.0",
         "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page).",
         "pack": "Quaternius Rat (poly.pizza single model, GLB)"
-      }
-    },
-    {
-      "id": "enemy-ogre",
-      "name": "Ogre",
-      "category": "enemy",
-      "size": "large",
-      "file": "enemy-ogre.glb",
-      "bytes": 56956,
-      "triangles": 1740,
-      "animations": {},
-      "rotationOffsetDeg": 0,
-      "scale": 1,
-      "source": {
-        "url": "https://poly.pizza/m/7oO8liwQv6",
-        "creator": "joney_lol",
-        "license": "CC-BY-4.0",
-        "licenseEvidence": "Model page states Creative Commons Attribution (checked 2026-12-16 on the model page); credited in CREDITS.md.",
-        "pack": "Ogre by joney_lol (poly.pizza single model, GLB)"
       }
     },
     {
@@ -733,7 +766,7 @@
         "hit": "CharacterArmature|HitReact",
         "death": "CharacterArmature|Death"
       },
-      "rotationOffsetDeg": 180,
+      "rotationOffsetDeg": 0,
       "scale": 1,
       "source": {
         "url": "https://poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6",
@@ -1083,6 +1116,104 @@
         "license": "CC0-1.0",
         "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
         "pack": "KayKit Character Animations 1.1 (Free)"
+      }
+    }
+  ],
+  "props": [
+    {
+      "id": "prop-sword-1h",
+      "file": "prop-sword-1h.glb",
+      "bytes": 27572,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "prop-shield-badge",
+      "file": "prop-shield-badge.glb",
+      "bytes": 24828,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "prop-axe-2h",
+      "file": "prop-axe-2h.glb",
+      "bytes": 37788,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "prop-staff",
+      "file": "prop-staff.glb",
+      "bytes": 34696,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "prop-bow",
+      "file": "prop-bow.glb",
+      "bytes": 64160,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "prop-dagger",
+      "file": "prop-dagger.glb",
+      "bytes": 24068,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "prop-crossbow",
+      "file": "prop-crossbow.glb",
+      "bytes": 41636,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
+      }
+    },
+    {
+      "id": "prop-spellbook",
+      "file": "prop-spellbook.glb",
+      "bytes": 30664,
+      "source": {
+        "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+        "creator": "Kay Lousberg",
+        "license": "CC0-1.0",
+        "licenseEvidence": "License.txt in the pack: Creative Commons Zero, CC0",
+        "pack": "KayKit Character Pack: Adventurers 2.0 (Free)"
       }
     }
   ]

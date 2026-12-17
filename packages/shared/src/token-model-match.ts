@@ -6,7 +6,7 @@ import { TOKEN_MODEL_CATALOG } from './token-model-catalog';
  * the figure its NAME suggests, e.g. "Goblin 2" or "Skeleton Archer". Choosing a figure, or
  * NO_FIGURE (a flat token), on the token always wins.
  *
- * Some names use the closest figure there is (a troll is the ogre, a bugbear the orc).
+ * Some names use the closest figure there is (an ogre is the blue demon, a bugbear the orc).
  * Names that match nothing stay flat.
  */
 
@@ -52,9 +52,11 @@ const RULES: readonly (readonly [readonly string[], string])[] = [
   ],
   // Giants and big brutes
   [['yeti', 'abominable', 'sasquatch', 'owlbear', 'bear'], 'enemy-yeti'],
-  [['ogre', 'ogrillon', 'troll', 'ettin'], 'enemy-ogre'],
   [
     [
+      'ogre',
+      'troll',
+      'ettin',
       'cyclops',
       'minotaur',
       'oni',

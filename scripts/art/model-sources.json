@@ -56,13 +56,6 @@
       "creator": "Quaternius",
       "license": "CC0-1.0",
       "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page)."
-    },
-    "polypizza-joney-ogre": {
-      "pack": "Ogre by joney_lol (poly.pizza single model, GLB)",
-      "url": "https://poly.pizza/m/7oO8liwQv6",
-      "creator": "joney_lol",
-      "license": "CC-BY-4.0",
-      "licenseEvidence": "Model page states Creative Commons Attribution (checked 2026-12-16 on the model page); credited in CREDITS.md."
     }
   },
   "animationLibraries": [
@@ -203,7 +196,17 @@
       "pack": "kaykit-adventurers",
       "src": "kaykit-adventurers/extracted/KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb",
       "animationLibrary": "kaykit-melee",
-      "animationSet": "kaykit-hero-1h"
+      "animationSet": "kaykit-hero-1h",
+      "attachments": [
+        {
+          "prop": "prop-sword-1h",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-shield-badge",
+          "slot": "handslot.l"
+        }
+      ]
     },
     {
       "id": "hero-barbarian",
@@ -213,7 +216,13 @@
       "pack": "kaykit-adventurers",
       "src": "kaykit-adventurers/extracted/KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb",
       "animationLibrary": "kaykit-melee",
-      "animationSet": "kaykit-hero-2h"
+      "animationSet": "kaykit-hero-2h",
+      "attachments": [
+        {
+          "prop": "prop-axe-2h",
+          "slot": "handslot.r"
+        }
+      ]
     },
     {
       "id": "hero-mage",
@@ -223,7 +232,17 @@
       "pack": "kaykit-adventurers",
       "src": "kaykit-adventurers/extracted/KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb",
       "animationLibrary": "kaykit-ranged",
-      "animationSet": "kaykit-hero-magic"
+      "animationSet": "kaykit-hero-magic",
+      "attachments": [
+        {
+          "prop": "prop-staff",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-spellbook",
+          "slot": "handslot.l"
+        }
+      ]
     },
     {
       "id": "hero-ranger",
@@ -233,7 +252,13 @@
       "pack": "kaykit-adventurers",
       "src": "kaykit-adventurers/extracted/KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb",
       "animationLibrary": "kaykit-ranged",
-      "animationSet": "kaykit-hero-bow"
+      "animationSet": "kaykit-hero-bow",
+      "attachments": [
+        {
+          "prop": "prop-bow",
+          "slot": "handslot.l"
+        }
+      ]
     },
     {
       "id": "hero-rogue",
@@ -243,7 +268,17 @@
       "pack": "kaykit-adventurers",
       "src": "kaykit-adventurers/extracted/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue.glb",
       "animationLibrary": "kaykit-melee",
-      "animationSet": "kaykit-hero-dual"
+      "animationSet": "kaykit-hero-dual",
+      "attachments": [
+        {
+          "prop": "prop-dagger",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-dagger",
+          "slot": "handslot.l"
+        }
+      ]
     },
     {
       "id": "hero-rogue-hooded",
@@ -253,7 +288,17 @@
       "pack": "kaykit-adventurers",
       "src": "kaykit-adventurers/extracted/KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb",
       "animationLibrary": "kaykit-melee",
-      "animationSet": "kaykit-hero-dual"
+      "animationSet": "kaykit-hero-dual",
+      "attachments": [
+        {
+          "prop": "prop-crossbow",
+          "slot": "handslot.r"
+        },
+        {
+          "prop": "prop-dagger",
+          "slot": "handslot.l"
+        }
+      ]
     },
     {
       "id": "enemy-skeleton-warrior",
@@ -429,7 +474,9 @@
       "size": "medium",
       "pack": "polypizza-quaternius-wolf",
       "src": "polypizza/wolf.glb",
-      "animationSet": "quaternius-animal"
+      "animationSet": "quaternius-animal",
+      "rotationOffsetDeg": 90,
+      "scale": 1.3
     },
     {
       "id": "enemy-rat",
@@ -438,15 +485,9 @@
       "size": "small",
       "pack": "polypizza-quaternius-rat",
       "src": "polypizza/rat.glb",
-      "animationSet": "quaternius-rat"
-    },
-    {
-      "id": "enemy-ogre",
-      "name": "Ogre",
-      "category": "enemy",
-      "size": "large",
-      "pack": "polypizza-joney-ogre",
-      "src": "polypizza/ogre.glb"
+      "animationSet": "quaternius-rat",
+      "rotationOffsetDeg": 90,
+      "scale": 1.3
     },
     {
       "id": "boss-dragon",
@@ -464,8 +505,49 @@
       "size": "large",
       "pack": "quaternius-monsters",
       "src": "quaternius-monsters/extracted/Mushroom King.glb",
-      "animationSet": "quaternius-biped",
-      "rotationOffsetDeg": 180
+      "animationSet": "quaternius-biped"
+    }
+  ],
+  "props": [
+    {
+      "id": "prop-sword-1h",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/sword_1handed.glb"
+    },
+    {
+      "id": "prop-shield-badge",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/shield_badge_color.glb"
+    },
+    {
+      "id": "prop-axe-2h",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/axe_2handed.glb"
+    },
+    {
+      "id": "prop-staff",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/staff.glb"
+    },
+    {
+      "id": "prop-bow",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/bow_withString.glb"
+    },
+    {
+      "id": "prop-dagger",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/dagger.glb"
+    },
+    {
+      "id": "prop-crossbow",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/crossbow_1handed.glb"
+    },
+    {
+      "id": "prop-spellbook",
+      "pack": "kaykit-adventurers",
+      "src": "kaykit-adventurers/weapons-glb/spellbook_closed.glb"
     }
   ]
 }
