@@ -490,6 +490,29 @@ export function TurnPanel({
         disabledWhy: n !== null && n <= 0 ? 'No uses left. Rest to get them back.' : undefined,
       });
     }
+    // SRD 5.2.1 (2024 rules, owner confirmed 2026-12-16): drinking or giving a potion is a
+    // Bonus Action, not "Use an object". Healing is applied from the sheet as before.
+    chips.bonus.push({
+      key: 'b:potion',
+      icon: 'flask',
+      name: 'Drink a potion',
+      detail: 'drink one, or give one to a creature next to you',
+      cost: 'bonus',
+      feature: true,
+      tip: {
+        title: 'Drink a potion',
+        kind: 'Bonus action',
+        text: 'Drink a potion, or give one to a creature within 5 feet.',
+        effect:
+          'Marks your bonus action as used. Take the potion from your backpack and apply its effect (healing from your sheet), or ask the DM.',
+      },
+      choice: {
+        use: { kind: 'weapon', name: 'Drink a potion' },
+        label: 'Drink a potion',
+        targeting: { rangeFt: 0 },
+        heal: false,
+      },
+    });
     const handled = new Set(['Second Wind', 'Rage', 'Cunning Action']);
     for (const f of d.features.filter((x) => isBonusFeature(x.summary) && !handled.has(x.name))) {
       chips.bonus.push({
@@ -520,7 +543,10 @@ export function TurnPanel({
   );
   // Only what can be used now counts as "a bonus action left" (an off-hand attack waits for
   // a Light-weapon attack first).
-  const bonusNames = chips.bonus.filter((c) => !c.disabledWhy).map((c) => c.name);
+  // The potion is always there, so it does not count as a bonus action "left" to remind about.
+  const bonusNames = chips.bonus
+    .filter((c) => !c.disabledWhy && c.key !== 'b:potion')
+    .map((c) => c.name);
 
   // ---- What is left of the turn, in plain words (checklist + coach line) ----
   const moveLeft = movementLeftFt ?? 0;
@@ -1045,7 +1071,7 @@ export function TurnPanel({
                   (
                     [
                       ['Hide', 'eye-off', 'try to stay unseen (roll Stealth)'],
-                      ['Use an object', 'flask', 'drink a potion, open a door, pull a lever'],
+                      ['Use an object', 'flask', 'open a door, pull a lever, grab an item'],
                     ] as const
                   ).map(([name, icon, detail]) => (
                     <button
