@@ -45,7 +45,6 @@ const optional = [
   'ELEVENLABS_API_KEY',
   'ELEVENLABS_VOICE_ID',
   'ELEVENLABS_MODEL',
-  'ELEVENLABS_MIRROR_VOICE_ID',
 ].filter((k) => local[k]);
 
 const webOrigin = `https://\${{${WEB}.RAILWAY_PUBLIC_DOMAIN}}`;

@@ -15,7 +15,7 @@ const text = (max: number) => z.string().max(max).default('');
  * How long the tale runs (owner request 2026-12-01: a one-shot or a short campaign, chosen
  * with buttons so the AI never has to guess).
  */
-export const FORGE_LENGTHS = ['oneshot', 'short', 'campaign', 'long'] as const;
+export const FORGE_LENGTHS = ['oneshot', 'short', 'long'] as const;
 export type ForgeLength = (typeof FORGE_LENGTHS)[number];
 export const FORGE_LENGTH_INFO: Record<
   ForgeLength,
@@ -23,7 +23,6 @@ export const FORGE_LENGTH_INFO: Record<
 > = {
   oneshot: { label: 'One-shot', hint: 'one night, about 3-4 hours', chapters: 1 },
   short: { label: 'Short', hint: '3 chapters, a few sessions', chapters: 3 },
-  campaign: { label: 'Campaign', hint: '5 chapters', chapters: 5 },
   long: { label: 'Long', hint: '8 chapters', chapters: 8 },
 };
 export const FORGE_EXPERIENCE = {
@@ -57,7 +56,11 @@ export const ForgeBrief = z
     chapters: z.number().int().min(0).max(8).default(0),
     levelRange: text(40),
     /** Set by the setup buttons, never by the AI. '' = not chosen yet. */
-    length: z.enum(['', ...FORGE_LENGTHS]).default(''),
+    // The 5-chapter 'campaign' length was removed (owner request 2026-12-17); a conversation
+    // saved with it carries on as 'long'.
+    length: z
+      .preprocess((v) => (v === 'campaign' ? 'long' : v), z.enum(['', ...FORGE_LENGTHS]))
+      .default(''),
     experience: z.enum(['', 'new', 'mixed', 'seasoned']).default(''),
     pace: z.enum(['', 'balanced', 'fight', 'talk', 'explore']).default(''),
   })
