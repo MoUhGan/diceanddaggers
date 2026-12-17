@@ -27,6 +27,13 @@ describe('web server env (Better Auth config)', () => {
     );
   });
 
+  it('accepts a one-line PEM with escaped newlines (hosted variables)', () => {
+    const oneLine = BASE.GAME_ACCESS_JWT_PRIVATE_KEY.trim().split('\n').join('\\n');
+    expect(oneLine).not.toContain('\n');
+    const env = loadServerEnv({ ...BASE, GAME_ACCESS_JWT_PRIVATE_KEY: oneLine });
+    expect(env.gameAccess.privateKey.asymmetricKeyType).toBe('ed25519');
+  });
+
   it('names missing or malformed variables without echoing values', () => {
     const secret = 'short-secret-value';
     try {

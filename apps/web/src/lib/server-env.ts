@@ -76,7 +76,8 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
   }
   let privateKey: KeyObject;
   try {
-    privateKey = createPrivateKey(e.GAME_ACCESS_JWT_PRIVATE_KEY);
+    // Hosted variables (Railway) hold the PEM on one line with literal "\n" escapes.
+    privateKey = createPrivateKey(e.GAME_ACCESS_JWT_PRIVATE_KEY.replaceAll('\\n', '\n'));
   } catch {
     throw new Error('Invalid web server environment variables: GAME_ACCESS_JWT_PRIVATE_KEY');
   }
