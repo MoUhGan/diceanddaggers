@@ -19,6 +19,9 @@ const ServerEnvSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASSWORD: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(3).default('Dice & Daggers <no-reply@localhost>'),
+  // Hosted mail over HTTPS (Brevo). Railway blocks outbound SMTP below the Pro plan;
+  // when set, mail goes to Brevo's API instead of the SMTP server above.
+  BREVO_API_KEY: z.string().min(1).optional(),
   // Login/sign-up rate limiting. 'off' is accepted ONLY for a local *_test database
   // (browser test suites sign up many accounts from one IP in seconds).
   AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
@@ -42,6 +45,8 @@ export type ServerEnv = {
     user?: string;
     password?: string;
     from: string;
+    /** Set: send with Brevo's HTTPS API instead of SMTP. */
+    brevoApiKey?: string;
     /** Local Mailpit: plain SMTP. Anything else must use TLS. */
     local: boolean;
   };
@@ -65,6 +70,9 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
   }
   if (localAuth && !LOOPBACK.has(e.SMTP_HOST)) {
     throw new Error('A local web origin must use a local mail server: SMTP_HOST');
+  }
+  if (localAuth && e.BREVO_API_KEY) {
+    throw new Error('A local web origin must use a local mail server: BREVO_API_KEY');
   }
   if (e.AUTH_RATE_LIMIT === 'off') {
     const db = new URL(e.DATABASE_URL);
@@ -108,6 +116,7 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
       ...(e.SMTP_USER ? { user: e.SMTP_USER } : {}),
       ...(e.SMTP_PASSWORD ? { password: e.SMTP_PASSWORD } : {}),
       from: e.MAIL_FROM,
+      ...(e.BREVO_API_KEY ? { brevoApiKey: e.BREVO_API_KEY } : {}),
       local: LOOPBACK.has(e.SMTP_HOST),
     },
   };

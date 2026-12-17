@@ -85,6 +85,63 @@ describe('mail settings (T1.03)', () => {
     expect(env.mail).toMatchObject({ host: '127.0.0.1', port: 1025, local: true });
     expect(() => loadServerEnv({ ...BASE, SMTP_HOST: 'smtp.example.com' })).toThrow(/SMTP_HOST/);
   });
+
+  it('accepts a Brevo key only for a hosted origin', () => {
+    expect(() => loadServerEnv({ ...BASE, BREVO_API_KEY: 'k' })).toThrow(/BREVO_API_KEY/);
+    const hosted = {
+      ...BASE,
+      BETTER_AUTH_URL: 'https://play.example.com',
+      GAME_ACCESS_JWT_ISSUER: 'https://play.example.com',
+      DATABASE_URL: 'postgres://u:p@db.example.com:5432/railway',
+      SMTP_HOST: 'smtp.example.com',
+      BREVO_API_KEY: 'k',
+    };
+    expect(loadServerEnv(hosted).mail.brevoApiKey).toBe('k');
+  });
+});
+
+describe('Brevo mailer', () => {
+  it('parses the sender and posts the message to Brevo', async () => {
+    const { createBrevoMailer, parseFrom, BREVO_SEND_URL } = await import('./mailer');
+    expect(parseFrom('Dice & Daggers <a@b.co>')).toEqual({
+      name: 'Dice & Daggers',
+      email: 'a@b.co',
+    });
+    expect(parseFrom('a@b.co')).toEqual({ email: 'a@b.co' });
+    const calls: { url: string; init: RequestInit }[] = [];
+    const ok = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response('{}', { status: 201 });
+    }) as unknown as typeof fetch;
+    await createBrevoMailer('key1', 'D&D <a@b.co>', ok).send({
+      to: 'p@q.co',
+      subject: 'S',
+      text: 'T',
+      html: '<p>H</p>',
+    });
+    const [call] = calls;
+    expect(call?.url).toBe(BREVO_SEND_URL);
+    expect((call?.init.headers as Record<string, string>)['api-key']).toBe('key1');
+    expect(JSON.parse(String(call?.init.body))).toMatchObject({
+      sender: { name: 'D&D', email: 'a@b.co' },
+      to: [{ email: 'p@q.co' }],
+      subject: 'S',
+    });
+  });
+
+  it('fails with the HTTP status only', async () => {
+    const { createBrevoMailer } = await import('./mailer');
+    const bad = (async () =>
+      new Response('p@q.co rejected', { status: 401 })) as unknown as typeof fetch;
+    await expect(
+      createBrevoMailer('k', 'a@b.co', bad).send({
+        to: 'p@q.co',
+        subject: 'S',
+        text: 'T',
+        html: 'H',
+      }),
+    ).rejects.toThrow(/^Brevo send failed: HTTP 401$/);
+  });
 });
 
 describe('account email templates (T1.03)', () => {

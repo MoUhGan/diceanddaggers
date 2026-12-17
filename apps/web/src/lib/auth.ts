@@ -34,7 +34,14 @@ const mailer = createMailer(env.mail);
  */
 function sendInBackground(to: string, message: ReturnType<typeof verificationEmail>): void {
   void mailer.send({ to, ...message }).catch((err: unknown) => {
-    console.error('[auth] email delivery failed:', err instanceof Error ? err.name : 'error');
+    // Our own Brevo errors carry only an HTTP status; other errors may quote an address.
+    const detail =
+      err instanceof Error
+        ? err.message.startsWith('Brevo send failed')
+          ? err.message
+          : err.name
+        : 'error';
+    console.error('[auth] email delivery failed:', detail);
   });
 }
 

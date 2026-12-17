@@ -4,13 +4,53 @@ import type { ServerEnv } from './server-env';
 /**
  * Outgoing account email (T1.03). SERVER-ONLY. Locally every message lands in the
  * Mailpit inbox (http://127.0.0.1:8025); nothing leaves the machine. A hosted mail
- * provider is chosen at Gate C and must use TLS.
+ * provider must use TLS: hosted, that is Brevo's HTTPS API (Railway blocks SMTP below Pro).
  *
  * Links in these emails are bearer secrets: they are never logged.
  */
 export type AccountEmail = { to: string; subject: string; text: string; html: string };
 
+export const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
+
+/** "Name <a@b.c>" or "a@b.c" → Brevo's sender object. */
+export function parseFrom(from: string): { name?: string; email: string } {
+  const m = /^\s*(.*?)\s*<([^<>\s]+@[^<>\s]+)>\s*$/.exec(from);
+  const name = m?.[1]?.replace(/^"|"$/g, '');
+  const email = m?.[2];
+  if (!email) return { email: from.trim() };
+  return name ? { name, email } : { email };
+}
+
+export function createBrevoMailer(apiKey: string, from: string, fetchImpl: typeof fetch = fetch) {
+  const sender = parseFrom(from);
+  return {
+    async send(message: AccountEmail): Promise<void> {
+      const res = await fetchImpl(BREVO_SEND_URL, {
+        method: 'POST',
+        headers: {
+          'api-key': apiKey,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: message.to }],
+          subject: message.subject,
+          htmlContent: message.html,
+          textContent: message.text,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        // Status only: the body could echo the recipient or the link.
+        throw new Error(`Brevo send failed: HTTP ${res.status}`);
+      }
+    },
+  };
+}
+
 export function createMailer(mail: ServerEnv['mail']) {
+  if (mail.brevoApiKey) return createBrevoMailer(mail.brevoApiKey, mail.from);
   const transport = nodemailer.createTransport({
     host: mail.host,
     port: mail.port,
