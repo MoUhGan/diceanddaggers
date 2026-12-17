@@ -446,10 +446,10 @@ The owner approved a reduced path to the first online game night. It **overrides
 - **Current phase:** MVP fast track — MVP-1 … MVP-5 done (TASKS.md §4C, 2026-11-17), plus many owner-requested extras through 2026-12-16; Phases 0–2 VERIFIED
 - **Current work package:** MVP-6 preparation — Gate A (local release candidate)
 - **Current execution stage:** LOCAL (Gate A not yet reached)
-- **Last verified test run:** 2026-12-16 LOCAL — `pnpm test` all pass (game-engine 67, db 2, shared 97, map-renderer 28, web 92, game-api 177); lint and typecheck clean on changed files; `pnpm build` passed earlier the same day; targeted integration tests pass. Full E2E suite not green (about 7 stale specs, being repaired).
+- **Last verified test run:** 2026-12-16 LOCAL — `pnpm test` all pass (game-engine 67, db 2, shared 97, map-renderer 28, web 92, game-api 177); lint and typecheck clean on changed files; `pnpm build` passed earlier the same day; targeted integration tests pass. Full E2E suite repaired 2026-12-17: 63 passed, 2 skipped (2 sleep-caused timeouts passed on rerun).
 - **Git remote pushed:** No / not authorized during local development
 - **Railway staging/production provisioned:** No / not authorized during local development
-- **Next action:** repair the stale E2E specs, then run the Gate A checklist (§3 Phase 8): full regression, local PostgreSQL + asset backup/restore drill into a disposable target, two-browser game-night rehearsal; owner approval before any Git push.
+- **Next action:** run the Gate A checklist (§3 Phase 8): full regression, local PostgreSQL + asset backup/restore drill into a disposable target, two-browser game-night rehearsal; owner approval before any Git push.
 - **Rules edition:** decided — SRD 5.2.1 default pack (ADR-052); Freeform remains selectable.
 - **Cross-document note:** Older `MASTER_PLAN.md`, `CLAUDE.md`, and `TASKS.md` may still contain Phase 0 hosted-service work. `RAILWAY_DEPLOYMENT.md` and this revised file override that **timing only** until those documents are separately updated.
 
