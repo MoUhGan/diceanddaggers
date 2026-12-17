@@ -50,11 +50,6 @@ function ServerStatus() {
     <footer className="server-status muted">
       <ApiStatus />
       <RealtimeStatus />
-      {/* The SRD's CC-BY-4.0 licence requires this credit somewhere in the app; it lives only here. */}
-      <span className="srd-credit">
-        Includes material from the System Reference Document 5.2.1 by Wizards of the Coast LLC
-        (CC-BY-4.0).
-      </span>
     </footer>
   );
 }
