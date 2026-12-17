@@ -13,6 +13,9 @@ $plain = ($plain -replace '\s', '')
 if ($plain -notmatch '^xkeysib-') {
   throw 'A Brevo API key starts with "xkeysib-". (The "xsmtpsib-" SMTP key will not work here.) Nothing was saved.'
 }
+$tail = $plain.Substring($plain.Length - 6)
+$answer = Read-Host -Prompt "The pasted key ends in ...$tail. Save it? (y/n)"
+if ($answer -notmatch '^[yY]') { throw 'Nothing was saved.' }
 & railway.cmd variables --service web --set "BREVO_API_KEY=$plain" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'railway variables failed' }
 $plain = $null
