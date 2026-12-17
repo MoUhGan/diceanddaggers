@@ -146,6 +146,7 @@ const BRIEF_ROWS: { key: keyof ForgeBrief; label: string }[] = [
 /** Rows a shorter tale never asks about. */
 const HIDDEN_ROWS: Partial<Record<ForgeLength, (keyof ForgeBrief)[]>> = {
   oneshot: ['worldRule', 'clock', 'avoid'],
+  two: ['worldRule'],
   short: ['worldRule'],
 };
 

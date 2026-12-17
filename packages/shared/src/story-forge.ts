@@ -15,15 +15,15 @@ const text = (max: number) => z.string().max(max).default('');
  * How long the tale runs (owner request 2026-12-01: a one-shot or a short campaign, chosen
  * with buttons so the AI never has to guess).
  */
-export const FORGE_LENGTHS = ['oneshot', 'short', 'long'] as const;
+export const FORGE_LENGTHS = ['oneshot', 'two', 'short'] as const;
 export type ForgeLength = (typeof FORGE_LENGTHS)[number];
 export const FORGE_LENGTH_INFO: Record<
   ForgeLength,
   { label: string; hint: string; chapters: number }
 > = {
   oneshot: { label: 'One-shot', hint: 'one night, about 3-4 hours', chapters: 1 },
+  two: { label: 'Two-part', hint: '2 chapters, two sessions', chapters: 2 },
   short: { label: 'Short', hint: '3 chapters, a few sessions', chapters: 3 },
-  long: { label: 'Long', hint: '8 chapters', chapters: 8 },
 };
 export const FORGE_EXPERIENCE = {
   new: 'New to the game',
@@ -56,10 +56,13 @@ export const ForgeBrief = z
     chapters: z.number().int().min(0).max(8).default(0),
     levelRange: text(40),
     /** Set by the setup buttons, never by the AI. '' = not chosen yet. */
-    // The 5-chapter 'campaign' length was removed (owner request 2026-12-17); a conversation
-    // saved with it carries on as 'long'.
+    // Lengths are 1, 2 and 3 chapters (owner request 2026-12-17); a conversation saved with
+    // the old 5-chapter 'campaign' or 8-chapter 'long' carries on as 'short' (3 chapters).
     length: z
-      .preprocess((v) => (v === 'campaign' ? 'long' : v), z.enum(['', ...FORGE_LENGTHS]))
+      .preprocess(
+        (v) => (v === 'campaign' || v === 'long' ? 'short' : v),
+        z.enum(['', ...FORGE_LENGTHS]),
+      )
       .default(''),
     experience: z.enum(['', 'new', 'mixed', 'seasoned']).default(''),
     pace: z.enum(['', 'balanced', 'fight', 'talk', 'explore']).default(''),
@@ -127,7 +130,8 @@ export type ForgeQuestionId = keyof typeof FORGE_QUESTIONS;
 /** Which questions a tale of this length asks: a one-shot gets four, a campaign seven. */
 export function forgePath(length: ForgeBrief['length']): ForgeQuestionId[] {
   if (length === 'oneshot') return ['mood', 'idea', 'villain', 'heroes'];
-  if (length === 'short') return ['mood', 'avoid', 'idea', 'villain', 'clock', 'heroes'];
+  if (length === 'two' || length === 'short')
+    return ['mood', 'avoid', 'idea', 'villain', 'clock', 'heroes'];
   return ['mood', 'avoid', 'idea', 'villain', 'world', 'clock', 'heroes'];
 }
 
