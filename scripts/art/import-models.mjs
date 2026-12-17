@@ -93,6 +93,7 @@ for (const lib of sources.animationLibraries) {
   const problem = licenseProblem(src);
   const files = [];
   const clips = [];
+  const clipFiles = {};
   let bytes = 0;
   const errors = problem ? [problem] : [];
   for (const rel of lib.src) {
@@ -106,6 +107,7 @@ for (const lib of sources.animationLibraries) {
     if (r.externalFiles.length) errors.push(`${rel}: points at ${r.externalFiles.join(', ')}`);
     bytes += r.bytes;
     clips.push(...r.animations.map((a) => a.name));
+    for (const a of r.animations) clipFiles[a.name] ??= animFileName(rel);
     files.push({ abs, name: animFileName(rel) });
   }
   if (bytes > TOKEN_MODEL_LIMITS.maxAnimationLibraryBytes) {
@@ -127,6 +129,7 @@ for (const lib of sources.animationLibraries) {
     files: files.map((f) => f.name),
     bytes,
     clips: [...new Set(clips)].sort(),
+    clipFiles: Object.fromEntries(Object.entries(clipFiles).sort(([a], [b]) => a.localeCompare(b))),
     source: src,
   });
   say(`- ok ${lib.id}: ${files.length} files, ${kb(bytes)}, ${new Set(clips).size} clips`);

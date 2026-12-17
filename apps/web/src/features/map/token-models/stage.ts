@@ -268,9 +268,14 @@ export class TokenModelStage {
     const lib = entry.animationLibrary
       ? this.manifest?.animationLibraries.find((l) => l.id === entry.animationLibrary)
       : undefined;
+    // Still figures only need the standing pose: fetch just the library file that holds it
+    // (about 0.8 MB, shared by every figure on that skeleton), not ~2.5 MB of moves.
+    const wantIdle = resolveClip(entry.animations, 'idle');
+    const idleFile = wantIdle ? lib?.clipFiles?.[wantIdle] : undefined;
+    const files = this.still && idleFile ? [idleFile] : (lib?.files ?? []);
     const [model, ...libs] = await Promise.all([
       this.gltf(modelUrl(entry.file)),
-      ...(lib?.files ?? []).map((f) => this.gltf(modelUrl(f))),
+      ...files.map((f) => this.gltf(modelUrl(f))),
     ]);
     if (!model) throw new Error('model did not load');
     const clips = new Map<string, AnimationClip>();

@@ -191,7 +191,6 @@
       "animationLibrary": "kaykit-melee",
       "animationSet": "kaykit-hero-dual"
     },
-
     {
       "id": "enemy-skeleton-warrior",
       "name": "Skeleton Warrior",
@@ -232,7 +231,6 @@
       "animationLibrary": "kaykit-skeleton",
       "animationSet": "kaykit-skeleton"
     },
-
     {
       "id": "enemy-orc",
       "name": "Orc",
@@ -342,7 +340,6 @@
       "src": "quaternius-monsters/extracted/Mushnub Evolved.glb",
       "animationSet": "quaternius-blob"
     },
-
     {
       "id": "boss-dragon",
       "name": "Dragon",
@@ -359,7 +356,8 @@
       "size": "large",
       "pack": "quaternius-monsters",
       "src": "quaternius-monsters/extracted/Mushroom King.glb",
-      "animationSet": "quaternius-biped"
+      "animationSet": "quaternius-biped",
+      "rotationOffsetDeg": 180
     }
   ]
 }

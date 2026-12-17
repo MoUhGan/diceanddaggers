@@ -105,6 +105,8 @@ export const TokenAnimationLibrary = z.object({
   files: z.array(z.string().regex(/^[a-z0-9-]+\.glb$/)).min(1),
   bytes: z.number().int().positive(),
   clips: z.array(z.string()),
+  /** Which file holds each clip, so a still figure fetches only its standing pose. */
+  clipFiles: z.record(z.string(), z.string()).optional(),
   source: TokenModelSource,
 });
 export type TokenAnimationLibrary = z.infer<typeof TokenAnimationLibrary>;
