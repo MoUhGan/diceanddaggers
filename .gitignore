@@ -13,18 +13,53 @@ playwright-report/
 test-results/
 blob-report/
 
-# Secrets — keep .env.example tracked
+# Secrets — keep .env.example tracked. This repository is PUBLIC:
+# real keys, passwords and tokens live only in ignored files or Railway variables.
 .env
 .env.*
+*.env
 !.env.example
+.envrc
+*.local
+*.local.*
 
 # Keys, certificates and credential stores (game-access JWT keys from Phase 1, etc.)
 *.pem
 *.key
 *.pfx
 *.p12
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+*.kdbx
+*.gpg
+*.asc
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.ppk
 secrets/
+.secrets/
+secret*.json
+credentials*.json
+*credentials*
+service-account*.json
+*-key.json
+*_key.json
+token*.json
 local-services.json
+.npmrc
+.yarnrc.yml
+.netrc
+.pgpass
+.htpasswd
+auth.json
+
+# Claude Code per-machine settings (may hold approved commands or tokens)
+.claude/settings.local.json
+.claude/*.local.*
 
 # Local data, dumps, uploads (never commit)
 backups/
@@ -35,6 +70,10 @@ backups/
 *.pgdump
 uploads/
 .local-data/
+*.sqlite
+*.sqlite3
+*.db
+*.har
 
 # Owner reference material (not redistributable — ADR-013)
 reference/
