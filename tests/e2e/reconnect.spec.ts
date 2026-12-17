@@ -1,3 +1,4 @@
+import { openMapFold, openSceneSwitcher } from './fixtures/table';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
@@ -93,12 +94,14 @@ test('offline player: reconnecting shown, offline move applied once after reconn
   );
 
   await dm.goto(`/campaigns/${campaignId}/play`);
+  await openSceneSwitcher(dm);
   await dm.getByTestId('scene-choice').selectOption({ label: sceneName });
   await dm.getByRole('button', { name: 'Put in play' }).click();
   await expect(dm.getByTestId('map-board')).toHaveAttribute('data-status', 'ready');
   await player.goto(`/campaigns/${campaignId}/play`);
   await expect(player.getByTestId('live-status')).toHaveAttribute('data-status', 'live');
   await expect(player.getByTestId('map-board')).toHaveAttribute('data-status', 'ready');
+  await player.getByRole('tab', { name: 'Map' }).click(); // the token list
 
   // The player's network drops.
   await dropConnection();
@@ -111,6 +114,7 @@ test('offline player: reconnecting shown, offline move applied once after reconn
     await dm.keyboard.press(key);
   }
   await expect(tokenRow(dm, 'Heron')).toContainText('square 4, 2');
+  await openMapFold(dm, 'Add a pin, shape or note');
   await dm.getByLabel('Map label').fill('Sunken boat');
   await dm.getByRole('button', { name: 'Add to map' }).click();
   await expect(dm.getByTestId('object-list')).toContainText('Sunken boat');

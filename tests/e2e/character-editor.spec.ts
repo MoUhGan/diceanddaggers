@@ -1,3 +1,4 @@
+import { openSheetForm } from './fixtures/sheet';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -55,6 +56,7 @@ test('fill in a character with autosave; bad values, two tabs and a review lock 
   await expect(player.getByTestId('missing-fields')).toContainText('Class or role');
 
   // Fill in everything the default ready check needs.
+  await openSheetForm(player);
   await player.getByLabel('Class or role').fill('Ranger');
   await player.getByLabel('Species (optional)').fill('Elf');
   await player.getByLabel('Level').fill('3');
@@ -66,28 +68,35 @@ test('fill in a character with autosave; bad values, two tabs and a review lock 
     ['Wisdom', '14'],
     ['Charisma', '8'],
   ] as const) {
-    await player.getByLabel(label, { exact: true }).fill(v);
+    await openSheetForm(player);
+    await player.locator('#sheet-details-form').getByLabel(label, { exact: true }).fill(v);
   }
   await player.getByLabel('Maximum HP').fill('24');
   await player.getByLabel('Current HP').fill('24');
   await player.getByLabel('Armor Class').fill('15');
   await player.getByLabel('Walking speed').fill('35');
   await player.getByLabel('Size (optional)').selectOption('medium');
+  await openSheetForm(player);
   await player.getByLabel('Backstory & personality').fill('Raised by wolves.');
   await saved(player);
   await expect(player.getByTestId('missing-none')).toBeVisible();
 
   // On the server: a reload shows exactly what was typed.
   await player.reload();
+  await openSheetForm(player);
   await expect(player.getByLabel('Class or role')).toHaveValue('Ranger');
-  await expect(player.getByLabel('Dexterity', { exact: true })).toHaveValue('16');
+  await expect(
+    player.locator('#sheet-details-form').getByLabel('Dexterity', { exact: true }),
+  ).toHaveValue('16');
   await expect(player.getByLabel('Walking speed')).toHaveValue('35');
   await expect(player.getByLabel('Size (optional)')).toHaveValue('medium');
+  await openSheetForm(player);
   await expect(player.getByLabel('Backstory & personality')).toHaveValue('Raised by wolves.');
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'saved');
 
   // A bad value stays local with a message; another field still saves.
-  await player.getByLabel('Strength', { exact: true }).fill('40');
+  await openSheetForm(player);
+  await player.locator('#sheet-details-form').getByLabel('Strength', { exact: true }).fill('40');
   await player.getByLabel('Appearance').fill('Green cloak');
   await expect(player.getByText('Use a whole number from 1 to 30.')).toBeVisible();
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'error');
@@ -102,21 +111,28 @@ test('fill in a character with autosave; bad values, two tabs and a review lock 
       }),
     )
     .toEqual({ a: 'Green cloak', s: 10 });
-  await player.getByLabel('Strength', { exact: true }).fill('18');
+  await openSheetForm(player);
+  await player.locator('#sheet-details-form').getByLabel('Strength', { exact: true }).fill('18');
   await saved(player);
 
   // Two tabs: tab 2 still holds the old version when both edit.
   const tab2 = await ctx.newPage();
   tab2.on('pageerror', (e) => errors.push(e.message));
   await tab2.goto(sheetUrl);
-  await expect(tab2.getByLabel('Strength', { exact: true })).toHaveValue('18');
+  await openSheetForm(tab2);
+  await expect(
+    tab2.locator('#sheet-details-form').getByLabel('Strength', { exact: true }),
+  ).toHaveValue('18');
+  await openSheetForm(player);
   await player.getByLabel('Level').fill('4'); // only tab 1 touches level
   await player.getByLabel('Appearance').fill('Red cloak'); // both touch appearance
   await saved(player);
+  await openSheetForm(tab2);
   await tab2.getByLabel('Appearance').fill('Blue cloak');
   await tab2.getByLabel('Temporary HP (optional)').fill('5'); // only tab 2 touches temp HP
   await saved(tab2);
   await expect(tab2.getByTestId('save-notice')).toContainText('Their appearance was kept');
+  await openSheetForm(tab2);
   await expect(tab2.getByLabel('Appearance')).toHaveValue('Red cloak');
   await expect(tab2.getByLabel('Level')).toHaveValue('4');
   const row = await withTestDb(
@@ -137,6 +153,7 @@ test('fill in a character with autosave; bad values, two tabs and a review lock 
   );
   await player.reload();
   await expect(player.getByTestId('character-status')).toHaveText('Awaiting Approval');
+  await openSheetForm(player);
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'locked');
   await expect(player.getByLabel('Class or role')).toBeDisabled();
   await expect(player.getByLabel('Backstory & personality')).toBeDisabled();

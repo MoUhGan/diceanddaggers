@@ -1,3 +1,4 @@
+import { openSheetForm } from './fixtures/sheet';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -30,6 +31,7 @@ async function completeAndSubmit(p: Page, campaignId: string, name: string) {
   await p.getByRole('button', { name: 'Create character' }).click();
   await expect(p).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
   await p.goto(p.url().replace(/\/builder$/, ''));
+  await openSheetForm(p);
   await p.getByLabel('Class or role').fill('Ranger');
   await p.getByLabel('Level').fill('3');
   for (const label of [
@@ -40,7 +42,8 @@ async function completeAndSubmit(p: Page, campaignId: string, name: string) {
     'Wisdom',
     'Charisma',
   ]) {
-    await p.getByLabel(label, { exact: true }).fill('12');
+    await openSheetForm(p);
+    await p.locator('#sheet-details-form').getByLabel(label, { exact: true }).fill('12');
   }
   await p.getByLabel('Maximum HP').fill('20');
   await p.getByLabel('Current HP').fill('20');
@@ -83,6 +86,7 @@ test('request changes → fix → resubmit → approve; and a rejection', async 
   await expect(dm.getByTestId('review-queue')).toContainText('Wren');
   await expect(dm.getByTestId('review-queue')).toContainText(playerName);
   await dm.getByTestId('review-queue').getByRole('link', { name: 'Wren' }).click();
+  await openSheetForm(dm);
   const panel = dm.getByTestId('review-panel');
   await panel.getByLabel('Note to the player (optional)').fill('Please lower Strength to 8.');
   await panel.getByRole('button', { name: 'Request changes' }).click();
@@ -93,13 +97,17 @@ test('request changes → fix → resubmit → approve; and a rejection', async 
   await player.goto(wrenUrl);
   await expect(player.getByTestId('character-status')).toHaveText('Changes Requested');
   await expect(player.getByTestId('review-note')).toContainText('Please lower Strength to 8.');
-  await player.getByLabel('Strength', { exact: true }).fill('8');
+  await openSheetForm(player);
+  await player.locator('#sheet-details-form').getByLabel('Strength', { exact: true }).fill('8');
   await player.getByRole('button', { name: 'Submit for DM review' }).click();
   await expect(player.getByTestId('character-status')).toHaveText('Awaiting Approval');
 
   // The DM approves.
   await dm.reload();
-  await expect(dm.getByLabel('Strength', { exact: true })).toHaveValue('8');
+  await openSheetForm(dm);
+  await expect(
+    dm.locator('#sheet-details-form').getByLabel('Strength', { exact: true }),
+  ).toHaveValue('8');
   await dm.getByTestId('review-panel').getByRole('button', { name: 'Approve' }).click();
   await expect(dm.getByTestId('character-status')).toHaveText('Approved');
   await player.reload();
@@ -111,6 +119,7 @@ test('request changes → fix → resubmit → approve; and a rejection', async 
   // A second character is rejected (with a confirmation step) and becomes read-only.
   const finchUrl = await completeAndSubmit(player, campaignId, 'Finch');
   await dm.goto(finchUrl);
+  await openSheetForm(dm);
   const p2 = dm.getByTestId('review-panel');
   await p2.getByLabel('Note to the player (optional)').fill('This one does not fit the story.');
   await p2.getByRole('button', { name: 'Reject…' }).click();
@@ -118,7 +127,9 @@ test('request changes → fix → resubmit → approve; and a rejection', async 
   await expect(dm.getByTestId('character-status')).toHaveText('Rejected');
   await player.goto(finchUrl);
   await expect(player.getByTestId('character-status')).toHaveText('Rejected');
+  await openSheetForm(player); // the note sits on the Edit tab
   await expect(player.getByTestId('review-note')).toContainText('does not fit the story');
+  await openSheetForm(player);
   await expect(player.getByLabel('Class or role')).toBeDisabled();
 
   expect(errors).toEqual([]);

@@ -1,3 +1,4 @@
+import { openSheetForm } from './fixtures/sheet';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -63,6 +64,7 @@ test('markup in a sheet stays text for the DM; another campaign’s character ca
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
   await player.goto(player.url().replace(/\/builder$/, ''));
   const sheetUrl = player.url();
+  await openSheetForm(player);
   await player.getByLabel('Appearance').fill(SCRIPT);
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'saved', {
     timeout: 10_000,
@@ -70,6 +72,7 @@ test('markup in a sheet stays text for the DM; another campaign’s character ca
 
   // The DM opens it: shown as the exact text, nothing executed.
   await dm.goto(sheetUrl);
+  await openSheetForm(dm);
   await expect(dm.getByLabel('Appearance')).toHaveValue(SCRIPT);
   await dm.waitForTimeout(500);
   expect(

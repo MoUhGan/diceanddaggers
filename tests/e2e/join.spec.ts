@@ -56,6 +56,9 @@ test('signed-out guest: link → create account → confirm email → join; code
   await expect(guest.getByTestId('join-unverified')).toBeVisible();
 
   await guest.goto(await latestLinkFor(email, 'Confirm your Dice & Daggers email'));
+  // The verified page points back; this browser is signed in, so carry on to the join page.
+  await expect(guest.getByTestId('email-verified')).toBeVisible();
+  await guest.getByRole('link', { name: 'carry on' }).click();
   await expect(guest).toHaveURL(/\/join$/);
   await guest.getByRole('button', { name: 'Join campaign' }).click();
   await expect(guest.getByTestId('join-done')).toContainText(`You joined ${invite.name} as Player`);
@@ -70,7 +73,7 @@ test('signed-out guest: link → create account → confirm email → join; code
   expect(await guest.evaluate(() => localStorage.getItem('vtt.pendingInvite'))).toBeNull();
 
   await page.goto(invite.campaignUrl);
-  await expect(page.getByRole('region', { name: 'Members', exact: true })).toContainText(
+  await expect(page.getByRole('region', { name: 'Members', exact: true }).first()).toContainText(
     'Guest Player',
   );
   await context.close();

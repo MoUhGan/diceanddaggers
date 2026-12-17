@@ -39,7 +39,7 @@ test('register → profile (unconfirmed) → email link → confirmed', async ({
 
   const link = await latestLinkFor(a.email, 'Confirm your Dice & Daggers email');
   await page.goto(link);
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page.getByTestId('email-verified')).toBeVisible();
   await page.goto('/profile');
   await expect(page.getByTestId('email-status')).toHaveText('(confirmed)');
 });
@@ -78,7 +78,8 @@ test('a crafted ?next= cannot send the user to another site after login', async 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.goto('/login?next=%2F%2Fevil.example%2Fsteal');
   await signIn(page, a.email, a.password);
-  await expect(page).toHaveURL('http://localhost:3000/profile');
+  // The unsafe target is dropped: the user lands on the home screen, never off-site.
+  await expect(page).toHaveURL('http://localhost:3000/');
 });
 
 test('forgot password → email → reset page → sign in with the new password', async ({ page }) => {

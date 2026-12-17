@@ -1,3 +1,4 @@
+import { openMapFold, openSceneSwitcher } from './fixtures/table';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -78,18 +79,22 @@ test('DM-only objects never reach players; public objects and layer locks behave
   );
 
   await dm.goto(`/campaigns/${campaignId}/play`);
+  await openSceneSwitcher(dm);
   await dm.getByTestId('scene-choice').selectOption({ label: sceneName });
   await dm.getByRole('button', { name: 'Put in play' }).click();
   await expect(dm.getByTestId('map-board')).toHaveAttribute('data-status', 'ready');
 
   // DM places a public marker and two DM-only objects.
   const add = async (kind: string, text: string, dmOnly: boolean) => {
+    await openMapFold(dm, 'Add a pin, shape or note');
     await dm.getByLabel('What to add').selectOption({ label: kind });
     await dm.getByLabel(kind === 'Note' ? 'Note text' : 'Map label').fill(text);
     const box = dm.getByLabel('DM only (players never receive it)');
     if (dmOnly) await box.check();
     else await box.uncheck();
     await dm.getByRole('button', { name: 'Add to map' }).click();
+    await expect(objectRow(dm, text)).toHaveCount(1);
+    await openMapFold(dm, 'Pins, shapes and notes');
     await expect(objectRow(dm, text)).toBeVisible();
   };
   await add('Marker', 'Old well', false);
@@ -100,6 +105,7 @@ test('DM-only objects never reach players; public objects and layer locks behave
   // The player sees only the well, and the secrets are nowhere in the page.
   await player.goto(`/campaigns/${campaignId}/play`);
   await expect(player.getByTestId('map-board')).toHaveAttribute('data-status', 'ready');
+  await player.getByRole('tab', { name: 'Map' }).click(); // tokens, pins and notes
   await expect(objectRow(player, 'Old well')).toContainText('square 4, 3');
   await expect(player.getByTestId('object-list').locator('li')).toHaveCount(1);
   for (const secret of [secretArea, secretNote]) {
@@ -122,6 +128,7 @@ test('DM-only objects never reach players; public objects and layer locks behave
   await expect(objectRow(player, 'Old well')).toContainText('square 5, 3');
 
   // DM locks the tokens layer → the player's move is refused with a readable message.
+  await openMapFold(dm, 'Layers');
   await dm.getByLabel('Tokens locked').click();
   await expect(dm.getByLabel('Tokens locked')).toBeChecked();
   await tokenRow(player, 'Ivy').getByRole('button').click();

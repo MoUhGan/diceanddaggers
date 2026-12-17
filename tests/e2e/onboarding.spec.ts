@@ -1,3 +1,4 @@
+import { openSheetForm } from './fixtures/sheet';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -82,6 +83,7 @@ async function seed(browser: Browser, dm: Page): Promise<Seeded> {
   const who = await register(guest, `Newcomer ${tag}`, url.pathname + url.search);
   await expect(guest).toHaveURL(/\/join$/);
   await guest.goto(await latestLinkFor(who.email, 'Confirm your Dice & Daggers email'));
+  await guest.getByRole('link', { name: 'carry on' }).click();
   await guest.getByRole('button', { name: 'Join campaign' }).click();
   await expect(guest.getByTestId('join-done')).toContainText('as Player');
 
@@ -93,8 +95,9 @@ async function seed(browser: Browser, dm: Page): Promise<Seeded> {
   await expect(guest).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
   await guest.goto(guest.url().replace(/\/builder$/, ''));
   const sheetPath = new URL(guest.url()).pathname;
+  await openSheetForm(guest);
   for (const [label, value] of Object.entries(DRAFT)) {
-    await guest.getByLabel(label, { exact: true }).fill(value);
+    await guest.locator('#sheet-details-form').getByLabel(label, { exact: true }).fill(value);
   }
   await expect(guest.getByTestId('save-status')).toHaveAttribute('data-status', 'saved', {
     timeout: 10_000,
@@ -110,13 +113,18 @@ async function checkDraft(page: Page, s: Seeded) {
   await expect(page.getByTestId('character-name')).toHaveText('Wren');
   await expect(page.getByTestId('character-status')).toHaveText('Draft');
   for (const [label, value] of Object.entries(DRAFT)) {
-    await expect(page.getByLabel(label, { exact: true }), label).toHaveValue(value);
+    await openSheetForm(page);
+    await expect(
+      page.locator('#sheet-details-form').getByLabel(label, { exact: true }),
+      label,
+    ).toHaveValue(value);
   }
   await expect(page.getByTestId('missing-fields')).toContainText('Armor Class');
 }
 
 /** Finish, mark ready, choose it, and reach the live table. */
 async function finish(page: Page, s: Seeded) {
+  await openSheetForm(page);
   await page.getByLabel('Armor Class').fill('15');
   await page.getByLabel('Walking speed').fill('35');
   await page.getByRole('button', { name: 'Mark ready' }).click();
@@ -128,7 +136,7 @@ async function finish(page: Page, s: Seeded) {
   await page.getByRole('button', { name: 'Play Wren' }).click();
   await page.goto(`/campaigns/${s.campaignId}/lobby`);
   await expect(page.getByTestId('lobby-you-status')).toHaveText('You are ready to play.');
-  await page.getByRole('link', { name: 'Go to the table' }).click();
+  await page.getByRole('link', { name: 'Join the table' }).click();
   await expect(page.getByTestId('live-status')).toHaveAttribute('data-status', 'live');
   await expect(page.getByTestId('live-not-ready')).toHaveCount(0);
 }

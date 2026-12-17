@@ -1,3 +1,4 @@
+import { openSceneSwitcher } from './fixtures/table';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -61,6 +62,7 @@ test('place my character: one token, seen live by the DM, movable by me, never t
   for (const p of [dm, player]) p.on('pageerror', (e) => errors.push(e.message));
 
   await dm.goto(`/campaigns/${campaignId}/play`);
+  await openSceneSwitcher(dm);
   await dm.getByTestId('scene-choice').selectOption({ label: sceneName });
   await dm.getByRole('button', { name: 'Put in play' }).click();
   await expect(dm.getByTestId('map-board')).toHaveAttribute('data-status', 'ready');
@@ -68,6 +70,8 @@ test('place my character: one token, seen live by the DM, movable by me, never t
   await player.goto(`/campaigns/${campaignId}/play`);
   await expect(player.getByTestId('live-status')).toHaveAttribute('data-status', 'live');
   await player.getByRole('button', { name: 'Place Rowan on the map' }).click();
+  // The token list is on the Map tab (the table remembers the tab per browser).
+  await player.getByRole('tab', { name: 'Map' }).click();
   await expect(tokenRow(player, 'Rowan')).toBeVisible();
   await expect(player.getByTestId('place-mine')).toHaveCount(0);
   await expect(tokenRow(dm, 'Rowan')).toBeVisible(); // live for the DM

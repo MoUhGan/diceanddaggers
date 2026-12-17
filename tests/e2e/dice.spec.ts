@@ -21,6 +21,15 @@ async function register(page: Page, name: string) {
   return email;
 }
 
+/** The Dice tab, with "Type a roll" open and the on-screen dice off. */
+async function openTypedRoll(p: Page) {
+  await p.getByRole('tab', { name: /^Dice/ }).click();
+  const box = p.locator('details.tray-advanced');
+  if ((await box.getAttribute('open')) === null) await box.locator('summary').click();
+  // Without the on-screen dice a roll goes straight to the server (no die to click).
+  await p.getByLabel('Show dice rolling on screen').uncheck();
+}
+
 test('roll dice: public rolls are shared live, private ones stay private, the log persists', async ({
   page: dm,
   browser,
@@ -49,7 +58,9 @@ test('roll dice: public rolls are shared live, private ones stay private, the lo
   await expect(dm.getByTestId('live-status')).toHaveAttribute('data-status', 'live');
 
   // The player rolls an attack for everyone.
-  await player.getByLabel('For').fill('Longbow');
+  await openTypedRoll(player);
+  await openTypedRoll(dm);
+  await player.getByLabel('What the roll is for').fill('Longbow');
   await player.getByTestId('dice-expression').fill('1d20+4');
   await player.getByTestId('dice-roll').click();
   const dmLog = dm.getByTestId('roll-log');
@@ -61,9 +72,10 @@ test('roll dice: public rolls are shared live, private ones stay private, the lo
   expect(shown).toBeLessThanOrEqual(24);
 
   // The DM rolls secretly; the player never sees it.
-  await dm.getByLabel('For').fill('Ambush check');
+  await dm.getByLabel('What the roll is for').fill('Ambush check');
   await dm.getByTestId('dice-mode').selectOption('self_only');
-  await dm.getByRole('button', { name: 'd100' }).click();
+  await dm.getByTestId('dice-expression').fill('1d100');
+  await dm.getByTestId('dice-roll').click();
   await expect(dmLog.locator('li', { hasText: 'Ambush check' })).toHaveCount(1);
   await player.waitForTimeout(500);
   await expect(player.getByTestId('roll-log')).not.toContainText('Ambush check');
@@ -75,6 +87,7 @@ test('roll dice: public rolls are shared live, private ones stay private, the lo
 
   // After a reload the log is still there, with the same total, and still private.
   await player.reload();
+  await player.getByRole('tab', { name: /^Dice/ }).click();
   const again = player.getByTestId('roll-log').locator('li', { hasText: 'Longbow' });
   await expect(again.getByTestId('roll-total')).toHaveText(String(shown));
   await expect(player.getByTestId('roll-log')).not.toContainText('Ambush check');

@@ -30,7 +30,8 @@ async function setup(page: Page, browser: Browser) {
   return { id, tag, player, playerName, context };
 }
 
-const members = (p: Page) => p.getByRole('region', { name: 'Members', exact: true });
+// The campaign home's Members panel (it holds the member card, also named Members).
+const members = (p: Page) => p.getByRole('region', { name: 'Members', exact: true }).first();
 
 test('player sees the roster read-only; owner changes the role; removal and reactivation take effect', async ({
   page,

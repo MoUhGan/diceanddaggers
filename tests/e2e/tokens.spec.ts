@@ -1,3 +1,4 @@
+import { openMapFold, openSceneSwitcher } from './fixtures/table';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -88,24 +89,37 @@ test('DM places and assigns tokens; the player moves only their own; hide, lock 
 
   await dm.goto(`/campaigns/${campaignId}/play`);
   await expect(dm.getByTestId('live-status')).toHaveAttribute('data-status', 'live');
+  await openSceneSwitcher(dm);
   await dm.getByTestId('scene-choice').selectOption({ label: sceneName });
   await dm.getByRole('button', { name: 'Put in play' }).click();
   await expect(dm.getByTestId('map-board')).toHaveAttribute('data-status', 'ready');
 
-  // --- DM places two tokens (they start in the middle: square 4, 3) -------------------
-  for (const name of ['Sir Clumsy', 'Goblin']) {
+  // --- DM places two tokens. New tokens start on the enemy side (square 5, 3 on this map)
+  // and take the nearest free square, so each is moved off the spot before the next one.
+  await openMapFold(dm, 'Add a token');
+  const place = async (name: string) => {
     await dm.getByLabel('New token name').fill(name);
     await dm.getByRole('button', { name: 'Add token' }).click();
-    await expect(row(dm, name)).toContainText('square 4, 3');
-  }
-  // Goblin aside to square 7, 0 by keyboard (the DM controls every token).
-  await row(dm, 'Goblin').getByRole('button').click();
-  await dm.locator('.map-canvas-host').focus();
-  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp']) {
-    await dm.keyboard.press(key);
-    await expect(dm.getByTestId('table-notice')).toHaveCount(0);
-  }
-  await expect(row(dm, 'Goblin')).toContainText('square 7, 0');
+    await expect(row(dm, name)).toContainText('square 5, 3');
+  };
+  // By keyboard (the DM controls every token).
+  const nudge = async (name: string, keys: string[], square: string) => {
+    await row(dm, name).getByRole('button').click();
+    await dm.locator('.map-canvas-host').focus();
+    for (const key of keys) {
+      await dm.keyboard.press(key);
+      await expect(dm.getByTestId('table-notice')).toHaveCount(0);
+    }
+    await expect(row(dm, name)).toContainText(square);
+  };
+  await place('Sir Clumsy');
+  await nudge('Sir Clumsy', ['ArrowLeft'], 'square 4, 3');
+  await place('Goblin');
+  await nudge(
+    'Goblin',
+    ['ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp'],
+    'square 7, 0',
+  );
   // Assign Sir Clumsy to the player's character.
   await row(dm, 'Sir Clumsy').getByRole('button').click();
   await dm.getByTestId('token-actor').selectOption({ label: 'Clumsy (PC) — Token Player' });
@@ -115,6 +129,7 @@ test('DM places and assigns tokens; the player moves only their own; hide, lock 
   await player.goto(`/campaigns/${campaignId}/play`);
   await expect(player.getByTestId('live-scene-name')).toHaveText(sceneName);
   await expect(player.getByTestId('map-board')).toHaveAttribute('data-status', 'ready');
+  await player.getByRole('tab', { name: 'Map' }).click();
   await expect(row(player, 'Sir Clumsy')).toContainText('yours');
   await expect(row(player, 'Goblin')).not.toContainText('yours');
   await expect(player.getByTestId('scene-choice')).toHaveCount(0);

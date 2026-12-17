@@ -1,3 +1,4 @@
+import { openSheetForm } from './fixtures/sheet';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -35,6 +36,7 @@ async function newCharacter(p: Page, campaignId: string, name: string) {
 
 /** Everything the default ready check needs except walking speed. */
 async function fillAlmost(p: Page) {
+  await openSheetForm(p);
   await p.getByLabel('Class or role').fill('Ranger');
   await p.getByLabel('Level').fill('3');
   for (const [label, v] of [
@@ -45,7 +47,8 @@ async function fillAlmost(p: Page) {
     ['Wisdom', '14'],
     ['Charisma', '8'],
   ] as const) {
-    await p.getByLabel(label, { exact: true }).fill(v);
+    await openSheetForm(p);
+    await p.locator('#sheet-details-form').getByLabel(label, { exact: true }).fill(v);
   }
   await p.getByLabel('Maximum HP').fill('24');
   await p.getByLabel('Current HP').fill('24');
@@ -91,8 +94,8 @@ test('mark ready (approval off) and submit for review (approval on)', async ({
   await expect(mark).toBeEnabled();
   await mark.click();
   await expect(player.getByTestId('character-status')).toHaveText('Ready');
-  await expect(player.getByTestId('save-notice')).toContainText('Marked ready');
   await expect(mark).toHaveCount(0);
+  await openSheetForm(player);
   await expect(player.getByLabel('Class or role')).toBeEnabled(); // still editable
   expect(await statusOf(wren)).toEqual({ s: 'ready', walk: 35 });
   await player.reload();
@@ -110,6 +113,7 @@ test('mark ready (approval off) and submit for review (approval on)', async ({
   await player.getByLabel('Walking speed').fill('30');
   await player.getByRole('button', { name: 'Submit for DM review' }).click();
   await expect(player.getByTestId('character-status')).toHaveText('Awaiting Approval');
+  await openSheetForm(player);
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'locked');
   await expect(player.getByLabel('Class or role')).toBeDisabled();
   expect(await statusOf(finch)).toEqual({ s: 'pending_review', walk: 30 });

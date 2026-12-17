@@ -23,8 +23,10 @@ async function register(page: Page, name: string) {
   return email;
 }
 
+// A player's row shows the character they play, so rows are found by profile id.
+const ids = new Map<string, string>();
 const entry = (page: Page, name: string) =>
-  page.getByTestId('party').locator('li', { hasText: name });
+  page.getByTestId('party').locator(`li[data-profile-id="${ids.get(name) ?? 'unknown'}"]`);
 
 test('party list: both online, two tabs count once, closing every tab → offline', async ({
   page: dm,
@@ -35,7 +37,7 @@ test('party list: both online, two tabs count once, closing every tab → offlin
   const dmName = `Presence DM ${suffix}`;
   const playerName = `Presence Player ${suffix}`;
 
-  await register(dm, dmName);
+  const dmEmail = await register(dm, dmName);
   const campaignId = await createCampaign(dm, `Presence ${suffix}`);
 
   const ctx = await browser.newContext();
@@ -48,6 +50,10 @@ test('party list: both online, two tabs count once, closing every tab → offlin
   await withTestDb(async (c) =>
     makePlayable(c, campaignId, await profileIdForEmail(c, playerEmail)),
   );
+  await withTestDb(async (c) => {
+    ids.set(playerName, await profileIdForEmail(c, playerEmail));
+    ids.set(dmName, await profileIdForEmail(c, dmEmail));
+  });
 
   const errors: string[] = [];
   for (const p of [dm, player]) p.on('pageerror', (e) => errors.push(e.message));

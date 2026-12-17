@@ -1,3 +1,4 @@
+import { openSheetForm } from './fixtures/sheet';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -52,6 +53,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
   await expect(player).toHaveURL(/\/characters\/[0-9a-f-]{36}\/builder$/);
   await player.goto(player.url().replace(/\/builder$/, ''));
   const sheetPath = new URL(player.url()).pathname;
+  await openSheetForm(player);
   await player.getByLabel('Class or role').fill('Ranger');
   await player.getByLabel('Level').fill('3');
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'saved', {
@@ -59,6 +61,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
   });
 
   // 1. Type, then sign out at once — before the autosave delay has run.
+  await openSheetForm(player);
   await player.getByLabel('Backstory & personality').fill('Typed just before signing out.');
   await player.getByRole('button', { name: 'Menu' }).click();
   await player.getByRole('button', { name: 'Sign out' }).click();
@@ -66,6 +69,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
 
   await signIn(player, who.email, who.password, sheetPath);
   await expect(player).toHaveURL(new RegExp(`${sheetPath}$`));
+  await openSheetForm(player);
   await expect(player.getByLabel('Class or role')).toHaveValue('Ranger');
   await expect(player.getByLabel('Level')).toHaveValue('3');
   await expect(player.getByLabel('Backstory & personality')).toHaveValue(
@@ -74,6 +78,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
 
   // 2. Edit, wait for "saved", then close the whole browser (context: cookies and all).
   await player.getByLabel('Armor Class').fill('15');
+  await openSheetForm(player);
   await player.getByLabel('Appearance').fill('Green cloak');
   await expect(player.getByTestId('save-status')).toHaveAttribute('data-status', 'saved', {
     timeout: 10_000,
@@ -86,6 +91,7 @@ test('a draft survives sign-out right after typing, and closing the browser', as
   await expect(player).toHaveURL(/\/login/); // a fresh browser is signed out
   await signIn(player, who.email, who.password, sheetPath);
   await expect(player).toHaveURL(new RegExp(`${sheetPath}$`));
+  await openSheetForm(player);
   await expect(player.getByLabel('Armor Class')).toHaveValue('15');
   await expect(player.getByLabel('Appearance')).toHaveValue('Green cloak');
   await expect(player.getByLabel('Backstory & personality')).toHaveValue(

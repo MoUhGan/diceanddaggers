@@ -74,7 +74,7 @@ test('DM map view: draws the private map and grid; pointer→cell holds through 
 
   const board = page.getByTestId('map-board');
   await expect(board).toHaveAttribute('data-status', 'ready');
-  await expect(readout(page)).toContainText('Zoom');
+  await expect(readout(page)).toContainText(/\d+%/);
   await expect(page.locator('.map-canvas-host canvas')).toHaveCount(1);
   const fitted = await camera(page);
   expect(fitted.cx).toBe(250);

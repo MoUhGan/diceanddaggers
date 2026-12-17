@@ -74,9 +74,10 @@ test('owner: create (double click = one), activate, edit, archive read-only, una
   await expect(manage.getByRole('status')).toHaveText('Saved.');
   await page.reload();
   await expect(page.getByTestId('campaign-title')).toHaveText(`${name} II`);
-  await expect(page.getByRole('region', { name: 'Overview' })).toContainText(
-    'Yes — I approve characters before they can play',
+  await expect(page.getByRole('list', { name: 'Character rules' })).toContainText(
+    'DM approves characters: yes',
   );
+  await page.getByRole('button', { name: 'Campaign settings' }).click();
 
   await manage.getByRole('button', { name: 'Archive campaign' }).click();
   await expect(page.getByTestId('campaign-status')).toHaveText('Archived');
@@ -110,6 +111,11 @@ test('delete needs confirmation; deleted campaign disappears for members; owner 
   await manage.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByTestId('campaign-title')).toHaveText(name); // still here
   await manage.getByRole('button', { name: 'Delete campaign…' }).click();
+  await expect(manage.getByRole('button', { name: 'Yes, delete campaign' })).toBeDisabled();
+  await manage.getByTestId('confirm-campaign-name').fill('DELETE');
+  await manage
+    .getByLabel('I understand that everyone in this campaign loses access to it.')
+    .check();
   await manage.getByRole('button', { name: 'Yes, delete campaign' }).click();
   await expect(page).toHaveURL(/\/campaigns\?deleted=1$/);
   await expect(page.getByRole('status')).toContainText('Campaign deleted');

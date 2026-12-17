@@ -1,3 +1,4 @@
+import { openSheetForm } from './fixtures/sheet';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -28,10 +29,17 @@ async function register(page: Page, name: string) {
 
 /**
  * The player moves around by clicking the app's own links, like a person does: a full page
- * load fetches a new game token, and those are limited to 10 a minute per account
+ * load fetches a new game token, and those are limited to 30 a minute per account
  * (API_CONTRACTS §4.2), so a test that reloads constantly is not realistic.
  */
 async function home(p: Page, campaignName: string) {
+  // Already inside the campaign: open its home page (one page load).
+  const inside = /\/campaigns\/([0-9a-f-]{36})/.exec(p.url());
+  if (inside && !p.url().endsWith(`/campaigns/${inside[1]}`)) {
+    await p.goto(`/campaigns/${inside[1]}`);
+    await expect(p.getByTestId('campaign-title')).toHaveText(campaignName);
+    return;
+  }
   // Let the current page finish loading onto a known landmark before deciding anything.
   await expect(
     p
@@ -50,7 +58,7 @@ async function home(p: Page, campaignName: string) {
   if (await p.getByTestId('character-sheet').count()) {
     // No breadcrumb trail any more (owner request 2026-11-24): go back to the list directly.
     await p.goto(p.url().replace(/\/characters\/[^/?#]+.*$/, '/characters'));
-    await expect(p.getByRole('heading', { name: 'Characters', exact: true })).toBeVisible();
+    await expect(p.getByRole('heading', { name: /^Characters in / })).toBeVisible();
   }
   const back = p.getByRole('link', { name: 'Back to the campaign' });
   if (await back.count()) await back.click();
@@ -74,12 +82,13 @@ async function create(p: Page, campaignName: string, name: string): Promise<stri
 }
 
 async function complete(p: Page, strength: string) {
+  await openSheetForm(p);
   await p.getByLabel('Class or role').fill('Ranger');
   await p.getByLabel('Level').fill('3');
   for (const label of ['Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma']) {
-    await p.getByLabel(label, { exact: true }).fill('12');
+    await p.locator('#sheet-details-form').getByLabel(label, { exact: true }).fill('12');
   }
-  await p.getByLabel('Strength', { exact: true }).fill(strength);
+  await p.locator('#sheet-details-form').getByLabel('Strength', { exact: true }).fill(strength);
   await p.getByLabel('Maximum HP').fill('20');
   await p.getByLabel('Current HP').fill('20');
   await p.getByLabel('Armor Class').fill('14');
@@ -147,6 +156,7 @@ test('approval and waivers decide who reaches the table', async ({ page: dm, bro
   // 2a. The co-DM (review grant) asks for changes: still out.
   await coDm.goto(`/campaigns/${campaignId}/characters`);
   await coDm.getByTestId('review-queue').getByRole('link', { name: 'Wren' }).click();
+  await openSheetForm(coDm);
   const panel = coDm.getByTestId('review-panel');
   await panel.getByLabel('Note to the player (optional)').fill('Strength 18 is too high.');
   await panel.getByRole('button', { name: 'Request changes' }).click();
@@ -158,11 +168,15 @@ test('approval and waivers decide who reaches the table', async ({ page: dm, bro
   await player.getByTestId('my-characters').getByRole('link', { name: 'Wren' }).click();
   await expect(player).toHaveURL(wrenUrl);
   await expect(player.getByTestId('review-note')).toContainText('Strength 18 is too high.');
-  await player.getByLabel('Strength', { exact: true }).fill('14');
+  await openSheetForm(player);
+  await player.locator('#sheet-details-form').getByLabel('Strength', { exact: true }).fill('14');
   await player.getByRole('button', { name: 'Submit for DM review' }).click();
   await expect(player.getByTestId('character-status')).toHaveText('Awaiting Approval');
   await dm.goto(wrenUrl);
-  await expect(dm.getByLabel('Strength', { exact: true })).toHaveValue('14');
+  await openSheetForm(dm);
+  await expect(
+    dm.locator('#sheet-details-form').getByLabel('Strength', { exact: true }),
+  ).toHaveValue('14');
   await dm.getByTestId('review-panel').getByRole('button', { name: 'Approve' }).click();
   await expect(dm.getByTestId('character-status')).toHaveText('Approved');
   expect(await atTable(player, campaignName)).toBe('in');
@@ -171,6 +185,7 @@ test('approval and waivers decide who reaches the table', async ({ page: dm, bro
   const sketchUrl = await create(player, campaignName, 'Sketch');
   await create(player, campaignName, 'Doodle');
   await dm.goto(sketchUrl);
+  await openSheetForm(dm);
   const waiver = dm.getByTestId('waiver-panel');
   await waiver.getByLabel('Reason').fill('Joining mid-session');
   await waiver.getByRole('button', { name: `Allow ${playerName} to play` }).click();

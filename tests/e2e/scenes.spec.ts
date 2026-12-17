@@ -35,11 +35,10 @@ test('DM uploads a map, sees it with the grid, adjusts the grid, archives and re
 }) => {
   await campaignWithScenesPage(page);
   await expect(page.getByTestId('scenes-empty')).toBeVisible();
-  await expect(page.getByTestId('spoiler-notice')).toContainText('whole image');
-
   if (!(await page.getByLabel('Scene name').isVisible())) {
     await page.getByRole('button', { name: 'New scene' }).first().click();
   }
+  await expect(page.getByTestId('spoiler-notice')).toContainText('whole image');
 
   await page.getByLabel('Scene name').fill('Goblin Cave');
   await page

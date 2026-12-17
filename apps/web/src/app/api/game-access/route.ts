@@ -11,7 +11,9 @@ import { ensureProfile } from '../../../lib/profile';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const limiter = createAccountLimiter(10, 60_000);
+// 30 a minute (was 10): every full page load asks for a token, and quick clicking through a
+// few pages hit 10 and showed "Could not load" errors (found by the E2E suite, 2026-12-16).
+const limiter = createAccountLimiter(30, 60_000);
 
 function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {

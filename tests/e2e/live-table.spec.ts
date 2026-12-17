@@ -1,3 +1,4 @@
+import { openSceneSwitcher } from './fixtures/table';
 import { createCampaign } from './fixtures/campaign';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -69,7 +70,7 @@ test('DM puts scenes in play; the player table follows live and never sees prepa
 
   // Nothing in play yet.
   await player.goto(`/campaigns/${campaignId}`);
-  await player.getByRole('link', { name: 'Table', exact: true }).click();
+  await player.getByRole('link', { name: 'Join the table' }).click();
   await expect(player.getByTestId('live-status')).toHaveAttribute('data-status', 'live');
   await expect(player.getByTestId('live-empty')).toContainText('Waiting for the DM');
   await expect(player.getByTestId('scene-choice')).toHaveCount(0);
@@ -78,6 +79,7 @@ test('DM puts scenes in play; the player table follows live and never sees prepa
   await expect(dm.getByTestId('live-status')).toHaveAttribute('data-status', 'live');
 
   // DM puts the red room in play → the player's table switches without a reload.
+  await openSceneSwitcher(dm);
   await dm.getByTestId('scene-choice').selectOption({ label: red });
   await dm.getByRole('button', { name: 'Put in play' }).click();
   await expect(dm.getByTestId('live-scene-name')).toHaveText(red);
@@ -86,6 +88,7 @@ test('DM puts scenes in play; the player table follows live and never sees prepa
   expect(await player.content()).not.toContain(blue); // prepared scene stays secret
 
   // Switch to the blue hall.
+  await openSceneSwitcher(dm);
   await dm.getByTestId('scene-choice').selectOption({ label: blue });
   await dm.getByRole('button', { name: 'Put in play' }).click();
   await expect(player.getByTestId('live-scene-name')).toHaveText(blue);

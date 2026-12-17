@@ -92,12 +92,12 @@ test('requests from another origin are refused before any session lookup', async
   expect(r.status()).toBe(403);
 });
 
-test('each account is limited to 10 tokens per minute', async ({ page }) => {
+test('each account is limited to 30 tokens per minute', async ({ page }) => {
   await signUp(page);
   const statuses: number[] = [];
-  for (let i = 0; i < 11; i++) statuses.push((await post(page, '/api/game-access')).status);
-  expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
-  expect(statuses[10]).toBe(429);
+  for (let i = 0; i < 31; i++) statuses.push((await post(page, '/api/game-access')).status);
+  expect(statuses.slice(0, 30).every((s) => s === 200)).toBe(true);
+  expect(statuses[30]).toBe(429);
   const again = await post(page, '/api/game-access');
   expect(Number(again.headers['retry-after'])).toBeGreaterThan(0);
 });
