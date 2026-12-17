@@ -10,14 +10,20 @@ describe('figureForName', () => {
     ['Skeleton Archer', 'enemy-skeleton-rogue'],
     ['skeletal mage', 'enemy-skeleton-mage'],
     ['Zombie 2', 'enemy-skeleton-minion'],
-    ['Goblin', 'enemy-orc'],
-    ['Goblin Boss', 'enemy-orc'],
+    ['Goblin', 'enemy-goblin'],
+    ['Goblin Boss', 'enemy-goblin'],
     ['Hobgoblin Captain', 'enemy-orc'],
     ['Orc War Chief', 'enemy-orc'],
     ['Young Red Dragon', 'boss-dragon'],
     ['Red Dragon Wyrmling', 'enemy-dragon-wyrmling'],
     ['Kobold', 'enemy-dragon-wyrmling'],
-    ['Ogre', 'enemy-blue-demon'],
+    ['Ogre', 'enemy-ogre'],
+    ['Troll', 'enemy-ogre'],
+    ['Wolf', 'enemy-wolf'],
+    ['Dire Wolf 2', 'enemy-wolf'],
+    ['Giant Spider', 'enemy-spider'],
+    ['Rat Swarm', 'enemy-rat'],
+    ['Giant Rats', 'enemy-rat'],
     ['Hill Giant', 'enemy-blue-demon'],
     ['Yeti', 'enemy-yeti'],
     ['Owlbear', 'enemy-yeti'],
@@ -40,10 +46,9 @@ describe('figureForName', () => {
 
   it('names with no figure yet stay flat; words only match whole', () => {
     for (const n of [
-      'Wolf',
-      'Giant Spider',
-      'Rat Swarm',
       'Mysterious Stranger',
+      'Ratline',
+      'Wolfsbane Potion',
       'Combat Dummy',
       'Batch',
     ]) {
@@ -52,7 +57,19 @@ describe('figureForName', () => {
   });
 
   it('every figure the rules name is in the library', () => {
-    const names = ['Skeleton', 'Goblin', 'Dragon', 'Imp', 'Ogre', 'Guard', 'Slime', 'Bat'];
+    const names = [
+      'Skeleton',
+      'Goblin',
+      'Dragon',
+      'Imp',
+      'Ogre',
+      'Guard',
+      'Slime',
+      'Bat',
+      'Wolf',
+      'Spider',
+      'Rat',
+    ];
     for (const n of names) expect(TOKEN_MODEL_CATALOG[figureForName(n) ?? '']).toBeDefined();
   });
 });
@@ -61,8 +78,8 @@ describe('effectiveFigure', () => {
   it('a chosen figure wins; a flat choice wins; player characters are never matched', () => {
     expect(effectiveFigure('enemy-yeti', 'Goblin', false)).toBe('enemy-yeti');
     expect(effectiveFigure(NO_FIGURE, 'Goblin', false)).toBeNull();
-    expect(effectiveFigure(null, 'Goblin', false)).toBe('enemy-orc');
-    expect(effectiveFigure(undefined, 'Goblin', false)).toBe('enemy-orc');
+    expect(effectiveFigure(null, 'Goblin', false)).toBe('enemy-goblin');
+    expect(effectiveFigure(undefined, 'Goblin', false)).toBe('enemy-goblin');
     expect(effectiveFigure(null, 'Ranger Wren', true)).toBeNull();
     expect(effectiveFigure('hero-ranger', 'Ranger Wren', true)).toBe('hero-ranger');
   });

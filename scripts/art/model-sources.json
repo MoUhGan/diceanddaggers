@@ -28,6 +28,41 @@
       "creator": "Quaternius",
       "license": "CC0-1.0",
       "licenseEvidence": "Download page states Licence: Public Domain (CC0); every model in the bundle is marked CC0 (checked 2026-12-16). The zip has no license file."
+    },
+    "polypizza-quaternius-goblin": {
+      "pack": "Quaternius Goblin (poly.pizza single model, GLB)",
+      "url": "https://poly.pizza/m/OdCOFSmEhl",
+      "creator": "Quaternius",
+      "license": "CC0-1.0",
+      "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page)."
+    },
+    "polypizza-quaternius-spider": {
+      "pack": "Quaternius Spider (poly.pizza single model, GLB)",
+      "url": "https://poly.pizza/m/yRYJiAJyiM",
+      "creator": "Quaternius",
+      "license": "CC0-1.0",
+      "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page)."
+    },
+    "polypizza-quaternius-wolf": {
+      "pack": "Quaternius Wolf (poly.pizza single model, GLB)",
+      "url": "https://poly.pizza/m/P1gU3Qkr9r",
+      "creator": "Quaternius",
+      "license": "CC0-1.0",
+      "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page)."
+    },
+    "polypizza-quaternius-rat": {
+      "pack": "Quaternius Rat (poly.pizza single model, GLB)",
+      "url": "https://poly.pizza/m/iltq5bVNaV",
+      "creator": "Quaternius",
+      "license": "CC0-1.0",
+      "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page)."
+    },
+    "polypizza-joney-ogre": {
+      "pack": "Ogre by joney_lol (poly.pizza single model, GLB)",
+      "url": "https://poly.pizza/m/7oO8liwQv6",
+      "creator": "joney_lol",
+      "license": "CC-BY-4.0",
+      "licenseEvidence": "Model page states Creative Commons Attribution (checked 2026-12-16 on the model page); credited in CREDITS.md."
     }
   },
   "animationLibraries": [
@@ -128,6 +163,35 @@
       "attack": "CharacterArmature|Bite_Front",
       "hit": "CharacterArmature|HitRecieve",
       "death": "CharacterArmature|Death"
+    },
+    "quaternius-enemy": {
+      "idle": "EnemyArmature|EnemyArmature|EnemyArmature|Idle",
+      "walk": "EnemyArmature|EnemyArmature|EnemyArmature|Walk",
+      "run": "EnemyArmature|EnemyArmature|EnemyArmature|Run",
+      "attack": "EnemyArmature|EnemyArmature|EnemyArmature|Attack",
+      "hit": "EnemyArmature|EnemyArmature|EnemyArmature|HitRecieve",
+      "death": "EnemyArmature|EnemyArmature|EnemyArmature|Death"
+    },
+    "quaternius-spider": {
+      "idle": "SpiderArmature|Spider_Idle",
+      "walk": "SpiderArmature|Spider_Walk",
+      "attack": "SpiderArmature|Spider_Attack",
+      "death": "SpiderArmature|Spider_Death"
+    },
+    "quaternius-rat": {
+      "idle": "RatArmature|Rat_Idle",
+      "walk": "RatArmature|Rat_Walk",
+      "run": "RatArmature|Rat_Run",
+      "attack": "RatArmature|Rat_Attack",
+      "death": "RatArmature|Rat_Death"
+    },
+    "quaternius-animal": {
+      "idle": "AnimalArmature|Idle",
+      "walk": "AnimalArmature|Walk",
+      "run": "AnimalArmature|Gallop",
+      "attack": "AnimalArmature|Attack",
+      "hit": "AnimalArmature|Idle_HitReact_Left",
+      "death": "AnimalArmature|Death"
     }
   },
   "models": [
@@ -339,6 +403,50 @@
       "pack": "quaternius-monsters",
       "src": "quaternius-monsters/extracted/Mushnub Evolved.glb",
       "animationSet": "quaternius-blob"
+    },
+    {
+      "id": "enemy-goblin",
+      "name": "Goblin",
+      "category": "enemy",
+      "size": "small",
+      "pack": "polypizza-quaternius-goblin",
+      "src": "polypizza/goblin.glb",
+      "animationSet": "quaternius-enemy"
+    },
+    {
+      "id": "enemy-spider",
+      "name": "Spider",
+      "category": "enemy",
+      "size": "medium",
+      "pack": "polypizza-quaternius-spider",
+      "src": "polypizza/spider.glb",
+      "animationSet": "quaternius-spider"
+    },
+    {
+      "id": "enemy-wolf",
+      "name": "Wolf",
+      "category": "enemy",
+      "size": "medium",
+      "pack": "polypizza-quaternius-wolf",
+      "src": "polypizza/wolf.glb",
+      "animationSet": "quaternius-animal"
+    },
+    {
+      "id": "enemy-rat",
+      "name": "Rat",
+      "category": "enemy",
+      "size": "small",
+      "pack": "polypizza-quaternius-rat",
+      "src": "polypizza/rat.glb",
+      "animationSet": "quaternius-rat"
+    },
+    {
+      "id": "enemy-ogre",
+      "name": "Ogre",
+      "category": "enemy",
+      "size": "large",
+      "pack": "polypizza-joney-ogre",
+      "src": "polypizza/ogre.glb"
     },
     {
       "id": "boss-dragon",

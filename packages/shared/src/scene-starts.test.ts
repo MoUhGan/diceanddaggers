@@ -85,6 +85,6 @@ describe('hero figures by class', () => {
     expect(effectiveFigure('hero-mage', 'Wren', true, 'Barbarian')).toBe('hero-mage');
     expect(effectiveFigure('none', 'Wren', true, 'Barbarian')).toBeNull();
     // A monster never uses a class.
-    expect(effectiveFigure(null, 'Goblin', false, 'Barbarian')).toBe('enemy-orc');
+    expect(effectiveFigure(null, 'Goblin', false, 'Barbarian')).toBe('enemy-goblin');
   });
 });

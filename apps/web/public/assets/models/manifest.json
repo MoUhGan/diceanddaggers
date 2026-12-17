@@ -573,6 +573,126 @@
       }
     },
     {
+      "id": "enemy-goblin",
+      "name": "Goblin",
+      "category": "enemy",
+      "size": "small",
+      "file": "enemy-goblin.glb",
+      "bytes": 215420,
+      "triangles": 2912,
+      "animations": {
+        "idle": "EnemyArmature|EnemyArmature|EnemyArmature|Idle",
+        "walk": "EnemyArmature|EnemyArmature|EnemyArmature|Walk",
+        "run": "EnemyArmature|EnemyArmature|EnemyArmature|Run",
+        "attack": "EnemyArmature|EnemyArmature|EnemyArmature|Attack",
+        "hit": "EnemyArmature|EnemyArmature|EnemyArmature|HitRecieve",
+        "death": "EnemyArmature|EnemyArmature|EnemyArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/m/OdCOFSmEhl",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page).",
+        "pack": "Quaternius Goblin (poly.pizza single model, GLB)"
+      }
+    },
+    {
+      "id": "enemy-spider",
+      "name": "Spider",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-spider.glb",
+      "bytes": 449008,
+      "triangles": 2712,
+      "animations": {
+        "idle": "SpiderArmature|Spider_Idle",
+        "walk": "SpiderArmature|Spider_Walk",
+        "attack": "SpiderArmature|Spider_Attack",
+        "death": "SpiderArmature|Spider_Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/m/yRYJiAJyiM",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page).",
+        "pack": "Quaternius Spider (poly.pizza single model, GLB)"
+      }
+    },
+    {
+      "id": "enemy-wolf",
+      "name": "Wolf",
+      "category": "enemy",
+      "size": "medium",
+      "file": "enemy-wolf.glb",
+      "bytes": 986712,
+      "triangles": 1962,
+      "animations": {
+        "idle": "AnimalArmature|Idle",
+        "walk": "AnimalArmature|Walk",
+        "run": "AnimalArmature|Gallop",
+        "attack": "AnimalArmature|Attack",
+        "hit": "AnimalArmature|Idle_HitReact_Left",
+        "death": "AnimalArmature|Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/m/P1gU3Qkr9r",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page).",
+        "pack": "Quaternius Wolf (poly.pizza single model, GLB)"
+      }
+    },
+    {
+      "id": "enemy-rat",
+      "name": "Rat",
+      "category": "enemy",
+      "size": "small",
+      "file": "enemy-rat.glb",
+      "bytes": 550764,
+      "triangles": 4004,
+      "animations": {
+        "idle": "RatArmature|Rat_Idle",
+        "walk": "RatArmature|Rat_Walk",
+        "run": "RatArmature|Rat_Run",
+        "attack": "RatArmature|Rat_Attack",
+        "death": "RatArmature|Rat_Death"
+      },
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/m/iltq5bVNaV",
+        "creator": "Quaternius",
+        "license": "CC0-1.0",
+        "licenseEvidence": "Model page states Public Domain (CC0) (checked 2026-12-16 on the model page).",
+        "pack": "Quaternius Rat (poly.pizza single model, GLB)"
+      }
+    },
+    {
+      "id": "enemy-ogre",
+      "name": "Ogre",
+      "category": "enemy",
+      "size": "large",
+      "file": "enemy-ogre.glb",
+      "bytes": 56956,
+      "triangles": 1740,
+      "animations": {},
+      "rotationOffsetDeg": 0,
+      "scale": 1,
+      "source": {
+        "url": "https://poly.pizza/m/7oO8liwQv6",
+        "creator": "joney_lol",
+        "license": "CC-BY-4.0",
+        "licenseEvidence": "Model page states Creative Commons Attribution (checked 2026-12-16 on the model page); credited in CREDITS.md.",
+        "pack": "Ogre by joney_lol (poly.pizza single model, GLB)"
+      }
+    },
+    {
       "id": "boss-dragon",
       "name": "Dragon",
       "category": "boss",

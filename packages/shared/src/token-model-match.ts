@@ -6,8 +6,8 @@ import { TOKEN_MODEL_CATALOG } from './token-model-catalog';
  * the figure its NAME suggests, e.g. "Goblin 2" or "Skeleton Archer". Choosing a figure, or
  * NO_FIGURE (a flat token), on the token always wins.
  *
- * The library has no goblin, wolf, spider and so on yet, so some names use the closest
- * figure there is (a goblin is an orc for now). Names that match nothing stay flat.
+ * Some names use the closest figure there is (a troll is the ogre, a bugbear the orc).
+ * Names that match nothing stay flat.
  */
 
 /** Stored as the token's modelId to mean "flat token, do not match by name". */
@@ -52,11 +52,9 @@ const RULES: readonly (readonly [readonly string[], string])[] = [
   ],
   // Giants and big brutes
   [['yeti', 'abominable', 'sasquatch', 'owlbear', 'bear'], 'enemy-yeti'],
+  [['ogre', 'ogrillon', 'troll', 'ettin'], 'enemy-ogre'],
   [
     [
-      'ogre',
-      'troll',
-      'ettin',
       'cyclops',
       'minotaur',
       'oni',
@@ -75,19 +73,17 @@ const RULES: readonly (readonly [readonly string[], string])[] = [
     ['gargoyle', 'golem', 'elemental', 'animated armor', 'construct', 'statue', 'galeb duhr'],
     'enemy-crowned-gargoyle',
   ],
-  // Humanoids
+  // Beasts
+  [['spider', 'ettercap', 'phase spider', 'drider'], 'enemy-spider'],
   [
-    [
-      'orc',
-      'goblin',
-      'hobgoblin',
-      'bugbear',
-      'gnoll',
-      'half-orc',
-      'grimlock',
-      'lizardfolk',
-      'troglodyte',
-    ],
+    ['wolf', 'dire wolf', 'worg', 'winter wolf', 'warg', 'jackal', 'hyena', 'mastiff'],
+    'enemy-wolf',
+  ],
+  [['rat', 'rat swarm', 'swarm of rats', 'wererat', 'giant rat'], 'enemy-rat'],
+  // Humanoids
+  [['goblin', 'goblin boss', 'nilbog'], 'enemy-goblin'],
+  [
+    ['orc', 'hobgoblin', 'bugbear', 'gnoll', 'half-orc', 'grimlock', 'lizardfolk', 'troglodyte'],
     'enemy-orc',
   ],
   [

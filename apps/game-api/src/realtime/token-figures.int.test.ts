@@ -240,10 +240,10 @@ describe('3D token figures', () => {
     ).id;
     // Nothing chosen, nothing stored: the name picks the figure, for the DM and players alike.
     expect((await snapshotOf('alice')).data.tokens.find((x) => x.id === goblin)?.modelId).toBe(
-      'enemy-orc',
+      'enemy-goblin',
     );
     expect((await snapshotOf('bob')).data.tokens.find((x) => x.id === goblin)?.modelId).toBe(
-      'enemy-orc',
+      'enemy-goblin',
     );
     // The DM chooses a flat token: it stays flat.
     expect(await setFigure(alice, goblin, 'none')).toMatchObject({ ok: true });
