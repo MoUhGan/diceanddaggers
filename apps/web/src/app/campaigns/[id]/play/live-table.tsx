@@ -59,6 +59,7 @@ import { DownBanner } from '../../../../features/combat/down-banner';
 import { GiftPopup } from '../../../../features/characters/gift-popup';
 import { StoryCardPopup } from '../../../../features/story/story-card-popup';
 import { WhatsNext } from '../../../../features/story/table-story';
+import { KeeperPanel } from '../../../../features/story/keeper-panel';
 import { LevelUpCallout } from '../../../../features/characters/level-up-callout';
 import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
@@ -102,7 +103,7 @@ import { TokenHoverCard, type HoverInfo } from '../../../../features/map/token-h
  * message if refused. DM controls appear only when the snapshot says `canManageScenes`.
  */
 
-const TABLE_TABS = ['party', 'combat', 'dice', 'chat', 'map', 'story'] as const;
+const TABLE_TABS = ['party', 'combat', 'dice', 'chat', 'map', 'story', 'keeper'] as const;
 type TableTab = (typeof TABLE_TABS)[number];
 const TAB_KEY = 'vtt.table.tab';
 
@@ -1379,7 +1380,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const isSpectator = snapshot?.viewer.role === 'spectator';
   const isDmSide = snapshot?.viewer.role === 'dm' || snapshot?.viewer.role === 'co_dm';
   // A remembered Story tab from a campaign where you were the DM: fall back to Party.
-  if (snapshot && !isDmSide && tab === 'story') setTab('party');
+  if (snapshot && !isDmSide && (tab === 'story' || tab === 'keeper')) setTab('party');
   const myCharacter = !canManage ? (snapshot?.viewer.character ?? null) : null;
   const tabs: { id: TableTab; label: string; badge?: number }[] = [
     { id: 'party', label: 'Party', badge: toAccept },
@@ -1389,6 +1390,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     { id: 'map', label: 'Map' },
     // The campaign story: DM side only (the server refuses it to anyone else).
     ...(isDmSide ? [{ id: 'story' as const, label: 'Story' }] : []),
+    // Ask the Keeper: the DM's AI help at the table (owner request 2026-12-18).
+    ...(isDmSide ? [{ id: 'keeper' as const, label: 'Ask the Keeper' }] : []),
   ];
 
   // The turn panel (attacks, spells, actions): over the map, or on its own without one.
@@ -2172,6 +2175,22 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   activeSceneId={scene?.isActive ? scene.id : null}
                   activate={activate}
                   onWhatsNext={() => setWhatsNext('tab')}
+                />
+              </div>
+            )}
+
+            {isDmSide && (
+              <div
+                role="tabpanel"
+                id="panel-keeper"
+                aria-labelledby="tab-keeper"
+                hidden={tab !== 'keeper'}
+                className="side-panel"
+              >
+                <KeeperPanel
+                  campaignId={campaignId}
+                  sceneId={scene?.id ?? null}
+                  sceneName={scene?.name ?? null}
                 />
               </div>
             )}

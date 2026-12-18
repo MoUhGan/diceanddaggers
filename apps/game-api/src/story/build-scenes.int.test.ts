@@ -51,6 +51,7 @@ beforeAll(async () => {
           readAloud: mode === 'plan' ? `Wind howls. ${ask}` : '',
           dmNotes: 'A loose stair.',
           monsters: '2 Wolves',
+          ideas: mode === 'next' ? ['The bell rings.', 'The stair gives way.', 'A rat flees.'] : [],
         },
       };
     },
@@ -160,6 +161,25 @@ describe('build scenes from the story', () => {
     ).data.story?.chapters[0]?.locations[1];
     expect(after).toMatchObject({ readAloud: 'Wind howls.', dmNotes: 'A loose stair.' });
     expect(after?.encounters.at(-1)?.monsters).toBe('2 Wolves');
+
+    // Ask the Keeper's "What next?" (owner request 2026-12-18): ideas for the DM, DM only.
+    expect(
+      (await w.as(app, 'bob', 'POST', `${url}/helper`, { body: { mode: 'next' } })).statusCode,
+    ).toBe(403);
+    const next = await w.as(app, 'alice', 'POST', `${url}/helper`, {
+      body: { mode: 'next', ask: 'They spared the bandit.' },
+    });
+    expect(next.statusCode).toBe(200);
+    expect(SceneHelperReply.parse(next.json()).data).toMatchObject({
+      mode: 'next',
+      draft: { ideas: ['The bell rings.', 'The stair gives way.', 'A rat flees.'] },
+    });
+    expect(asked.at(-1)).toContain('Quiet chapel');
+    // Asking saves nothing: the story version is the same as after the apply above.
+    const v = async () =>
+      StoryResponse.parse((await w.as(app, 'alice', 'GET', `/api/campaigns/${A()}/story`)).json())
+        .data.version;
+    expect(await v()).toBe(applied.json().data.version);
 
     // Painting returns a picture for the DM; players cannot ask.
     expect((await w.as(app, 'bob', 'POST', `${url}/paint`, { body: {} })).statusCode).toBe(403);

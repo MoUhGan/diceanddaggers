@@ -6,9 +6,11 @@ import { z } from 'zod';
  *   room  — at the table: describe this room in a few vivid lines
  *   npc   — at the table: a quick NPC (name, look, want, secret)
  *   fight — at the table: a quick fight that suits this spot and the party
+ *   next  — at the table: three short ideas for what happens next, and a line to read aloud
+ *           (the Keeper panel on the Play table, owner request 2026-12-18)
  * Nothing is shown to players or saved until the DM accepts it (`…/helper/apply`).
  */
-export const SCENE_HELPER_MODES = ['plan', 'room', 'npc', 'fight'] as const;
+export const SCENE_HELPER_MODES = ['plan', 'room', 'npc', 'fight', 'next'] as const;
 export type SceneHelperMode = (typeof SCENE_HELPER_MODES)[number];
 
 export const SceneHelperRequest = z
@@ -27,6 +29,8 @@ export const SceneDraft = z
     dmNotes: z.string().max(4000),
     /** Like a story encounter: "3 Goblins, 1 Bugbear". */
     monsters: z.string().max(400),
+    /** "What next?": up to three short ideas for the DM. Empty for the other modes. */
+    ideas: z.array(z.string().max(400)).max(3).default([]),
   })
   .strict();
 export type SceneDraft = z.infer<typeof SceneDraft>;

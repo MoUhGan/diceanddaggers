@@ -11649,3 +11649,65 @@ main.scene-wide .scene-back:hover {
 .story-send-btn {
   margin-left: 0.3rem;
 }
+
+/* Ask the Keeper (owner request 2026-12-18): four big buttons, one answer at a time. Ideas for
+   the DM are a plain list; only text for the players looks different. */
+.keeper textarea {
+  width: 100%;
+}
+.keeper-asks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.keeper-ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.65rem 0.5rem;
+}
+.keeper-ask.current {
+  border-color: var(--focus);
+}
+.keeper-answer {
+  border-top: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+  padding-top: 0.75rem;
+}
+.keeper-label {
+  margin: 0 0 0.35rem;
+}
+.keeper-ideas,
+.keeper-notes {
+  margin: 0;
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.4rem;
+  line-height: 1.5;
+}
+.keeper-monsters {
+  margin: 0;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.keeper-read {
+  background: color-mix(in srgb, var(--focus) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+}
+.keeper-read .keeper-label {
+  color: var(--focus);
+}
+.keeper-read-text {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display, Georgia, serif);
+  font-style: italic;
+  line-height: 1.55;
+}
+.keeper-using,
+.keeper-empty {
+  margin: 0;
+}

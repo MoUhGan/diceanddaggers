@@ -40,7 +40,8 @@ const HELPER_SYSTEM = [
   '- monsters: creatures from the free 5th-edition rules (SRD) written like "3 Goblins, 1 Ogre",',
   '  sized for the party level given. An invented creature may follow with a stand-in in brackets:',
   '  "2 Ash Hounds (as Hell Hound)". Leave it empty when no fight fits.',
-  '- Plain text, no markdown. Keep the fields you are not asked for empty.',
+  '- Plain text, no markdown. Keep the fields you are not asked for empty (ideas: an empty list).',
+  '- Be brief: the game master reads this at the table, mid-game.',
   '- When the place already has planned encounters, write monsters only for NEW creatures.',
 ].join(NL);
 
@@ -50,18 +51,20 @@ const TASK: Record<SceneHelperMode, string> = {
   npc: 'At the table, right now: invent a quick non-player character who fits here. In dmNotes give: name, look (one line), voice or manner, what they want, what they know, and a secret.',
   fight:
     'At the table, right now: a quick fight that fits this spot and the party. Put the creatures in monsters, and in dmNotes how they fight, the terrain to use, and when they flee.',
+  next: 'At the table, right now: the game master needs ideas for what happens next. Put exactly 3 ideas in ideas, each one or two short sentences, and different from each other: one moves the story on, one is a twist or complication, one is how someone or something reacts. Put 2-3 sentences in readAloud, second person, that carry the moment forward without deciding what the heroes do or revealing secrets.',
 };
 
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'description', 'readAloud', 'dmNotes', 'monsters'],
+  required: ['name', 'description', 'readAloud', 'dmNotes', 'monsters', 'ideas'],
   properties: {
     name: { type: 'string' },
     description: { type: 'string' },
     readAloud: { type: 'string' },
     dmNotes: { type: 'string' },
     monsters: { type: 'string' },
+    ideas: { type: 'array', items: { type: 'string' } },
   },
 };
 
@@ -123,8 +126,12 @@ export async function sceneHelperTurn(
     readAloud: clip(j.readAloud, 4000),
     dmNotes: clip(j.dmNotes, 4000),
     monsters: clip(j.monsters, 400),
+    ideas: (Array.isArray(j.ideas) ? j.ideas : [])
+      .map((x) => clip(x, 400))
+      .filter(Boolean)
+      .slice(0, 3),
   };
-  if (!Object.values(draft).some(Boolean)) {
+  if (!Object.values(draft).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)))) {
     return { kind: 'failed', message: 'The helper came back empty. Try again.' };
   }
   return { kind: 'ok', draft };
