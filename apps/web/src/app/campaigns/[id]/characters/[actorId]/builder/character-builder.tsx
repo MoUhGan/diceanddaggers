@@ -49,7 +49,7 @@ import { SpellPicker } from '../../../../../../features/characters/spell-picker'
 import { CharacterResponse, MAX_WISHES } from '@vtt/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { callGameApi, describeFailure } from '../../../../../../lib/game-api';
 import { WishPicker } from '../../../../../../features/characters/wish-picker';
 
@@ -131,6 +131,21 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
   const [portraitTick, setPortraitTick] = useState(0);
   const [b, setB] = useState<Draft>(EMPTY);
   const [step, setStep] = useState(0);
+  // Every step change (Next, Back, the step list, Fix on Review) lands at the top of the new
+  // step (owner request 2026-12-18); choices within a step never move the page.
+  const panelRef = useRef<HTMLElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    const panel = panelRef.current;
+    if (!panel) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    panel.querySelector<HTMLElement>('#step-title')?.focus({ preventScroll: true });
+  }, [step]);
   const [rolled, setRolled] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -243,12 +258,14 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
       </ol>
 
       <div className="builder-layout">
-        <section className="card stack builder-panel" aria-labelledby="step-title">
+        <section ref={panelRef} className="card stack builder-panel" aria-labelledby="step-title">
           <header className="builder-panel-head">
             <span className="eyebrow">
               Step {step + 1} of {STEPS.length}
             </span>
-            <h2 id="step-title">{STEPS[step]?.label}</h2>
+            <h2 id="step-title" tabIndex={-1}>
+              {STEPS[step]?.label}
+            </h2>
           </header>
 
           {step === 0 && (
