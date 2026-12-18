@@ -9666,36 +9666,47 @@ ul.pick-campaign {
   line-height: 0;
 }
 
-/* Signed-out front page (owner request 2026-12-18): a bigger logo that falls into the
-   screen from very close, lands with a small bounce, then the tagline and sign-in buttons
-   rise in underneath it. */
+/* Signed-out front page (owner requests 2026-12-18): a bigger logo falls into the screen from
+   very close, hits its spot with a squash and a soft gold flash, settles with a small bounce,
+   then the tagline, gold rule, buttons and status line arrive underneath in turn. */
+.home-front .home-hero-title {
+  position: relative;
+  isolation: isolate;
+}
 .home-front .home-hero-title .game-logo-hero {
   max-width: min(42rem, 94vw);
   height: clamp(6.5rem, 30vh, 16rem);
-  transform-origin: 50% 45%;
-  animation: logo-fall-in 1.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  transform-origin: 50% 60%;
+  animation: logo-fall-in 1.6s cubic-bezier(0.25, 0.8, 0.35, 1) both;
+  will-change: transform, opacity, filter;
 }
 @keyframes logo-fall-in {
+  /* the fall: huge, soft and bright, turning slightly as it comes down */
   0% {
     opacity: 0;
-    transform: scale(7);
-    filter: blur(10px) drop-shadow(0 40px 60px rgb(0 0 0 / 0));
+    transform: scale(5.5) rotate(-7deg);
+    filter: blur(6px) brightness(1.5) drop-shadow(0 30px 40px rgb(0 0 0 / 0));
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.45);
   }
-  18% {
+  12% {
     opacity: 1;
   }
-  55% {
-    transform: scale(0.9) translateY(4%);
-    filter: blur(0) drop-shadow(0 4px 8px rgb(0 0 0 / 0.7));
+  /* impact: a little flattened, the shadow tight under it */
+  42% {
+    transform: scale(1.04, 0.9) translateY(3%);
+    filter: blur(0) brightness(1.15) drop-shadow(0 3px 6px rgb(0 0 0 / 0.75));
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
   }
-  68% {
-    transform: scale(1.07) translateY(-3%);
+  /* rebound */
+  58% {
+    transform: scale(0.98, 1.04) translateY(-4%);
+    filter: brightness(1.05) drop-shadow(0 14px 22px rgb(0 0 0 / 0.45));
   }
-  80% {
-    transform: scale(0.97) translateY(1%);
+  72% {
+    transform: scale(1.015, 0.98) translateY(0.5%);
   }
-  90% {
-    transform: scale(1.015) translateY(-0.5%);
+  85% {
+    transform: scale(0.995, 1.01) translateY(-1%);
   }
   100% {
     opacity: 1;
@@ -9703,25 +9714,67 @@ ul.pick-campaign {
     filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.55));
   }
 }
-/* Underneath: the tagline, the gold rule and the buttons arrive once the logo has landed. */
+/* The gold flash behind the logo as it lands. */
+.home-front .home-hero-title::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: min(36rem, 90vw);
+  aspect-ratio: 2 / 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(240 198 116 / 0.55),
+    rgb(240 198 116 / 0.18) 55%,
+    transparent
+  );
+  transform: translate(-50%, -50%) scale(0.4);
+  opacity: 0;
+  pointer-events: none;
+  animation: logo-impact-glow 1.1s ease-out 0.62s both;
+}
+@keyframes logo-impact-glow {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+}
+/* Underneath, one after another once the logo has settled. */
+/* (Kept apart from the status line's rule: the CSS build merges selector lists into :is(),
+   whose specificity would then override the delays below.) */
 .home-front .home-hero-welcome,
-.home-front .home-front-actions {
-  animation: front-rise-in 0.6s ease-out both;
+.home-front .home-front-actions > * {
+  animation: front-rise-in 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 .home-front .home-hero-welcome {
-  animation-delay: 1.15s;
-}
-.home-front .home-front-actions {
-  animation-delay: 1.4s;
+  animation-delay: 1.2s;
 }
 .home-front .home-hero::after {
   transform-origin: center;
-  animation: front-rule-in 0.7s ease-out 1.2s both;
+  animation: front-rule-in 0.6s ease-out 1.35s both;
+}
+.home-front .home-front-actions > :first-child {
+  animation-delay: 1.5s;
+}
+.home-front .home-front-actions > :nth-child(2) {
+  animation-delay: 1.6s;
+}
+.home-screen-main:has(.home-front) .server-status {
+  animation: front-fade-in 0.55s ease-out 1.9s both;
 }
 @keyframes front-rise-in {
   from {
     opacity: 0;
-    transform: translateY(1.25rem);
+    transform: translateY(0.9rem);
   }
   to {
     opacity: 1;
@@ -9738,6 +9791,14 @@ ul.pick-campaign {
     transform: none;
   }
 }
+@keyframes front-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 /* The huge first frame must not add scroll bars; short screens keep their scrolling. */
 @media (min-height: 30rem) {
   .app-content:has(.home-front) {
@@ -9746,9 +9807,11 @@ ul.pick-campaign {
 }
 @media (prefers-reduced-motion: reduce) {
   .home-front .home-hero-title .game-logo-hero,
+  .home-front .home-hero-title::before,
   .home-front .home-hero-welcome,
-  .home-front .home-front-actions,
-  .home-front .home-hero::after {
+  .home-front .home-front-actions > *,
+  .home-front .home-hero::after,
+  .home-screen-main:has(.home-front) .server-status {
     animation: none;
   }
 }
