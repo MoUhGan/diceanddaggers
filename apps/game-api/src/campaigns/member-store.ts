@@ -28,6 +28,8 @@ export type MemberRow = {
   permissions: unknown;
   joinedAt: Date;
   version: number;
+  /** When they were last on a campaign page (presence, rarely written); null = never. */
+  lastSeenAt: Date | null;
 };
 
 export type MemberList = { actor: Actor; members: MemberRow[] };
@@ -70,11 +72,12 @@ type Row = {
   permissions: unknown;
   joined_at: Date;
   version: string;
+  last_seen_at: Date | null;
 };
 
 const MEMBER_COLUMNS = `
   m.profile_id, p.display_name, m.role, (c.owner_profile_id = m.profile_id) AS is_owner,
-  m.is_active, m.permissions, m.joined_at, m.version::text AS version`;
+  m.is_active, m.permissions, m.joined_at, m.version::text AS version, m.last_seen_at`;
 
 const toRow = (r: Row): MemberRow => ({
   profileId: r.profile_id,
@@ -85,6 +88,7 @@ const toRow = (r: Row): MemberRow => ({
   permissions: r.permissions,
   joinedAt: r.joined_at,
   version: Number(r.version),
+  lastSeenAt: r.last_seen_at,
 });
 
 const toActor = (a: CampaignAccess): Actor => ({

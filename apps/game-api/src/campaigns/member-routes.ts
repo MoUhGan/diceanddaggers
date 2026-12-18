@@ -54,6 +54,7 @@ export function toMemberSummary(viewer: Actor, m: MemberRow): MemberSummary {
     isOwner: m.isOwner,
     isSelf: m.profileId === viewer.profileId,
     canManage: canManage(viewer, target),
+    lastSeenAt: m.lastSeenAt?.toISOString() ?? null,
     admin: isMemberManager(viewer)
       ? {
           isActive: m.isActive,

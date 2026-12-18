@@ -3,10 +3,16 @@
  * Short timings stand in for the real ~45 s away / ~10 s grace; the tracker's own timing
  * rules are unit-tested with a fake clock (live/presence.test.ts).
  */
-import { PresenceStateEvent, PresenceUpdatedEvent } from '@vtt/shared';
+import {
+  MemberListResponse,
+  PresenceStateEvent,
+  PresenceUpdatedEvent,
+  PresenceWatchAck,
+} from '@vtt/shared';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  ask,
   inbox,
   join,
   liveClients,
@@ -197,5 +203,115 @@ describe('presence (T2.37)', () => {
     await joined('carmen', A());
     await quiet(150);
     expect(bob.slice(heard).some((m) => m.name.startsWith('presence.'))).toBe(false);
+  });
+});
+
+/** Watch presence the way every campaign page does (owner request 2026-12-18). */
+const watch = async (s: Socket, campaignId: string) =>
+  PresenceWatchAck.parse(await ask(s, 'presence.watch', { protocolVersion: 1, campaignId }));
+
+async function watching(who: IdentityName, campaignId: string): Promise<[Socket, Inbox]> {
+  const s = await clients.connect(who);
+  const all = inbox(s, { presence: true });
+  const r = await watch(s, campaignId);
+  if (!r.ok) throw new Error('watch failed');
+  return [s, all];
+}
+
+describe('presence watch on every campaign page (owner request 2026-12-18)', () => {
+  it('any member is online while watching and hears changes, with no game state at all', async () => {
+    const [, alice] = await joined('alice', A());
+    const drew = await clients.connect('drew'); // a spectator: no table needed
+    const drewGame = inbox(drew);
+    const drewAll = inbox(drew, { presence: true });
+    const r = await watch(drew, A());
+    expect(r.ok && r.members.map((m) => m.profileId)).toContain(pid('drew'));
+    await until(() => updates(alice, A()).some(([p, s]) => p === pid('drew') && s === 'online'));
+    await joined('bob', A());
+    await until(() => updates(drewAll, A()).some(([p, s]) => p === pid('bob') && s === 'online'));
+    await quiet(100);
+    // Only presence: no snapshot, token, chat or other game events.
+    expect(drewGame.filter((m) => m.name !== 'connect')).toEqual([]);
+  });
+
+  it('needs no ready character: a player the table turns away still shows online', async () => {
+    await w.cleanup();
+    w = await createWorld(h.pool, h.key); // players need a ready character to play
+    const [, alice] = await joined('alice', A());
+    const bob = await clients.connect('bob');
+    await expect(join(bob, A())).rejects.toThrow();
+    expect((await watch(bob, A())).ok).toBe(true);
+    await until(() => updates(alice, A()).some(([p, s]) => p === pid('bob') && s === 'online'));
+  });
+
+  it('a non-member is refused, never appears and hears nothing', async () => {
+    const [, alice] = await joined('alice', A());
+    const erin = await clients.connect('erin');
+    const erinBox = inbox(erin, { presence: true });
+    const r = await watch(erin, A());
+    expect(r).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    beat(erin, A());
+    await joined('bob', A());
+    await quiet(200);
+    expect(about(alice, 'erin')).toBe(false);
+    expect(erinBox.some((m) => m.name.startsWith('presence.'))).toBe(false);
+  });
+
+  it('watching B says nothing about A, and switching campaigns leaves the first', async () => {
+    const [, carmen] = await joined('carmen', A()); // in A only
+    const [bobSock] = await watching('bob', A());
+    await until(() => updates(carmen, A()).some(([p, s]) => p === pid('bob') && s === 'online'));
+    expect((await watch(bobSock, B())).ok).toBe(true);
+    await until(() => updates(carmen, A()).some(([p, s]) => p === pid('bob') && s === 'offline'));
+    const [, erinBox] = await watching('erin', B());
+    await quiet(150);
+    expect(about(carmen, 'erin')).toBe(false);
+    expect(updates(erinBox, A())).toEqual([]);
+  });
+
+  it('unwatching goes offline at once; a removed member goes offline at once and hears no more', async () => {
+    const [, alice] = await joined('alice', A());
+    const [drew] = await watching('drew', A());
+    await until(() => updates(alice, A()).some(([p]) => p === pid('drew')));
+    expect(await ask(drew, 'presence.unwatch', { protocolVersion: 1, campaignId: A() })).toEqual({
+      ok: true,
+    });
+    await until(() => updates(alice, A()).some(([p, s]) => p === pid('drew') && s === 'offline'));
+
+    const [, bob] = await watching('bob', A());
+    await until(() => updates(alice, A()).some(([p, s]) => p === pid('bob') && s === 'online'));
+    const at = Date.now();
+    const r = await w.as(h.app, 'alice', 'DELETE', `/api/campaigns/${A()}/members/${pid('bob')}`);
+    expect(r.statusCode).toBe(204);
+    await until(() => updates(alice, A()).some(([p, s]) => p === pid('bob') && s === 'offline'));
+    expect(Date.now() - at).toBeLessThan(GRACE_MS);
+    await until(() => bob.some((m) => m.name === 'campaign.access_changed'));
+    const heard = bob.length;
+    await joined('carmen', A());
+    await quiet(150);
+    expect(bob.slice(heard).some((m) => m.name.startsWith('presence.'))).toBe(false);
+  });
+
+  it('heartbeats keep a watcher online, and the member list shows when they were last seen', async () => {
+    const [, alice] = await joined('alice', A());
+    const [drewSock] = await watching('drew', A());
+    const keep = setInterval(() => beat(drewSock, A()), AWAY_MS / 4);
+    try {
+      await quiet(AWAY_MS + 200);
+      expect(updates(alice, A()).filter(([p]) => p === pid('drew'))).toEqual([
+        [pid('drew'), 'online'],
+      ]);
+    } finally {
+      clearInterval(keep);
+    }
+    let seen: string | null = null;
+    for (let i = 0; i < 50 && !seen; i++) {
+      const res = await w.as(h.app, 'bob', 'GET', `/api/campaigns/${A()}/members`);
+      seen =
+        MemberListResponse.parse(res.json()).data.find((m) => m.profileId === pid('drew'))
+          ?.lastSeenAt ?? null;
+      if (!seen) await quiet(20);
+    }
+    expect(seen).not.toBeNull();
   });
 });

@@ -12,6 +12,7 @@ import { createSnapshotStore } from './live/snapshot-store.js';
 import { createViewCursorCodec } from './live/view-cursor.js';
 import { createCommandPipeline } from './live/command-pipeline.js';
 import { createLastSeenWriter } from './live/last-seen.js';
+import { createPresenceMember } from './live/presence-member.js';
 import { createPlayable } from './actors/eligibility.js';
 import { previewTarget } from './live/token-commands.js';
 import { createInviteStore } from './campaigns/invite-store.js';
@@ -75,7 +76,8 @@ async function main(): Promise<void> {
       snapshots,
       pipeline: createCommandPipeline(pool),
       previews: (access, campaignId, tokenId) => previewTarget(pool, access, campaignId, tokenId),
-      presence: { touch: createLastSeenWriter(pool) }, // T2.37
+      // T2.37; the watch on every campaign page (owner request 2026-12-18)
+      presence: { touch: createLastSeenWriter(pool), member: createPresenceMember(pool) },
       playable: createPlayable(pool), // T2.15 play gate
     },
   });

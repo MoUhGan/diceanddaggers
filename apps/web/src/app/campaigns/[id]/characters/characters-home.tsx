@@ -14,6 +14,7 @@ import {
 import { callGameApi, describeFailure } from '../../../../lib/game-api';
 import { BringCharacter } from '../../../../features/characters/bring-character';
 import { CharacterPortrait } from '../../../../features/characters/character-portrait';
+import { PresenceDot } from '../../../../features/live/campaign-presence';
 
 /**
  * My Characters (UI_UX_SPEC.md §6.1) — T2.03. Players see their own characters and can start
@@ -340,7 +341,10 @@ function ReviewQueue({ data }: { data: CampaignCharacters }) {
               <Link href={`/campaigns/${c.id}/characters/${x.id}`}>
                 <strong>{x.name}</strong>
               </Link>{' '}
-              <span className="muted">({x.ownerDisplayName})</span>
+              <span className="muted">
+                (<PresenceDot profileId={x.ownerProfileId} />
+                {x.ownerDisplayName})
+              </span>
             </li>
           ))}
         </ul>
@@ -374,7 +378,10 @@ function Party({ data }: { data: CampaignCharacters }) {
                     .filter(Boolean)
                     .join(', ') || 'No class yet'}
                 </span>
-                <span className="muted small">Played by {e.sheet.ownerDisplayName}</span>
+                <span className="muted small">
+                  <PresenceDot profileId={e.sheet.ownerProfileId} />
+                  Played by {e.sheet.ownerDisplayName}
+                </span>
               </span>
             </Link>
             <span className="char-tile-badges">
@@ -399,7 +406,10 @@ function Party({ data }: { data: CampaignCharacters }) {
               <span className="char-tile-text">
                 <strong>{e.summary.name}</strong>
                 <span className="muted small">{e.summary.classLabel ?? 'Adventurer'}</span>
-                <span className="muted small">Played by {e.summary.ownerDisplayName}</span>
+                <span className="muted small">
+                  <PresenceDot profileId={e.summary.ownerProfileId} />
+                  Played by {e.summary.ownerDisplayName}
+                </span>
               </span>
             </span>
             {e.summary.isSelected && (

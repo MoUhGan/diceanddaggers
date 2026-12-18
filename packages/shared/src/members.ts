@@ -102,6 +102,8 @@ export const MemberSummary = z
     isSelf: z.boolean(),
     /** Whether THIS viewer may manage this member (UI hint; the server re-checks). */
     canManage: z.boolean(),
+    /** Last time on a campaign page (owner request 2026-12-18: "last seen"); null = never. */
+    lastSeenAt: z.string().nullable(),
     admin: MemberAdmin.nullable(),
   })
   .strict();

@@ -8,6 +8,7 @@ import { loadEnv, type Env } from '../env.js';
 import { createDbPool } from '../infra/database.js';
 import { createCommandPipeline } from '../live/command-pipeline.js';
 import { createLastSeenWriter } from '../live/last-seen.js';
+import { createPresenceMember } from '../live/presence-member.js';
 import { createPlayable } from '../actors/eligibility.js';
 import type { PresenceTiming } from '../live/presence.js';
 import type { LiveRateLimits } from '../realtime/rate-limits.js';
@@ -66,6 +67,7 @@ export async function startLiveHarness(
         ...(opts.playRecheckMs ? { playRecheckMs: opts.playRecheckMs } : {}),
         presence: {
           touch: createLastSeenWriter(pool),
+          member: createPresenceMember(pool),
           ...(opts.presence ? { timing: opts.presence } : {}),
         },
       },

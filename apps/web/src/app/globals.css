@@ -678,6 +678,19 @@ button.danger {
 .presence-offline {
   background: transparent;
 }
+/* Online dots beside names on every campaign page (owner request 2026-12-18). */
+.presence-tag {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+.presence-tag .presence-dot {
+  margin-right: 0.35rem;
+}
+.presence-tag .presence-words {
+  margin-right: 0.25rem;
+}
 
 /* Character sheet (T2.03): label / value pairs. */
 .sheet-grid {

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CommandResult } from '../../../../features/live/use-campaign-live';
 import { callGameApi } from '../../../../lib/game-api';
 import { LogText, type NameColors } from './log-line';
+import { PresenceDot } from '../../../../features/live/campaign-presence';
 
 /**
  * Campaign chat and whispers (MVP-2; redesigned like a messenger, owner feedback
@@ -160,6 +161,7 @@ export function ChatPanel({
                   <span className="chat2-meta">
                     {!mine && (
                       <span style={{ color: `hsl(${hue} 70% 68%)` }}>
+                        <PresenceDot profileId={m.from.profileId} />
                         <Who person={m.from} strong />
                       </span>
                     )}

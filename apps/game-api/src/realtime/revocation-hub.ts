@@ -36,6 +36,9 @@ export const roomsOf = (campaignId: string) => [
   `campaign:${campaignId}:dm`,
 ];
 
+/** Who-is-online watchers on campaign pages (owner request 2026-12-18). */
+export const presenceRoomOf = (campaignId: string) => `presence:${campaignId}`;
+
 export class SocketRevocationHub implements RevocationHub {
   #io: Server | null = null;
 
@@ -49,7 +52,7 @@ export class SocketRevocationHub implements RevocationHub {
     if (!io) return;
     for (const p of profileIds) {
       const sockets = io.in(`profile:${p}`);
-      sockets.socketsLeave(roomsOf(campaignId));
+      sockets.socketsLeave([...roomsOf(campaignId), presenceRoomOf(campaignId)]);
       io.to(`profile:${p}`).emit('campaign.access_changed', {
         campaignId,
         reason: 'membership_changed',
@@ -73,12 +76,13 @@ export class SocketRevocationHub implements RevocationHub {
     const io = this.#io;
     if (!io) return;
     const [room] = roomsOf(campaignId);
-    // Tell everyone currently in the campaign room, then empty both rooms.
-    io.to(room as string).emit('campaign.access_changed', {
+    const watchers = presenceRoomOf(campaignId);
+    // Tell everyone in the campaign room or watching presence, then empty those rooms.
+    io.to([room as string, watchers]).emit('campaign.access_changed', {
       campaignId,
       reason,
     } satisfies AccessChanged);
-    io.in(roomsOf(campaignId)).socketsLeave(roomsOf(campaignId));
+    io.in([...roomsOf(campaignId), watchers]).socketsLeave([...roomsOf(campaignId), watchers]);
   }
 }
 

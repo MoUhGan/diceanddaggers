@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { callGameApi, describeFailure, GameApiError } from '../../../lib/game-api';
+import { PresenceDot } from '../../../features/live/campaign-presence';
 
 /**
  * Campaign members (T1.13). Everyone sees names and roles. Management controls appear
@@ -250,7 +251,8 @@ function MemberRow({
       <span>
         <strong>{m.displayName}</strong>
         {m.isSelf && <span className="muted"> (you)</span>}{' '}
-        <span className="chip">{ROLE_TEXT[m.role]}</span>
+        <span className="chip">{ROLE_TEXT[m.role]}</span>{' '}
+        <PresenceDot profileId={m.profileId} lastSeenAt={m.lastSeenAt} withText />
       </span>
       {editable && !open && (
         <button type="button" onClick={() => setOpen(true)} aria-label={`Manage ${m.displayName}`}>

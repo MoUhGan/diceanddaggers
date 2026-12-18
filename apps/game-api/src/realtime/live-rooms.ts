@@ -3,6 +3,7 @@ import {
   CampaignLeaveRequest,
   PRESENCE_EVENTS,
   PresenceHeartbeat,
+  PresenceWatchRequest,
   SceneViewRequest,
   TOKEN_EVENTS,
   TokenDragPreview,
@@ -16,6 +17,7 @@ import {
   type LiveErrorCode,
   type PresenceStateEvent,
   type PresenceUpdatedEvent,
+  type PresenceWatchAck,
   type Snapshot,
   type SnapshotAck,
   type TokenPreviewEvent,
@@ -40,7 +42,7 @@ import {
   RefusalLog,
   type LiveRateLimits,
 } from './rate-limits.js';
-import { roomsOf } from './revocation-hub.js';
+import { presenceRoomOf, roomsOf } from './revocation-hub.js';
 
 type LimitName = 'move' | 'command' | 'preview' | 'join' | 'heartbeat';
 
@@ -72,7 +74,14 @@ type LimitName = 'move' | 'command' | 'preview' | 'join' | 'heartbeat';
  * - Transport closing (`disconnecting`) → offline after a grace period; leaving the campaign
  *   room while connected (leave, access-change eviction — the adapter's `leave-room`) →
  *   offline at once.
- * - Changes go only to sockets subscribed AND authorized in that campaign.
+ * - Changes go only to sockets subscribed AND authorized in that campaign, and to watchers.
+ *
+ * Presence watch (owner request 2026-12-18): online dots on every campaign page.
+ * - `presence.watch` needs current membership (any role; no play gate) and sends only the
+ *   presence list, never game state. The watching socket counts as present under its own
+ *   key (`<socket id>#watch`), so a socket may watch and sit at the table at once.
+ * - Watchers sit in `presence:<id>`; access changes empty that room like the campaign
+ *   rooms (revocation hub), which ends the watch at once.
  */
 
 /** What one subscriber is, for projection. */
@@ -157,6 +166,8 @@ export const liveEventNames = (commands: readonly LiveCommand[]) => [
   TOKEN_EVENTS_IN.preview,
   PING_EVENTS.ping,
   PRESENCE_EVENTS.heartbeat,
+  PRESENCE_EVENTS.watch,
+  PRESENCE_EVENTS.unwatch,
   ...commands.map((c) => c.event),
 ];
 
@@ -190,6 +201,8 @@ type Sub = {
 declare module 'socket.io' {
   interface SocketData {
     live?: Sub;
+    /** The campaign whose presence this socket watches (owner request 2026-12-18). */
+    watch?: { campaignId: string; profileId: string };
     liveQueue?: Promise<unknown>;
     /** Requests accepted but not yet answered (T2.38 cap). */
     livePending?: number;
@@ -225,6 +238,8 @@ export type LiveDeps = {
 export type PresenceDeps = {
   timing?: Partial<PresenceTiming>;
   touch?: (campaignId: string, profileId: string) => Promise<void>;
+  /** Is this person a current member (any role)? Without it, watching is refused. */
+  member?: (campaignId: string, profileId: string) => Promise<boolean>;
 };
 
 const err = (code: LiveErrorCode, message: string, retryable = false): LiveError => ({
@@ -250,6 +265,9 @@ export type LiveRooms = Publisher & {
 };
 
 const CAMPAIGN_ROOM = /^campaign:([0-9a-f-]{36})$/i;
+const PRESENCE_ROOM = /^presence:([0-9a-f-]{36})$/i;
+/** A watching socket's own presence key, apart from its table subscription. */
+const watchKey = (socketId: string) => `${socketId}#watch`;
 
 export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
   const commands = deps.commands;
@@ -263,13 +281,17 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
   const timing: PresenceTiming = { ...DEFAULT_PRESENCE_TIMING, ...deps.presence?.timing };
   /** Sockets subscribed to AND authorized in a campaign. */
   function audience(campaignId: string): Socket[] {
-    const out: Socket[] = [];
+    const out = new Set<Socket>();
     for (const id of io.sockets.adapter.rooms.get(roomOf(campaignId)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       const sub = socket?.data.live;
-      if (socket && sub?.access && sub.campaignId === campaignId) out.push(socket);
+      if (socket && sub?.access && sub.campaignId === campaignId) out.add(socket);
     }
-    return out;
+    for (const id of io.sockets.adapter.rooms.get(presenceRoomOf(campaignId)) ?? []) {
+      const socket = io.sockets.sockets.get(id);
+      if (socket?.data.watch?.campaignId === campaignId) out.add(socket);
+    }
+    return [...out];
   }
   const presence = new PresenceTracker(timing, {
     changed(campaignId: string, profileId: string, status: PresenceChange) {
@@ -288,6 +310,12 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
   io.sockets.adapter.on('leave-room', (room: string, socketId: string) => {
     const m = CAMPAIGN_ROOM.exec(room);
     if (m?.[1]) presence.leave(socketId, Date.now(), m[1]);
+    const w = PRESENCE_ROOM.exec(room);
+    if (w?.[1]) {
+      presence.leave(watchKey(socketId), Date.now(), w[1]);
+      const socket = io.sockets.sockets.get(socketId);
+      if (socket?.data.watch?.campaignId === w[1]) socket.data.watch = undefined;
+    }
   });
   // ---- Rate limits (T2.38, §11.2) ----
   const limits: LiveRateLimits = { ...DEFAULT_LIVE_RATE_LIMITS, ...deps.rateLimits };
@@ -331,10 +359,15 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
   function heartbeat(socket: Socket, payload: unknown) {
     const req = PresenceHeartbeat.safeParse(payload);
     if (!req.success) return;
-    const sub = socket.data.live;
-    if (!sub?.access || !subscribed(socket, req.data.campaignId)) return;
+    const { campaignId } = req.data;
+    const atTable = !!socket.data.live?.access && subscribed(socket, campaignId);
+    const watching =
+      socket.data.watch?.campaignId === campaignId && socket.rooms.has(presenceRoomOf(campaignId));
+    if (!atTable && !watching) return;
     if (!allowed(socket, 'heartbeat', socket.id, PRESENCE_EVENTS.heartbeat)) return;
-    presence.beat(req.data.campaignId, socket.id, Date.now());
+    const now = Date.now();
+    if (atTable) presence.beat(campaignId, socket.id, now);
+    if (watching) presence.beat(campaignId, watchKey(socket.id), now);
   }
 
   function leaveAll(socket: Socket) {
@@ -676,7 +709,53 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
 
       // Presence (T2.37): heartbeats carry no ACK and are never stored.
       socket.on(PRESENCE_EVENTS.heartbeat, (payload: unknown) => heartbeat(socket, payload));
-      socket.on('disconnecting', () => presence.disconnect(socket.id, Date.now()));
+      socket.on('disconnecting', () => {
+        const now = Date.now();
+        presence.disconnect(socket.id, now);
+        presence.disconnect(watchKey(socket.id), now);
+      });
+
+      // Presence watch (owner request 2026-12-18): who is online, on every campaign page.
+      const watchFail = (e: LiveError): PresenceWatchAck => ({ ok: false, error: e });
+      on<PresenceWatchAck>(
+        socket,
+        PRESENCE_EVENTS.watch,
+        async (payload, ack) => {
+          const req = PresenceWatchRequest.safeParse(payload);
+          if (!req.success) return ack(watchFail(INVALID));
+          const { campaignId } = req.data;
+          const prev = socket.data.watch;
+          if (prev && prev.campaignId !== campaignId) {
+            await socket.leave(presenceRoomOf(prev.campaignId));
+          }
+          const member = deps.presence?.member;
+          if (!member || !(await member(campaignId, profileId()))) {
+            if (socket.data.watch?.campaignId === campaignId) {
+              await socket.leave(presenceRoomOf(campaignId));
+            }
+            return ack(watchFail(err('NOT_FOUND', 'Not found.')));
+          }
+          socket.data.watch = { campaignId, profileId: profileId() };
+          await socket.join(presenceRoomOf(campaignId));
+          presence.connect(campaignId, profileId(), watchKey(socket.id), Date.now());
+          ack({ ok: true, members: presence.list(campaignId) });
+        },
+        watchFail,
+        'join',
+      );
+      on<LeaveAck>(
+        socket,
+        PRESENCE_EVENTS.unwatch,
+        async (payload, ack) => {
+          const req = PresenceWatchRequest.safeParse(payload);
+          if (!req.success) return ack({ ok: false, error: INVALID });
+          if (socket.data.watch?.campaignId === req.data.campaignId) {
+            await socket.leave(presenceRoomOf(req.data.campaignId));
+          }
+          ack({ ok: true });
+        },
+        (e) => ({ ok: false, error: e }),
+      );
 
       on<SnapshotAck>(
         socket,

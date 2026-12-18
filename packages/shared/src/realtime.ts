@@ -141,12 +141,24 @@ export const PRESENCE_EVENTS = {
   heartbeat: 'presence.heartbeat',
   state: 'presence.state',
   updated: 'presence.updated',
+  /** Online dots on every campaign page (owner request 2026-12-18): presence only, no game. */
+  watch: 'presence.watch',
+  unwatch: 'presence.unwatch',
 } as const;
 
 export const PresenceHeartbeat = z
   .object({ protocolVersion: ProtocolVersion, campaignId: z.uuid() })
   .strict();
 export type PresenceHeartbeat = z.infer<typeof PresenceHeartbeat>;
+
+/**
+ * `presence.watch` (with ack): any current member (any role, no play gate) is counted as
+ * present and receives `presence.updated` for that campaign. It never carries game state.
+ * Heartbeats use `presence.heartbeat` as on the table. Access changes end the watch with
+ * `campaign.access_changed`; the client may watch again.
+ */
+export const PresenceWatchRequest = PresenceHeartbeat;
+export type PresenceWatchRequest = z.infer<typeof PresenceWatchRequest>;
 
 export const PresenceStatus = z.enum(['online', 'away']);
 export type PresenceStatus = z.infer<typeof PresenceStatus>;
@@ -170,3 +182,14 @@ export const PresenceUpdatedEvent = z
   })
   .strict();
 export type PresenceUpdatedEvent = z.infer<typeof PresenceUpdatedEvent>;
+
+export const PresenceWatchAck = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      members: z.array(z.object({ profileId: z.uuid(), status: PresenceStatus }).strict()),
+    })
+    .strict(),
+  z.object({ ok: z.literal(false), error: LiveError }).strict(),
+]);
+export type PresenceWatchAck = z.infer<typeof PresenceWatchAck>;

@@ -17,6 +17,7 @@ import { SheetView } from '../../../../../features/characters/sheet-view';
 import { STATUS_TEXT } from '../../../../../features/characters/character-labels';
 import { PortraitUpload } from '../../../../../features/characters/character-portrait';
 import { SheetHeroPainter } from '../../../../../features/characters/hero-painter';
+import { PresenceDot } from '../../../../../features/live/campaign-presence';
 import { DeleteCharacter } from '../../../../../features/characters/delete-character';
 import { DownloadCharacter } from '../../../../../features/characters/download-character';
 import { ReadyCheck } from '../../../../../features/characters/ready-check';
@@ -121,7 +122,10 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
     return (
       <div data-testid="character-summary">
         <h1>{e.summary.name}</h1>
-        <p className="muted">Played by {e.summary.ownerDisplayName}</p>
+        <p className="muted">
+          <PresenceDot profileId={e.summary.ownerProfileId} />
+          Played by {e.summary.ownerDisplayName}
+        </p>
         <p>
           Condition: <strong>{HEALTH_TEXT[e.summary.healthBand]}</strong>
         </p>
@@ -288,7 +292,10 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
                   Playing
                 </span>
               )}
-              <span className="muted small">Played by {shown.ownerDisplayName}</span>
+              <span className="muted small">
+                <PresenceDot profileId={shown.ownerProfileId} />
+                Played by {shown.ownerDisplayName}
+              </span>
             </p>
           </>
         }
