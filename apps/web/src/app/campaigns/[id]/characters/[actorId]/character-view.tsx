@@ -16,6 +16,7 @@ import { SheetPdfPanel } from '../../../../../features/characters/sheet-pdf-pane
 import { SheetView } from '../../../../../features/characters/sheet-view';
 import { STATUS_TEXT } from '../../../../../features/characters/character-labels';
 import { PortraitUpload } from '../../../../../features/characters/character-portrait';
+import { SheetHeroPainter } from '../../../../../features/characters/hero-painter';
 import { DeleteCharacter } from '../../../../../features/characters/delete-character';
 import { DownloadCharacter } from '../../../../../features/characters/download-character';
 import { ReadyCheck } from '../../../../../features/characters/ready-check';
@@ -296,13 +297,16 @@ export function CharacterView({ campaignId, actorId }: { campaignId: string; act
           (mine || state.campaign.isOwner) &&
           e.sheet.status !== 'retired' &&
           e.sheet.status !== 'rejected' ? (
-            <PortraitUpload
-              campaignId={campaignId}
-              actorId={e.sheet.id}
-              hasPortrait={!!e.sheet.portraitAssetId}
-              onDone={() => void load()}
-              compact
-            />
+            <>
+              <PortraitUpload
+                campaignId={campaignId}
+                actorId={e.sheet.id}
+                hasPortrait={!!e.sheet.portraitAssetId}
+                onDone={() => void load()}
+                compact
+              />
+              <SheetHeroPainter sheet={e.sheet} onDone={() => void load()} />
+            </>
           ) : undefined
         }
         extraTabs={[{ id: 'edit', icon: 'pencil', label: 'Edit', content: editor }]}

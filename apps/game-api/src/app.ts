@@ -29,6 +29,7 @@ import {
   type sceneHelperTurn,
 } from './scenes/scene-helper.js';
 import { registerMemorialRoutes } from './live/memorial-routes.js';
+import { registerHeroPortraitRoutes } from './actors/hero-portrait-routes.js';
 import type { expandChapterDraft, generateStoryDraft } from './story/story-ai.js';
 import type { writeTransition } from './story/story-transition.js';
 import { registerActorRoutes } from './actors/actor-routes.js';
@@ -99,6 +100,8 @@ export type BuildAppOptions = {
   /** Test seams for the scene helper and painter (owner request 2026-11-24). */
   sceneHelper?: typeof sceneHelperTurn;
   scenePainter?: typeof paintScene;
+  /** Test seam for Paint my hero (owner request 2026-12-18). */
+  heroPainter?: typeof paintScene;
   /** Invitation redemption (T1.15). Route registered when set. */
   redeemStore?: RedeemStore;
   /** Private uploads and reads (T2.25). Routes are registered when set (needs accessDb). */
@@ -311,6 +314,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
       opts.sceneHelper,
       opts.scenePainter,
     );
+  if (opts.accessDb) registerHeroPortraitRoutes(app, opts.accessDb, env.ai, opts.heroPainter);
   if (opts.accessDb) registerHomebrewRoutes(app, opts.accessDb);
   if (opts.accessDb) registerMyCharactersRoutes(app, opts.accessDb);
   if (opts.waiverStore && opts.accessDb)

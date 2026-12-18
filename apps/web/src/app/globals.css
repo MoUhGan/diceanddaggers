@@ -2947,6 +2947,66 @@ ul[data-testid='missing-fields'] li {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* Paint my hero (owner request 2026-12-18): Review step card and the sheet's pop-up. */
+.hero-painter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  background: color-mix(in srgb, var(--focus) 6%, transparent);
+}
+.hero-painter:not(.open) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.hero-painter-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+.hero-painter-head > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--focus);
+}
+.hero-painter-head p {
+  margin: 0.1rem 0 0;
+}
+.hero-painter textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.45;
+}
+.hero-painter-preview {
+  display: block;
+  width: min(20rem, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 40%, transparent);
+  box-shadow: 0 0.4rem 1.4rem rgb(0 0 0 / 0.35);
+}
+.hero-painter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.hero-painter-modal .hero-painter {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.hero-paint-mini {
+  border: 0;
+  background: none;
+}
 /* Party list: one person per line, group headings on their own line. */
 .party-list {
   flex-direction: column;

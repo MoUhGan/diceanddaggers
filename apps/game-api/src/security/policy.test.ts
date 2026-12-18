@@ -243,6 +243,7 @@ describe('every /api route declares its access policy — T1.16', () => {
         'PATCH /api/campaigns/:campaignId/actors/:actorId → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/build → campaign.read',
         'POST /api/campaigns/:campaignId/actors/:actorId/level-up → campaign.read',
+        'POST /api/campaigns/:campaignId/actors/:actorId/portrait/paint → campaign.read',
         // Change spells (owner request 2026-11-23): owner or DM checked in the handler.
         'POST /api/campaigns/:campaignId/actors/:actorId/spells → campaign.read',
         'DELETE /api/campaigns/:campaignId/actors/:actorId → campaign.read',

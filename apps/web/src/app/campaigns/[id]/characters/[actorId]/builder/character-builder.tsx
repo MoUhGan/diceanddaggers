@@ -38,6 +38,10 @@ import {
   CharacterPortrait,
   PortraitUpload,
 } from '../../../../../../features/characters/character-portrait';
+import {
+  HeroPainter,
+  heroInputFromSheet,
+} from '../../../../../../features/characters/hero-painter';
 import { ClassPortrait } from '../../../../../../features/characters/class-portraits/ClassPortrait';
 import { BackgroundArt } from '../../../../../../features/characters/background-art/BackgroundArt';
 import { SpeciesPortrait } from '../../../../../../features/characters/species-portraits/SpeciesPortrait';
@@ -120,7 +124,9 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(actorId)}`;
   const back = `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(actorId)}`;
   const [loaded, setLoaded] = useState<
-    { name: string; version: number; portraitAssetId: string | null } | 'missing' | null
+    | { name: string; version: number; portraitAssetId: string | null; appearance: string }
+    | 'missing'
+    | null
   >(null);
   const [portraitTick, setPortraitTick] = useState(0);
   const [b, setB] = useState<Draft>(EMPTY);
@@ -138,6 +144,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
           name: d.sheet.name,
           version: d.sheet.version,
           portraitAssetId: d.sheet.portraitAssetId,
+          appearance: d.sheet.appearance,
         });
         if (d.sheet.build) {
           const prev = d.sheet.build as CharacterBuild;
@@ -1117,6 +1124,22 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     <p className="muted small">Check the summary on the right, then save.</p>
                   </div>
                 </div>
+              )}
+              {preview && cls && (
+                <HeroPainter
+                  campaignId={campaignId}
+                  actorId={actorId}
+                  hero={heroInputFromSheet(preview, {
+                    species: sp?.name,
+                    className: cls.name,
+                    classDetail: cls.choice?.options.find((o) => o.id === b.classOption)?.name,
+                    background: bg?.name,
+                    alignment: b.alignment,
+                    appearance: loaded.appearance,
+                  })}
+                  onDone={() => setPortraitTick((n) => n + 1)}
+                  lead="Optional: turn your choices into a painted portrait. You can also do this later from the sheet."
+                />
               )}
               <div className="review-save">
                 <button

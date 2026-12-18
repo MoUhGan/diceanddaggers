@@ -27,6 +27,7 @@ export * from './ping';
 export * from './story';
 export * from './story-forge';
 export * from './scene-helper';
+export * from './hero-portrait';
 export * from './homebrew';
 export * from './token-models';
 export * from './token-model-catalog';

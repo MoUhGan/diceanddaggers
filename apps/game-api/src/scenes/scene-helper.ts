@@ -135,11 +135,22 @@ export type PaintResult =
   | { kind: 'unavailable'; message: string }
   | { kind: 'failed'; message: string };
 
-/** A painted top-down battle map (1536 × 1024, the 3:2 shape of a 30 × 20 square scene). */
+export type PaintOptions = {
+  size?: '1536x1024' | '1024x1024' | '1024x1536';
+  quality?: 'high' | 'medium' | 'low';
+  /** PNG by default; JPEG keeps a portrait well under the 5 MB upload limit. */
+  format?: 'png' | 'jpeg';
+};
+
+/**
+ * A painted picture. By default a top-down battle map (1536 × 1024, the 3:2 shape of a
+ * 30 × 20 square scene); hero portraits pass their own size and format.
+ */
 export async function paintScene(
   cfg: AiConfig & { imageModel?: string },
   prompt: string,
   fetchImpl: typeof fetch = fetch,
+  opts: PaintOptions = {},
 ): Promise<PaintResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 180_000);
@@ -151,8 +162,9 @@ export async function paintScene(
       body: JSON.stringify({
         model: cfg.imageModel ?? 'gpt-image-2',
         prompt,
-        size: '1536x1024',
-        quality: 'high',
+        size: opts.size ?? '1536x1024',
+        quality: opts.quality ?? 'high',
+        ...(opts.format && opts.format !== 'png' ? { output_format: opts.format } : {}),
         n: 1,
       }),
     });
