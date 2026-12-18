@@ -69,6 +69,62 @@ const BACKGROUND_LOOK: Record<string, string> = {
 };
 
 /**
+ * What each species looks like (owner request 2026-12-18: the painter does not know the
+ * game's own species, e.g. Forged, and paints a human). Original wording, not rules text.
+ * Keyed by the species name, lower case; variants ("Elf (Drow)") add their own touch.
+ */
+const SPECIES_LOOK: Record<string, string> = {
+  forged:
+    'a Forged: not a human but an artificial, mechanical person built from riveted metal plates and dark wood, with a sculpted metal face, glowing eyes, visible joints, gears and pistons, and small brass steam vents on the shoulders',
+  dragonborn:
+    'a dragonborn: a tall, dragon-like humanoid covered in scales, with a draconic head, snout and frills, clawed hands and no tail',
+  dwarf: 'a dwarf: short, stocky and broad-shouldered, about four and a half feet tall',
+  elf: 'an elf: tall and slender with long pointed ears and fine, ageless features',
+  gnome: 'a gnome: very small, about three feet tall, with a large nose and bright, curious eyes',
+  goliath:
+    'a goliath: a towering humanoid seven to eight feet tall, powerfully built, with grey, stone-like skin marked with dark patterns',
+  halfling: 'a halfling: small, about three feet tall, round-faced, nimble and barefoot',
+  orc: 'an orc: tall and muscular, with grey-green skin, small tusks and a strong jaw',
+  tiefling:
+    'a tiefling: humanlike, with large curling horns, a long thin tail and unusually coloured skin and eyes',
+};
+const VARIANT_LOOK: Record<string, string> = {
+  drow: 'dark grey skin and white hair',
+  'high elf': 'an elegant, scholarly bearing',
+  'wood elf': 'a weathered, woodland look with leaves and earthy tones',
+  "cloud's jaunt": 'pale blue-grey skin like a stormy sky',
+  "fire's burn": 'ember-red markings that glow faintly',
+  "frost's chill": 'icy blue-white skin rimed with frost',
+  "hill's tumble": 'earthy brown skin and a heavy build',
+  "stone's endurance": 'rough grey skin like weathered granite',
+  "storm's thunder": 'dark skin crackling with faint lightning',
+  abyssal: 'a wild, fiendish look with jagged horns',
+  chthonic: 'a pale, ghostly look with dark, shadowed eyes',
+  infernal: 'deep red skin and swept-back horns',
+};
+/** The game's own classes, which the painter does not know. */
+const CLASS_LOOK: Record<string, string> = {
+  tinkerer:
+    'an inventor, with goggles, a tool belt and small clockwork gadgets, holding a wrench-like tool',
+};
+
+/** "Elf (Drow)" → the elf look plus the drow touch; "Dragonborn (Red (Fire))" → red scales. */
+function speciesLook(label: string): string {
+  const m = /^([^(]+?)\s*(?:\((.*)\))?$/.exec(label);
+  const base = (m?.[1] ?? label).trim().toLowerCase();
+  const variant = (m?.[2] ?? '').trim();
+  const look = SPECIES_LOOK[base];
+  if (!look) return '';
+  if (!variant) return look;
+  if (base === 'dragonborn') {
+    const colour = variant.split(/[\s(]/)[0]?.toLowerCase() ?? '';
+    return colour ? look.replace('covered in scales', `covered in ${colour} scales`) : look;
+  }
+  const touch = VARIANT_LOOK[variant.toLowerCase()];
+  return touch ? `${look}, with ${touch}` : look;
+}
+
+/**
  * A plain, editable description of the hero for the painter, built from the builder's choices:
  * "A Human Barbarian with a hard, watchful look and the scars of a criminal past. Wearing hide
  * armour. Carrying a Greataxe and two Handaxes." The painter adds the art style itself.
@@ -76,12 +132,18 @@ const BACKGROUND_LOOK: Record<string, string> = {
 export function heroPortraitPrompt(h: HeroDescriptionInput): string {
   const species = clean(h.species);
   const cls = clean(h.className);
-  const who = [species, cls].filter(Boolean).join(' ') || 'adventurer';
+  // "Elf (Drow)" reads as "An Elf"; the variant goes into the look below.
+  const speciesName = species.replace(/\s*\(.*\)$/, '');
+  const who = [speciesName, cls].filter(Boolean).join(' ') || 'adventurer';
   const detail = clean(h.classDetail);
   const bgKey = clean(h.background).toLowerCase();
   const bgLook = BACKGROUND_LOOK[bgKey] ?? (bgKey ? `with the look of a former ${bgKey}` : '');
   const parts: string[] = [];
   parts.push(`${article(who)} ${who}${detail ? ` (${detail})` : ''}${bgLook ? ` ${bgLook}` : ''}.`);
+  const look = speciesLook(species);
+  if (look) parts.push(`They are ${look}.`);
+  const clsLook = CLASS_LOOK[cls.toLowerCase()];
+  if (clsLook) parts.push(`As a ${cls}, they look like ${clsLook}.`);
   if (h.size === 'small') parts.push('Small in stature.');
   const appearance = clean(h.appearance);
   if (appearance) parts.push(appearance.endsWith('.') ? appearance : `${appearance}.`);

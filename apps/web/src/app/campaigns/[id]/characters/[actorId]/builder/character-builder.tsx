@@ -1130,7 +1130,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                   campaignId={campaignId}
                   actorId={actorId}
                   hero={heroInputFromSheet(preview, {
-                    species: sp?.name,
+                    species: preview.speciesLabel,
                     className: cls.name,
                     classDetail: cls.choice?.options.find((o) => o.id === b.classOption)?.name,
                     background: bg?.name,

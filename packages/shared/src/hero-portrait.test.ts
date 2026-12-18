@@ -44,3 +44,32 @@ describe('heroPortraitPrompt', () => {
     expect(heroPortraitPrompt({ appearance: 'x'.repeat(5000) }).length).toBe(HERO_PROMPT_MAX);
   });
 });
+
+describe('species and classes the painter does not know (owner request 2026-12-18)', () => {
+  it('a Forged is painted as a mechanical construct, not a human', () => {
+    const p = heroPortraitPrompt({ species: 'Forged', className: 'Barbarian' });
+    expect(p).toMatch(/^A Forged Barbarian\./);
+    expect(p).toContain('not a human but an artificial, mechanical person');
+    expect(p).toContain('riveted metal plates');
+    expect(p).toContain('steam vents');
+  });
+
+  it('variants add their own touch, and the name stays short', () => {
+    const drow = heroPortraitPrompt({ species: 'Elf (Drow)', className: 'Rogue' });
+    expect(drow).toMatch(/^An Elf Rogue\./);
+    expect(drow).toContain('pointed ears');
+    expect(drow).toContain('dark grey skin and white hair');
+    const red = heroPortraitPrompt({ species: 'Dragonborn (Red (Fire))', className: 'Paladin' });
+    expect(red).toMatch(/^A Dragonborn Paladin\./);
+    expect(red).toContain('covered in red scales');
+    expect(heroPortraitPrompt({ species: 'Goliath (Stone’s Endurance)' })).toContain('towering');
+  });
+
+  it('the Tinkerer class gets its look; a human or homebrew species adds nothing odd', () => {
+    expect(heroPortraitPrompt({ species: 'Gnome', className: 'Tinkerer' })).toContain(
+      'goggles, a tool belt',
+    );
+    expect(heroPortraitPrompt({ species: 'Human', className: 'Fighter' })).toBe('A Human Fighter.');
+    expect(heroPortraitPrompt({ species: 'Moonkin', className: 'Druid' })).toBe('A Moonkin Druid.');
+  });
+});
