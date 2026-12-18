@@ -23,7 +23,7 @@ export default async function HomePage() {
   }
   return (
     <main className="home-screen-main">
-      <div className="home-screen">
+      <div className="home-screen home-front">
         <header className="home-hero">
           <h1 className="home-hero-title">
             <GameLogo variant="hero" />

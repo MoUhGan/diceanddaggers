@@ -9665,6 +9665,93 @@ ul.pick-campaign {
 .home-hero-title {
   line-height: 0;
 }
+
+/* Signed-out front page (owner request 2026-12-18): a bigger logo that falls into the
+   screen from very close, lands with a small bounce, then the tagline and sign-in buttons
+   rise in underneath it. */
+.home-front .home-hero-title .game-logo-hero {
+  max-width: min(42rem, 94vw);
+  height: clamp(6.5rem, 30vh, 16rem);
+  transform-origin: 50% 45%;
+  animation: logo-fall-in 1.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes logo-fall-in {
+  0% {
+    opacity: 0;
+    transform: scale(7);
+    filter: blur(10px) drop-shadow(0 40px 60px rgb(0 0 0 / 0));
+  }
+  18% {
+    opacity: 1;
+  }
+  55% {
+    transform: scale(0.9) translateY(4%);
+    filter: blur(0) drop-shadow(0 4px 8px rgb(0 0 0 / 0.7));
+  }
+  68% {
+    transform: scale(1.07) translateY(-3%);
+  }
+  80% {
+    transform: scale(0.97) translateY(1%);
+  }
+  90% {
+    transform: scale(1.015) translateY(-0.5%);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.55));
+  }
+}
+/* Underneath: the tagline, the gold rule and the buttons arrive once the logo has landed. */
+.home-front .home-hero-welcome,
+.home-front .home-front-actions {
+  animation: front-rise-in 0.6s ease-out both;
+}
+.home-front .home-hero-welcome {
+  animation-delay: 1.15s;
+}
+.home-front .home-front-actions {
+  animation-delay: 1.4s;
+}
+.home-front .home-hero::after {
+  transform-origin: center;
+  animation: front-rule-in 0.7s ease-out 1.2s both;
+}
+@keyframes front-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes front-rule-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* The huge first frame must not add scroll bars; short screens keep their scrolling. */
+@media (min-height: 30rem) {
+  .app-content:has(.home-front) {
+    overflow: clip;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-front .home-hero-title .game-logo-hero,
+  .home-front .home-hero-welcome,
+  .home-front .home-front-actions,
+  .home-front .home-hero::after {
+    animation: none;
+  }
+}
 /* Sign in / create account: one narrow centred column under the logo that fits the screen
    without scrolling (owner requests 2026-11-28): sizes and gaps shrink with the height. */
 main.auth-page {
