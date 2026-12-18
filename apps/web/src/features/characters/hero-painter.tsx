@@ -26,7 +26,7 @@ const SHOWN_GEAR =
 
 /** The description input from a derived level-1+ sheet and the names the builder shows. */
 export function heroInputFromSheet(
-  d: Pick<DerivedSheet, 'armorClassNote' | 'attacks' | 'size' | 'equipment'>,
+  d: Pick<DerivedSheet, 'armorClassNote' | 'attacks' | 'size' | 'equipment' | 'scores'>,
   names: {
     species?: string | null | undefined;
     className?: string | null | undefined;
@@ -34,12 +34,14 @@ export function heroInputFromSheet(
     background?: string | null | undefined;
     alignment?: string | null | undefined;
     appearance?: string | null | undefined;
+    backstory?: string | null | undefined;
   },
 ): HeroDescriptionInput {
   const count = ['', '', 'two', 'three', 'four', 'five'];
   return {
     ...names,
     size: d.size,
+    scores: d.scores,
     armor: d.armorClassNote,
     weapons: d.attacks.map((a) =>
       a.count && a.count > 1 ? `${count[a.count] ?? a.count} ${a.name}s` : `a ${a.name}`,
@@ -274,6 +276,7 @@ export function SheetHeroPainter({ sheet, onDone }: { sheet: CharacterSheet; onD
     background: d?.backgroundLabel ?? sheet.backgroundLabel,
     alignment: (sheet.build as { alignment?: string } | null)?.alignment,
     appearance: sheet.appearance,
+    backstory: sheet.backstory,
   };
   return (
     <HeroPainter
@@ -282,7 +285,11 @@ export function SheetHeroPainter({ sheet, onDone }: { sheet: CharacterSheet; onD
       hero={
         d
           ? heroInputFromSheet(d, names)
-          : { ...names, size: sheet.size === 'small' ? 'small' : null }
+          : {
+              ...names,
+              size: sheet.size === 'small' ? 'small' : null,
+              scores: sheet.abilityScores,
+            }
       }
       onDone={onDone}
       compact

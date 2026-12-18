@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { HERO_PROMPT_MAX, heroPortraitPrompt } from './hero-portrait';
+import { HERO_PROMPT_MAX, abilityHints, heroPortraitPrompt } from './hero-portrait';
 
 describe('heroPortraitPrompt', () => {
-  it('describes the hero from the builder choices', () => {
+  it('describes the hero from the builder choices, one short hint per choice', () => {
     const p = heroPortraitPrompt({
-      species: 'Human',
+      species: 'Forged',
       className: 'Barbarian',
       background: 'Criminal',
+      scores: { str: 16, dex: 12, con: 14, int: 10, wis: 11, cha: 8 },
       armor: 'Unarmored Defense',
-      weapons: ['a Greataxe', 'two Handaxes'],
+      weapons: ['a Greataxe', 'four Handaxes'],
       appearance: 'Shaved head, a burn scar across one cheek',
     });
     expect(p).toBe(
-      'A Human Barbarian with a hard, watchful look and the scars of a criminal past. ' +
+      'A Forged Barbarian: a mechanical being of riveted metal, not flesh; ' +
+        'rugged, battle-scarred and wild; a hard, watchful look; strong and muscular; ' +
+        'sturdy and hardy; plain and unassuming. ' +
         'Shaved head, a burn scar across one cheek. ' +
-        'Wearing no armour, relying on toughness and speed. ' +
-        'Armed with a Greataxe and two Handaxes.',
+        'Wearing no armour. ' +
+        'Armed with a Greataxe and four Handaxes.',
     );
   });
 
@@ -31,7 +34,9 @@ describe('heroPortraitPrompt', () => {
       gear: ['a holy symbol'],
       alignment: 'Lawful Good',
     });
-    expect(p).toContain('An Elf Cleric (Life Domain) with the look of a former lighthouse keeper.');
+    expect(p).toContain(
+      'An Elf Cleric (Life Domain): slender, with long pointed ears; devout, bearing a holy symbol; the look of a former lighthouse keeper.',
+    );
     expect(p).toContain('Small in stature.');
     expect(p).toContain('Wearing chain mail and carrying a shield.');
     expect(p).toContain('Armed with a Mace.');
@@ -43,33 +48,61 @@ describe('heroPortraitPrompt', () => {
     expect(heroPortraitPrompt({})).toBe('An adventurer.');
     expect(heroPortraitPrompt({ appearance: 'x'.repeat(5000) }).length).toBe(HERO_PROMPT_MAX);
   });
-});
 
-describe('species and classes the painter does not know (owner request 2026-12-18)', () => {
-  it('a Forged is painted as a mechanical construct, not a human', () => {
-    const p = heroPortraitPrompt({ species: 'Forged', className: 'Barbarian' });
-    expect(p).toMatch(/^A Forged Barbarian\./);
-    expect(p).toContain('not a human but an artificial, mechanical person');
-    expect(p).toContain('riveted metal plates');
-    expect(p).toContain('steam vents');
+  it('every class has a hint; a human or homebrew species adds nothing odd', () => {
+    for (const c of [
+      'Barbarian',
+      'Bard',
+      'Cleric',
+      'Druid',
+      'Fighter',
+      'Monk',
+      'Paladin',
+      'Ranger',
+      'Rogue',
+      'Sorcerer',
+      'Warlock',
+      'Wizard',
+      'Tinkerer',
+    ]) {
+      expect(heroPortraitPrompt({ className: c })).toMatch(new RegExp(`^An? ${c}: .+\\.$`));
+    }
+    expect(heroPortraitPrompt({ species: 'Human' })).toBe('A Human.');
+    expect(heroPortraitPrompt({ species: 'Moonkin' })).toBe('A Moonkin.');
   });
 
   it('variants add their own touch, and the name stays short', () => {
-    const drow = heroPortraitPrompt({ species: 'Elf (Drow)', className: 'Rogue' });
-    expect(drow).toMatch(/^An Elf Rogue\./);
-    expect(drow).toContain('pointed ears');
-    expect(drow).toContain('dark grey skin and white hair');
-    const red = heroPortraitPrompt({ species: 'Dragonborn (Red (Fire))', className: 'Paladin' });
-    expect(red).toMatch(/^A Dragonborn Paladin\./);
-    expect(red).toContain('covered in red scales');
-    expect(heroPortraitPrompt({ species: 'Goliath (Stone’s Endurance)' })).toContain('towering');
+    expect(heroPortraitPrompt({ species: 'Elf (Drow)' })).toBe(
+      'An Elf: slender, with long pointed ears, dark grey skin and white hair.',
+    );
+    expect(heroPortraitPrompt({ species: 'Dragonborn (Red (Fire))' })).toBe(
+      'A Dragonborn: a red-scaled, dragon-headed humanoid.',
+    );
+    expect(heroPortraitPrompt({ species: 'Goliath (Stone’s Endurance)' })).toContain(
+      'granite-rough skin',
+    );
   });
 
-  it('the Tinkerer class gets its look; a human or homebrew species adds nothing odd', () => {
-    expect(heroPortraitPrompt({ species: 'Gnome', className: 'Tinkerer' })).toContain(
-      'goggles, a tool belt',
-    );
-    expect(heroPortraitPrompt({ species: 'Human', className: 'Fighter' })).toBe('A Human Fighter.');
-    expect(heroPortraitPrompt({ species: 'Moonkin', className: 'Druid' })).toBe('A Moonkin Druid.');
+  it('adds the opening of the backstory, cut at a sentence', () => {
+    const story =
+      'Raised in the smog of the foundry district, he was built to guard a vault that no longer exists. ' +
+      'For forty years he stood watch over nothing at all. '.repeat(5);
+    const p = heroPortraitPrompt({ species: 'Forged', backstory: story });
+    expect(p).toMatch(/Backstory: Raised in the smog .*\.$/);
+    expect(p.length).toBeLessThan(400);
+    expect(heroPortraitPrompt({ backstory: '   ' })).toBe('An adventurer.');
+  });
+});
+
+describe('abilityHints', () => {
+  it('only standout scores shape the look', () => {
+    expect(abilityHints({ str: 10, dex: 13, con: 9, int: 12, wis: 11, cha: 10 })).toEqual([]);
+    expect(abilityHints({ str: 15 })).toEqual(['strong and muscular']);
+    expect(abilityHints({ str: 18 })).toEqual(['hugely muscular and powerfully built']);
+    expect(abilityHints({ str: 8, cha: 17 })).toEqual([
+      'slight of frame',
+      'a magnetic, commanding presence',
+    ]);
+    expect(abilityHints(undefined)).toEqual([]);
   });
 });

@@ -124,7 +124,13 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
   const url = `/api/campaigns/${encodeURIComponent(campaignId)}/actors/${encodeURIComponent(actorId)}`;
   const back = `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(actorId)}`;
   const [loaded, setLoaded] = useState<
-    | { name: string; version: number; portraitAssetId: string | null; appearance: string }
+    | {
+        name: string;
+        version: number;
+        portraitAssetId: string | null;
+        appearance: string;
+        backstory: string;
+      }
     | 'missing'
     | null
   >(null);
@@ -160,6 +166,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
           version: d.sheet.version,
           portraitAssetId: d.sheet.portraitAssetId,
           appearance: d.sheet.appearance,
+          backstory: d.sheet.backstory,
         });
         if (d.sheet.build) {
           const prev = d.sheet.build as CharacterBuild;
@@ -1153,6 +1160,7 @@ export function CharacterBuilder({ campaignId, actorId }: { campaignId: string; 
                     background: bg?.name,
                     alignment: b.alignment,
                     appearance: loaded.appearance,
+                    backstory: loaded.backstory,
                   })}
                   onDone={() => setPortraitTick((n) => n + 1)}
                   lead="Optional: turn your choices into a painted portrait. You can also do this later from the sheet."

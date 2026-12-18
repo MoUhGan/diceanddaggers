@@ -41,6 +41,10 @@ export type HeroDescriptionInput = {
   alignment?: string | null | undefined;
   /** The player's own words about the character's looks. Used first, as written. */
   appearance?: string | null | undefined;
+  /** Final ability scores: standout ones (14+ or 8-) shape the body and face. */
+  scores?: Partial<Record<AbilityKey, number | null>> | undefined;
+  /** The player's backstory; its opening is added as context. */
+  backstory?: string | null | undefined;
 };
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -48,105 +52,151 @@ const article = (w: string) => (/^[aeiou]/i.test(w) ? 'An' : 'A');
 const list = (xs: readonly string[]) =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
 
-/** How a background tends to show in someone's look (original wording, not rules text). */
-const BACKGROUND_LOOK: Record<string, string> = {
-  acolyte: 'with the calm bearing of a temple servant',
-  artisan: 'with the strong, ink-and-soot-marked hands of a craftsperson',
-  charlatan: 'with a sly, too-charming smile',
-  criminal: 'with a hard, watchful look and the scars of a criminal past',
-  entertainer: 'with a performer’s flair and bright, eye-catching touches',
-  farmer: 'sun-weathered and sturdy from years of farm work',
-  guard: 'with the upright, alert stance of a guard',
-  guide: 'weathered by wild roads, with a traveller’s pack',
-  hermit: 'with the quiet, far-off gaze of a hermit',
-  merchant: 'well-dressed, with a trader’s sharp eye',
-  noble: 'with fine clothes and a proud, noble bearing',
-  sage: 'with an ink-stained, studious air',
-  sailor: 'salt-weathered, with a sailor’s rolling stance',
-  scribe: 'neat and precise, with ink-stained fingers',
-  soldier: 'with a veteran soldier’s scars and discipline',
-  wayfarer: 'in patched, road-worn clothes, scrappy and resourceful',
-};
-
 /**
- * What each species looks like (owner request 2026-12-18: the painter does not know the
- * game's own species, e.g. Forged, and paints a human). Original wording, not rules text.
- * Keyed by the species name, lower case; variants ("Elf (Drow)") add their own touch.
+ * One short visual hint per choice (owner request 2026-12-18): the painter only needs a nudge
+ * for each, so every species, class, background and standout ability score adds a few words.
+ * Original wording, not rules text. Keys are names in lower case.
  */
-const SPECIES_LOOK: Record<string, string> = {
-  forged:
-    'a Forged: not a human but an artificial, mechanical person built from riveted metal plates and dark wood, with a sculpted metal face, glowing eyes, visible joints, gears and pistons, and small brass steam vents on the shoulders',
-  dragonborn:
-    'a dragonborn: a tall, dragon-like humanoid covered in scales, with a draconic head, snout and frills, clawed hands and no tail',
-  dwarf: 'a dwarf: short, stocky and broad-shouldered, about four and a half feet tall',
-  elf: 'an elf: tall and slender with long pointed ears and fine, ageless features',
-  gnome: 'a gnome: very small, about three feet tall, with a large nose and bright, curious eyes',
-  goliath:
-    'a goliath: a towering humanoid seven to eight feet tall, powerfully built, with grey, stone-like skin marked with dark patterns',
-  halfling: 'a halfling: small, about three feet tall, round-faced, nimble and barefoot',
-  orc: 'an orc: tall and muscular, with grey-green skin, small tusks and a strong jaw',
-  tiefling:
-    'a tiefling: humanlike, with large curling horns, a long thin tail and unusually coloured skin and eyes',
+const SPECIES_HINT: Record<string, string> = {
+  forged: 'a mechanical being of riveted metal, not flesh',
+  dragonborn: 'a scaled, dragon-headed humanoid',
+  dwarf: 'short, stocky and broad',
+  elf: 'slender, with long pointed ears',
+  gnome: 'tiny, with a big nose and bright eyes',
+  goliath: 'towering, with grey stone-like skin',
+  halfling: 'small and round-faced',
+  orc: 'grey-green skin and small tusks',
+  tiefling: 'curling horns and a long tail',
 };
-const VARIANT_LOOK: Record<string, string> = {
+const VARIANT_HINT: Record<string, string> = {
   drow: 'dark grey skin and white hair',
-  'high elf': 'an elegant, scholarly bearing',
-  'wood elf': 'a weathered, woodland look with leaves and earthy tones',
-  "cloud's jaunt": 'pale blue-grey skin like a stormy sky',
-  "fire's burn": 'ember-red markings that glow faintly',
-  "frost's chill": 'icy blue-white skin rimed with frost',
-  "hill's tumble": 'earthy brown skin and a heavy build',
-  "stone's endurance": 'rough grey skin like weathered granite',
-  "storm's thunder": 'dark skin crackling with faint lightning',
-  abyssal: 'a wild, fiendish look with jagged horns',
-  chthonic: 'a pale, ghostly look with dark, shadowed eyes',
-  infernal: 'deep red skin and swept-back horns',
+  'high elf': 'an elegant bearing',
+  'wood elf': 'a woodland-weathered look',
+  "cloud's jaunt": 'stormy blue-grey skin',
+  "fire's burn": 'faintly glowing ember markings',
+  "frost's chill": 'frost-rimed, icy skin',
+  "hill's tumble": 'earthy brown skin',
+  "stone's endurance": 'granite-rough skin',
+  "storm's thunder": 'skin crackling with faint lightning',
+  abyssal: 'jagged, wild horns',
+  chthonic: 'a pale, ghostly look',
+  infernal: 'deep red skin',
 };
-/** The game's own classes, which the painter does not know. */
-const CLASS_LOOK: Record<string, string> = {
-  tinkerer:
-    'an inventor, with goggles, a tool belt and small clockwork gadgets, holding a wrench-like tool',
+const CLASS_HINT: Record<string, string> = {
+  barbarian: 'rugged, battle-scarred and wild',
+  bard: 'charming, with a musical instrument',
+  cleric: 'devout, bearing a holy symbol',
+  druid: 'earthy, adorned with leaves and bone',
+  fighter: 'battle-ready and disciplined',
+  monk: 'calm and lean, in simple robes',
+  paladin: 'a noble, resolute holy warrior',
+  ranger: 'a weathered wilderness hunter',
+  rogue: 'sly, in dark hooded clothes',
+  sorcerer: 'raw magic flickering around their hands',
+  warlock: 'an eerie, otherworldly air',
+  wizard: 'robed and scholarly, carrying a spellbook',
+  tinkerer: 'an inventor with goggles and a tool belt',
+};
+const BACKGROUND_HINT: Record<string, string> = {
+  acolyte: 'a serene, temple-trained calm',
+  artisan: 'work-roughened hands',
+  charlatan: 'a sly, too-charming smile',
+  criminal: 'a hard, watchful look',
+  entertainer: 'a performer’s flair',
+  farmer: 'sun-weathered and sturdy',
+  guard: 'an alert, upright stance',
+  guide: 'road-weathered, with a traveller’s pack',
+  hermit: 'a quiet, far-off gaze',
+  merchant: 'well-dressed and sharp-eyed',
+  noble: 'fine clothes and a proud bearing',
+  sage: 'ink-stained and studious',
+  sailor: 'salt-weathered skin',
+  scribe: 'neat, ink-stained fingers',
+  soldier: 'a veteran’s discipline',
+  wayfarer: 'patched, road-worn clothes',
 };
 
-/** "Elf (Drow)" → the elf look plus the drow touch; "Dragonborn (Red (Fire))" → red scales. */
-function speciesLook(label: string): string {
+export type AbilityKey = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
+/** [very high 17+, high 14+, low 8-]. Average scores (9–13) add nothing. */
+const ABILITY_HINT: Record<AbilityKey, readonly [string, string, string]> = {
+  str: ['hugely muscular and powerfully built', 'strong and muscular', 'slight of frame'],
+  dex: ['lithe and quick', 'lean and agile', 'a little clumsy-looking'],
+  con: ['broad, tough and rugged', 'sturdy and hardy', 'frail-looking'],
+  int: ['piercingly clever eyes', 'sharp, intelligent eyes', 'a simple, honest face'],
+  wis: ['a deep, knowing gaze', 'a calm, perceptive expression', 'a distracted look'],
+  cha: [
+    'a magnetic, commanding presence',
+    'a striking, confident presence',
+    'plain and unassuming',
+  ],
+};
+const ABILITY_ORDER: readonly AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+export function abilityHints(scores: Partial<Record<AbilityKey, number | null>> | undefined): string[] {
+  const out: string[] = [];
+  for (const a of ABILITY_ORDER) {
+    const v = scores?.[a];
+    if (typeof v !== 'number') continue;
+    const [veryHigh, high, low] = ABILITY_HINT[a];
+    if (v >= 17) out.push(veryHigh);
+    else if (v >= 14) out.push(high);
+    else if (v <= 8) out.push(low);
+  }
+  return out;
+}
+
+/** "Elf (Drow)" → the elf hint plus the drow touch; "Dragonborn (Red (Fire))" → red scales. */
+function speciesHint(label: string): string {
   const m = /^([^(]+?)\s*(?:\((.*)\))?$/.exec(label);
   const base = (m?.[1] ?? label).trim().toLowerCase();
-  const variant = (m?.[2] ?? '').trim();
-  const look = SPECIES_LOOK[base];
-  if (!look) return '';
-  if (!variant) return look;
+  const variant = (m?.[2] ?? '').trim().toLowerCase().replace(/’/g, "'");
+  const hint = SPECIES_HINT[base] ?? '';
+  if (!hint || !variant) return hint;
   if (base === 'dragonborn') {
-    const colour = variant.split(/[\s(]/)[0]?.toLowerCase() ?? '';
-    return colour ? look.replace('covered in scales', `covered in ${colour} scales`) : look;
+    const colour = variant.split(/[\s(]/)[0] ?? '';
+    return colour ? hint.replace('a scaled', `a ${colour}-scaled`) : hint;
   }
-  const touch = VARIANT_LOOK[variant.toLowerCase()];
-  return touch ? `${look}, with ${touch}` : look;
+  const touch = VARIANT_HINT[variant];
+  return touch ? `${hint}, ${touch}` : hint;
 }
+
+/** The start of the backstory, cut at a sentence end where possible. */
+function backstoryGist(text: string): string {
+  const t = clean(text);
+  if (t.length <= BACKSTORY_GIST) return t;
+  const cut = t.slice(0, BACKSTORY_GIST);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > 60 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, '')}…`;
+}
+const BACKSTORY_GIST = 240;
 
 /**
  * A plain, editable description of the hero for the painter, built from the builder's choices:
- * "A Human Barbarian with a hard, watchful look and the scars of a criminal past. Wearing hide
- * armour. Carrying a Greataxe and two Handaxes." The painter adds the art style itself.
+ * "A Forged Barbarian: a mechanical being of riveted metal, not flesh; rugged, battle-scarred
+ * and wild; a hard, watchful look; strong and muscular. Armed with a Greataxe." The painter
+ * adds the art style itself.
  */
 export function heroPortraitPrompt(h: HeroDescriptionInput): string {
   const species = clean(h.species);
   const cls = clean(h.className);
-  // "Elf (Drow)" reads as "An Elf"; the variant goes into the look below.
+  // "Elf (Drow)" reads as "An Elf"; the variant goes into the hint.
   const speciesName = species.replace(/\s*\(.*\)$/, '');
   const who = [speciesName, cls].filter(Boolean).join(' ') || 'adventurer';
   const detail = clean(h.classDetail);
   const bgKey = clean(h.background).toLowerCase();
-  const bgLook = BACKGROUND_LOOK[bgKey] ?? (bgKey ? `with the look of a former ${bgKey}` : '');
+  const hints = [
+    speciesHint(species),
+    CLASS_HINT[cls.toLowerCase()] ?? '',
+    BACKGROUND_HINT[bgKey] ?? (bgKey ? `the look of a former ${bgKey}` : ''),
+    ...abilityHints(h.scores),
+  ].filter(Boolean);
   const parts: string[] = [];
-  parts.push(`${article(who)} ${who}${detail ? ` (${detail})` : ''}${bgLook ? ` ${bgLook}` : ''}.`);
-  const look = speciesLook(species);
-  if (look) parts.push(`They are ${look}.`);
-  const clsLook = CLASS_LOOK[cls.toLowerCase()];
-  if (clsLook) parts.push(`As a ${cls}, they look like ${clsLook}.`);
+  parts.push(
+    `${article(who)} ${who}${detail ? ` (${detail})` : ''}${hints.length ? `: ${hints.join('; ')}` : ''}.`,
+  );
   if (h.size === 'small') parts.push('Small in stature.');
   const appearance = clean(h.appearance);
-  if (appearance) parts.push(appearance.endsWith('.') ? appearance : `${appearance}.`);
+  if (appearance) parts.push(/[.!?]$/.test(appearance) ? appearance : `${appearance}.`);
   const armor = clean(h.armor)
     .replace(/\s*\+\s*Shield$/, '')
     .replace(/,\s*Defense$/, '');
@@ -154,7 +204,7 @@ export function heroPortraitPrompt(h: HeroDescriptionInput): string {
   if (armor && !/^(No armor|Unarmored Defense)$/i.test(armor)) {
     parts.push(`Wearing ${armor.toLowerCase()}${shield ? ' and carrying a shield' : ''}.`);
   } else if (/^Unarmored Defense$/i.test(armor)) {
-    parts.push('Wearing no armour, relying on toughness and speed.');
+    parts.push('Wearing no armour.');
   } else if (shield) {
     parts.push('Carrying a shield.');
   }
@@ -164,5 +214,7 @@ export function heroPortraitPrompt(h: HeroDescriptionInput): string {
   if (gear.length) parts.push(`Also carrying ${list(gear)}.`);
   const alignment = clean(h.alignment);
   if (alignment) parts.push(`Their manner suggests someone ${alignment.toLowerCase()}.`);
+  const story = backstoryGist(h.backstory ?? '');
+  if (story) parts.push(`Backstory: ${story}`);
   return parts.join(' ').slice(0, HERO_PROMPT_MAX);
 }
