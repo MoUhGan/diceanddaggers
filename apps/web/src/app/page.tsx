@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { getServerSession } from '../lib/session';
+import { FrontStage } from './front-stage';
 import { HomeScreen } from './home-screen';
 import { GameLogo } from './_components/game-logo';
 import { ApiStatus } from './api-status';
@@ -24,10 +25,10 @@ export default async function HomePage() {
   }
   return (
     <main className="home-screen-main">
-      <div className="home-screen home-front">
+      <FrontStage>
         <header className="home-hero">
           <h1 className="home-hero-title">
-            {/* The logo on a carved wooden sign that falls into place (owner request 2026-12-18). */}
+            {/* The logo falls into place, then dust puffs out (owner request 2026-12-18). */}
             <span className="front-sign">
               <GameLogo variant="hero" fullSize />
             </span>
@@ -47,7 +48,7 @@ export default async function HomePage() {
             Create account
           </Link>
         </div>
-      </div>
+      </FrontStage>
       <ServerStatus />
     </main>
   );
