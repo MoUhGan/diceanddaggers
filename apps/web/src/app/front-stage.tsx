@@ -1,9 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { playThud } from './front-thud';
-
-const LANDING_MS = 672;
 
 /**
  * The signed-out front page's stage (owner request 2026-12-18). Its entrance (the logo falling
@@ -29,12 +26,6 @@ export function FrontStage({ children }: { children: ReactNode }) {
       img.removeEventListener('error', go);
     };
   }, []);
-  // The thud as the logo hits its spot: 42% into the 1.6 s fall (see logo-fall-in).
-  useEffect(() => {
-    if (!ready || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = setTimeout(() => void playThud().catch(() => undefined), LANDING_MS);
-    return () => clearTimeout(timer);
-  }, [ready]);
   return (
     <div ref={ref} className="home-screen home-front" data-ready={ready ? '' : undefined}>
       {children}
