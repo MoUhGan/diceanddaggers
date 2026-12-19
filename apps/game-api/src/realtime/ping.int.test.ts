@@ -70,3 +70,37 @@ describe('map ping (MVP-5)', () => {
     expect([pings(0), pings(1), pings(2)]).toEqual([2, 2, 2]);
   });
 });
+
+describe('map tracer (owner request 2026-12-19)', () => {
+  it('the DM traces and everyone else on the scene sees it; players and spectators cannot trace', async () => {
+    const s = await Promise.all(
+      (['alice', 'bob', 'drew'] as const).map(async (p) => {
+        const sock = await clients.connect(p);
+        await join(sock, A());
+        return sock;
+      }),
+    );
+    const [alice, bob, drew] = s;
+    const got = s.map((x) => inbox(x));
+    const traces = (i: number) => got[i]?.filter((e) => e.name === 'map.trace').length ?? 0;
+    const trace = (sock: typeof alice) =>
+      sock?.emit('map.trace', {
+        protocolVersion: 1,
+        campaignId: A(),
+        sceneId: scene,
+        traceId: 'abc-123',
+        points: [
+          { x: 1.2, y: 1.4 },
+          { x: 1.6, y: 1.9 },
+        ],
+      });
+
+    trace(alice);
+    await until(() => traces(1) === 1 && traces(2) === 1);
+    // Players and spectators are ignored; the DM's own socket is not sent its line back.
+    trace(bob);
+    trace(drew);
+    await quiet();
+    expect([traces(0), traces(1), traces(2)]).toEqual([0, 1, 1]);
+  });
+});

@@ -19,11 +19,10 @@ const KIND_TEXT: Record<AnyObject['kind'], string> = {
   pin: 'Marker',
   shape: 'Area',
   text: 'Note',
-  drawing: 'Drawing',
 };
 
 export const objectText = (o: AnyObject) =>
-  o.kind === 'text' ? o.properties.text : o.kind === 'drawing' ? '' : o.properties.label;
+  o.kind === 'text' ? o.properties.text : o.properties.label;
 
 /** Is this object hidden from players? Only a manager's view can say so. */
 export const objectHidden = (o: AnyObject, dmLayerIds: ReadonlySet<string>) =>
@@ -37,12 +36,6 @@ export function toRenderObject(o: AnyObject, dmLayerIds: ReadonlySet<string>): R
     text: objectText(o),
     color: o.properties.color,
     hiddenFromPlayers: objectHidden(o, dmLayerIds),
-    ...(o.kind === 'drawing'
-      ? {
-          points: o.properties.points.map(([x, y]) => ({ x, y })),
-          lineWidth: o.properties.width,
-        }
-      : {}),
   };
 }
 

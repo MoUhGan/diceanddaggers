@@ -8,8 +8,11 @@ import {
   TOKEN_EVENTS,
   TokenDragPreview,
   MapPingRequest,
+  MapTraceRequest,
   PING_EVENTS,
+  TRACE_EVENTS,
   type MapPingEvent,
+  type MapTraceEvent,
   type AccessChangedEvent,
   type GameAck,
   type LeaveAck,
@@ -165,6 +168,7 @@ export const liveEventNames = (commands: readonly LiveCommand[]) => [
   ...SUBSCRIPTION_EVENTS,
   TOKEN_EVENTS_IN.preview,
   PING_EVENTS.ping,
+  TRACE_EVENTS.trace,
   PRESENCE_EVENTS.heartbeat,
   PRESENCE_EVENTS.watch,
   PRESENCE_EVENTS.unwatch,
@@ -694,6 +698,37 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
     }
   }
 
+  /**
+   * Map tracer (owner request 2026-12-19): the DM's glowing line, to everyone else looking at
+   * that scene. Scene managers only; never stored; shares the drag-preview rate limit.
+   */
+  function trace(socket: Socket, payload: unknown): void {
+    const req = MapTraceRequest.safeParse(payload);
+    if (!req.success) return;
+    const sub = socket.data.live;
+    const { campaignId, sceneId, traceId, points } = req.data;
+    if (!sub?.access || !subscribed(socket, campaignId) || sub.syncing || !sub.manager) return;
+    const scene = sceneId.toLowerCase();
+    if (sub.sceneId !== scene) return;
+    if (!allowed(socket, 'preview', `trace:${sub.profileId}`, TRACE_EVENTS.trace)) return;
+    const event: MapTraceEvent = {
+      protocolVersion: 1,
+      campaignId,
+      sceneId: scene,
+      traceId,
+      points,
+      fromProfileId: sub.profileId,
+    };
+    for (const id of io.sockets.adapter.rooms.get(roomOf(campaignId)) ?? []) {
+      if (id === socket.id) continue; // the sender draws its own line
+      const other = io.sockets.sockets.get(id);
+      const o = other?.data.live;
+      if (!other || !o || o.campaignId !== campaignId || o.syncing || o.sceneId !== scene) continue;
+      if (!o.manager && o.activeSceneId !== scene) continue;
+      other.volatile.emit(TRACE_EVENTS.trace, event);
+    }
+  }
+
   const snapFail = (e: LiveError): SnapshotAck => ({ ok: false, error: e });
 
   return {
@@ -826,6 +861,7 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
       );
 
       socket.on(PING_EVENTS.ping, (payload: unknown) => ping(socket, payload));
+      socket.on(TRACE_EVENTS.trace, (payload: unknown) => trace(socket, payload));
 
       // Ephemeral drag preview: no ACK, never stored, dropped when slow (volatile).
       socket.on(TOKEN_EVENTS_IN.preview, (payload: unknown) => {

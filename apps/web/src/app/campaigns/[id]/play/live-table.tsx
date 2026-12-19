@@ -65,7 +65,6 @@ import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { FigurePicker } from '../../../../features/map/token-models/figure-picker';
 import { sceneCells, startFor, useSceneStarts } from '../../../../features/map/start-spots';
-import { PEN_COLORS, PEN_WIDTHS, useMapDrawing } from '../../../../features/map/drawing';
 import { playTock, useTableSounds } from '../../../../features/map/table-sounds';
 import { startSpot } from '@vtt/shared';
 import { useTokenModels } from '../../../../features/map/token-models/use-token-models';
@@ -185,6 +184,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     combat,
     pings,
     ping,
+    sendTrace,
+    onTrace,
     activate,
     command: rawCommand,
     preview,
@@ -794,37 +795,16 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // Map tools (MVP-4/5). While one is active, clicks on the map go to it, not to selection.
   //   fog (DM): press and drag a box to reveal it (or hide it, with the hide brush);
   //   ruler: two clicks = a measured line (a third starts over); ping: one click.
-  type MapTool =
-    'none' | 'fog' | 'ruler' | 'ping' | 'aoe' | 'hero-start' | 'enemy-start' | 'draw' | 'erase';
+  type MapTool = 'none' | 'fog' | 'ruler' | 'ping' | 'aoe' | 'hero-start' | 'enemy-start' | 'trace';
   const [tool, setTool] = useState<MapTool>('none');
-  // Drawing on the map (owner request 2026-12-19): the DM's pen, eraser and undo.
-  const drawing = useMapDrawing(canManage ? scene : null, objects, command, setNotice);
-  const penTool = useMemo(
-    () =>
-      !canManage
-        ? null
-        : tool === 'draw'
-          ? { mode: 'draw' as const, color: drawing.color, width: drawing.width }
-          : tool === 'erase'
-            ? { mode: 'erase' as const }
-            : null,
-    [canManage, tool, drawing.color, drawing.width],
+  // Tracer (owner request 2026-12-19): the DM's glowing line that fades, seen by the table.
+  const sceneIdForTrace = scene?.id ?? null;
+  const traceOut = useCallback(
+    (traceId: string, points: Point[]) => {
+      if (sceneIdForTrace) sendTrace(sceneIdForTrace, traceId, points);
+    },
+    [sceneIdForTrace, sendTrace],
   );
-  const drawUndo = drawing.undo;
-  useEffect(() => {
-    if (tool !== 'draw' && tool !== 'erase') return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        const el = e.target as HTMLElement | null;
-        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable))
-          return;
-        e.preventDefault();
-        void drawUndo();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [tool, drawUndo]);
   // Area-of-effect template (local to this viewer): shape, size in feet, origin and direction.
   const [aoeKind, setAoeKind] = useState<AoeKind>('sphere');
   const [aoeFeet, setAoeFeet] = useState(20);
@@ -1307,13 +1287,12 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       rangeRings: aimInfo?.rings ?? null,
       onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
       // The fog brushes draw on open map only, so token clicks still select while one is on.
-      toolActive:
-        (tool !== 'none' && tool !== 'fog' && tool !== 'draw' && tool !== 'erase') || !!aim,
+      toolActive: (tool !== 'none' && tool !== 'fog' && tool !== 'trace') || !!aim,
       areaTool: tool === 'fog' && canManage && !aim ? fogBrush : null,
       onArea: fogArea,
-      penTool: aim ? null : penTool,
-      onStroke: drawing.onStroke,
-      onErase: drawing.onErase,
+      traceTool: canManage && tool === 'trace' && !aim,
+      onTrace: traceOut,
+      traceFeed: onTrace,
       measure: aimInfo?.measureLine ?? measureLine,
       template: aimInfo?.template ?? aoeTemplate,
       pings: scenePings,
@@ -1358,9 +1337,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       tool,
       fogBrush,
       fogArea,
-      penTool,
-      drawing.onStroke,
-      drawing.onErase,
+      traceOut,
+      onTrace,
       measureLine,
       aoeTemplate,
       aim,
@@ -1855,77 +1833,22 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         </button>
                         <button
                           type="button"
-                          aria-pressed={tool === 'draw'}
-                          aria-label="Draw"
-                          title="Draw on the map (everyone sees it)"
-                          onClick={() => chooseTool('draw')}
+                          aria-pressed={tool === 'trace'}
+                          aria-label="Tracer"
+                          title="Tracer: press and drag to show everyone a glowing line that fades"
+                          onClick={() => chooseTool('trace')}
                         >
-                          <Icon name="pencil" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={tool === 'erase'}
-                          aria-label="Erase"
-                          title="Erase drawings"
-                          onClick={() => chooseTool('erase')}
-                        >
-                          <Icon name="eraser" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Undo drawing"
-                          title="Undo the last drawing or erase (Ctrl+Z)"
-                          disabled={!drawing.canUndo}
-                          onClick={() => void drawing.undo()}
-                        >
-                          <Icon name="undo" />
+                          <Icon name="wand-sparkles" />
                         </button>
                       </>
                     )}
                   </div>
                   {tool !== 'none' && (
                     <div className="map-tools-status">
-                      {tool === 'draw' && (
-                        <span className="draw-options" role="group" aria-label="Pen">
-                          {PEN_COLORS.map((p) => (
-                            <button
-                              key={p.color}
-                              type="button"
-                              className="pen-swatch"
-                              aria-pressed={drawing.color === p.color}
-                              aria-label={p.name}
-                              title={p.name}
-                              style={{ background: p.color }}
-                              onClick={() => drawing.setColor(p.color)}
-                            />
-                          ))}
-                          {PEN_WIDTHS.map((w) => (
-                            <button
-                              key={w.width}
-                              type="button"
-                              className="pen-width"
-                              aria-pressed={drawing.width === w.width}
-                              onClick={() => drawing.setWidth(w.width)}
-                            >
-                              {w.name}
-                            </button>
-                          ))}
-                          <span className="small muted">Press and drag to draw.</span>
-                        </span>
-                      )}
-                      {tool === 'erase' && (
+                      {tool === 'trace' && (
                         <span className="small muted" role="status">
-                          Press and drag over a line to rub it out.
+                          Press and drag on the map: everyone sees the line for a couple of seconds.
                         </span>
-                      )}
-                      {(tool === 'draw' || tool === 'erase') && drawing.count > 0 && (
-                        <button
-                          type="button"
-                          className="pen-width"
-                          onClick={() => void drawing.clearAll()}
-                        >
-                          Clear all drawings
-                        </button>
                       )}
                       {tool === 'ruler' && (
                         <span className="small" role="status" data-testid="ruler-readout">
@@ -2450,20 +2373,18 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               )}
               {scene && (
                 <>
-                  {objects.some((o) => o.kind !== 'drawing') && (
+                  {objects.length > 0 && (
                     <details className="fold">
                       <summary>
                         <span className="fold-icon" aria-hidden="true">
                           <Icon name="pin" />
                         </span>{' '}
                         Pins, shapes and notes
-                        <span className="fold-badge">
-                          {objects.filter((o) => o.kind !== 'drawing').length}
-                        </span>
+                        <span className="fold-badge">{objects.length}</span>
                       </summary>
                       <div className="fold-body">
                         <ObjectList
-                          objects={objects.filter((o) => o.kind !== 'drawing')}
+                          objects={objects}
                           dmLayerIds={dmLayerIds}
                           selectedId={selectedObjectId}
                           onSelect={canManage ? setSelectedObjectId : null}

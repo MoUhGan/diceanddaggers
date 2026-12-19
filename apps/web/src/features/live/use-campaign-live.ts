@@ -11,7 +11,10 @@ import {
   PresenceUpdatedEvent,
   FOG_EVENTS,
   MapPingEvent,
+  MapTraceEvent,
   PING_EVENTS,
+  TRACE_EVENTS,
+  TRACE_MAX_POINTS,
   FogChangedEvent,
   COMBAT_EVENTS,
   CombatResponse,
@@ -119,6 +122,11 @@ export function useCampaignLive(campaignId: string) {
   /** Pings on screen right now (MVP-5); each fades after a few seconds. */
   const [pings, setPings] = useState<{ id: number; sceneId: string; position: Point }[]>([]);
   const pingSeq = useRef(0);
+  // Tracer (owner request 2026-12-19): other people's traced points go straight to whoever
+  // listens (the map), never through React state; ours are sent in small batches.
+  const traceListeners = useRef(new Set<(traceId: string, points: Point[]) => void>());
+  const traceOut = useRef<{ sceneId: string; traceId: string; points: Point[] } | null>(null);
+  const traceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
   const lastPreview = useRef(0);
@@ -256,6 +264,11 @@ export function useCampaignLive(campaignId: string) {
               ? ({ ...s, scene: { ...s.scene, fog: ev.data.fog } } as Snapshot)
               : s,
           );
+        });
+        socket.on(TRACE_EVENTS.trace, (e: unknown) => {
+          const ev = MapTraceEvent.safeParse(e);
+          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          for (const fn of traceListeners.current) fn(ev.data.traceId, ev.data.points);
         });
         socket.on(PING_EVENTS.ping, (e: unknown) => {
           const ev = MapPingEvent.safeParse(e);
@@ -469,9 +482,45 @@ export function useCampaignLive(campaignId: string) {
     );
   }, []);
 
+  /** Send traced points: gathered for 80 ms, so a quick drag is a handful of messages. */
+  const flushTrace = useCallback(() => {
+    traceTimer.current = null;
+    const out = traceOut.current;
+    traceOut.current = null;
+    if (!out?.points.length) return;
+    socketRef.current?.volatile.emit(TRACE_EVENTS.trace, {
+      protocolVersion: 1,
+      campaignId,
+      sceneId: out.sceneId,
+      traceId: out.traceId,
+      points: out.points.slice(-TRACE_MAX_POINTS),
+    });
+  }, [campaignId]);
+  const sendTrace = useCallback(
+    (sceneId: string, traceId: string, points: readonly Point[]) => {
+      const cur = traceOut.current;
+      if (cur && (cur.traceId !== traceId || cur.sceneId !== sceneId)) flushTrace();
+      const next = traceOut.current ?? { sceneId, traceId, points: [] };
+      next.points.push(...points);
+      traceOut.current = next;
+      if (next.points.length >= TRACE_MAX_POINTS) flushTrace();
+      else traceTimer.current ??= setTimeout(flushTrace, 80);
+    },
+    [flushTrace],
+  );
+  /** Listen for other people's traces; returns the way to stop listening. */
+  const onTrace = useCallback((fn: (traceId: string, points: Point[]) => void) => {
+    traceListeners.current.add(fn);
+    return () => {
+      traceListeners.current.delete(fn);
+    };
+  }, []);
+
   return {
     status,
     snapshot,
+    sendTrace,
+    onTrace,
     ghosts,
     presence,
     rolls,

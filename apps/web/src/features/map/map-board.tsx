@@ -8,7 +8,6 @@ import type {
   RangeRings,
   MapRenderer,
   MapSceneView,
-  PenTool,
   RenderFog,
   RenderObject,
   RenderToken,
@@ -52,12 +51,12 @@ export type MapBoardTokens = {
   areaTool?: AreaTool | null;
   /** The box drawn with areaTool, corners inclusive. */
   onArea?: ((from: Cell, to: Cell, mode: AreaTool) => void) | undefined;
-  /** Pen or eraser (DM, owner request 2026-12-19); null when off. */
-  penTool?: PenTool | null;
-  /** A line drawn with the pen (grid units). */
-  onStroke?: ((points: Point[]) => void) | undefined;
-  /** The eraser passed over this point (grid units). */
-  onErase?: ((at: Point) => void) | undefined;
+  /** Tracer on (DM, owner request 2026-12-19): press and drag leaves a fading line. */
+  traceTool?: boolean;
+  /** Points of the line this viewer is tracing, to send to the table. */
+  onTrace?: ((traceId: string, points: Point[]) => void) | undefined;
+  /** Other people's traces: subscribe, get their points; returns how to stop. */
+  traceFeed?: ((fn: (traceId: string, points: Point[]) => void) => () => void) | undefined;
   /** Ruler line (grid units), or null. */
   measure?: { from: Point; to: Point } | null;
   /** An area-of-effect template being placed, or null. */
@@ -172,8 +171,7 @@ export function MapBoard({
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
           onTokenLand: (id) => liveRef.current?.onLand?.(id),
           onArea: (from, to, mode) => liveRef.current?.onArea?.(from, to, mode),
-          onStroke: (points) => liveRef.current?.onStroke?.(points),
-          onErase: (at) => liveRef.current?.onErase?.(at),
+          onTrace: (id, points) => liveRef.current?.onTrace?.(id, points),
           onTokenHover: (id) => liveRef.current?.onHoverToken?.(id),
           onPointerCell: (c) => {
             cellRef.current = c;
@@ -250,11 +248,16 @@ export function MapBoard({
     if (status !== 'ready') return;
     rendererRef.current?.setFog(fog);
   }, [status, view, fog]);
-  const penTool = live?.penTool ?? null;
+  const traceTool = live?.traceTool ?? false;
   useEffect(() => {
     if (status !== 'ready') return;
-    rendererRef.current?.setPenTool(penTool);
-  }, [status, view, penTool]);
+    rendererRef.current?.setTraceTool(traceTool);
+  }, [status, view, traceTool]);
+  const traceFeed = live?.traceFeed;
+  useEffect(() => {
+    if (status !== 'ready' || !traceFeed) return;
+    return traceFeed((id, points) => rendererRef.current?.addTrace(id, points));
+  }, [status, view, traceFeed]);
   const areaTool = live?.areaTool ?? null;
   useEffect(() => {
     if (status !== 'ready') return;

@@ -100,19 +100,13 @@ export type ObjectRow = {
 export const memberMaySeeObject = (o: Pick<ObjectRow, 'visibility'>, layerIsParty: boolean) =>
   layerIsParty && o.visibility === 'party';
 
-type Shaped =
-  | { kind: 'pin' | 'shape' | 'text'; properties: Record<string, string> }
-  | { kind: 'drawing'; properties: { color: string; width: number; points: [number, number][] } };
+type Shaped = { kind: 'pin' | 'shape' | 'text'; properties: Record<string, string> };
 
 /**
  * The object's kind + properties re-validated against the Phase 2 whitelist on the way
- * OUT; kinds the client cannot draw yet (prop) are left out of every view.
+ * OUT; kinds the client cannot draw yet (prop, drawing) are left out of every view.
  */
 function shape(o: ObjectRow): Shaped | null {
-  if (o.kind === 'drawing') {
-    const d = PROPERTIES_BY_KIND.drawing.safeParse(o.properties);
-    return d.success ? { kind: 'drawing', properties: d.data } : null;
-  }
   if (o.kind !== 'pin' && o.kind !== 'shape' && o.kind !== 'text') return null;
   const props = PROPERTIES_BY_KIND[o.kind].safeParse(o.properties);
   return props.success ? { kind: o.kind, properties: props.data } : null;

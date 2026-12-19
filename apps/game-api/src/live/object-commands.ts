@@ -22,8 +22,6 @@ import { LAYER_LOCKED } from './token-commands.js';
  *   for everyone, including the DM, until it is unlocked.
  * - The whole rectangle must lie inside the scene (grid units); never clamped.
  * - Properties are validated against the object's own kind's whitelist.
- * - A drawing's points must all lie inside its own rectangle (owner request 2026-12-19), so the
- *   scene check on the rectangle covers the whole line.
  *
  * Like tokens, each command returns BEFORE/AFTER states so fan-out can tell each viewer
  * whether the object appeared, changed or disappeared for them.
@@ -103,17 +101,6 @@ const normalized = (t: ObjectTransform): ObjectTransform => ({
   rotation: ((t.rotation % 360) + 360) % 360,
 });
 
-/** Every point inside the (unrotated) rectangle, with a little room for rounding. */
-export function pointsInside(points: readonly [number, number][], t: ObjectTransform): boolean {
-  if (t.rotation !== 0) return false;
-  const pad = 0.01;
-  const x0 = t.x - t.width / 2 - pad;
-  const x1 = t.x + t.width / 2 + pad;
-  const y0 = t.y - t.height / 2 - pad;
-  const y1 = t.y + t.height / 2 + pad;
-  return points.every(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
-}
-
 async function layer(tx: pg.PoolClient, sceneId: string, key: string) {
   return (
     (
@@ -154,9 +141,6 @@ export const objectCreate: CommandSpec<ObjectCreateCommand, ObjectChange> = {
     if (l.is_locked) return LAYER_LOCKED;
     const transform = normalized(p.transform);
     if (!fits(scene, transform)) return OFF_MAP;
-    if (p.object.kind === 'drawing' && !pointsInside(p.object.properties.points, transform)) {
-      return OFF_MAP;
-    }
     const id = (
       await tx.query<{ id: string }>(
         `INSERT INTO scene_objects (campaign_id, scene_id, layer_id, kind, transform, properties, visibility)
@@ -212,7 +196,7 @@ export const objectUpdate: CommandSpec<ObjectUpdateCommand, ObjectChange> = {
     }
     let properties = o.properties;
     if (ch.properties !== undefined) {
-      if (o.kind !== 'pin' && o.kind !== 'shape' && o.kind !== 'text' && o.kind !== 'drawing') {
+      if (o.kind !== 'pin' && o.kind !== 'shape' && o.kind !== 'text') {
         return { reject: 'VALIDATION_FAILED', message: 'This object cannot be edited yet.' };
       }
       const parsed = PROPERTIES_BY_KIND[o.kind].safeParse(ch.properties);
@@ -220,11 +204,6 @@ export const objectUpdate: CommandSpec<ObjectUpdateCommand, ObjectChange> = {
         return { reject: 'VALIDATION_FAILED', message: 'Some object fields are not valid.' };
       }
       properties = parsed.data;
-    }
-    // A drawing never moves away from its own points.
-    if (o.kind === 'drawing' && ch.transform) {
-      const pts = (properties as { points?: [number, number][] }).points ?? [];
-      if (!pointsInside(pts, normalized(ch.transform))) return OFF_MAP;
     }
     let transform = o.transform;
     if (ch.transform) {

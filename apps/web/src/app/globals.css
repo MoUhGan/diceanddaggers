@@ -11746,32 +11746,3 @@ main.scene-wide .scene-back:hover {
   min-height: 8rem;
   max-height: none;
 }
-
-/* Drawing on the map (owner request 2026-12-19): pen colours and widths in the tool row. */
-.draw-options {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-}
-.pen-swatch {
-  width: 1.4rem;
-  height: 1.4rem;
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--text) 30%, transparent);
-}
-.pen-swatch[aria-pressed='true'] {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 45%, transparent);
-}
-.pen-width {
-  min-height: 0;
-  padding: 0.15rem 0.55rem;
-  font-size: 0.8rem;
-}
-.pen-width[aria-pressed='true'] {
-  border-color: var(--focus);
-  color: var(--focus);
-}

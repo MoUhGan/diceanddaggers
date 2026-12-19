@@ -94,14 +94,15 @@ export type MapRendererCallbacks = {
   onTokenHover?: (tokenId: string | null) => void;
   /** A token was set down on the table after being lifted (for the tock). */
   onTokenLand?: (tokenId: string) => void;
-  /** Pen (owner request 2026-12-19): a line the DM drew, in grid units, on the map. */
-  onStroke?: (points: Point[]) => void;
-  /** Eraser: the pointer passed over this map point (grid units) while pressed. */
-  onErase?: (at: Point) => void;
+  /**
+   * Tracer (owner request 2026-12-19): new points of the line this viewer is tracing right
+   * now (grid units), to send to the table. `traceId` is the same for one press and drag.
+   */
+  onTrace?: (traceId: string, points: Point[]) => void;
 };
 
-/** Draw on the map (a colour and width in grid units), or rub lines out. */
-export type PenTool = { mode: 'draw'; color: string; width: number } | { mode: 'erase' };
+/** How long a traced line stays before it has faded away. */
+export const TRACE_FADE_MS = 2000;
 
 /** Press-and-drag a box of cells (fog): reveal it or hide it again. */
 export type AreaTool = 'reveal' | 'hide';
@@ -144,8 +145,10 @@ export type MapRenderer = {
   setRangeRings(r: RangeRings | null): void;
   /** While set, a press and drag draws a box of cells (no panning, no token drags). */
   setAreaTool(mode: AreaTool | null): void;
-  /** Pen or eraser (DM), or null; while on, presses draw or erase instead of panning. */
-  setPenTool(pen: PenTool | null): void;
+  /** Tracer on: presses trace a glowing line that fades, instead of panning or dragging. */
+  setTraceTool(on: boolean): void;
+  /** Someone else's traced points (grid units) to show and fade. */
+  addTrace(traceId: string, points: readonly Point[]): void;
   destroy(): void;
 };
 
@@ -154,6 +157,7 @@ const DUST_MS = 380;
 const TOKEN_COLOR = 0xb5651d;
 const MINE_COLOR = 0x3fa34d;
 const SELECTED_COLOR = 0xffd54a;
+const TRACE_COLOR = 0xffc107;
 /** DM view: hidden from players / under fog. */
 const HIDDEN_COLOR = 0xd14cff;
 const FOG_COLOR = 0x9fb4cf;
@@ -208,6 +212,8 @@ export async function createMapRenderer(
   const overlayLayer = new Graphics({ label: 'ruler-and-pings' });
   // The start-spot badges and words sit under the tokens, so a token on the spot hides them.
   const startLabelLayer = new Container({ label: 'start-labels' });
+  // Traced lines (owner request 2026-12-19): over everything, fading as they go.
+  const traceLayer = new Graphics({ label: 'traces' });
   world.addChild(
     backgroundLayer,
     gridLayer,
@@ -218,6 +224,7 @@ export async function createMapRenderer(
     tokenLayer,
     ghostLayer,
     overlayLayer,
+    traceLayer,
   );
   app.stage.addChild(world);
 
@@ -296,9 +303,11 @@ export async function createMapRenderer(
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let viewLocked = false;
   let areaTool: AreaTool | null = null;
-  let penTool: PenTool | null = null;
-  /** The line being drawn right now (grid units). */
-  let stroke: Point[] | null = null;
+  let traceTool = false;
+  /** The trace this viewer is drawing right now, if any. */
+  let myTrace: string | null = null;
+  /** Traced lines being shown: points in grid units with the time each arrived. */
+  const traces = new Map<string, { x: number; y: number; t: number }[]>();
   /** The box being dragged right now (cells, inclusive corners). */
   let area: { from: Cell; to: Cell } | null = null;
   /** The token under the pointer: only it shows its name (owner request 2026-11-20). */
@@ -479,20 +488,6 @@ export async function createMapRenderer(
       startLabelLayer.addChild(word);
     }
     showStartWords();
-    if (stroke && stroke.length > 1 && penTool?.mode === 'draw') {
-      const first = gridToPixel(stroke[0] as Point, grid);
-      overlayLayer.moveTo(first.x, first.y);
-      for (const p of stroke.slice(1)) {
-        const q = gridToPixel(p, grid);
-        overlayLayer.lineTo(q.x, q.y);
-      }
-      overlayLayer.stroke({
-        width: Math.max(1, penTool.width * cell),
-        color: colorNumber(penTool.color),
-        cap: 'round',
-        join: 'round',
-      });
-    }
     if (area && areaTool) {
       const x0 = Math.min(area.from.col, area.to.col);
       const y0 = Math.min(area.from.row, area.to.row);
@@ -785,29 +780,7 @@ export async function createMapRenderer(
       const w = o.width * cell;
       const h = o.height * cell;
       const g = new Graphics();
-      if (o.kind === 'drawing') {
-        // Drawn in map space: points are where they are, whatever the rectangle says.
-        c.position.set(0, 0);
-        c.rotation = 0;
-        const pts = (o.points ?? []).map((p) => gridToPixel(p, grid));
-        const first = pts[0];
-        if (first && pts.length > 1) {
-          g.moveTo(first.x, first.y);
-          for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
-          const lw = Math.max(1, (o.lineWidth ?? 0.12) * cell);
-          if (selected) {
-            g.stroke({
-              width: lw + cell * 0.08,
-              color: SELECTED_COLOR,
-              cap: 'round',
-              join: 'round',
-            });
-            g.moveTo(first.x, first.y);
-            for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
-          }
-          g.stroke({ width: lw, color, cap: 'round', join: 'round' });
-        }
-      } else if (o.kind === 'shape') {
+      if (o.kind === 'shape') {
         g.rect(-w / 2, -h / 2, w, h).fill({ color, alpha: 0.3 });
         g.rect(-w / 2, -h / 2, w, h).stroke({
           width: selected ? cell * 0.08 : cell * 0.04,
@@ -976,20 +949,50 @@ export async function createMapRenderer(
     if (drop) callbacks.onTokenDrop?.(d.id, d.target);
     drawGhosts();
   };
-  /** A grid point pulled onto the map (a drawn line never leaves it). */
-  const onMap = (g: Point): Point => {
-    const grid = scene?.grid;
-    if (!grid || !scene) return g;
-    const tl = pixelToGrid({ x: 0, y: 0 }, grid);
-    const br = pixelToGrid({ x: scene.widthPixels, y: scene.heightPixels }, grid);
-    // Rounded inwards to hundredths, so the server's edge check always passes.
-    const r = (n: number, lo: number, hi: number) =>
-      Math.min(
-        Math.floor(hi * 100) / 100,
-        Math.max(Math.ceil(lo * 100) / 100, Math.round(n * 100) / 100),
-      );
-    return { x: r(g.x, tl.x, br.x), y: r(g.y, tl.y, br.y) };
+  /** Add points to a trace (now), so they fade from this moment. */
+  const pushTrace = (id: string, points: readonly Point[]) => {
+    const now = performance.now();
+    const line = traces.get(id) ?? [];
+    for (const p of points) line.push({ x: p.x, y: p.y, t: now });
+    traces.set(id, line);
   };
+  /** Each frame: fade traced lines, a soft glow under a bright core, then drop old points. */
+  const drawTraces = () => {
+    if (!traces.size) return;
+    traceLayer.clear();
+    const grid = scene?.grid;
+    if (!grid) return;
+    const cell = grid.cellPixels;
+    const now = performance.now();
+    for (const [id, line] of traces) {
+      while (line.length && now - (line[0] as { t: number }).t > TRACE_FADE_MS) line.shift();
+      if (!line.length) {
+        traces.delete(id);
+        continue;
+      }
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1] as { x: number; y: number; t: number };
+        const b = line[i] as { x: number; y: number; t: number };
+        const life = Math.max(0, 1 - (now - b.t) / TRACE_FADE_MS);
+        const pa = gridToPixel(a, grid);
+        const pb = gridToPixel(b, grid);
+        traceLayer
+          .moveTo(pa.x, pa.y)
+          .lineTo(pb.x, pb.y)
+          .stroke({ width: cell * 0.32, color: TRACE_COLOR, alpha: 0.25 * life, cap: 'round' });
+        traceLayer
+          .moveTo(pa.x, pa.y)
+          .lineTo(pb.x, pb.y)
+          .stroke({ width: cell * 0.1, color: 0xfff6d5, alpha: 0.95 * life, cap: 'round' });
+      }
+      const head = line[line.length - 1] as { x: number; y: number; t: number };
+      const life = Math.max(0, 1 - (now - head.t) / TRACE_FADE_MS);
+      const ph = gridToPixel(head, grid);
+      traceLayer.circle(ph.x, ph.y, cell * 0.12).fill({ color: 0xfff6d5, alpha: life });
+    }
+    if (!traces.size) traceLayer.clear();
+  };
+  app.ticker.add(drawTraces);
   /** The cell under a viewport point, pulled onto the map when the pointer is off its edge. */
   const clampedCell = (p: Point): Cell | null => {
     const g = gridAt(p);
@@ -1005,13 +1008,14 @@ export async function createMapRenderer(
     if (e.button !== 0 || press) return;
     const p = local(e);
     const g = gridAt(p);
-    // Pen or eraser: every press draws or rubs out, even over a token.
-    if (penTool && g && scene?.grid) {
+    // Tracer: every press traces, even over a token.
+    if (traceTool && g && scene?.grid) {
       press = { id: e.pointerId, start: p, last: p, moved: false, token: null, grab: null };
       canvas.setPointerCapture(e.pointerId);
-      if (penTool.mode === 'draw') {
-        stroke = [onMap(g)];
-      } else callbacks.onErase?.(g);
+      myTrace = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const at = { x: g.x, y: g.y };
+      pushTrace(myTrace, [at]);
+      callbacks.onTrace?.(myTrace, [at]);
       return;
     }
     const hit = g ? tokenAt(tokens, g) : null;
@@ -1030,17 +1034,16 @@ export async function createMapRenderer(
   };
   const onPointerMove = (e: PointerEvent) => {
     const p = local(e);
-    if (press && press.id === e.pointerId && penTool) {
+    if (press && press.id === e.pointerId && traceTool && myTrace) {
       const g = gridAt(p);
-      if (g && penTool.mode === 'draw' && stroke) {
-        const q = onMap(g);
-        const last = stroke[stroke.length - 1] as Point;
-        // A point every tenth of a square, up to the server's limit.
-        if (Math.hypot(q.x - last.x, q.y - last.y) >= 0.1 && stroke.length < 600) {
-          stroke.push(q);
-          drawOverlay();
-        }
-      } else if (g && penTool.mode === 'erase') callbacks.onErase?.(g);
+      const line = traces.get(myTrace);
+      const last = line?.[line.length - 1];
+      // A point every tenth of a square.
+      if (g && (!last || Math.hypot(g.x - last.x, g.y - last.y) >= 0.1)) {
+        const at = { x: g.x, y: g.y };
+        pushTrace(myTrace, [at]);
+        callbacks.onTrace?.(myTrace, [at]);
+      }
       press.last = p;
       callbacks.onPointerCell?.(cellAtViewportPoint(p));
       return;
@@ -1095,14 +1098,11 @@ export async function createMapRenderer(
     if (press?.id !== e.pointerId) return;
     const was = press;
     press = null;
-    if (stroke) {
-      const line = stroke;
-      stroke = null;
-      drawOverlay();
-      if (e.type === 'pointerup' && line.length > 1) callbacks.onStroke?.(line);
+    if (myTrace) {
+      myTrace = null;
       return;
     }
-    if (penTool) return;
+    if (traceTool) return;
     if (area) {
       const done = area;
       area = null;
@@ -1261,13 +1261,13 @@ export async function createMapRenderer(
       fog = next;
       drawFog();
     },
-    setPenTool(next) {
-      penTool = next;
-      canvas.style.cursor = next ? 'crosshair' : '';
-      if (!next && stroke) {
-        stroke = null;
-        drawOverlay();
-      }
+    setTraceTool(on) {
+      traceTool = on;
+      canvas.style.cursor = on ? 'crosshair' : '';
+      if (!on) myTrace = null;
+    },
+    addTrace(traceId, points) {
+      pushTrace(`them:${traceId}`, points);
     },
     setAreaTool(next) {
       areaTool = next;
@@ -1295,6 +1295,7 @@ export async function createMapRenderer(
       app.renderer.off('resize', onResize);
       app.ticker.remove(refreshModels);
       app.ticker.remove(stepMotions);
+      app.ticker.remove(drawTraces);
       clearBackground();
       // Frees GPU resources and removes the canvas from the page.
       app.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });
