@@ -400,13 +400,15 @@ export function StoryForge({
   }, [typed, lastKeeper, voice]);
   const typing = boot !== null || typed < lastKeeper.length;
 
-  // Follow the newest line.
+  const inSetup = !state.brief.length;
+
+  // Follow the newest line once the talk has begun. The opening screen
+  // (logo and table questions) stays at the top; the Traveler scrolls down.
   useEffect(() => {
     const el = screenRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [state.lines.length, typed, boot, busy, error, notes]);
-
-  const inSetup = !state.brief.length;
+    if (!el || inSetup) return;
+    el.scrollTop = el.scrollHeight;
+  }, [inSetup, state.lines.length, typed, boot, busy, error, notes]);
   useEffect(() => {
     if (!busy && !inSetup) inputRef.current?.focus();
   }, [busy, state.lines.length, inSetup]);
