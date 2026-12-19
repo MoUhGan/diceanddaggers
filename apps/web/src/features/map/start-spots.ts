@@ -14,7 +14,7 @@ import { callGameApi, describeFailure } from '../../lib/game-api';
 /**
  * Hero and enemy start spots on the scene in play (owner request 2026-12-16). The DM sets
  * them with the Hero start / Enemy start map tools; they are saved on the scene and shown
- * to the DM as a green and a red ring. Players never get them.
+ * to the DM as a shield and a skull badge (each gone once its side is on the map). Players never get them.
  */
 export function useSceneStarts(base: string, scene: Scene | null, canManage: boolean) {
   const [starts, setStarts] = useState<SceneStarts | null>(scene?.starts ?? null);

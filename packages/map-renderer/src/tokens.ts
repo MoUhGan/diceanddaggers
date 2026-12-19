@@ -93,7 +93,7 @@ export const CLICK_SLOP_PX = 4;
 /** A placed map object as the renderer draws it (already authorized for this viewer). */
 export type RenderObject = {
   id: string;
-  kind: 'pin' | 'shape' | 'text';
+  kind: 'pin' | 'shape' | 'text' | 'drawing';
   /** Centre and size in grid units. */
   x: number;
   y: number;
@@ -106,6 +106,9 @@ export type RenderObject = {
   color: string;
   /** DM view only: on the DM-only layer or hidden from players (drawn translucent). */
   hiddenFromPlayers?: boolean;
+  /** A drawing's line: its points in grid units, and its width (grid units). */
+  points?: readonly Point[];
+  lineWidth?: number;
 };
 
 /** `#rrggbb` → 0xRRGGBB, with a neutral fallback for anything else. */

@@ -8,6 +8,7 @@ import type {
   RangeRings,
   MapRenderer,
   MapSceneView,
+  PenTool,
   RenderFog,
   RenderObject,
   RenderToken,
@@ -51,6 +52,12 @@ export type MapBoardTokens = {
   areaTool?: AreaTool | null;
   /** The box drawn with areaTool, corners inclusive. */
   onArea?: ((from: Cell, to: Cell, mode: AreaTool) => void) | undefined;
+  /** Pen or eraser (DM, owner request 2026-12-19); null when off. */
+  penTool?: PenTool | null;
+  /** A line drawn with the pen (grid units). */
+  onStroke?: ((points: Point[]) => void) | undefined;
+  /** The eraser passed over this point (grid units). */
+  onErase?: ((at: Point) => void) | undefined;
   /** Ruler line (grid units), or null. */
   measure?: { from: Point; to: Point } | null;
   /** An area-of-effect template being placed, or null. */
@@ -165,6 +172,8 @@ export function MapBoard({
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
           onTokenLand: (id) => liveRef.current?.onLand?.(id),
           onArea: (from, to, mode) => liveRef.current?.onArea?.(from, to, mode),
+          onStroke: (points) => liveRef.current?.onStroke?.(points),
+          onErase: (at) => liveRef.current?.onErase?.(at),
           onTokenHover: (id) => liveRef.current?.onHoverToken?.(id),
           onPointerCell: (c) => {
             cellRef.current = c;
@@ -241,6 +250,11 @@ export function MapBoard({
     if (status !== 'ready') return;
     rendererRef.current?.setFog(fog);
   }, [status, view, fog]);
+  const penTool = live?.penTool ?? null;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    rendererRef.current?.setPenTool(penTool);
+  }, [status, view, penTool]);
   const areaTool = live?.areaTool ?? null;
   useEffect(() => {
     if (status !== 'ready') return;

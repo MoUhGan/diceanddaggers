@@ -94,7 +94,14 @@ export type MapRendererCallbacks = {
   onTokenHover?: (tokenId: string | null) => void;
   /** A token was set down on the table after being lifted (for the tock). */
   onTokenLand?: (tokenId: string) => void;
+  /** Pen (owner request 2026-12-19): a line the DM drew, in grid units, on the map. */
+  onStroke?: (points: Point[]) => void;
+  /** Eraser: the pointer passed over this map point (grid units) while pressed. */
+  onErase?: (at: Point) => void;
 };
+
+/** Draw on the map (a colour and width in grid units), or rub lines out. */
+export type PenTool = { mode: 'draw'; color: string; width: number } | { mode: 'erase' };
 
 /** Press-and-drag a box of cells (fog): reveal it or hide it again. */
 export type AreaTool = 'reveal' | 'hide';
@@ -137,6 +144,8 @@ export type MapRenderer = {
   setRangeRings(r: RangeRings | null): void;
   /** While set, a press and drag draws a box of cells (no panning, no token drags). */
   setAreaTool(mode: AreaTool | null): void;
+  /** Pen or eraser (DM), or null; while on, presses draw or erase instead of panning. */
+  setPenTool(pen: PenTool | null): void;
   destroy(): void;
 };
 
@@ -197,7 +206,7 @@ export async function createMapRenderer(
   const tokenLayer = new Container({ label: 'tokens' });
   const ghostLayer = new Graphics({ label: 'drag-ghosts' });
   const overlayLayer = new Graphics({ label: 'ruler-and-pings' });
-  // The words on the start rings sit under the tokens, so a token on the spot hides them.
+  // The start-spot badges and words sit under the tokens, so a token on the spot hides them.
   const startLabelLayer = new Container({ label: 'start-labels' });
   world.addChild(
     backgroundLayer,
@@ -287,6 +296,9 @@ export async function createMapRenderer(
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let viewLocked = false;
   let areaTool: AreaTool | null = null;
+  let penTool: PenTool | null = null;
+  /** The line being drawn right now (grid units). */
+  let stroke: Point[] | null = null;
   /** The box being dragged right now (cells, inclusive corners). */
   let area: { from: Cell; to: Cell } | null = null;
   /** The token under the pointer: only it shows its name (owner request 2026-11-20). */
@@ -308,7 +320,14 @@ export async function createMapRenderer(
     hoverLabel?.scale.set(1 / camera.zoom);
     // Keep grid lines about one screen pixel wide at any zoom.
     drawGrid();
+    showStartWords();
     callbacks.onCamera?.(camera, limits);
+  }
+
+  /** The start-spot words: hidden when a square is under about 26 screen pixels. */
+  function showStartWords(): void {
+    const big = (scene?.grid?.cellPixels ?? 0) * world.scale.x >= 26;
+    for (const ch of startLabelLayer.children) if (ch.label === 'start-word') ch.visible = big;
   }
 
   function drawGrid(): void {
@@ -385,34 +404,94 @@ export async function createMapRenderer(
     const grid = scene?.grid;
     if (!grid) return;
     const cell = grid.cellPixels;
-    // Start spots first, so everything else draws over them (owner request 2026-12-19):
-    // a soft square on the grid lines, 3 by 3 squares round the spot, with the spot's own
-    // square a little stronger.
+    // Start spots (owner request 2026-12-19): a round badge in the spot's square, a shield for
+    // heroes and a skull for enemies (the toolbar's icons), with the word under it. They sit
+    // under the tokens, and the words hide when zoomed far out.
     for (const m of startMarks) {
       const c = gridToPixel(m.at, grid);
-      const colour = m.side === 'heroes' ? 0x66bb6a : 0xe57373;
-      overlayLayer
-        .rect(c.x - cell * 1.5, c.y - cell * 1.5, cell * 3, cell * 3)
-        .fill({ color: colour, alpha: 0.1 })
-        .stroke({ width: Math.max(2, cell * 0.05), color: colour, alpha: 0.7 });
-      overlayLayer
-        .rect(c.x - cell * 0.5, c.y - cell * 0.5, cell, cell)
-        .fill({ color: colour, alpha: 0.22 });
-      // Say what the square is (owner request 2026-12-19): a word just above it.
+      const heroes = m.side === 'heroes';
+      const ring = heroes ? 0x66bb6a : 0xe57373;
+      const ink = heroes ? 0xc8e6c9 : 0xffcdd2;
+      const r = cell * 0.42;
+      const g = new Graphics();
+      g.circle(c.x, c.y, r)
+        .fill({ color: heroes ? 0x1b5e20 : 0x7f1d1d, alpha: 0.92 })
+        .stroke({ width: Math.max(1.5, cell * 0.05), color: ring });
+      const u = r / 10; // icon units: about 12 across
+      const line = {
+        width: Math.max(1.2, u * 1.4),
+        color: ink,
+        cap: 'round',
+        join: 'round',
+      } as const;
+      if (heroes) {
+        g.moveTo(c.x, c.y - 6 * u)
+          .lineTo(c.x + 5 * u, c.y - 4 * u)
+          .lineTo(c.x + 5 * u, c.y + 0.5 * u)
+          .bezierCurveTo(
+            c.x + 5 * u,
+            c.y + 3.5 * u,
+            c.x + 2.5 * u,
+            c.y + 5.5 * u,
+            c.x,
+            c.y + 6.5 * u,
+          )
+          .bezierCurveTo(
+            c.x - 2.5 * u,
+            c.y + 5.5 * u,
+            c.x - 5 * u,
+            c.y + 3.5 * u,
+            c.x - 5 * u,
+            c.y + 0.5 * u,
+          )
+          .lineTo(c.x - 5 * u, c.y - 4 * u)
+          .closePath()
+          .stroke(line);
+      } else {
+        g.circle(c.x, c.y - 1.2 * u, 4.6 * u).stroke(line);
+        g.circle(c.x - 1.8 * u, c.y - 1.2 * u, 1.1 * u).fill({ color: ink });
+        g.circle(c.x + 1.8 * u, c.y - 1.2 * u, 1.1 * u).fill({ color: ink });
+        g.moveTo(c.x - 2.4 * u, c.y + 3.2 * u)
+          .lineTo(c.x - 2.4 * u, c.y + 5.6 * u)
+          .stroke(line);
+        g.moveTo(c.x, c.y + 3.6 * u)
+          .lineTo(c.x, c.y + 5.8 * u)
+          .stroke(line);
+        g.moveTo(c.x + 2.4 * u, c.y + 3.2 * u)
+          .lineTo(c.x + 2.4 * u, c.y + 5.6 * u)
+          .stroke(line);
+      }
+      startLabelLayer.addChild(g);
       const word = new Text({
-        text: m.side === 'heroes' ? 'Heroes' : 'Enemies',
+        label: 'start-word',
+        text: heroes ? 'Heroes' : 'Enemies',
         resolution: 2,
         style: {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: Math.max(12, cell * 0.44),
+          fontSize: Math.max(10, cell * 0.3),
           fontWeight: '700',
-          fill: colour,
+          fill: ring,
           stroke: { color: 0x000000, width: Math.max(2, cell * 0.06) },
         },
       });
-      word.anchor.set(0.5, 1);
-      word.position.set(c.x, c.y - cell * 1.55);
+      word.anchor.set(0.5, 0);
+      word.position.set(c.x, c.y + r + cell * 0.06);
       startLabelLayer.addChild(word);
+    }
+    showStartWords();
+    if (stroke && stroke.length > 1 && penTool?.mode === 'draw') {
+      const first = gridToPixel(stroke[0] as Point, grid);
+      overlayLayer.moveTo(first.x, first.y);
+      for (const p of stroke.slice(1)) {
+        const q = gridToPixel(p, grid);
+        overlayLayer.lineTo(q.x, q.y);
+      }
+      overlayLayer.stroke({
+        width: Math.max(1, penTool.width * cell),
+        color: colorNumber(penTool.color),
+        cap: 'round',
+        join: 'round',
+      });
     }
     if (area && areaTool) {
       const x0 = Math.min(area.from.col, area.to.col);
@@ -706,7 +785,29 @@ export async function createMapRenderer(
       const w = o.width * cell;
       const h = o.height * cell;
       const g = new Graphics();
-      if (o.kind === 'shape') {
+      if (o.kind === 'drawing') {
+        // Drawn in map space: points are where they are, whatever the rectangle says.
+        c.position.set(0, 0);
+        c.rotation = 0;
+        const pts = (o.points ?? []).map((p) => gridToPixel(p, grid));
+        const first = pts[0];
+        if (first && pts.length > 1) {
+          g.moveTo(first.x, first.y);
+          for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+          const lw = Math.max(1, (o.lineWidth ?? 0.12) * cell);
+          if (selected) {
+            g.stroke({
+              width: lw + cell * 0.08,
+              color: SELECTED_COLOR,
+              cap: 'round',
+              join: 'round',
+            });
+            g.moveTo(first.x, first.y);
+            for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+          }
+          g.stroke({ width: lw, color, cap: 'round', join: 'round' });
+        }
+      } else if (o.kind === 'shape') {
         g.rect(-w / 2, -h / 2, w, h).fill({ color, alpha: 0.3 });
         g.rect(-w / 2, -h / 2, w, h).stroke({
           width: selected ? cell * 0.08 : cell * 0.04,
@@ -788,13 +889,11 @@ export async function createMapRenderer(
     dust = dust.filter((p) => now - p.start < DUST_MS);
     for (const p of dust) {
       const k = (now - p.start) / DUST_MS;
-      shadowLayer
-        .circle(p.x, p.y, p.r * (1 + 0.7 * k))
-        .stroke({
-          width: Math.max(1.5, cell * 0.05) * (1 - k),
-          color: 0xd9c7a3,
-          alpha: 0.6 * (1 - k),
-        });
+      shadowLayer.circle(p.x, p.y, p.r * (1 + 0.7 * k)).stroke({
+        width: Math.max(1.5, cell * 0.05) * (1 - k),
+        color: 0xd9c7a3,
+        alpha: 0.6 * (1 - k),
+      });
     }
   }
   let wasActive = false;
@@ -877,6 +976,20 @@ export async function createMapRenderer(
     if (drop) callbacks.onTokenDrop?.(d.id, d.target);
     drawGhosts();
   };
+  /** A grid point pulled onto the map (a drawn line never leaves it). */
+  const onMap = (g: Point): Point => {
+    const grid = scene?.grid;
+    if (!grid || !scene) return g;
+    const tl = pixelToGrid({ x: 0, y: 0 }, grid);
+    const br = pixelToGrid({ x: scene.widthPixels, y: scene.heightPixels }, grid);
+    // Rounded inwards to hundredths, so the server's edge check always passes.
+    const r = (n: number, lo: number, hi: number) =>
+      Math.min(
+        Math.floor(hi * 100) / 100,
+        Math.max(Math.ceil(lo * 100) / 100, Math.round(n * 100) / 100),
+      );
+    return { x: r(g.x, tl.x, br.x), y: r(g.y, tl.y, br.y) };
+  };
   /** The cell under a viewport point, pulled onto the map when the pointer is off its edge. */
   const clampedCell = (p: Point): Cell | null => {
     const g = gridAt(p);
@@ -892,6 +1005,15 @@ export async function createMapRenderer(
     if (e.button !== 0 || press) return;
     const p = local(e);
     const g = gridAt(p);
+    // Pen or eraser: every press draws or rubs out, even over a token.
+    if (penTool && g && scene?.grid) {
+      press = { id: e.pointerId, start: p, last: p, moved: false, token: null, grab: null };
+      canvas.setPointerCapture(e.pointerId);
+      if (penTool.mode === 'draw') {
+        stroke = [onMap(g)];
+      } else callbacks.onErase?.(g);
+      return;
+    }
     const hit = g ? tokenAt(tokens, g) : null;
     // A press on a token always picks it up (owner request): brushes only start on open map.
     if (areaTool && !hit) {
@@ -908,6 +1030,21 @@ export async function createMapRenderer(
   };
   const onPointerMove = (e: PointerEvent) => {
     const p = local(e);
+    if (press && press.id === e.pointerId && penTool) {
+      const g = gridAt(p);
+      if (g && penTool.mode === 'draw' && stroke) {
+        const q = onMap(g);
+        const last = stroke[stroke.length - 1] as Point;
+        // A point every tenth of a square, up to the server's limit.
+        if (Math.hypot(q.x - last.x, q.y - last.y) >= 0.1 && stroke.length < 600) {
+          stroke.push(q);
+          drawOverlay();
+        }
+      } else if (g && penTool.mode === 'erase') callbacks.onErase?.(g);
+      press.last = p;
+      callbacks.onPointerCell?.(cellAtViewportPoint(p));
+      return;
+    }
     if (press && press.id === e.pointerId && area) {
       const c = clampedCell(p);
       if (c && (c.col !== area.to.col || c.row !== area.to.row)) {
@@ -958,6 +1095,14 @@ export async function createMapRenderer(
     if (press?.id !== e.pointerId) return;
     const was = press;
     press = null;
+    if (stroke) {
+      const line = stroke;
+      stroke = null;
+      drawOverlay();
+      if (e.type === 'pointerup' && line.length > 1) callbacks.onStroke?.(line);
+      return;
+    }
+    if (penTool) return;
     if (area) {
       const done = area;
       area = null;
@@ -1115,6 +1260,14 @@ export async function createMapRenderer(
     setFog(next) {
       fog = next;
       drawFog();
+    },
+    setPenTool(next) {
+      penTool = next;
+      canvas.style.cursor = next ? 'crosshair' : '';
+      if (!next && stroke) {
+        stroke = null;
+        drawOverlay();
+      }
     },
     setAreaTool(next) {
       areaTool = next;

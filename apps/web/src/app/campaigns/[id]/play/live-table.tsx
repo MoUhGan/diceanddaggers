@@ -65,6 +65,7 @@ import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { FigurePicker } from '../../../../features/map/token-models/figure-picker';
 import { sceneCells, startFor, useSceneStarts } from '../../../../features/map/start-spots';
+import { PEN_COLORS, PEN_WIDTHS, useMapDrawing } from '../../../../features/map/drawing';
 import { playTock, useTableSounds } from '../../../../features/map/table-sounds';
 import { startSpot } from '@vtt/shared';
 import { useTokenModels } from '../../../../features/map/token-models/use-token-models';
@@ -793,8 +794,37 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // Map tools (MVP-4/5). While one is active, clicks on the map go to it, not to selection.
   //   fog (DM): press and drag a box to reveal it (or hide it, with the hide brush);
   //   ruler: two clicks = a measured line (a third starts over); ping: one click.
-  type MapTool = 'none' | 'fog' | 'ruler' | 'ping' | 'aoe' | 'hero-start' | 'enemy-start';
+  type MapTool =
+    'none' | 'fog' | 'ruler' | 'ping' | 'aoe' | 'hero-start' | 'enemy-start' | 'draw' | 'erase';
   const [tool, setTool] = useState<MapTool>('none');
+  // Drawing on the map (owner request 2026-12-19): the DM's pen, eraser and undo.
+  const drawing = useMapDrawing(canManage ? scene : null, objects, command, setNotice);
+  const penTool = useMemo(
+    () =>
+      !canManage
+        ? null
+        : tool === 'draw'
+          ? { mode: 'draw' as const, color: drawing.color, width: drawing.width }
+          : tool === 'erase'
+            ? { mode: 'erase' as const }
+            : null,
+    [canManage, tool, drawing.color, drawing.width],
+  );
+  const drawUndo = drawing.undo;
+  useEffect(() => {
+    if (tool !== 'draw' && tool !== 'erase') return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const el = e.target as HTMLElement | null;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable))
+          return;
+        e.preventDefault();
+        void drawUndo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tool, drawUndo]);
   // Area-of-effect template (local to this viewer): shape, size in feet, origin and direction.
   const [aoeKind, setAoeKind] = useState<AoeKind>('sphere');
   const [aoeFeet, setAoeFeet] = useState(20);
@@ -1250,11 +1280,17 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     if (!canManage || !scene) return [];
     const { cols, rows } = sceneCells(scene);
     const st = sceneStarts.starts ?? { heroes: null, enemies: null };
-    return (['heroes', 'enemies'] as const).map((side) => ({
-      side,
-      at: startSpot(st, side, cols, rows),
-    }));
-  }, [canManage, scene, sceneStarts.starts]);
+    // Each badge goes once its side is on the map (owner request 2026-12-19): a hero's token
+    // hides the shield, any other token (the DM's creatures) hides the skull.
+    const isHero = (t: (typeof tokens)[number]) => !!t.actorId && tokenPortraits.pcs.has(t.actorId);
+    const placed = {
+      heroes: tokens.some(isHero),
+      enemies: tokens.some((t) => !isHero(t)),
+    };
+    return (['heroes', 'enemies'] as const)
+      .filter((side) => !placed[side])
+      .map((side) => ({ side, at: startSpot(st, side, cols, rows) }));
+  }, [canManage, scene, sceneStarts.starts, tokens, tokenPortraits]);
   const board = useMemo<MapBoardTokens>(
     () => ({
       tokens: boardTokens,
@@ -1271,9 +1307,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       rangeRings: aimInfo?.rings ?? null,
       onExternalDrop: canManage ? (p, cell) => void dropCombatant(p, cell) : undefined,
       // The fog brushes draw on open map only, so token clicks still select while one is on.
-      toolActive: (tool !== 'none' && tool !== 'fog') || !!aim,
+      toolActive:
+        (tool !== 'none' && tool !== 'fog' && tool !== 'draw' && tool !== 'erase') || !!aim,
       areaTool: tool === 'fog' && canManage && !aim ? fogBrush : null,
       onArea: fogArea,
+      penTool: aim ? null : penTool,
+      onStroke: drawing.onStroke,
+      onErase: drawing.onErase,
       measure: aimInfo?.measureLine ?? measureLine,
       template: aimInfo?.template ?? aoeTemplate,
       pings: scenePings,
@@ -1318,6 +1358,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       tool,
       fogBrush,
       fogArea,
+      penTool,
+      drawing.onStroke,
+      drawing.onErase,
       measureLine,
       aoeTemplate,
       aim,
@@ -1810,11 +1853,80 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         >
                           <Icon name="skull" />
                         </button>
+                        <button
+                          type="button"
+                          aria-pressed={tool === 'draw'}
+                          aria-label="Draw"
+                          title="Draw on the map (everyone sees it)"
+                          onClick={() => chooseTool('draw')}
+                        >
+                          <Icon name="pencil" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={tool === 'erase'}
+                          aria-label="Erase"
+                          title="Erase drawings"
+                          onClick={() => chooseTool('erase')}
+                        >
+                          <Icon name="eraser" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Undo drawing"
+                          title="Undo the last drawing or erase (Ctrl+Z)"
+                          disabled={!drawing.canUndo}
+                          onClick={() => void drawing.undo()}
+                        >
+                          <Icon name="undo" />
+                        </button>
                       </>
                     )}
                   </div>
                   {tool !== 'none' && (
                     <div className="map-tools-status">
+                      {tool === 'draw' && (
+                        <span className="draw-options" role="group" aria-label="Pen">
+                          {PEN_COLORS.map((p) => (
+                            <button
+                              key={p.color}
+                              type="button"
+                              className="pen-swatch"
+                              aria-pressed={drawing.color === p.color}
+                              aria-label={p.name}
+                              title={p.name}
+                              style={{ background: p.color }}
+                              onClick={() => drawing.setColor(p.color)}
+                            />
+                          ))}
+                          {PEN_WIDTHS.map((w) => (
+                            <button
+                              key={w.width}
+                              type="button"
+                              className="pen-width"
+                              aria-pressed={drawing.width === w.width}
+                              onClick={() => drawing.setWidth(w.width)}
+                            >
+                              {w.name}
+                            </button>
+                          ))}
+                          <span className="small muted">Press and drag to draw.</span>
+                        </span>
+                      )}
+                      {tool === 'erase' && (
+                        <span className="small muted" role="status">
+                          Press and drag over a line to rub it out.
+                        </span>
+                      )}
+                      {(tool === 'draw' || tool === 'erase') && drawing.count > 0 && (
+                        <button
+                          type="button"
+                          className="pen-width"
+                          onClick={() => void drawing.clearAll()}
+                        >
+                          Clear all drawings
+                        </button>
+                      )}
                       {tool === 'ruler' && (
                         <span className="small" role="status" data-testid="ruler-readout">
                           {measured
@@ -1865,8 +1977,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       {(tool === 'hero-start' || tool === 'enemy-start') && (
                         <span className="small muted" role="status" data-testid="start-tool-status">
                           {tool === 'hero-start'
-                            ? 'Click the square where heroes start (the green ring).'
-                            : 'Click the square where enemies start (the red ring).'}
+                            ? 'Click the square where heroes start (the shield badge).'
+                            : 'Click the square where enemies start (the skull badge).'}
                         </span>
                       )}
                       {tool === 'ping' && (
@@ -2052,29 +2164,29 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                 <details className="fold">
                   <summary>My cheat sheet</summary>
                   <div className="fold-body">
-                <CheatSheet
-                  onAim={scene ? startAim : undefined}
-                  campaignId={campaignId}
-                  refreshKey={combat?.version}
-                  rolls={rolls}
-                  rollInitiative={
-                    combat?.combatants.some((c) => c.isMine)
-                      ? () =>
-                          void command('combat.act', {
-                            action: 'rollInitiative',
-                            scope: 'mine',
-                          }).then((r) => {
-                            if (!r.ok) setNotice(r.message);
-                            else openTab('combat');
-                          })
-                      : undefined
-                  }
-                  roll={async (expression, reason, rollMode) => {
-                    const r = await command('roll.request', { expression, reason, rollMode });
-                    if (!r.ok) setNotice(r.message);
-                    return r.ok;
-                  }}
-                />
+                    <CheatSheet
+                      onAim={scene ? startAim : undefined}
+                      campaignId={campaignId}
+                      refreshKey={combat?.version}
+                      rolls={rolls}
+                      rollInitiative={
+                        combat?.combatants.some((c) => c.isMine)
+                          ? () =>
+                              void command('combat.act', {
+                                action: 'rollInitiative',
+                                scope: 'mine',
+                              }).then((r) => {
+                                if (!r.ok) setNotice(r.message);
+                                else openTab('combat');
+                              })
+                          : undefined
+                      }
+                      roll={async (expression, reason, rollMode) => {
+                        const r = await command('roll.request', { expression, reason, rollMode });
+                        if (!r.ok) setNotice(r.message);
+                        return r.ok;
+                      }}
+                    />
                   </div>
                 </details>
               )}
@@ -2338,18 +2450,20 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               )}
               {scene && (
                 <>
-                  {objects.length > 0 && (
+                  {objects.some((o) => o.kind !== 'drawing') && (
                     <details className="fold">
                       <summary>
                         <span className="fold-icon" aria-hidden="true">
                           <Icon name="pin" />
                         </span>{' '}
                         Pins, shapes and notes
-                        <span className="fold-badge">{objects.length}</span>
+                        <span className="fold-badge">
+                          {objects.filter((o) => o.kind !== 'drawing').length}
+                        </span>
                       </summary>
                       <div className="fold-body">
                         <ObjectList
-                          objects={objects}
+                          objects={objects.filter((o) => o.kind !== 'drawing')}
                           dmLayerIds={dmLayerIds}
                           selectedId={selectedObjectId}
                           onSelect={canManage ? setSelectedObjectId : null}

@@ -8,7 +8,8 @@ import { z } from 'zod';
  *   pin   — a labelled map marker
  *   shape — a labelled, coloured rectangle ("area")
  *   text  — a short text note on the map
- * `prop` (needs asset art permissions) and `drawing` (Phase 3) are not accepted yet.
+ *   drawing — a freehand line the DM drew (owner request 2026-12-19): its points in grid units
+ * `prop` (needs asset art permissions) is not accepted yet.
  *
  * Transforms are in GRID units: centre (x, y), width/height, rotation. The server checks the
  * whole rectangle lies inside the scene. Objects on the `gm` layer, or with
@@ -42,7 +43,20 @@ export const TextProperties = z
   .object({ text: z.string().trim().min(1).max(500), color: Color.default('#ffffff') })
   .strict();
 
-export const SCENE_OBJECT_KINDS = ['pin', 'shape', 'text'] as const;
+/** A drawn line's points: [x, y] in grid units, on the map (checked against the scene). */
+export const DRAWING_MAX_POINTS = 600;
+const DrawPoint = z.tuple([Coord, Coord]);
+export const DrawingProperties = z
+  .object({
+    color: Color.default('#ffd54a'),
+    /** Line width in grid units (a square is 1). */
+    width: z.number().finite().min(0.03).max(1).default(0.12),
+    points: z.array(DrawPoint).min(2).max(DRAWING_MAX_POINTS),
+  })
+  .strict();
+export type DrawingProperties = z.output<typeof DrawingProperties>;
+
+export const SCENE_OBJECT_KINDS = ['pin', 'shape', 'text', 'drawing'] as const;
 export type SceneObjectKind = (typeof SCENE_OBJECT_KINDS)[number];
 
 /** kind + its properties, validated together. */
@@ -50,6 +64,7 @@ export const ObjectBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pin'), properties: PinProperties }).strict(),
   z.object({ kind: z.literal('shape'), properties: ShapeProperties }).strict(),
   z.object({ kind: z.literal('text'), properties: TextProperties }).strict(),
+  z.object({ kind: z.literal('drawing'), properties: DrawingProperties }).strict(),
 ]);
 export type ObjectBody = z.output<typeof ObjectBody>;
 
@@ -58,6 +73,7 @@ export const PROPERTIES_BY_KIND = {
   pin: PinProperties,
   shape: ShapeProperties,
   text: TextProperties,
+  drawing: DrawingProperties,
 } as const;
 
 export const ObjectLayerKey = z.enum(['objects', 'gm']);
@@ -146,6 +162,13 @@ const TransformOut = z
 
 const LabelOut = z.object({ label: z.string(), color: z.string() }).strict();
 const TextOut = z.object({ text: z.string(), color: z.string() }).strict();
+const DrawingOut = z
+  .object({
+    color: z.string(),
+    width: z.number(),
+    points: z.array(z.tuple([z.number(), z.number()])),
+  })
+  .strict();
 
 /** One strict schema per kind, sharing the base fields (strict objects cannot be intersected). */
 function objectOut<B extends z.ZodRawShape>(base: B) {
@@ -153,6 +176,7 @@ function objectOut<B extends z.ZodRawShape>(base: B) {
     z.object({ ...base, kind: z.literal('pin'), properties: LabelOut }).strict(),
     z.object({ ...base, kind: z.literal('shape'), properties: LabelOut }).strict(),
     z.object({ ...base, kind: z.literal('text'), properties: TextOut }).strict(),
+    z.object({ ...base, kind: z.literal('drawing'), properties: DrawingOut }).strict(),
   ]);
 }
 

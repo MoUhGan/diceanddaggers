@@ -7,6 +7,7 @@ export type {
   MapRenderer,
   MapRendererCallbacks,
   MapSceneView,
+  PenTool,
   RenderFog,
 } from './renderer';
 export * from './tokens';
