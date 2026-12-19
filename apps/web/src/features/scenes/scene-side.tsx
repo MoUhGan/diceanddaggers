@@ -2,6 +2,7 @@
 
 import { Icon, type IconName } from '../ui/icon';
 import {
+  PAINTED_MAP,
   Scene,
   SceneHelperReply,
   ScenePaintReply,
@@ -463,11 +464,12 @@ function MapArt({
     setBusy('use');
     setError(null);
     try {
-      // The painting is 1536 × 1024: keep the same number of squares across.
-      const c = Math.min(1536 / cols, 1024 / rows);
+      // The painting is PAINTED_MAP in size: keep the same number of squares across.
+      const { widthPixels: w, heightPixels: h } = PAINTED_MAP;
+      const c = Math.min(w / cols, h / rows);
       await useFile(
         pngFile(painted, 'painted-map'),
-        { widthPixels: 1536, heightPixels: 1024 },
+        { widthPixels: w, heightPixels: h },
         Math.max(8, Math.round(c * 100) / 100),
       );
       setPainted(null);

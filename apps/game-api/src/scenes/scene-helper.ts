@@ -1,5 +1,6 @@
 import {
   ERROR_CODES,
+  PAINTED_MAP,
   SceneHelperApply,
   SceneHelperRequest,
   ScenePaintRequest,
@@ -10,6 +11,7 @@ import {
 } from '@vtt/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import type { TxPool } from '../actors/backpack-routes.js';
 import { ApiError } from '../http/api-error.js';
 import { uuidParam } from '../http/params.js';
@@ -135,6 +137,19 @@ export async function sceneHelperTurn(
     return { kind: 'failed', message: 'The helper came back empty. Try again.' };
   }
   return { kind: 'ok', draft };
+}
+
+/** A painted map shrunk to PAINTED_MAP (stretched to fill: the painter gives 3:2 already). */
+export async function shrinkMap(pngBase64: string): Promise<string | null> {
+  try {
+    const out = await sharp(Buffer.from(pngBase64, 'base64'))
+      .resize(PAINTED_MAP.widthPixels, PAINTED_MAP.heightPixels, { fit: 'fill' })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    return out.toString('base64');
+  } catch {
+    return null;
+  }
 }
 
 export type PaintResult =
@@ -454,14 +469,18 @@ export function registerSceneHelperRoutes(
       const prompt = [
         'A top-down tabletop battle map seen from directly above, for a fantasy role-playing game.',
         `The place: ${subject}`,
-        'Painted, detailed, readable floor areas where figures can stand. No grid lines, no text,',
+        'Simple and clean: flat painted colours, bold clear shapes, little fine detail or texture,',
+        'easy-to-read floor areas where figures can stand. No grid lines, no text,',
         'no labels, no people or creatures, no border or frame. Fills the whole picture.',
       ].join(' ');
-      const r = await painter(cfg, prompt);
+      // Plainer and smaller (owner request 2026-12-19): low quality, then shrunk to PAINTED_MAP.
+      const r = await painter(cfg, prompt, fetch, { quality: 'low' });
       if (r.kind === 'unavailable') throw new ApiError(503, 'AI_UNAVAILABLE', r.message);
       if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
+      const small = await shrinkMap(r.pngBase64);
+      if (!small) throw new ApiError(502, 'AI_FAILED', 'The painted map could not be read. Try again.');
       reply.header('cache-control', 'private, no-store');
-      return { data: { pngBase64: r.pngBase64 }, meta: { requestId: req.id } };
+      return { data: { pngBase64: small }, meta: { requestId: req.id } };
     },
   );
 }

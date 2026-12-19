@@ -1,10 +1,10 @@
-import { Scene, ScenePaintReply } from '@vtt/shared';
+import { PAINTED_MAP, Scene, ScenePaintReply } from '@vtt/shared';
 import { callGameApi } from '../../lib/game-api';
 import { uploadImage } from '../../lib/upload';
 import { pngFile } from './map-generator';
 
 /** The painter's picture size, and the squares a built scene has across and down. */
-const PAINT = { widthPixels: 1536, heightPixels: 1024 } as const;
+const PAINT = PAINTED_MAP;
 const GRID = { cols: 30, rows: 20 } as const;
 
 /**

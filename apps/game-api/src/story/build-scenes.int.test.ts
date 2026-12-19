@@ -1,8 +1,9 @@
 /** Scenes from the story (owner request 2026-11-24): one map per place, monsters staged hidden. */
 import { runMigrations } from '@vtt/db/migrate';
-import { BuildScenesResponse, SceneHelperReply, StoryResponse } from '@vtt/shared';
+import { BuildScenesResponse, PAINTED_MAP, SceneHelperReply, StoryResponse } from '@vtt/shared';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
+import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../env.js';
 import { createDbPool } from '../infra/database.js';
@@ -55,7 +56,17 @@ beforeAll(async () => {
         },
       };
     },
-    scenePainter: async () => ({ kind: 'ok', pngBase64: 'iVBORw0KGgo=' }),
+    // A real 1536 × 1024 picture, as the painter sends; the route shrinks it.
+    scenePainter: async () => ({
+      kind: 'ok',
+      pngBase64: (
+        await sharp({
+          create: { width: 1536, height: 1024, channels: 3, background: '#556b2f' },
+        })
+          .png()
+          .toBuffer()
+      ).toString('base64'),
+    }),
   });
 });
 beforeEach(async () => {
@@ -185,5 +196,8 @@ describe('build scenes from the story', () => {
     expect((await w.as(app, 'bob', 'POST', `${url}/paint`, { body: {} })).statusCode).toBe(403);
     const p = await w.as(app, 'alice', 'POST', `${url}/paint`, { body: {} });
     expect(p.statusCode).toBe(200);
+    // Smaller maps (owner request 2026-12-19): shrunk to PAINTED_MAP.
+    const meta = await sharp(Buffer.from(p.json().data.pngBase64, 'base64')).metadata();
+    expect([meta.width, meta.height]).toEqual([PAINTED_MAP.widthPixels, PAINTED_MAP.heightPixels]);
   });
 });

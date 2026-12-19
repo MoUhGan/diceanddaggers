@@ -70,6 +70,12 @@ export const SceneHelperApplied = z
   })
   .strict();
 
+/**
+ * The size of an AI-painted map (owner request 2026-12-19: plainer and fewer pixels): 3:2, so a
+ * 30 × 20 square scene gets 35 pixels a square.
+ */
+export const PAINTED_MAP = { widthPixels: 1050, heightPixels: 700 } as const;
+
 /** `POST …/scenes/:sceneId/paint`: an AI-painted map picture (PNG), for the DM to upload. */
 export const ScenePaintRequest = z.object({ ask: z.string().trim().max(600).default('') }).strict();
 export const ScenePaintReply = z
