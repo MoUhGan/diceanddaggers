@@ -11817,3 +11817,66 @@ main.scene-wide .scene-back:hover {
   position: relative;
   min-height: 3.2rem;
 }
+
+/* The Story tab pops out big for the DM to read (owner request 2026-12-19). */
+.story-pop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(2px);
+}
+.story-pop-backdrop[hidden] {
+  display: none;
+}
+.story-pop {
+  width: min(64rem, 100%);
+  height: min(92vh, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, #f2c94c 40%, transparent);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+  animation: toast-pop 0.2s ease-out;
+}
+.story-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem 0.6rem 1.1rem;
+  color: #f2c94c;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.story-pop-head strong {
+  flex: 1;
+  font-size: 1.15rem;
+  color: var(--text);
+}
+.story-pop-close {
+  min-width: 0;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+.story-pop-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.4rem 1.4rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+@media (max-width: 640px) {
+  .story-pop-backdrop {
+    padding: 0.5rem;
+  }
+  .story-pop {
+    height: 100%;
+  }
+}

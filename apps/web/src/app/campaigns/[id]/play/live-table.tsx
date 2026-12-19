@@ -36,6 +36,7 @@ import {
 } from '@vtt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MapBoard, type MapBoardTokens } from '../../../../features/map/map-board';
 import {
   useCampaignLive,
@@ -653,14 +654,27 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       return 'party';
     }
   });
+  const beforeStory = useRef<TableTab>('party');
   const openTab = useCallback((t: TableTab) => {
-    setTab(t);
+    setTab((cur) => {
+      if (t === 'story' && cur !== 'story') beforeStory.current = cur;
+      return t;
+    });
     try {
       window.localStorage.setItem(TAB_KEY, t);
     } catch {
       // private window or blocked storage: the tab simply is not remembered
     }
   }, []);
+  // The story pop-out closes with Esc too.
+  useEffect(() => {
+    if (tab !== 'story') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') openTab(beforeStory.current);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab, openTab]);
   // Clicking a token that is in the fight opens the Combat tab at its card (owner request
   // 2026-11-22); other tokens open the Map tab's token tools as before.
   const [combatFocus, setCombatFocus] = useState<{ id: string; at: number } | null>(null);
@@ -2041,33 +2055,61 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               />
             </div>
 
-            {isDmSide && (
-              <div
-                role="tabpanel"
-                id="panel-story"
-                aria-labelledby="tab-story"
-                hidden={tab !== 'story'}
-                className="side-panel"
-              >
-                <StoryTab
-                  campaignId={campaignId}
-                  active={tab === 'story'}
-                  command={command}
-                  combatRunning={!!combat}
-                  onCombatStarted={() => {
-                    openTab('combat');
-                    // Jump to the table: bring the map into view (it sits above the
-                    // panels on narrow screens).
-                    document
-                      .querySelector('.map-wrap')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            {isDmSide &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                // The story pops out big for reading (owner request 2026-12-19): picking the
+                // Story tab opens it over the table; its X (or Esc) goes back to the last tab.
+                <div
+                  className="story-pop-backdrop"
+                  hidden={tab !== 'story'}
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) openTab(beforeStory.current);
                   }}
-                  activeSceneId={scene?.isActive ? scene.id : null}
-                  activate={activate}
-                  onWhatsNext={() => setWhatsNext('tab')}
-                />
-              </div>
-            )}
+                >
+                  <div
+                    role="tabpanel"
+                    id="panel-story"
+                    aria-labelledby="tab-story"
+                    aria-modal="true"
+                    className="story-pop"
+                  >
+                    <header className="story-pop-head">
+                      <TabIcon name="story" />
+                      <strong>Story</strong>
+                      <button
+                        type="button"
+                        className="story-pop-close"
+                        aria-label="Close the story"
+                        title="Close (Esc)"
+                        onClick={() => openTab(beforeStory.current)}
+                      >
+                        <Icon name="x" />
+                      </button>
+                    </header>
+                    <div className="story-pop-body">
+                      <StoryTab
+                        campaignId={campaignId}
+                        active={tab === 'story'}
+                        command={command}
+                        combatRunning={!!combat}
+                        onCombatStarted={() => {
+                          openTab('combat');
+                          // Jump to the table: bring the map into view (it sits above the
+                          // panels on narrow screens).
+                          document
+                            .querySelector('.map-wrap')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        activeSceneId={scene?.isActive ? scene.id : null}
+                        activate={activate}
+                        onWhatsNext={() => setWhatsNext('tab')}
+                      />
+                    </div>
+                  </div>
+                </div>,
+                document.body,
+              )}
 
             <div
               role="tabpanel"
