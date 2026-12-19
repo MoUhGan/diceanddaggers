@@ -385,16 +385,20 @@ export async function createMapRenderer(
     const grid = scene?.grid;
     if (!grid) return;
     const cell = grid.cellPixels;
-    // Start spots first, so everything else draws over them: a soft ring and a centre dot.
+    // Start spots first, so everything else draws over them (owner request 2026-12-19):
+    // a soft square on the grid lines, 3 by 3 squares round the spot, with the spot's own
+    // square a little stronger.
     for (const m of startMarks) {
       const c = gridToPixel(m.at, grid);
       const colour = m.side === 'heroes' ? 0x66bb6a : 0xe57373;
       overlayLayer
-        .circle(c.x, c.y, cell * 0.9)
+        .rect(c.x - cell * 1.5, c.y - cell * 1.5, cell * 3, cell * 3)
         .fill({ color: colour, alpha: 0.1 })
         .stroke({ width: Math.max(2, cell * 0.05), color: colour, alpha: 0.7 });
-      overlayLayer.circle(c.x, c.y, cell * 0.12).fill({ color: colour, alpha: 0.8 });
-      // Say what the ring is (owner request 2026-12-19): a word just above it.
+      overlayLayer
+        .rect(c.x - cell * 0.5, c.y - cell * 0.5, cell, cell)
+        .fill({ color: colour, alpha: 0.22 });
+      // Say what the square is (owner request 2026-12-19): a word just above it.
       const word = new Text({
         text: m.side === 'heroes' ? 'Heroes' : 'Enemies',
         resolution: 2,
@@ -407,7 +411,7 @@ export async function createMapRenderer(
         },
       });
       word.anchor.set(0.5, 1);
-      word.position.set(c.x, c.y - cell * 0.92);
+      word.position.set(c.x, c.y - cell * 1.55);
       startLabelLayer.addChild(word);
     }
     if (area && areaTool) {
