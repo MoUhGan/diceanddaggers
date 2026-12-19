@@ -197,12 +197,15 @@ export async function createMapRenderer(
   const tokenLayer = new Container({ label: 'tokens' });
   const ghostLayer = new Graphics({ label: 'drag-ghosts' });
   const overlayLayer = new Graphics({ label: 'ruler-and-pings' });
+  // The words on the start rings sit under the tokens, so a token on the spot hides them.
+  const startLabelLayer = new Container({ label: 'start-labels' });
   world.addChild(
     backgroundLayer,
     gridLayer,
     objectLayer,
     fogLayer,
     shadowLayer,
+    startLabelLayer,
     tokenLayer,
     ghostLayer,
     overlayLayer,
@@ -378,6 +381,7 @@ export async function createMapRenderer(
   // ---- ruler and pings ------------------------------------------------------------------
   function drawOverlay(): void {
     overlayLayer.clear();
+    for (const old of startLabelLayer.removeChildren()) old.destroy();
     const grid = scene?.grid;
     if (!grid) return;
     const cell = grid.cellPixels;
@@ -390,6 +394,21 @@ export async function createMapRenderer(
         .fill({ color: colour, alpha: 0.1 })
         .stroke({ width: Math.max(2, cell * 0.05), color: colour, alpha: 0.7 });
       overlayLayer.circle(c.x, c.y, cell * 0.12).fill({ color: colour, alpha: 0.8 });
+      // Say what the ring is (owner request 2026-12-19): a word just above it.
+      const word = new Text({
+        text: m.side === 'heroes' ? 'Heroes' : 'Enemies',
+        resolution: 2,
+        style: {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: Math.max(12, cell * 0.44),
+          fontWeight: '700',
+          fill: colour,
+          stroke: { color: 0x000000, width: Math.max(2, cell * 0.06) },
+        },
+      });
+      word.anchor.set(0.5, 1);
+      word.position.set(c.x, c.y - cell * 0.92);
+      startLabelLayer.addChild(word);
     }
     if (area && areaTool) {
       const x0 = Math.min(area.from.col, area.to.col);
