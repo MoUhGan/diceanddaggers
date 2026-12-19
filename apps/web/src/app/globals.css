@@ -11746,3 +11746,74 @@ main.scene-wide .scene-back:hover {
   min-height: 8rem;
   max-height: none;
 }
+
+/* Ask the Keeper as its own bubble over the map's top-left (owner request 2026-12-19). */
+.keeper-fab {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 30;
+  width: 2.6rem;
+  height: 2.6rem;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #f2c94c;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid color-mix(in srgb, #f2c94c 55%, transparent);
+  box-shadow:
+    0 6px 16px rgb(0 0 0 / 0.5),
+    0 0 12px color-mix(in srgb, #f2c94c 30%, transparent);
+}
+.keeper-fab:hover {
+  background: color-mix(in srgb, #f2c94c 18%, var(--surface));
+}
+.keeper-bubble {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 40;
+  width: min(24rem, calc(100% - 1.2rem));
+  max-height: calc(100% - 1.2rem);
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
+  border: 1px solid color-mix(in srgb, #f2c94c 45%, transparent);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.55);
+  animation: toast-pop 0.2s ease-out;
+}
+.keeper-bubble[hidden] {
+  display: none;
+}
+.keeper-bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.6rem 0.45rem 0.8rem;
+  color: #f2c94c;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.keeper-bubble-head strong {
+  flex: 1;
+  color: var(--text);
+}
+.keeper-bubble-close {
+  min-width: 0;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+.keeper-bubble-body {
+  overflow-y: auto;
+  padding: 0.6rem 0.8rem 0.8rem;
+}
+.keeper-host {
+  position: relative;
+  min-height: 3.2rem;
+}

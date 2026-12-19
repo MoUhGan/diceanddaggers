@@ -145,11 +145,9 @@ test('3D figures: the player picks a hero, the DM sees it drawn, DM figures brin
   await expect(dmPick).toHaveValue('hero-knight', { timeout: 10_000 });
   await expect(dmPick.locator('optgroup')).toHaveCount(3);
   await expect(dm.getByTestId('figure-stats')).toContainText('1 figures', { timeout: 20_000 });
-  // The DM's start-spot tools (players have none).
-  await dm.getByRole('button', { name: 'Hero start' }).click();
-  await expect(dm.getByTestId('start-tool-status')).toContainText('heroes start');
-  await dm.getByRole('button', { name: 'Hero start' }).click(); // off again
-  await expect(player.getByRole('button', { name: 'Hero start' })).toHaveCount(0);
+  // The DM's only map tool is the tracer (players have none).
+  await expect(dm.getByRole('button', { name: 'Tracer' })).toHaveCount(1);
+  await expect(player.getByRole('button', { name: 'Tracer' })).toHaveCount(0);
   await dm.getByTestId('map-board').screenshot({ path: 'test-results/figures-dm-knight.png' });
 
   // Picking it up like a chess piece: the player drags it with the mouse. Mid-carry, both

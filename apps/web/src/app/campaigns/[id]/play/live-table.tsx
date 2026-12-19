@@ -20,7 +20,6 @@ import type {
   MapSceneView,
   RenderObject,
   RenderToken,
-  AoeKind,
   AoeTemplate,
   MoveRange,
   RangeRings,
@@ -65,7 +64,7 @@ import { GiveLootButton } from '../../../../features/characters/give-loot';
 import { DM_TOKEN_COLOR, useTokenPortraits } from '../../../../features/map/token-portraits';
 import { FigurePicker } from '../../../../features/map/token-models/figure-picker';
 import { sceneCells, startFor, useSceneStarts } from '../../../../features/map/start-spots';
-import { playTock, useTableSounds } from '../../../../features/map/table-sounds';
+import { playTock } from '../../../../features/map/table-sounds';
 import { startSpot } from '@vtt/shared';
 import { useTokenModels } from '../../../../features/map/token-models/use-token-models';
 import type { ModelStageStats } from '../../../../features/map/token-models/stage';
@@ -104,7 +103,7 @@ import { TokenHoverCard, type HoverInfo } from '../../../../features/map/token-h
  */
 
 // Party and Chat are one tab (owner request 2026-12-19): who is here on top, the talk below.
-const TABLE_TABS = ['party', 'combat', 'dice', 'map', 'story', 'keeper'] as const;
+const TABLE_TABS = ['party', 'combat', 'dice', 'map', 'story'] as const;
 type TableTab = (typeof TABLE_TABS)[number];
 const TAB_KEY = 'vtt.table.tab';
 
@@ -183,7 +182,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     messages,
     combat,
     pings,
-    ping,
     sendTrace,
     onTrace,
     activate,
@@ -312,7 +310,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   manageRef.current = canManage;
   const base = `/api/campaigns/${encodeURIComponent(campaignId)}`;
   const sceneStarts = useSceneStarts(base, scene, canManage);
-  const sounds = useTableSounds();
   const tokens: AnyToken[] = useMemo(() => snapshot?.tokens ?? [], [snapshot]);
   const objects: AnyObject[] = useMemo(() => snapshot?.objects ?? [], [snapshot]);
 
@@ -792,11 +789,13 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         : null,
     [sceneFog, canManage],
   );
-  // Map tools (MVP-4/5). While one is active, clicks on the map go to it, not to selection.
-  //   fog (DM): press and drag a box to reveal it (or hide it, with the hide brush);
-  //   ruler: two clicks = a measured line (a third starts over); ping: one click.
-  type MapTool = 'none' | 'fog' | 'ruler' | 'ping' | 'aoe' | 'hero-start' | 'enemy-start' | 'trace';
+  // Map tools. While one is active, drags on the map go to it, not to selection.
+  //   fog (DM, from the Map tab): press and drag a box to reveal it (or hide it);
+  //   trace (DM): the glowing line that fades. The ruler, area, ping, start-spot and sound
+  //   buttons were taken off the map (owner request 2026-12-19).
+  type MapTool = 'none' | 'fog' | 'trace';
   const [tool, setTool] = useState<MapTool>('none');
+  const [keeperOpen, setKeeperOpen] = useState(false);
   // Tracer (owner request 2026-12-19): the DM's glowing line that fades, seen by the table.
   const sceneIdForTrace = scene?.id ?? null;
   const traceOut = useCallback(
@@ -805,53 +804,11 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     },
     [sceneIdForTrace, sendTrace],
   );
-  // Area-of-effect template (local to this viewer): shape, size in feet, origin and direction.
-  const [aoeKind, setAoeKind] = useState<AoeKind>('sphere');
-  const [aoeFeet, setAoeFeet] = useState(20);
-  const [aoe, setAoe] = useState<{ origin: Point; toward: Point | null } | null>(null);
   const [fogBrush, setFogBrush] = useState<'reveal' | 'hide'>('reveal');
-  const [measure, setMeasure] = useState<{ from: Point; to: Point | null } | null>(null);
   const chooseTool = useCallback((t: MapTool) => {
     setTool((cur) => (cur === t ? 'none' : t));
-    setMeasure(null);
-    setAoe(null);
   }, []);
   const center = (c: { col: number; row: number }): Point => ({ x: c.col + 0.5, y: c.row + 0.5 });
-  const fogPick = useCallback(
-    (c: { col: number; row: number }) => {
-      if (!scene) return;
-      if (tool === 'ping') {
-        ping(scene.id, center(c));
-        return;
-      }
-      if (tool === 'hero-start' || tool === 'enemy-start') {
-        const side = tool === 'hero-start' ? 'heroes' : 'enemies';
-        void sceneStarts.save(side, center(c)).then((problem) => {
-          setNotice(problem);
-          if (!problem) setTool('none');
-        });
-        return;
-      }
-      if (tool === 'aoe') {
-        // Spheres and cubes: one click (the centre). Cones and lines: origin, then direction.
-        const p = center(c);
-        const directed = aoeKind === 'cone' || aoeKind === 'line';
-        setAoe((a) =>
-          directed && a && !a.toward
-            ? { origin: a.origin, toward: p }
-            : { origin: p, toward: null },
-        );
-        return;
-      }
-      if (tool === 'ruler') {
-        setMeasure((m) =>
-          m && !m.to ? { from: m.from, to: center(c) } : { from: center(c), to: null },
-        );
-        return;
-      }
-    },
-    [tool, scene, ping, aoeKind, sceneStarts],
-  );
   // Fog brush: the box the DM dragged on the map, revealed or hidden again.
   const fogArea = useCallback(
     (a: { col: number; row: number }, b: { col: number; row: number }, mode: 'reveal' | 'hide') => {
@@ -875,29 +832,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     () => (scene ? pings.filter((p) => p.sceneId === scene.id).map((p) => p.position) : []),
     [pings, scene],
   );
-  const aoeTemplate = useMemo<AoeTemplate | null>(() => {
-    if (!aoe || !scene) return null;
-    const cells = aoeFeet / (scene.grid.unitsPerCell || 5);
-    return { kind: aoeKind, origin: aoe.origin, toward: aoe.toward, size: cells };
-  }, [aoe, aoeKind, aoeFeet, scene]);
-  const aoeCaught = useMemo(
-    () =>
-      aoeTemplate &&
-      (aoeTemplate.kind === 'sphere' || aoeTemplate.kind === 'cube' || aoeTemplate.toward)
-        ? tokens
-            .filter((t) => templateContains(aoeTemplate, t.position))
-            .map((t) => t.label || 'token')
-        : null,
-    [aoeTemplate, tokens],
-  );
-  const measureLine = useMemo(
-    () => (measure?.to ? { from: measure.from, to: measure.to } : null),
-    [measure],
-  );
-  const measured =
-    measureLine && scene
-      ? `${gridDistanceCells(measureLine.from, measureLine.to) * scene.grid.unitsPerCell} ${scene.grid.unitLabel}`
-      : null;
   // ---- Aiming an attack or spell (owner request 2026-11-18) -------------------------------
   const [aim, setAim] = useState<AimRequest | null>(null);
   const [hoverCell, setHoverCell] = useState<{ col: number; row: number } | null>(null);
@@ -995,11 +929,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       // Aiming: a click pins the aim where it is (click again to follow the mouse).
       if (aim) {
         setAimLocked((p) => (p ? null : center(c)));
-        return;
       }
-      fogPick(c);
     },
-    [aim, fogPick],
+    [aim],
   );
 
   // ---- Movement this turn (owner request 2026-11-18) -----------------------------------
@@ -1293,8 +1225,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       traceTool: canManage && tool === 'trace' && !aim,
       onTrace: traceOut,
       traceFeed: onTrace,
-      measure: aimInfo?.measureLine ?? measureLine,
-      template: aimInfo?.template ?? aoeTemplate,
+      measure: aimInfo?.measureLine ?? null,
+      template: aimInfo?.template ?? null,
       pings: scenePings,
       onGroupToggle: canManage ? toggleGroup : undefined,
       onSelect: (id) => {
@@ -1339,8 +1271,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       fogArea,
       traceOut,
       onTrace,
-      measureLine,
-      aoeTemplate,
       aim,
       aimInfo,
       moveRange,
@@ -1402,7 +1332,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const isSpectator = snapshot?.viewer.role === 'spectator';
   const isDmSide = snapshot?.viewer.role === 'dm' || snapshot?.viewer.role === 'co_dm';
   // A remembered Story tab from a campaign where you were the DM: fall back to Party.
-  if (snapshot && !isDmSide && (tab === 'story' || tab === 'keeper')) setTab('party');
+  if (snapshot && !isDmSide && tab === 'story') setTab('party');
   const myCharacter = !canManage ? (snapshot?.viewer.character ?? null) : null;
   const tabs: { id: TableTab; label: string; badge?: number }[] = [
     { id: 'party', label: 'Party & chat', badge: toAccept + unread.chat },
@@ -1411,9 +1341,53 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     { id: 'map', label: 'Map' },
     // The campaign story: DM side only (the server refuses it to anyone else).
     ...(isDmSide ? [{ id: 'story' as const, label: 'Story' }] : []),
-    // Ask the Keeper: the DM's AI help at the table (owner request 2026-12-18).
-    ...(isDmSide ? [{ id: 'keeper' as const, label: 'Ask the Keeper' }] : []),
   ];
+
+  // Ask the Keeper (owner request 2026-12-19): no longer a side tab. A feather button at the
+  // map's top-left opens it as a bubble of its own, closed with its X. It stays mounted while
+  // closed, so the last answer is still there when it opens again.
+  const keeperBubble = isDmSide ? (
+    <>
+      {!keeperOpen && (
+        <button
+          type="button"
+          className="keeper-fab"
+          aria-label="Ask the Keeper"
+          title="Ask the Keeper"
+          onClick={() => setKeeperOpen(true)}
+        >
+          <TabIcon name="keeper" />
+        </button>
+      )}
+      <section
+        className="keeper-bubble"
+        role="dialog"
+        aria-label="Ask the Keeper"
+        hidden={!keeperOpen}
+      >
+        <header className="keeper-bubble-head">
+          <TabIcon name="keeper" />
+          <strong>Ask the Keeper</strong>
+          <button
+            type="button"
+            className="keeper-bubble-close"
+            aria-label="Close the Keeper"
+            title="Close"
+            onClick={() => setKeeperOpen(false)}
+          >
+            <Icon name="x" />
+          </button>
+        </header>
+        <div className="keeper-bubble-body">
+          <KeeperPanel
+            campaignId={campaignId}
+            sceneId={scene?.id ?? null}
+            sceneName={scene?.name ?? null}
+          />
+        </div>
+      </section>
+    </>
+  ) : null;
 
   // The turn panel (attacks, spells, actions): over the map, or on its own without one.
   const turnPanel =
@@ -1769,78 +1743,19 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     )}
                   </div>
                 )}
+                {keeperBubble}
                 <div className="map-tools" role="group" aria-label="Map tools">
                   <div className="map-tools-icons">
-                    <button
-                      type="button"
-                      aria-pressed={tool === 'ruler'}
-                      aria-label="Ruler"
-                      title="Ruler"
-                      onClick={() => chooseTool('ruler')}
-                    >
-                      <Icon name="ruler" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={tool === 'aoe'}
-                      aria-label="Area"
-                      title="Area"
-                      onClick={() => chooseTool('aoe')}
-                    >
-                      <Icon name="flame" />
-                    </button>
-                    {!isSpectator && (
+                    {canManage && (
                       <button
                         type="button"
-                        aria-pressed={tool === 'ping'}
-                        aria-label="Ping"
-                        title="Ping"
-                        onClick={() => chooseTool('ping')}
+                        aria-pressed={tool === 'trace'}
+                        aria-label="Tracer"
+                        title="Tracer: press and drag to show everyone a glowing line that fades in a second"
+                        onClick={() => chooseTool('trace')}
                       >
-                        <Icon name="pin" />
+                        <Icon name="wand-sparkles" />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      aria-pressed={sounds.on}
-                      aria-label="Table sounds"
-                      title={sounds.on ? 'Table sounds: on' : 'Table sounds: off'}
-                      onClick={sounds.toggle}
-                    >
-                      <Icon name={sounds.on ? 'volume' : 'volume-off'} />
-                    </button>
-                    {canManage && (
-                      <>
-                        <button
-                          type="button"
-                          aria-pressed={tool === 'hero-start'}
-                          aria-label="Hero start"
-                          title="Hero start: where heroes are placed"
-                          className="start-tool start-tool-heroes"
-                          onClick={() => chooseTool('hero-start')}
-                        >
-                          <Icon name="shield" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={tool === 'enemy-start'}
-                          aria-label="Enemy start"
-                          title="Enemy start: where monsters are placed"
-                          className="start-tool start-tool-enemies"
-                          onClick={() => chooseTool('enemy-start')}
-                        >
-                          <Icon name="skull" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={tool === 'trace'}
-                          aria-label="Tracer"
-                          title="Tracer: press and drag to show everyone a glowing line that fades in a second"
-                          onClick={() => chooseTool('trace')}
-                        >
-                          <Icon name="wand-sparkles" />
-                        </button>
-                      </>
                     )}
                   </div>
                   {tool !== 'none' && (
@@ -1848,65 +1763,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       {tool === 'trace' && (
                         <span className="small muted" role="status">
                           Press and drag on the map: everyone sees the line for a second.
-                        </span>
-                      )}
-                      {tool === 'ruler' && (
-                        <span className="small" role="status" data-testid="ruler-readout">
-                          {measured
-                            ? `Distance: ${measured} (click again to start over)`
-                            : measure
-                              ? 'Now click where to measure to.'
-                              : 'Click where to measure from.'}
-                        </span>
-                      )}
-                      {tool === 'aoe' && (
-                        <span className="aoe-controls small" role="status">
-                          <select
-                            aria-label="Shape"
-                            value={aoeKind}
-                            onChange={(e) => {
-                              setAoeKind(e.target.value as AoeKind);
-                              setAoe(null);
-                            }}
-                          >
-                            <option value="sphere">Sphere / radius</option>
-                            <option value="cube">Cube</option>
-                            <option value="cone">Cone</option>
-                            <option value="line">Line</option>
-                          </select>
-                          <input
-                            type="number"
-                            min={5}
-                            max={300}
-                            step={5}
-                            aria-label="Size in feet"
-                            value={aoeFeet}
-                            onChange={(e) =>
-                              setAoeFeet(Math.max(5, Math.min(300, Number(e.target.value) || 5)))
-                            }
-                          />{' '}
-                          ft ·{' '}
-                          {!aoe
-                            ? aoeKind === 'cone' || aoeKind === 'line'
-                              ? 'Click where it starts.'
-                              : 'Click its centre.'
-                            : (aoeKind === 'cone' || aoeKind === 'line') && !aoe.toward
-                              ? 'Now click the direction.'
-                              : aoeCaught && aoeCaught.length
-                                ? `Caught: ${aoeCaught.join(', ')}`
-                                : 'Nobody caught.'}
-                        </span>
-                      )}
-                      {(tool === 'hero-start' || tool === 'enemy-start') && (
-                        <span className="small muted" role="status" data-testid="start-tool-status">
-                          {tool === 'hero-start'
-                            ? 'Click the square where heroes start (the shield badge).'
-                            : 'Click the square where enemies start (the skull badge).'}
-                        </span>
-                      )}
-                      {tool === 'ping' && (
-                        <span className="small muted" role="status">
-                          Click the map to point at a spot for everyone.
                         </span>
                       )}
                       {tool === 'fog' && (
@@ -1924,6 +1780,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           ) : (
             snapshot && (
               <>
+                {keeperBubble && <div className="keeper-host">{keeperBubble}</div>}
                 <div className="table-empty card" data-testid="live-empty">
                   <p className="muted">
                     {canManage
@@ -2208,22 +2065,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   activeSceneId={scene?.isActive ? scene.id : null}
                   activate={activate}
                   onWhatsNext={() => setWhatsNext('tab')}
-                />
-              </div>
-            )}
-
-            {isDmSide && (
-              <div
-                role="tabpanel"
-                id="panel-keeper"
-                aria-labelledby="tab-keeper"
-                hidden={tab !== 'keeper'}
-                className="side-panel"
-              >
-                <KeeperPanel
-                  campaignId={campaignId}
-                  sceneId={scene?.id ?? null}
-                  sceneName={scene?.name ?? null}
                 />
               </div>
             )}
