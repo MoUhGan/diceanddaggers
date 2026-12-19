@@ -103,7 +103,8 @@ import { TokenHoverCard, type HoverInfo } from '../../../../features/map/token-h
  * message if refused. DM controls appear only when the snapshot says `canManageScenes`.
  */
 
-const TABLE_TABS = ['party', 'combat', 'dice', 'chat', 'map', 'story', 'keeper'] as const;
+// Party and Chat are one tab (owner request 2026-12-19): who is here on top, the talk below.
+const TABLE_TABS = ['party', 'combat', 'dice', 'map', 'story', 'keeper'] as const;
 type TableTab = (typeof TABLE_TABS)[number];
 const TAB_KEY = 'vtt.table.tab';
 
@@ -774,7 +775,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const seen = useRef({ chat: -1, dice: -1 });
   if (seen.current.chat < 0 && messages.length) seen.current.chat = messages.length;
   if (seen.current.dice < 0 && rolls.length) seen.current.dice = rolls.length;
-  if (tab === 'chat') seen.current.chat = messages.length;
+  if (tab === 'party') seen.current.chat = messages.length;
   if (tab === 'dice') seen.current.dice = rolls.length;
   const unread = {
     chat: Math.max(0, messages.length - Math.max(0, seen.current.chat)),
@@ -1383,10 +1384,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   if (snapshot && !isDmSide && (tab === 'story' || tab === 'keeper')) setTab('party');
   const myCharacter = !canManage ? (snapshot?.viewer.character ?? null) : null;
   const tabs: { id: TableTab; label: string; badge?: number }[] = [
-    { id: 'party', label: 'Party', badge: toAccept },
+    { id: 'party', label: 'Party & chat', badge: toAccept + unread.chat },
     { id: 'combat', label: combat ? 'Combat (in progress)' : 'Combat' },
     { id: 'dice', label: 'Dice', badge: unread.dice },
-    { id: 'chat', label: 'Chat', badge: unread.chat },
     { id: 'map', label: 'Map' },
     // The campaign story: DM side only (the server refuses it to anyone else).
     ...(isDmSide ? [{ id: 'story' as const, label: 'Story' }] : []),
@@ -2024,7 +2024,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               id="panel-party"
               aria-labelledby="tab-party"
               hidden={tab !== 'party'}
-              className="side-panel"
+              className="side-panel party-chat"
             >
               {myCharacter && scene && (
                 <PlaceMine
@@ -2038,15 +2038,55 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
               {myCharacter && <MySheetButton campaignId={campaignId} />}
               {isDmSide && <PartyReview campaignId={campaignId} />}
               <Party campaignId={campaignId} presence={presence} dmSide={isDmSide} />
-              {snapshot.viewer.role === 'dm' && <GiveLootButton campaignId={campaignId} />}
               {isDmSide && (
                 <details className="fold">
-                  <summary>Level up the party (milestone)</summary>
+                  <summary>DM tools: give items, level up</summary>
                   <div className="fold-body">
+                    {snapshot.viewer.role === 'dm' && <GiveLootButton campaignId={campaignId} />}
+                    <p className="small muted">Level up the party (milestone)</p>
                     <MilestoneControl campaignId={campaignId} />
                   </div>
                 </details>
               )}
+              {snapshot.viewer.role === 'player' && (
+                <details className="fold">
+                  <summary>My cheat sheet</summary>
+                  <div className="fold-body">
+                <CheatSheet
+                  onAim={scene ? startAim : undefined}
+                  campaignId={campaignId}
+                  refreshKey={combat?.version}
+                  rolls={rolls}
+                  rollInitiative={
+                    combat?.combatants.some((c) => c.isMine)
+                      ? () =>
+                          void command('combat.act', {
+                            action: 'rollInitiative',
+                            scope: 'mine',
+                          }).then((r) => {
+                            if (!r.ok) setNotice(r.message);
+                            else openTab('combat');
+                          })
+                      : undefined
+                  }
+                  roll={async (expression, reason, rollMode) => {
+                    const r = await command('roll.request', { expression, reason, rollMode });
+                    if (!r.ok) setNotice(r.message);
+                    return r.ok;
+                  }}
+                />
+                  </div>
+                </details>
+              )}
+              <h3 className="party-chat-head">Chat</h3>
+              <ChatPanel
+                log={combat?.log ?? []}
+                colors={nameColors}
+                campaignId={campaignId}
+                messages={messages}
+                command={command}
+                canPost={!isSpectator}
+              />
             </div>
 
             <div
@@ -2107,48 +2147,6 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     : null
                 }
               />
-            </div>
-
-            <div
-              role="tabpanel"
-              id="panel-chat"
-              aria-labelledby="tab-chat"
-              hidden={tab !== 'chat'}
-              className="side-panel"
-            >
-              <ChatPanel
-                log={combat?.log ?? []}
-                colors={nameColors}
-                campaignId={campaignId}
-                messages={messages}
-                command={command}
-                canPost={!isSpectator}
-              />
-              {snapshot.viewer.role === 'player' && (
-                <CheatSheet
-                  onAim={scene ? startAim : undefined}
-                  campaignId={campaignId}
-                  refreshKey={combat?.version}
-                  rolls={rolls}
-                  rollInitiative={
-                    combat?.combatants.some((c) => c.isMine)
-                      ? () =>
-                          void command('combat.act', {
-                            action: 'rollInitiative',
-                            scope: 'mine',
-                          }).then((r) => {
-                            if (!r.ok) setNotice(r.message);
-                            else openTab('combat');
-                          })
-                      : undefined
-                  }
-                  roll={async (expression, reason, rollMode) => {
-                    const r = await command('roll.request', { expression, reason, rollMode });
-                    if (!r.ok) setNotice(r.message);
-                    return r.ok;
-                  }}
-                />
-              )}
             </div>
 
             {isDmSide && (
