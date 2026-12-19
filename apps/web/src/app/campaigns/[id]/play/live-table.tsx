@@ -1835,7 +1835,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                           type="button"
                           aria-pressed={tool === 'trace'}
                           aria-label="Tracer"
-                          title="Tracer: press and drag to show everyone a glowing line that fades"
+                          title="Tracer: press and drag to show everyone a glowing line that fades in a second"
                           onClick={() => chooseTool('trace')}
                         >
                           <Icon name="wand-sparkles" />
@@ -1847,7 +1847,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                     <div className="map-tools-status">
                       {tool === 'trace' && (
                         <span className="small muted" role="status">
-                          Press and drag on the map: everyone sees the line for a couple of seconds.
+                          Press and drag on the map: everyone sees the line for a second.
                         </span>
                       )}
                       {tool === 'ruler' && (

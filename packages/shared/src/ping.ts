@@ -29,7 +29,7 @@ export const PING_EVENTS = { ping: 'map.ping' } as const;
 
 /**
  * Map tracer (owner request 2026-12-19): the DM presses and drags, and a glowing line follows
- * for everyone looking at that scene, fading after a couple of seconds. Like a ping: never
+ * for everyone looking at that scene, fading after about a second. Like a ping: never
  * stored, no ACK, rate-limited. `traceId` ties the pieces of one press-and-drag together.
  */
 export const TRACE_MAX_POINTS = 40;

@@ -102,7 +102,7 @@ export type MapRendererCallbacks = {
 };
 
 /** How long a traced line stays before it has faded away. */
-export const TRACE_FADE_MS = 2000;
+export const TRACE_FADE_MS = 1000;
 
 /** Press-and-drag a box of cells (fog): reveal it or hide it again. */
 export type AreaTool = 'reveal' | 'hide';
