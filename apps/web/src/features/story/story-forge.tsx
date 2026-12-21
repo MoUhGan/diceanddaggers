@@ -155,7 +155,7 @@ const HIDDEN_ROWS: Partial<Record<ForgeLength, (keyof ForgeBrief)[]>> = {
 const storeKey = (id: string) => `forge:${id}`;
 const VOICE_KEY = 'forge:voice';
 /** How fast the Keeper talks (1 = as recorded). Pitch is kept; the printed words follow along. */
-const VOICE_SPEED = 1.35;
+const VOICE_SPEED = 1.15;
 const fresh = (): Saved => ({ lines: [], brief: EMPTY_BRIEF, act: 1, done: false, choices: [] });
 function readSaved(j: Partial<Saved> | null | undefined): Saved | null {
   if (!j) return null;
