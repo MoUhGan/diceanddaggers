@@ -3,11 +3,15 @@
 import { Icon } from '../../../../features/ui/icon';
 import {
   CampaignWishesResponse,
+  NO_BATTLE_HELP,
+  NO_SCENE_HELP,
   STORY_TEMPLATE,
   StoryResponse,
   parseStoryFile,
   type StoryChapter,
+  type StoryBattleHelp,
   type StoryDoc,
+  type StorySceneHelp,
   BuildScenesResponse,
 } from '@vtt/shared';
 import {
@@ -19,6 +23,7 @@ import {
   useState,
 } from 'react';
 import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
+import { HELP_LABELS } from '../../../../features/story/dm-help';
 import { DmNote } from '../../../../features/story/dm-note';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 import { Popup } from '../../../../features/ui/popup';
@@ -79,6 +84,8 @@ function blankStory(): StoryDoc {
     premise: '',
     playerIntro: '',
     levelRange: '1-5',
+    dmExperience: '',
+    playerExperience: '',
     npcs: [],
     chapters: [first],
     currentChapterId: first.id ?? null,
@@ -1121,6 +1128,33 @@ function StoryCover({ story }: { story: StoryDoc }) {
   );
 }
 
+/** The DM help of a scene or a battle, folded away (owner request 2026-12-20). */
+function HelpFields<T extends StorySceneHelp | StoryBattleHelp>({
+  help,
+  onChange,
+}: {
+  help: T;
+  onChange: (help: T) => void;
+}) {
+  return (
+    <details className="dm-help">
+      <summary>
+        <Icon name="lightbulb" /> DM help
+      </summary>
+      {(Object.entries(help) as [keyof typeof HELP_LABELS, string][]).map(([k, text]) => (
+        <Text
+          key={k}
+          label={HELP_LABELS[k]}
+          value={text}
+          onChange={(v) => onChange({ ...help, [k]: v })}
+          max={1500}
+          multiline
+        />
+      ))}
+    </details>
+  );
+}
+
 function ChapterEditor({
   chapter: c,
   onChange,
@@ -1164,7 +1198,7 @@ function ChapterEditor({
       <Rows
         items={c.scenes}
         onChange={(scenes) => set({ scenes })}
-        blank={() => ({ id: newId(), title: 'New scene', description: '' })}
+        blank={() => ({ id: newId(), title: 'New scene', description: '', help: NO_SCENE_HELP })}
         addLabel="+ Scene"
         render={(sc, put) => (
           <>
@@ -1180,6 +1214,7 @@ function ChapterEditor({
               onChange={(v) => put({ ...sc, description: v })}
               multiline
             />
+            <HelpFields help={sc.help} onChange={(help) => put({ ...sc, help })} />
           </>
         )}
       />
@@ -1297,6 +1332,7 @@ function ChapterEditor({
                 difficulty: '',
                 notes: '',
                 loot: [],
+                help: NO_BATTLE_HELP,
               })}
               addLabel="+ Encounter"
               render={(e, putE) => (
@@ -1328,6 +1364,7 @@ function ChapterEditor({
                     onChange={(v) => putE({ ...e, notes: v })}
                     multiline
                   />
+                  <HelpFields help={e.help} onChange={(help) => putE({ ...e, help })} />
                   <p className="small">
                     <strong>
                       <Icon name="coins" /> Loot if defeated

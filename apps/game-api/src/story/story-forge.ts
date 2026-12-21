@@ -56,7 +56,7 @@ const KEEPER = [
   '  published games, books or films, and never name a game brand. Inspirations set the mood only.',
   '- brief: return the WHOLE brief every turn. Keep earlier values unless the Traveler changed',
   "  them; add what you learned, keeping the Traveler's own words where you can. Never change",
-  '  players, chapters, levelRange, length, experience or pace: copy them as they are. extras',
+  '  players, chapters, levelRange, length, experience, dmExperience or pace: copy them as they are. extras',
   '  holds anything else worth keeping.',
 ].join(NL);
 

@@ -3,7 +3,7 @@
  * without saving it, per-campaign daily cap, and a clear answer when AI is not set up.
  */
 import { runMigrations } from '@vtt/db/migrate';
-import { StoryDoc, StoryResponse } from '@vtt/shared';
+import { NO_SCENE_HELP, StoryDoc, StoryResponse } from '@vtt/shared';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -40,7 +40,10 @@ const fakeExpand: typeof expandChapterDraft = async (_cfg, story, chapterId) => 
   if (!c) return { kind: 'failed', message: 'no' };
   return {
     kind: 'ok',
-    chapter: { ...c, scenes: [{ id: 's1', title: 'Scene 1', description: 'More detail' }] },
+    chapter: {
+      ...c,
+      scenes: [{ id: 's1', title: 'Scene 1', description: 'More detail', help: NO_SCENE_HELP }],
+    },
   };
 };
 const generate = (who: IdentityName, body: unknown, on = app) =>

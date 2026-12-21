@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DmExperience, PlayerExperience } from './story';
 
 /**
  * The Story Forge (owner request 2026-11-24): the Keeper of Tales, an AI guide in a retro
@@ -29,6 +30,12 @@ export const FORGE_EXPERIENCE = {
   new: 'New to the game',
   mixed: 'A mixed group',
   seasoned: 'Seasoned players',
+} as const;
+/** Has the DM run a game before? (owner request 2026-12-20: everyone gets DM help, new DMs the most). */
+export const FORGE_DM_EXPERIENCE = {
+  first: 'First time',
+  some: 'A few times',
+  many: 'Many times',
 } as const;
 export const FORGE_PACE = {
   balanced: 'Balanced',
@@ -64,7 +71,8 @@ export const ForgeBrief = z
         z.enum(['', ...FORGE_LENGTHS]),
       )
       .default(''),
-    experience: z.enum(['', 'new', 'mixed', 'seasoned']).default(''),
+    experience: PlayerExperience.default(''),
+    dmExperience: DmExperience.default(''),
     pace: z.enum(['', 'balanced', 'fight', 'talk', 'explore']).default(''),
   })
   .strict();
@@ -79,6 +87,7 @@ export const FORGE_SETUP_KEYS = [
   'levelRange',
   'length',
   'experience',
+  'dmExperience',
   'pace',
 ] as const satisfies readonly (keyof ForgeBrief)[];
 
@@ -146,6 +155,10 @@ export function forgeLevels(length: ForgeLength, start: number): string {
 /** The finished brief as the story writer's request (theme, tone, sizes and the full brief). */
 export function briefToGenerate(b: ForgeBrief) {
   const lines = [
+    // First, so a long brief never cuts it off.
+    b.pace &&
+      b.pace !== 'balanced' &&
+      `Sessions should lean toward ${FORGE_PACE[b.pace].replace('More ', '')}`,
     b.title && `Working title: ${b.title}`,
     b.premise && `Premise: ${b.premise}`,
     b.worldRule && `The world's one strange rule: ${b.worldRule}`,
@@ -155,11 +168,6 @@ export function briefToGenerate(b: ForgeBrief) {
     b.heroHooks && `The heroes: ${b.heroHooks}`,
     b.inspirations && `Mood inspired by (do not copy names): ${b.inspirations}`,
     b.avoid && `Avoid: ${b.avoid}`,
-    b.experience &&
-      `The players: ${FORGE_EXPERIENCE[b.experience]}${b.experience === 'new' ? ' (keep the rules light and make choices clear)' : ''}`,
-    b.pace &&
-      b.pace !== 'balanced' &&
-      `Sessions should lean toward ${FORGE_PACE[b.pace].replace('More ', '')}`,
     b.extras && `Also: ${b.extras}`,
   ].filter(Boolean);
   return {
@@ -169,6 +177,8 @@ export function briefToGenerate(b: ForgeBrief) {
     levelRange: b.levelRange || '1-5',
     players: b.players || 4,
     oneShot: b.length === 'oneshot',
+    playerExperience: b.experience,
+    dmExperience: b.dmExperience,
     ideas: lines.join('\n').slice(0, 2000),
   };
 }

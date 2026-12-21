@@ -1,5 +1,6 @@
 import {
   ERROR_CODES,
+  NO_BATTLE_HELP,
   PAINTED_MAP,
   SceneHelperApply,
   SceneHelperRequest,
@@ -396,6 +397,7 @@ export function registerSceneHelperRoutes(
               difficulty: '',
               notes: '',
               loot: [],
+              help: NO_BATTLE_HELP,
             });
           }
           const layer = (
@@ -478,7 +480,8 @@ export function registerSceneHelperRoutes(
       if (r.kind === 'unavailable') throw new ApiError(503, 'AI_UNAVAILABLE', r.message);
       if (r.kind === 'failed') throw new ApiError(502, 'AI_FAILED', r.message);
       const small = await shrinkMap(r.pngBase64);
-      if (!small) throw new ApiError(502, 'AI_FAILED', 'The painted map could not be read. Try again.');
+      if (!small)
+        throw new ApiError(502, 'AI_FAILED', 'The painted map could not be read. Try again.');
       reply.header('cache-control', 'private, no-store');
       return { data: { pngBase64: small }, meta: { requestId: req.id } };
     },

@@ -5,6 +5,7 @@ import { crValue, parseMonsterList } from '@vtt/game-engine';
 import type { StoryChapter, StoryDoc, StoryLoot } from '@vtt/shared';
 import { useState, type ReactNode } from 'react';
 import { GiveLootButton } from '../characters/give-loot';
+import { DmHelp } from './dm-help';
 import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
 import { creatureName } from './run-encounter';
@@ -99,6 +100,7 @@ export function ChapterView({
                 {tickBox(sc.id, sc.title)}
                 <strong>{sc.title}</strong>
                 {sc.description && <p className="story-text">{hl(sc.description)}</p>}
+                <DmHelp help={sc.help} />
               </li>
             ))}
           </ol>
@@ -343,6 +345,7 @@ export function ChapterView({
               {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
               {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId, e.id)}
               {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
+              <DmHelp help={e.help} />
               {e.loot.length > 0 && (
                 <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
               )}

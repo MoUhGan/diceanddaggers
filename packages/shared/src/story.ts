@@ -31,6 +31,43 @@ export const StoryLoot = z
   .strict();
 export type StoryLoot = z.infer<typeof StoryLoot>;
 
+/**
+ * DM help (owner request 2026-12-20): short coaching beside a scene or a battle, kept apart
+ * from the story text. Every part may be empty; older stories have none.
+ */
+export const StorySceneHelp = z
+  .object({
+    /** What the DM does or says first. */
+    now: T(1500),
+    /** A nudge when the players get stuck. */
+    stuck: T(1500),
+    /** How to bring them back when they wander off. */
+    offTrack: T(1500),
+    /** When to ask for a roll, which one, and what happens if it fails. */
+    rolls: T(1500),
+  })
+  .strict();
+export type StorySceneHelp = z.infer<typeof StorySceneHelp>;
+export const NO_SCENE_HELP: StorySceneHelp = { now: '', stuck: '', offTrack: '', rolls: '' };
+
+export const StoryBattleHelp = z
+  .object({
+    /** What the enemies do on their turns, in plain words. */
+    run: T(1500),
+    /** How to ease off (or push harder) while the fight is going. */
+    adjust: T(1500),
+  })
+  .strict();
+export type StoryBattleHelp = z.infer<typeof StoryBattleHelp>;
+export const NO_BATTLE_HELP: StoryBattleHelp = { run: '', adjust: '' };
+
+/** How often the DM has run a game: how much DM help the story writer adds ('' = not asked). */
+export const DmExperience = z.enum(['', 'first', 'some', 'many']);
+export type DmExperience = z.infer<typeof DmExperience>;
+/** How experienced the players are ('' = not asked). */
+export const PlayerExperience = z.enum(['', 'new', 'mixed', 'seasoned']);
+export type PlayerExperience = z.infer<typeof PlayerExperience>;
+
 export const StoryEncounter = z
   .object({
     id: Id,
@@ -40,6 +77,7 @@ export const StoryEncounter = z
     difficulty: T(60),
     notes: T(2000),
     loot: z.array(StoryLoot).max(12).default([]),
+    help: StoryBattleHelp.default(NO_BATTLE_HELP),
   })
   .strict();
 
@@ -129,6 +167,7 @@ export const StoryScene = z
     id: Id,
     title: z.string().trim().min(1).max(160),
     description: T(6000),
+    help: StorySceneHelp.default(NO_SCENE_HELP),
   })
   .strict();
 
@@ -171,6 +210,9 @@ export const StoryDoc = z
     /** What the DM tells the players at the very start. */
     playerIntro: T(4000),
     levelRange: T(40),
+    /** Who it was written for, so a chapter expanded later keeps the same amount of help. */
+    dmExperience: DmExperience.default(''),
+    playerExperience: PlayerExperience.default(''),
     /** Recurring characters across chapters. */
     npcs: z.array(StoryNpc).max(40).default([]),
     chapters: z.array(StoryChapter).min(1).max(15),
@@ -236,6 +278,7 @@ export const STORY_TEMPLATE = {
     'Fill it in (or ask an AI chat: "Using this template, write a <theme> campaign with a <tone> tone, N chapters, for levels X-Y. Reply with ONLY the JSON.").',
     'Keep exactly these field names. Text fields are plain text. "required": true marks items the party needs to progress.',
     'Each chapter has encounters inside its locations: "monsters" is a count and name list ("4 Bandit, 1 Bandit Captain"; SRD names show their stats) and "loot" lists what the defeated enemies drop (name, amount, droppedBy; "magic": true for a magic item for a hero).',
+    'Optional DM help: each scene may have "help" ({"now", "stuck", "offTrack", "rolls"}) and each encounter "help" ({"run", "adjust"}), a sentence or two each.',
     'Use your own original story; do not copy published adventures. Delete this _instructions field or leave it — it is ignored on upload.',
   ],
   schemaVersion: STORY_SCHEMA_VERSION,

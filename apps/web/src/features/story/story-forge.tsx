@@ -4,6 +4,7 @@ import { Icon } from '../ui/icon';
 import {
   CampaignWishesResponse,
   EMPTY_BRIEF,
+  FORGE_DM_EXPERIENCE,
   FORGE_EXPERIENCE,
   FORGE_LENGTH_INFO,
   FORGE_LENGTHS,
@@ -53,6 +54,7 @@ type Setup = {
   players: number;
   level: number;
   experience: keyof typeof FORGE_EXPERIENCE;
+  dmExperience: keyof typeof FORGE_DM_EXPERIENCE;
   pace: keyof typeof FORGE_PACE;
 };
 
@@ -219,6 +221,7 @@ export function StoryForge({
     players: 4,
     level: 1,
     experience: 'mixed',
+    dmExperience: 'first',
     pace: 'balanced',
   });
   const [boot, setBoot] = useState<string[] | null>(null);
@@ -426,6 +429,7 @@ export function StoryForge({
       chapters,
       levelRange: forgeLevels(setup.length, setup.level),
       experience: setup.experience,
+      dmExperience: setup.dmExperience,
       pace: setup.pace,
     };
     const text = greeting(brief);
@@ -727,7 +731,7 @@ export function StoryForge({
                   </button>
                 </fieldset>
                 <fieldset>
-                  <legend>HOW EXPERIENCED ARE THEY?</legend>
+                  <legend>HOW EXPERIENCED ARE YOUR PLAYERS?</legend>
                   {(Object.keys(FORGE_EXPERIENCE) as Setup['experience'][]).map((k) => (
                     <button
                       key={k}
@@ -737,6 +741,20 @@ export function StoryForge({
                       onClick={() => pick('experience', k)}
                     >
                       {FORGE_EXPERIENCE[k]}
+                    </button>
+                  ))}
+                </fieldset>
+                <fieldset>
+                  <legend>HAVE YOU RUN A GAME BEFORE?</legend>
+                  {(Object.keys(FORGE_DM_EXPERIENCE) as Setup['dmExperience'][]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="forge-pick"
+                      aria-pressed={setup.dmExperience === k}
+                      onClick={() => pick('dmExperience', k)}
+                    >
+                      {FORGE_DM_EXPERIENCE[k]}
                     </button>
                   ))}
                 </fieldset>

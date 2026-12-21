@@ -1,4 +1,6 @@
 import {
+  DmExperience,
+  PlayerExperience,
   StoryChapter,
   StoryDoc,
   withStoryIds,
@@ -31,6 +33,9 @@ export const GenerateStoryRequest = z
     useWishes: z.boolean().default(false),
     /** One night's adventure instead of a campaign (owner request 2026-12-01). */
     oneShot: z.boolean().default(false),
+    /** How gently the adventure plays, and how much DM help it carries (owner request 2026-12-20). */
+    playerExperience: PlayerExperience.default(''),
+    dmExperience: DmExperience.default(''),
   })
   .strict();
 
@@ -54,7 +59,14 @@ const CHAPTER = obj({
   summary: str,
   goal: str,
   hook: str,
-  scenes: { type: 'array', items: obj({ title: str, description: str }) },
+  scenes: {
+    type: 'array',
+    items: obj({
+      title: str,
+      description: str,
+      help: obj({ now: str, stuck: str, offTrack: str, rolls: str }),
+    }),
+  },
   locations: {
     type: 'array',
     items: obj({
@@ -79,6 +91,7 @@ const CHAPTER = obj({
               notes: str,
             }),
           },
+          help: obj({ run: str, adjust: str }),
         }),
       },
     }),
@@ -145,6 +158,12 @@ const RULES = [
   'and foundHow: the exact place, creature, NPC or moment in that chapter where the party finds, loots or earns it. Tie each one to the story.',
   'Ordinary items have magic=false with an empty rarity, effect and foundHow and attunement=false.',
   'Keep it practical for a game master to run at the table.',
+  'Every scene and the battle also carry help: coaching spoken straight to the game master ("Read this aloud, then ask what they do."),',
+  'in plain everyday words, specific to THIS moment (name the people, places and clues), never general advice and never a repeat of the',
+  'story text. Scene help: now (what to do or say first), stuck (a hint or nudge if the players get stuck), offTrack (an easy way back if',
+  'they wander off), rolls (when to ask for a roll, which ability or skill and DC, and what happens if it fails; a failure must never',
+  'stop the story). Battle help: run (what the enemies do on their turns), adjust (how to ease off if it goes badly, or push if it is too easy).',
+  'Keep each part to one or two short sentences: it is read in the middle of a game.',
 ].join(' ');
 
 const OUTLINE = [
@@ -184,6 +203,56 @@ const EXPAND = [
   'detailed success and failure outcomes, including how they lead into the next chapter.',
 ].join(' ');
 
+/** How gently the adventure plays. The story itself is never made simpler, only the rules. */
+const PLAYER_LINES: Record<PlayerExperience, string> = {
+  '': '',
+  new:
+    'The players are NEW to the game: make the first battle easy with simple enemies, bring in one new rule at a time,' +
+    ' and give every scene two or three obvious things to try. Keep the story as rich as ever; only the rules are gentle.',
+  mixed:
+    'The players are a MIXED group: keep the main path clear for new players, and add an optional harder challenge for the experienced ones.',
+  seasoned:
+    'The players are SEASONED: make the battle tough with clever enemies, leave the answers less obvious, and give choices with real costs.',
+};
+
+/** How much DM help to write. Everyone gets some; unknown counts as a first-timer. */
+const FULL_HELP =
+  'The game master may be running a game for the FIRST TIME: fill in every part of every help, say exactly what to do and say,' +
+  ' and explain any rule it uses in a few plain words.';
+const DM_LINES: Record<DmExperience, string> = {
+  '': FULL_HELP,
+  first: FULL_HELP,
+  some:
+    'The game master has run a FEW games: in scene help write only stuck and rolls, in battle help run and adjust, one short sentence each,' +
+    ' without explaining basic rules. Leave now and offTrack as empty strings.',
+  many:
+    'The game master has run MANY games: in scene help write only stuck, in battle help only adjust, one short sentence each.' +
+    ' Leave every other help part as an empty string.',
+};
+/** The help parts each DM gets; the model tends to fill them all, so the rest are blanked here. */
+const HELP_PARTS: Record<DmExperience, ReadonlySet<string>> = {
+  '': new Set(['now', 'stuck', 'offTrack', 'rolls', 'run', 'adjust']),
+  first: new Set(['now', 'stuck', 'offTrack', 'rolls', 'run', 'adjust']),
+  some: new Set(['stuck', 'rolls', 'run', 'adjust']),
+  many: new Set(['stuck', 'adjust']),
+};
+function trimHelp(c: Chapter, dm: DmExperience): Chapter {
+  const keep = <T extends object>(help: T): T =>
+    Object.fromEntries(
+      Object.entries(help).map(([k, v]) => [k, HELP_PARTS[dm].has(k) ? v : '']),
+    ) as T;
+  return {
+    ...c,
+    scenes: c.scenes.map((s) => ({ ...s, help: keep(s.help) })),
+    locations: c.locations.map((l) => ({
+      ...l,
+      encounters: l.encounters.map((e) => ({ ...e, help: keep(e.help) })),
+    })),
+  };
+}
+const audience = (r: { playerExperience: PlayerExperience; dmExperience: DmExperience }) =>
+  [PLAYER_LINES[r.playerExperience], DM_LINES[r.dmExperience]].filter(Boolean);
+
 /** The request as the model sees it (exported for tests). */
 export function userPrompt(r: GenerateStoryRequest, wishes: StoryWish[] = []): string {
   const wishLines = wishes.map(
@@ -208,6 +277,7 @@ export function userPrompt(r: GenerateStoryRequest, wishes: StoryWish[] = []): s
           ...wishLines,
         ].join('\n')
       : '',
+    ...audience(r),
   ]
     .filter(Boolean)
     .join('\n');
@@ -310,11 +380,17 @@ export async function generateStoryDraft(
     ...(r.json as object),
     schemaVersion: 1,
     currentChapterId: null,
+    dmExperience: req.dmExperience,
+    playerExperience: req.playerExperience,
   });
   if (!parsed.success) {
     return { kind: 'failed', message: 'The AI answer did not fit the story format. Try again.' };
   }
-  return { kind: 'ok', story: withStoryIds(parsed.data, newId) };
+  const story = withStoryIds(parsed.data, newId);
+  return {
+    kind: 'ok',
+    story: { ...story, chapters: story.chapters.map((c) => trimHelp(c, req.dmExperience)) },
+  };
 }
 
 /**
@@ -350,6 +426,7 @@ export async function expandChapterDraft(
   const user = [
     `The campaign (context): ${JSON.stringify(context)}`,
     `The chapter to expand: ${JSON.stringify(chapter)}`,
+    ...audience(story),
     ideas ? `The game master's wishes for this chapter: ${ideas}` : '',
   ]
     .filter(Boolean)
@@ -361,8 +438,10 @@ export async function expandChapterDraft(
     return { kind: 'failed', message: 'The AI answer did not fit the chapter format. Try again.' };
   }
   // Fresh ids for everything inside, the SAME id for the chapter itself.
-  const withIds = withStoryIds({ ...story, chapters: [{ ...parsed.data, id: chapterId }] }, newId)
-    .chapters[0];
+  const withIds = withStoryIds(
+    { ...story, chapters: [{ ...trimHelp(parsed.data, story.dmExperience), id: chapterId }] },
+    newId,
+  ).chapters[0];
   return withIds ? { kind: 'ok', chapter: withIds } : { kind: 'failed', message: 'Try again.' };
 }
 

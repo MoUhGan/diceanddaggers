@@ -4,12 +4,15 @@ import {
   StoryResponse,
   StoryTransitionResponse,
   chapterPartyLevel,
+  type StoryBattleHelp,
   type StoryChapter,
   type StoryDoc,
+  type StorySceneHelp,
 } from '@vtt/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { callGameApi, describeFailure, GameApiError } from '../../lib/game-api';
 import { Icon } from '../ui/icon';
+import { DmHelp } from './dm-help';
 import { MilestoneButton } from './milestone';
 
 /**
@@ -131,12 +134,15 @@ export type Beat = {
   where?: string;
   sceneId?: string | undefined;
   readAloud?: string;
+  help: StorySceneHelp | StoryBattleHelp;
 };
 
 /** The chapter's beats in play order: its scenes, then the battles at its places. */
 export function chapterBeats(c: StoryChapter): Beat[] {
   const scenes: Beat[] = c.scenes.flatMap((s) =>
-    s.id ? [{ id: s.id, kind: 'scene' as const, title: s.title, text: s.description }] : [],
+    s.id
+      ? [{ id: s.id, kind: 'scene' as const, title: s.title, text: s.description, help: s.help }]
+      : [],
   );
   const battles: Beat[] = c.locations.flatMap((l) =>
     l.encounters.flatMap((e) =>
@@ -150,6 +156,7 @@ export function chapterBeats(c: StoryChapter): Beat[] {
               where: l.name,
               sceneId: l.sceneId,
               readAloud: l.readAloud,
+              help: e.help,
             },
           ]
         : [],
@@ -247,8 +254,8 @@ export function SendCardDialog({
           <Icon name="scroll" /> Send to the players
         </h2>
         <p className="small muted">
-          This shows in the middle of every player&rsquo;s screen until they press Continue.
-          Only what you write here is sent.
+          This shows in the middle of every player&rsquo;s screen until they press Continue. Only
+          what you write here is sent.
         </p>
         <label className="stack-tight small">
           Title (optional)
@@ -572,6 +579,7 @@ export function WhatsNext({
               </p>
             )}
             {next.readAloud && <blockquote className="read-aloud">{next.readAloud}</blockquote>}
+            <DmHelp key={next.id} help={next.help} />
             <div className="row">
               {next.sceneId && next.sceneId !== activeSceneId && (
                 <button
@@ -639,8 +647,8 @@ export function WhatsNext({
           </button>
         </div>
         <p className="muted small">
-          Party level for this chapter: {level}. Give loot from the magic items list on the
-          Story tab.
+          Party level for this chapter: {level}. Give loot from the magic items list on the Story
+          tab.
         </p>
       </>
     );

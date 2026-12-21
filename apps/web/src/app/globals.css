@@ -2686,6 +2686,30 @@ ul[data-testid='missing-fields'] li {
 .dm-note-body > p:first-child {
   margin-top: 0;
 }
+/* DM help: folded coaching beside a scene or battle (features/story/dm-help.tsx). */
+.dm-help {
+  margin: 0.45rem 0;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--focus) 8%, var(--surface));
+}
+.dm-help > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.dm-help dl {
+  margin: 0.4rem 0 0;
+}
+.dm-help dl > div + div {
+  margin-top: 0.45rem;
+}
+.dm-help dt {
+  font-weight: 700;
+}
+.dm-help dd {
+  margin: 0;
+}
 .combatant-note {
   padding: 0 0.25rem;
 }
