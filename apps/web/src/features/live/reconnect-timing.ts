@@ -12,3 +12,9 @@ export const CONNECT_TIMEOUT_MS = 8_000;
 export const RECONNECT_DELAY_MAX_MS = 10_000;
 export const JOIN_TIMEOUT_MS = 10_000;
 export const WAIT_FOR_LIVE_MS = 45_000;
+
+/**
+ * How long to wait before asking to join again after `failures` refusals in a row. The first
+ * wait outlasts the server's join limit (one more every 2 s, REALTIME_PROTOCOL.md §11.2).
+ */
+export const retryDelayMs = (failures: number): number => Math.min(15_000, 2_500 * 2 ** failures);

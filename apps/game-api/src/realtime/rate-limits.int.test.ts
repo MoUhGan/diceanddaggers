@@ -4,7 +4,7 @@
  * (rate-limits.test.ts).
  */
 import { randomUUID } from 'node:crypto';
-import { GameAck, SnapshotAck } from '@vtt/shared';
+import { GameAck, PRESENCE_EVENTS, PresenceWatchAck, SnapshotAck } from '@vtt/shared';
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -153,6 +153,20 @@ describe('live rate limits (T2.38)', () => {
     expect(acks.map((a) => a.ok)).toEqual([true, true, true, false]);
     // Alice (the DM) has her own allowance.
     expect(await send(alice, moveTo(7.5, version))).toMatchObject({ ok: true });
+  });
+
+  it('moving between campaign pages (presence) does not use up the joins for the table', async () => {
+    const bob = await clients.connect('bob');
+    const acks = [];
+    for (let n = 0; n < 5; n++) {
+      acks.push(
+        PresenceWatchAck.parse(
+          await ask(bob, PRESENCE_EVENTS.watch, { protocolVersion: 1, campaignId: A() }),
+        ),
+      );
+    }
+    expect(acks.map((a) => a.ok)).toEqual([true, true, true, true, false]); // has its own limit
+    expect(await join(bob, A())).toMatchObject({ ok: true });
   });
 
   it('DM commands are limited too (not unlimited by default)', async () => {

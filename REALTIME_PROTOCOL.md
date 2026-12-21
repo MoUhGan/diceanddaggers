@@ -620,7 +620,8 @@ Tune after real local tests. DM commands may need different legitimate-use limit
 | `token.move` | person | 10/s, burst 20 | `RATE_LIMITED` ACK (retryable) |
 | other durable commands, DM included | person | 10/s, burst 30 | `RATE_LIMITED` ACK |
 | `token.dragPreview` | person, all tabs | 15/s (plus the 66 ms per-socket throttle) | dropped; end-of-drag `null` never dropped |
-| `campaign.join`, `scene.view` | person | burst 10, then 1 per 2 s | `RATE_LIMITED` ACK |
+| `campaign.join`, `scene.view` | person | burst 10, then 1 per 2 s | `RATE_LIMITED` ACK; the table tries again by itself |
+| `presence.watch` (every campaign page) | person, counted apart from joins | burst 10, then 1 per 2 s | `RATE_LIMITED` ACK |
 | `presence.heartbeat` | socket | 1/s, burst 5 | dropped |
 | unanswered requests | socket | 32 | `RATE_LIMITED` ACK at once |
 | failed socket handshakes | client address | burst 10, then 1 per 6 s | generic `UNAUTHENTICATED`, token not verified |

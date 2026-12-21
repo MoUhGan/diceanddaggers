@@ -64,6 +64,7 @@ export function CampaignPresenceProvider({
         if (cancelled) return;
         const ack = PresenceWatchAck.parse(raw);
         setMap(ack.ok ? new Map(ack.members.map((m) => [m.profileId, m.status])) : null);
+        if (!ack.ok && ack.error.retryable) retry = setTimeout(() => void watch(), 10_000);
       } catch {
         if (cancelled) return;
         setMap(null);

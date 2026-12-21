@@ -52,7 +52,7 @@ import { callGameApi } from '../../lib/game-api';
 import { gameAccess, NotSignedInError } from '../../lib/game-access-client';
 import { connectGameSocket } from '../../lib/game-socket';
 import { publicConfig } from '../../lib/public-config';
-import { JOIN_TIMEOUT_MS } from './reconnect-timing';
+import { JOIN_TIMEOUT_MS, retryDelayMs } from './reconnect-timing';
 import { sendReliably, type Ack, type Transport } from './reliable-command';
 
 /**
@@ -138,9 +138,20 @@ export function useCampaignLive(campaignId: string) {
   useEffect(() => {
     let cancelled = false;
     let socket: Socket | null = null;
+    // A failed join or start is tried again, a little later each time, until it works. (A
+    // dropped connection is socket.io's to retry; its 'connect' joins again.)
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let failures = 0;
+    const retryLater = (again: () => void) => {
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = setTimeout(again, retryDelayMs(failures));
+      failures += 1;
+    };
 
     const join = async () => {
-      if (!socket || cancelled) return;
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+      if (!socket?.connected || cancelled) return;
       setStatus((s) => (s === 'gone' || s === 'signed-out' ? s : 'syncing'));
       try {
         const raw: unknown = await socket
@@ -150,6 +161,7 @@ export function useCampaignLive(campaignId: string) {
         const ack = SnapshotAck.parse(raw);
         setGhosts(new Map());
         if (ack.ok) {
+          failures = 0;
           setSnapshot(ack.snapshot); // replaces the whole view
           setStatus('live');
           // The roll log is read separately; live events then add to it.
@@ -181,9 +193,12 @@ export function useCampaignLive(campaignId: string) {
                 ? 'not-ready'
                 : 'error',
           );
+          if (ack.error.retryable) retryLater(() => void join());
         }
       } catch {
-        if (!cancelled) setStatus('error');
+        if (cancelled || !socket.connected) return; // reconnecting: joins again by itself
+        setStatus('error');
+        retryLater(() => void join());
       }
     };
     joinRef.current = join;
@@ -221,189 +236,197 @@ export function useCampaignLive(campaignId: string) {
         return next;
       });
 
-    authClient
-      .getSession()
-      .then(({ data }) => {
-        if (!data) throw new NotSignedInError();
-        return gameAccess.getToken();
-      })
-      .then(() => {
-        if (cancelled) return;
-        socket = connectGameSocket(publicConfig.gameApiUrl);
-        socketRef.current = socket;
-        socket.on('connect', () => void join());
-        socket.on('disconnect', () => {
+    const start = () =>
+      authClient
+        .getSession()
+        .then(({ data }) => {
+          if (!data) throw new NotSignedInError();
+          return gameAccess.getToken();
+        })
+        .then(() => {
           if (cancelled) return;
-          setGhosts(new Map());
-          setPresence(new Map()); // unknown until the next join sends the full list
-          setStatus((s) => (s === 'signed-out' || s === 'gone' ? s : 'reconnecting'));
-        });
-        socket.on('scene.activated', (e: unknown) => {
-          const ev = SceneActivatedEvent.safeParse(e);
-          if (!cancelled && ev.success && ev.data.campaignId === campaignId) {
+          socket = connectGameSocket(publicConfig.gameApiUrl);
+          socketRef.current = socket;
+          socket.on('connect', () => void join());
+          socket.on('disconnect', () => {
+            if (cancelled) return;
             setGhosts(new Map());
-            setSnapshot(ev.data.snapshot);
-          }
-        });
-        socket.on(ROLL_EVENTS.recorded, (e: unknown) => {
-          const ev = RollRecordedEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          setRolls((cur) => mergeRolls([ev.data.roll], cur));
-        });
-        // Players: a fresh filtered view after a fog change. Managers: just the new fog.
-        socket.on(FOG_EVENTS.refreshed, (e: unknown) => {
-          const ev = SceneActivatedEvent.safeParse(e);
-          if (!cancelled && ev.success && ev.data.campaignId === campaignId) {
-            setGhosts(new Map());
-            setSnapshot(ev.data.snapshot);
-          }
-        });
-        socket.on(FOG_EVENTS.changed, (e: unknown) => {
-          const ev = FogChangedEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          setSnapshot((s) =>
-            s?.scene && s.scene.id === ev.data.sceneId
-              ? ({ ...s, scene: { ...s.scene, fog: ev.data.fog } } as Snapshot)
-              : s,
-          );
-        });
-        socket.on(TRACE_EVENTS.trace, (e: unknown) => {
-          const ev = MapTraceEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          for (const fn of traceListeners.current) fn(ev.data.traceId, ev.data.points);
-        });
-        socket.on(PING_EVENTS.ping, (e: unknown) => {
-          const ev = MapPingEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          const id = ++pingSeq.current;
-          setPings((cur) => [
-            ...cur.slice(-9),
-            { id, sceneId: ev.data.sceneId, position: ev.data.position },
-          ]);
-          setTimeout(() => setPings((cur) => cur.filter((p) => p.id !== id)), 3000);
-        });
-        socket.on(COMBAT_EVENTS.updated, (e: unknown) => {
-          const ev = CombatUpdatedEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          const was = combatNow.current;
-          setCombat(ev.data.combat);
-          // The fight ended: the server keeps defeated creatures down; show them so at once.
-          if (was && !ev.data.combat) {
-            const down = new Set(
-              was.combatants.flatMap((c) =>
-                c.tokenId &&
-                c.movement === null &&
-                c.deathSaves === null &&
-                (c.hp ? c.hp.current <= 0 : c.health === 'down')
-                  ? [c.tokenId]
-                  : [],
-              ),
-            );
+            setPresence(new Map()); // unknown until the next join sends the full list
+            setStatus((s) => (s === 'signed-out' || s === 'gone' ? s : 'reconnecting'));
+          });
+          socket.on('scene.activated', (e: unknown) => {
+            const ev = SceneActivatedEvent.safeParse(e);
+            if (!cancelled && ev.success && ev.data.campaignId === campaignId) {
+              setGhosts(new Map());
+              setSnapshot(ev.data.snapshot);
+            }
+          });
+          socket.on(ROLL_EVENTS.recorded, (e: unknown) => {
+            const ev = RollRecordedEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            setRolls((cur) => mergeRolls([ev.data.roll], cur));
+          });
+          // Players: a fresh filtered view after a fog change. Managers: just the new fog.
+          socket.on(FOG_EVENTS.refreshed, (e: unknown) => {
+            const ev = SceneActivatedEvent.safeParse(e);
+            if (!cancelled && ev.success && ev.data.campaignId === campaignId) {
+              setGhosts(new Map());
+              setSnapshot(ev.data.snapshot);
+            }
+          });
+          socket.on(FOG_EVENTS.changed, (e: unknown) => {
+            const ev = FogChangedEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
             setSnapshot((s) =>
-              s && down.size
-                ? ({
-                    ...s,
-                    tokens: s.tokens.map((t) => (down.has(t.id) ? { ...t, down: true } : t)),
-                  } as Snapshot)
+              s?.scene && s.scene.id === ev.data.sceneId
+                ? ({ ...s, scene: { ...s.scene, fog: ev.data.fog } } as Snapshot)
                 : s,
             );
-          }
-          if (ev.data.initiativeThrow?.length) throwInitiative(ev.data.initiativeThrow);
-        });
-        socket.on(CHAT_EVENTS.message, (e: unknown) => {
-          const ev = ChatMessageEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          setMessages((cur) => mergeById([ev.data.message], cur));
-        });
-        socket.on(TOKEN_EVENTS.created, onToken('upsert'));
-        socket.on(TOKEN_EVENTS.moved, onToken('upsert'));
-        socket.on(TOKEN_EVENTS.updated, onToken('upsert'));
-        socket.on(TOKEN_EVENTS.deleted, onToken('remove'));
-        // Map objects and layer locks (T2.35): already projected for us.
-        const upsertObject = (e: unknown) => {
-          const ev = SceneObjectEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          const o = ev.data.object;
-          setSnapshot((s) =>
-            s && s.scene?.id === ev.data.sceneId
-              ? withObjects(s, (os) =>
-                  os.some((x) => x.id === o.id)
-                    ? os.map((x) => (x.id === o.id ? o : x))
-                    : [...os, o],
-                )
-              : s,
-          );
-        };
-        socket.on(OBJECT_EVENTS.created, upsertObject);
-        socket.on(OBJECT_EVENTS.updated, upsertObject);
-        socket.on(OBJECT_EVENTS.deleted, (e: unknown) => {
-          const ev = SceneObjectRemovedEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          setSnapshot((s) =>
-            s && s.scene?.id === ev.data.sceneId
-              ? withObjects(s, (os) => os.filter((x) => x.id !== ev.data.objectId))
-              : s,
-          );
-        });
-        socket.on(OBJECT_EVENTS.layerUpdated, (e: unknown) => {
-          const ev = LayerUpdatedEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          setSnapshot((s) =>
-            s?.scene && s.scene.id === ev.data.sceneId
-              ? {
-                  ...s,
-                  scene: {
-                    ...s.scene,
-                    layers: s.scene.layers.map((l) =>
-                      l.id === ev.data.layerId ? { ...l, isLocked: ev.data.isLocked } : l,
-                    ),
-                  },
-                }
-              : s,
-          );
-        });
-        socket.on(TOKEN_EVENTS.preview, (e: unknown) => {
-          const ev = TokenPreviewEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          const { tokenId, position } = ev.data;
-          if (position === null) clearGhost(tokenId);
-          else setGhosts((g) => new Map(g).set(tokenId, position));
-        });
-        // Presence (T2.37): the full list after each join, then single changes.
-        socket.on(PRESENCE_EVENTS.state, (e: unknown) => {
-          const ev = PresenceStateEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          setPresence(new Map(ev.data.members.map((m) => [m.profileId, m.status])));
-        });
-        socket.on(PRESENCE_EVENTS.updated, (e: unknown) => {
-          const ev = PresenceUpdatedEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          const { profileId, status } = ev.data;
-          setPresence((p) => {
-            const next = new Map(p);
-            if (status === 'offline') next.delete(profileId);
-            else next.set(profileId, status);
-            return next;
           });
-        });
-        socket.on('campaign.access_changed', (e: unknown) => {
-          const ev = AccessChangedEvent.safeParse(e);
-          if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
-          setSnapshot(null); // drop any privileged view first
-          setGhosts(new Map());
-          setPresence(new Map());
-          setStatus('connecting');
-          void join();
-        });
-        socket.on('session.revoked', () => {
+          socket.on(TRACE_EVENTS.trace, (e: unknown) => {
+            const ev = MapTraceEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            for (const fn of traceListeners.current) fn(ev.data.traceId, ev.data.points);
+          });
+          socket.on(PING_EVENTS.ping, (e: unknown) => {
+            const ev = MapPingEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            const id = ++pingSeq.current;
+            setPings((cur) => [
+              ...cur.slice(-9),
+              { id, sceneId: ev.data.sceneId, position: ev.data.position },
+            ]);
+            setTimeout(() => setPings((cur) => cur.filter((p) => p.id !== id)), 3000);
+          });
+          socket.on(COMBAT_EVENTS.updated, (e: unknown) => {
+            const ev = CombatUpdatedEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            const was = combatNow.current;
+            setCombat(ev.data.combat);
+            // The fight ended: the server keeps defeated creatures down; show them so at once.
+            if (was && !ev.data.combat) {
+              const down = new Set(
+                was.combatants.flatMap((c) =>
+                  c.tokenId &&
+                  c.movement === null &&
+                  c.deathSaves === null &&
+                  (c.hp ? c.hp.current <= 0 : c.health === 'down')
+                    ? [c.tokenId]
+                    : [],
+                ),
+              );
+              setSnapshot((s) =>
+                s && down.size
+                  ? ({
+                      ...s,
+                      tokens: s.tokens.map((t) => (down.has(t.id) ? { ...t, down: true } : t)),
+                    } as Snapshot)
+                  : s,
+              );
+            }
+            if (ev.data.initiativeThrow?.length) throwInitiative(ev.data.initiativeThrow);
+          });
+          socket.on(CHAT_EVENTS.message, (e: unknown) => {
+            const ev = ChatMessageEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            setMessages((cur) => mergeById([ev.data.message], cur));
+          });
+          socket.on(TOKEN_EVENTS.created, onToken('upsert'));
+          socket.on(TOKEN_EVENTS.moved, onToken('upsert'));
+          socket.on(TOKEN_EVENTS.updated, onToken('upsert'));
+          socket.on(TOKEN_EVENTS.deleted, onToken('remove'));
+          // Map objects and layer locks (T2.35): already projected for us.
+          const upsertObject = (e: unknown) => {
+            const ev = SceneObjectEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            const o = ev.data.object;
+            setSnapshot((s) =>
+              s && s.scene?.id === ev.data.sceneId
+                ? withObjects(s, (os) =>
+                    os.some((x) => x.id === o.id)
+                      ? os.map((x) => (x.id === o.id ? o : x))
+                      : [...os, o],
+                  )
+                : s,
+            );
+          };
+          socket.on(OBJECT_EVENTS.created, upsertObject);
+          socket.on(OBJECT_EVENTS.updated, upsertObject);
+          socket.on(OBJECT_EVENTS.deleted, (e: unknown) => {
+            const ev = SceneObjectRemovedEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            setSnapshot((s) =>
+              s && s.scene?.id === ev.data.sceneId
+                ? withObjects(s, (os) => os.filter((x) => x.id !== ev.data.objectId))
+                : s,
+            );
+          });
+          socket.on(OBJECT_EVENTS.layerUpdated, (e: unknown) => {
+            const ev = LayerUpdatedEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            setSnapshot((s) =>
+              s?.scene && s.scene.id === ev.data.sceneId
+                ? {
+                    ...s,
+                    scene: {
+                      ...s.scene,
+                      layers: s.scene.layers.map((l) =>
+                        l.id === ev.data.layerId ? { ...l, isLocked: ev.data.isLocked } : l,
+                      ),
+                    },
+                  }
+                : s,
+            );
+          });
+          socket.on(TOKEN_EVENTS.preview, (e: unknown) => {
+            const ev = TokenPreviewEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            const { tokenId, position } = ev.data;
+            if (position === null) clearGhost(tokenId);
+            else setGhosts((g) => new Map(g).set(tokenId, position));
+          });
+          // Presence (T2.37): the full list after each join, then single changes.
+          socket.on(PRESENCE_EVENTS.state, (e: unknown) => {
+            const ev = PresenceStateEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            setPresence(new Map(ev.data.members.map((m) => [m.profileId, m.status])));
+          });
+          socket.on(PRESENCE_EVENTS.updated, (e: unknown) => {
+            const ev = PresenceUpdatedEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            const { profileId, status } = ev.data;
+            setPresence((p) => {
+              const next = new Map(p);
+              if (status === 'offline') next.delete(profileId);
+              else next.set(profileId, status);
+              return next;
+            });
+          });
+          socket.on('campaign.access_changed', (e: unknown) => {
+            const ev = AccessChangedEvent.safeParse(e);
+            if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+            setSnapshot(null); // drop any privileged view first
+            setGhosts(new Map());
+            setPresence(new Map());
+            setStatus('connecting');
+            void join();
+          });
+          socket.on('session.revoked', () => {
+            if (cancelled) return;
+            setSnapshot(null);
+            setStatus('signed-out');
+          });
+        })
+        .catch((e: unknown) => {
           if (cancelled) return;
-          setSnapshot(null);
-          setStatus('signed-out');
+          if (e instanceof NotSignedInError) {
+            setStatus('signed-out');
+            return;
+          }
+          setStatus('error');
+          if (!socket) retryLater(() => void start());
         });
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setStatus(e instanceof NotSignedInError ? 'signed-out' : 'error');
-      });
+    void start();
 
     // Heartbeat only while the tab is visible; coming back sends one at once.
     const heartbeat = () => {
@@ -415,6 +438,7 @@ export function useCampaignLive(campaignId: string) {
 
     return () => {
       cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
       clearInterval(beatTimer);
       document.removeEventListener('visibilitychange', heartbeat);
       socketRef.current = null;

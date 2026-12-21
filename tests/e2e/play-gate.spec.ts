@@ -99,3 +99,26 @@ test('direct table URL without a ready character → not-ready screen; a waiver 
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test('a refused join is tried again by itself, without a page refresh', async ({ page }) => {
+  await register(page, 'Retry DM');
+  const id = await createCampaign(page, `Retry ${randomUUID().slice(0, 6)}`);
+  let joins = 0;
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      const ask = /^42(\d+)\["campaign\.join"/.exec(String(m));
+      if (ask && ++joins === 1) {
+        const error = { code: 'RATE_LIMITED', message: 'Too many requests.', retryable: true };
+        ws.send(`43${ask[1]}[${JSON.stringify({ ok: false, error })}]`);
+      } else server.send(m);
+    });
+  });
+  await page.goto(`/campaigns/${id}/play`);
+  await expect(page.getByText('Could not reach the game')).toBeVisible();
+  await expect(page.locator('[data-testid="live-status"][data-status="live"]')).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(page.getByText('Could not reach the game')).toHaveCount(0);
+  expect(joins).toBe(2);
+});

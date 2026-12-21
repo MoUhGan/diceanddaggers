@@ -563,7 +563,9 @@ export function createLiveRooms(io: Server, deps: LiveDeps): LiveRooms {
         return;
       }
       const who = socket.data.principal?.profileId ?? socket.id;
-      if (limit && !allowed(socket, limit, who, name)) {
+      // Every campaign page watches presence: that must not use up the person's table joins.
+      const key = name === PRESENCE_EVENTS.watch ? `watch:${who}` : who;
+      if (limit && !allowed(socket, limit, key, name)) {
         reply(fail(RATE_LIMITED));
         return;
       }
