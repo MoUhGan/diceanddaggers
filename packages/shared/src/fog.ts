@@ -5,6 +5,8 @@ import { SceneFog } from './scenes';
 
 const Cell = z.number().int().min(-1000).max(10_000);
 const Span = z.number().int().min(1).max(1000);
+/** Rectangles in one brush message (a socket message is at most 16 KB); longer strokes split. */
+export const FOG_PAINT_RECTS_MAX = 250;
 
 export const FogOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('enable'), enabled: z.boolean() }).strict(),
@@ -12,6 +14,17 @@ export const FogOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('cover'), revealId: z.string().min(1).max(40) }).strict(),
   /** Cover a rectangle with fog again, wherever it was revealed (owner request 2026-11-26). */
   z.object({ op: z.literal('hide'), x: Cell, y: Cell, w: Span, h: Span }).strict(),
+  /** A freehand brush stroke, as rectangles of cells (playtest 2026-12-20). */
+  z
+    .object({
+      op: z.literal('paint'),
+      mode: z.enum(['reveal', 'hide']),
+      rects: z
+        .array(z.object({ x: Cell, y: Cell, w: Span, h: Span }).strict())
+        .min(1)
+        .max(FOG_PAINT_RECTS_MAX),
+    })
+    .strict(),
   /** Reveal everything (`revealAll`) or nothing. */
   z.object({ op: z.literal('reset'), revealAll: z.boolean() }).strict(),
 ]);
@@ -38,4 +51,4 @@ export const FogChangedEvent = z
   .strict();
 export type FogChangedEvent = z.infer<typeof FogChangedEvent>;
 export const FOG_EVENTS = { changed: 'fog.changed', refreshed: 'fog.refreshed' } as const;
-export const FOG_REVEALS_MAX = 200;
+export const FOG_REVEALS_MAX = 600;

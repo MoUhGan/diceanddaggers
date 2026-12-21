@@ -162,12 +162,43 @@ export type StoryMeeting = z.infer<typeof StoryMeeting>;
 const NO_MEETING = { npc: '', where: '', setup: '', wants: '', knows: '', gives: '', howToGet: '' };
 
 /** One step of a chapter, in play order. */
+/**
+ * What a scene is for, shown big and clear to the DM (playtest 2026-12-20: it was not clear
+ * whether a scene was for investigating or for fighting). '' = not said (older stories).
+ */
+export const SCENE_KINDS = {
+  fight: { label: 'Fight', icon: 'swords', tip: 'Time to fight: start combat when it begins.' },
+  talk: {
+    label: 'Talk',
+    icon: 'speech',
+    tip: 'No fight planned: play the people and let the heroes talk.',
+  },
+  investigate: {
+    label: 'Investigate',
+    icon: 'search',
+    tip: 'No fight planned: let the heroes look around and find the clues.',
+  },
+  explore: {
+    label: 'Explore',
+    icon: 'compass',
+    tip: 'No fight planned: describe the way and let the heroes choose where to go.',
+  },
+  puzzle: {
+    label: 'Puzzle or danger',
+    icon: 'brain',
+    tip: 'No fight planned: a problem or hazard for the heroes to solve.',
+  },
+} as const;
+export const StorySceneKind = z.enum(['', 'fight', 'talk', 'investigate', 'explore', 'puzzle']);
+export type StorySceneKind = z.infer<typeof StorySceneKind>;
+
 export const StoryScene = z
   .object({
     id: Id,
     title: z.string().trim().min(1).max(160),
     /** Where it happens: the name of one of the chapter's locations. */
     place: T(120),
+    kind: StorySceneKind.default(''),
     description: T(6000),
     help: StorySceneHelp.default(NO_SCENE_HELP),
   })

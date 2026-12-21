@@ -8,8 +8,12 @@ import {
   monsterForCombatant,
   offhandRefusal,
   rageDamage,
+  monsterActionTargeting,
   rollDice,
   spellEffect,
+  spellTargeting,
+  tokenGapCells,
+  trueStrike,
   weaponTargeting,
   withHomebrew,
   WEAPONS,
@@ -17,6 +21,7 @@ import {
   type DerivedSheet,
   type LevelEntry,
   type SpellDef,
+  type Targeting,
 } from '@vtt/game-engine';
 import {
   CharacterBuildSchema,
@@ -71,6 +76,8 @@ export function attackEdge(
   target: CanonicalCombatant,
   close: boolean,
   melee: boolean,
+  /** Beyond the weapon's normal range (SRD: Disadvantage). */
+  long = false,
 ): { edge: 'normal' | 'adv' | 'dis'; why: string } {
   const adv: string[] = [];
   const dis: string[] = [];
@@ -87,6 +94,7 @@ export function attackEdge(
   if (has(target, 'dodging')) dis.push(`${target.name} is dodging`);
   if (has(target, 'prone')) (close ? adv : dis).push(`${target.name} is prone`);
   if (!melee && close) dis.push('ranged attack within 5 ft');
+  if (long) dis.push('long range');
   const edge =
     adv.length && dis.length ? 'normal' : adv.length ? 'adv' : dis.length ? 'dis' : 'normal';
   const why = [
@@ -393,6 +401,13 @@ export async function resolveAction(args: {
     slotLevel: number;
     /** How it reaches: melee, ranged, or either (thrown weapons, "Melee or Ranged"). */
     reach: 'melee' | 'ranged' | 'either';
+    /** How far it goes; null when that is the DM's call. */
+    range: Targeting | null;
+  };
+  const weaponReach = (name: string): Plan['reach'] => {
+    const t = weaponTargeting(name);
+    if (!t || t.longFt === undefined) return 'melee';
+    return t.reachFt ? 'either' : 'ranged';
   };
   let plan: Plan;
   if (p.use.kind === 'monster') {
@@ -432,6 +447,7 @@ export async function resolveAction(args: {
       heal: null,
       slotLevel: 0,
       reach: a.kind === 'melee' ? 'melee' : a.kind === 'ranged' ? 'ranged' : 'either',
+      range: monsterActionTargeting(a.text),
     };
   } else {
     const d = me?.d;
@@ -445,6 +461,9 @@ export async function resolveAction(args: {
       const w = d.attacks.find((x) => x.name === use.name);
       if (!w) return reject('VALIDATION_FAILED', `${attacker.name} has no ${p.use.name}.`);
       if (use.offhand) {
+        if (!combat.offhandAttacks) {
+          return reject('VALIDATION_FAILED', 'The DM has switched off-hand attacks off.');
+        }
         const no = offhandRefusal(attacker.economy.log, d.attacks, w);
         if (no) return reject('VALIDATION_FAILED', no);
       }
@@ -463,11 +482,8 @@ export async function resolveAction(args: {
         save: null,
         heal: null,
         slotLevel: 0,
-        reach: (() => {
-          const t = weaponTargeting(w.name);
-          if (!t || t.longFt === undefined) return 'melee';
-          return t.reachFt ? 'either' : 'ranged';
-        })(),
+        reach: weaponReach(w.name),
+        range: weaponTargeting(w.name) ?? { rangeFt: 5 },
       };
     } else {
       const use = p.use;
@@ -491,7 +507,20 @@ export async function resolveAction(args: {
           : null,
         slotLevel: s.level,
         reach: fx.attack ?? 'ranged',
+        range: spellTargeting(s),
       };
+      if (s.id === 'true-strike') {
+        const weapon = use.weapon ?? d.attacks[0]?.name ?? '';
+        const ts = trueStrike(d, weapon);
+        if (!ts) return reject('VALIDATION_FAILED', 'True Strike needs a weapon you carry.');
+        plan = {
+          ...plan,
+          ...ts,
+          name: `${s.name} (${weapon})`,
+          reach: weaponReach(weapon),
+          range: weaponTargeting(weapon) ?? { rangeFt: 5 },
+        };
+      }
       // The spell slot (one per spell; the SRD's one-slot-per-turn rule is the DM's call).
       if (s.level > 0 && me) {
         const res = CharacterResources.safeParse(me.sheet_data.resources);
@@ -507,6 +536,55 @@ export async function resolveAction(args: {
           `UPDATE actors SET sheet_data = jsonb_set(sheet_data, '{resources}', $2::jsonb),
                   version = version + 1, updated_at = now() WHERE id = $1`,
           [me.id, JSON.stringify({ ...r, slotsUsed: slots })],
+        );
+      }
+    }
+  }
+  // Where everyone stands. A fighter not linked to its token is found by its character, or by a
+  // name only one token on the map has, so its distance still counts (playtest 2026-12-20:
+  // daggers hit from across the map).
+  const where = new Map<string, { x: number; y: number; size: number; upc: number }>();
+  for (const row of (
+    await tx.query<{ id: string; x: string; y: string; w: string; h: string; upc: string }>(
+      `SELECT DISTINCT ON (c.id) c.id, t.position_x::text AS x, t.position_y::text AS y,
+              t.width_cells::text AS w, t.height_cells::text AS h, s.grid_units_per_cell::text AS upc
+         FROM combatants c
+         JOIN campaign_state cs ON cs.campaign_id = c.campaign_id
+         JOIN scenes s ON s.id = cs.active_scene_id
+         JOIN tokens t ON t.scene_id = s.id AND (
+              t.id = c.token_id
+              OR (c.actor_id IS NOT NULL AND t.actor_id = c.actor_id)
+              OR (c.token_id IS NULL AND c.actor_id IS NULL AND t.label = c.name
+                  AND (SELECT count(*) FROM tokens o WHERE o.scene_id = s.id AND o.label = c.name) = 1))
+        WHERE c.id = ANY($1::uuid[])
+        ORDER BY c.id, (t.id = c.token_id) DESC NULLS LAST`,
+      [[attacker.id, ...ts.map((t) => t.id)]],
+    )
+  ).rows) {
+    where.set(row.id, {
+      x: Number(row.x),
+      y: Number(row.y),
+      size: Math.max(Number(row.w), Number(row.h)) || 1,
+      upc: Number(row.upc) || 5,
+    });
+  }
+  /** Feet between two creatures' edges (grid squares, diagonals count 1), or null if unknown. */
+  const gapFt = (a: CanonicalCombatant, b: CanonicalCombatant): number | null => {
+    const pa = where.get(a.id);
+    const pb = where.get(b.id);
+    return pa && pb ? tokenGapCells(pa, pa.size, pb, pb.size) * pa.upc : null;
+  };
+  const range = plan.range;
+  // Out of reach is refused here, whatever the screen allowed. Not for a reaction: the target
+  // is already leaving. Areas are placed on the map, and 0 or no range is not a distance.
+  if (range?.rangeFt && !range.area && !p.asReaction) {
+    const far = Math.max(range.longFt ?? range.rangeFt, range.reachFt ?? 0);
+    for (const t of ts) {
+      const gap = t.id === attacker.id ? null : gapFt(attacker, t);
+      if (gap !== null && gap > far) {
+        return reject(
+          'VALIDATION_FAILED',
+          `${t.name} is ${gap} ft away. ${plan.name} reaches ${far} ft: move closer first.`,
         );
       }
     }
@@ -552,32 +630,6 @@ export async function resolveAction(args: {
     return mod(monsterForCombatant(t.statBlock ?? t.name)?.abilities[key]);
   };
   const coverBonus = p.cover === 'half' ? 2 : p.cover === 'three-quarters' ? 5 : 0;
-  // Where everyone stands (for "within 5 feet").
-  const where = new Map<string, { x: number; y: number; size: number; upc: number }>();
-  for (const row of (
-    await tx.query<{ id: string; x: string; y: string; w: string; h: string; upc: string }>(
-      `SELECT c.id, t.position_x::text AS x, t.position_y::text AS y, t.width_cells::text AS w,
-              t.height_cells::text AS h, s.grid_units_per_cell::text AS upc
-         FROM combatants c JOIN tokens t ON t.id = c.token_id JOIN scenes s ON s.id = t.scene_id
-        WHERE c.id = ANY($1::uuid[])`,
-      [[attacker.id, ...ts.map((t) => t.id)]],
-    )
-  ).rows) {
-    where.set(row.id, {
-      x: Number(row.x),
-      y: Number(row.y),
-      size: Math.max(Number(row.w), Number(row.h)) || 1,
-      upc: Number(row.upc) || 5,
-    });
-  }
-  /** Feet between two creatures' edges (grid squares, diagonals count 1), or null if unknown. */
-  const gapFt = (a: CanonicalCombatant, b: CanonicalCombatant): number | null => {
-    const pa = where.get(a.id);
-    const pb = where.get(b.id);
-    if (!pa || !pb) return null;
-    const cells = Math.max(Math.abs(pa.x - pb.x), Math.abs(pa.y - pb.y));
-    return Math.max(0, Math.round(cells - (pa.size - 1) / 2 - (pb.size - 1) / 2)) * pa.upc;
-  };
   /** Roll the damage (doubled dice on a crit), with the target's resistances. */
   const damage = (
     t: CanonicalCombatant,
@@ -617,7 +669,12 @@ export async function resolveAction(args: {
       const gap = gapFt(attacker, t);
       const close = gap !== null ? gap <= 5 : plan.reach === 'melee';
       const melee = plan.reach === 'melee' || (plan.reach === 'either' && close);
-      const { edge, why } = attackEdge(p.edge, attacker, t, close, melee);
+      const long =
+        !!range?.longFt &&
+        gap !== null &&
+        gap > (range.rangeFt ?? 0) &&
+        !(range.reachFt && gap <= range.reachFt);
+      const { edge, why } = attackEdge(p.edge, attacker, t, close, melee, long);
       const die = edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : '1d20';
       const r = await roll(
         `${die}${signed(plan.toHit)}`,

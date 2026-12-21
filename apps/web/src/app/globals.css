@@ -10495,6 +10495,38 @@ main.auth-page {
   color: var(--bg);
   font-weight: 700;
 }
+/* What a scene is for: fight, talk, investigate... (playtest 2026-12-20) */
+.scene-kind {
+  --kind: var(--focus);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--kind);
+  background: color-mix(in srgb, var(--kind) 20%, transparent);
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.scene-kind-fight {
+  --kind: var(--fail);
+}
+.scene-kind-talk {
+  --kind: var(--ok);
+}
+.scene-kind-investigate {
+  --kind: #5aa9e6;
+}
+.scene-kind-puzzle {
+  --kind: #b48ce8;
+}
+.scene-kind-line {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
 /* Labels inside the story ("The place:") and people's names (owner request 2026-12-20). */
 .story-label,
 .dm-help dt {
@@ -11934,12 +11966,84 @@ main.scene-wide .scene-back:hover {
   min-height: 3.2rem;
 }
 
+/* The fog brush in use stands out. */
+section[aria-labelledby='fog-heading'] button[aria-pressed='true'] {
+  border-color: var(--focus);
+  background: color-mix(in srgb, var(--focus) 25%, transparent);
+}
+/* The party's health above the map, for everyone at the table (playtest 2026-12-20). */
+.party-health {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.party-health li {
+  --ph: var(--ok);
+  flex: 0 1 13rem;
+  min-width: 9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.55rem 0.25rem 0.3rem;
+  border-radius: 0.6rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.party-health li.is-mine {
+  border-color: color-mix(in srgb, var(--focus) 60%, transparent);
+}
+.party-health li.ph-mid {
+  --ph: var(--focus);
+}
+.party-health li.ph-low,
+.party-health li.ph-down {
+  --ph: var(--fail);
+}
+.ph-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.ph-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.ph-bar {
+  height: 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
+  overflow: hidden;
+}
+.ph-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ph);
+  transition: width 0.4s ease;
+}
+.ph-hp {
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ph);
+}
+
 /* The Story tab pops out big for the DM to read (owner request 2026-12-19). */
 .story-pop-backdrop {
   position: fixed;
   inset: 0;
   z-index: 90;
   display: grid;
+  /* The row is the screen, not the story: a long story used to stretch it and centre the
+     window far below the screen (playtest 2026-12-20). */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 1.5rem;
   background: rgb(0 0 0 / 0.6);

@@ -1,5 +1,6 @@
 import {
   DmExperience,
+  FORGE_IDEAS_MAX,
   PlayerExperience,
   StoryChapter,
   StoryDoc,
@@ -28,7 +29,7 @@ export const GenerateStoryRequest = z
     chapters: z.number().int().min(1).max(8).default(4),
     levelRange: z.string().trim().max(40).default('1-5'),
     players: z.number().int().min(1).max(8).default(4),
-    ideas: z.string().trim().max(2000).default(''),
+    ideas: z.string().trim().max(FORGE_IDEAS_MAX).default(''),
     /** Build each hero's magic item from the players' wishes (owner request 2026-11-22). */
     useWishes: z.boolean().default(false),
     /** One night's adventure instead of a campaign (owner request 2026-12-01). */
@@ -64,6 +65,7 @@ const CHAPTER = obj({
     items: obj({
       title: str,
       place: str,
+      kind: { type: 'string', enum: ['fight', 'talk', 'investigate', 'explore', 'puzzle'] },
       description: str,
       help: obj({ now: str, stuck: str, offTrack: str, rolls: str }),
     }),
@@ -143,7 +145,14 @@ const RULES = [
   'write the monsters of each encounter as a count and name list such as "4 Bandit, 1 Bandit Captain", and give a rough difficulty.',
   'When you invent a creature that is not in that document, follow its name with the closest SRD creature for its stats in brackets,',
   'of the same kind and a fitting challenge rating, e.g. "2 Clockwork Hound (as Animated Armor), 1 Fog Witch (as Cultist Fanatic)".',
-  'Keep every chapter simple for the game master: it has exactly ONE battle and exactly ONE meeting.',
+  "The game master's own ideas come FIRST. Every person, place, object, event and wish they give appears in the story under the name they",
+  'gave it, and matters to what happens; build the plot out of them, and never replace, water down or skip one. Fill the gaps with ideas that grow',
+  'out of theirs. Leave out everything they want to avoid.',
+  'Make the plot specific and involved: the threat acts and reacts between scenes, each scene changes the situation and leads to the next for a',
+  'reason, at least one thing is not what it seems, and the heroes face at least one real choice with a cost. Avoid stock plots (a village asks for',
+  'help with raiders, a cult in a cave, a stolen relic) unless the game master asked for one.',
+  'The main threat is not beaten before the last chapter: earlier battles are against its servants, or it gets away for a reason.',
+  'Keep every chapter manageable for the game master: it has exactly ONE battle and exactly ONE meeting.',
   'The battle is the only encounter in the chapter (one encounter in one of its locations), balanced for the party size and character levels.',
   'The meeting is a scene where the heroes question or investigate one NPC to get information or an item: who (npc), where, setup (what',
   'the players see as it starts), what the NPC wants, what they know, what they can give (a clue, an item or a magic item) and howToGet',
@@ -161,6 +170,10 @@ const RULES = [
   'Keep it practical for a game master to run at the table.',
   'Every scene has place: the exact name of the one location of this chapter where it happens. Every location is used by at least one scene,',
   'and the battle and the meeting happen at a location that a scene uses.',
+  'Every scene has kind, what the players mostly DO in it: fight (the battle), talk (the meeting or other conversation), investigate (look for',
+  'clues), explore (travel or search a place) or puzzle (a riddle, trap or hazard). The scene where the battle happens is the only fight, and',
+  'it is the last scene at that location. Vary the kinds within a chapter. Write each description so the game master knows at once what is',
+  'going on, what the heroes can do or find here, and what leads them to the next scene.',
   'Every scene and the battle also carry help: coaching spoken straight to the game master ("Read this aloud, then ask what they do."),',
   'in plain everyday words, specific to THIS moment (name the people, places and clues), never general advice and never a repeat of the',
   'story text. Scene help: now (what to do or say first), stuck (a hint or nudge if the players get stuck), offTrack (an easy way back if',
@@ -173,9 +186,9 @@ const OUTLINE = [
   RULES,
   'Write a campaign: a premise (2 paragraphs), a short read-aloud intro for the players, and the',
   'chapters (phases) in order. For each chapter: a goal, a hook, a summary of what happens',
-  '(a full paragraph of 5-8 sentences), 2-3 short scenes in play order, 1-3 locations (each with a',
+  '(a full paragraph of 5-8 sentences), 4-6 scenes in play order, 2-4 locations (each with a',
   'description, 2-3 sentences of read-aloud text and DM notes), the ONE battle (monsters, difficulty, tactics, loot) in one location,',
-  'the ONE meeting, 1-3 important NPCs (motive and a secret), items, 1-3 secrets/clues with how players find them,',
+  'the ONE meeting, 2-4 important NPCs (motive and a secret), items, 2-4 secrets/clues with how players find them,',
   'and what happens on success or failure.',
 ].join(' ');
 
@@ -186,10 +199,10 @@ const ONE_SHOT = [
   'It begins, builds and ends tonight; never mention later chapters, sequels or a larger campaign.',
   'Give a premise (1 short paragraph), a short read-aloud intro for the players, and exactly ONE chapter',
   'that holds the whole adventure: a goal, a hook, a summary of what happens from start to finish',
-  '(a full paragraph of 5-8 sentences), 3 short scenes in play order ending in the climax, 2-3 locations',
+  '(a full paragraph of 5-8 sentences), 5-6 scenes in play order ending in the climax, 3-4 locations',
   '(each with a description, 2-3 sentences of read-aloud text and DM notes), the ONE battle as the climax',
-  '(monsters, difficulty, tactics, loot) in the final location, the ONE meeting, 1-3 important NPCs',
-  '(motive and a secret), items, 1-3 secrets/clues with how players find them, and what happens on success or failure.',
+  '(monsters, difficulty, tactics, loot) in the final location, the ONE meeting, 2-4 important NPCs',
+  '(motive and a secret), items, 2-4 secrets/clues with how players find them, and what happens on success or failure.',
 ].join(' ');
 
 const EXPAND = [
@@ -203,7 +216,8 @@ const EXPAND = [
   'fight can change) and exactly ONE meeting, now with sample lines the NPC says and clear DCs; NPCs with how they act and talk; items',
   '(what they do and where they are found); keep every magic item of the chapter (same name, rarity, attunement and effect;',
   'make its foundHow more precise) and do not add new magic items; secrets/clues and exactly where/how to find each; and',
-  'detailed success and failure outcomes, including how they lead into the next chapter.',
+  'detailed success and failure outcomes, including how they lead into the next chapter (when there is one).',
+  'In the monsters list every invented creature or named villain keeps its closest SRD creature in brackets, e.g. "1 Fog Witch (as Cultist Fanatic)".',
 ].join(' ');
 
 /** How gently the adventure plays. The story itself is never made simpler, only the rules. */
@@ -271,7 +285,9 @@ export function userPrompt(r: GenerateStoryRequest, wishes: StoryWish[] = []): s
     `Party size: ${r.players} players`,
     `Magic items: exactly ${r.players} in the whole ${r.oneShot ? 'adventure' : 'campaign'}, one for each player character (magic=true), spread over the ${r.oneShot ? 'scenes' : 'chapters'},` +
       ' each found or looted at a memorable story moment (a defeated villain, a hidden shrine, a grateful NPC) and suited to a different kind of hero.',
-    r.ideas ? `The game master's ideas to include: ${r.ideas}` : '',
+    r.ideas
+      ? `The game master's ideas. ALL of them must be in the story and matter to it:\n${r.ideas}`
+      : '',
     wishLines.length
       ? [
           "The players asked for these magic items. Make each listed hero's magic item one of their wishes" +
@@ -362,7 +378,22 @@ export async function callModel(
   }
 }
 
-/** A whole-campaign first draft from the DM's theme and tone. */
+/** A chapter that says nothing or lost its battle is worse than the shorter first draft. */
+const isFuller = (full: Chapter, first: Chapter): boolean => {
+  const fights = (c: Chapter) =>
+    c.locations.some((l) => l.encounters.some((e) => e.monsters.trim() !== ''));
+  return (
+    full.scenes.length >= first.scenes.length &&
+    full.locations.length > 0 &&
+    fights(full) >= fights(first)
+  );
+};
+
+/**
+ * A whole-campaign first draft from the DM's theme and tone, written twice (playtest
+ * 2026-12-20: stories were thin): first the whole tale, then every chapter in full, all at the
+ * same time. A chapter whose second pass fails keeps its first version.
+ */
 export async function generateStoryDraft(
   cfg: AiConfig,
   req: GenerateStoryRequest,
@@ -389,11 +420,26 @@ export async function generateStoryDraft(
   if (!parsed.success) {
     return { kind: 'failed', message: 'The AI answer did not fit the story format. Try again.' };
   }
-  const story = withStoryIds(parsed.data, newId);
-  return {
-    kind: 'ok',
-    story: { ...story, chapters: story.chapters.map((c) => trimHelp(c, req.dmExperience)) },
+  const withIds = withStoryIds(parsed.data, newId);
+  const story = {
+    ...withIds,
+    chapters: withIds.chapters.map((c) => trimHelp(c, req.dmExperience)),
   };
+  const chapters = await Promise.all(
+    story.chapters.map(async (c) => {
+      if (!c.id) return c;
+      const full = await expandChapterDraft(
+        cfg,
+        story,
+        c.id,
+        req.ideas && `(for the whole story; use what belongs in this chapter)\n${req.ideas}`,
+        newId,
+        fetchImpl,
+      );
+      return full.kind === 'ok' && isFuller(full.chapter, c) ? full.chapter : c;
+    }),
+  );
+  return { kind: 'ok', story: { ...story, chapters } };
 }
 
 /**

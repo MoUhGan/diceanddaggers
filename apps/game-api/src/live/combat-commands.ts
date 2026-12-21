@@ -34,7 +34,7 @@ import type { Queryable } from '../security/campaign-access.js';
 import { can, type CampaignAccess, type Standing } from '../security/capabilities.js';
 import { rebalance } from './balance.js';
 import { versionMatches, type CommandSpec, type Rejection } from './command-pipeline.js';
-import { knockdownRule, markRevived, recordDeath } from './deaths.js';
+import { knockdownRule, markRevived, offhandAttacks, recordDeath } from './deaths.js';
 import {
   applyHp,
   isDeadPc,
@@ -115,6 +115,7 @@ export type CanonicalCombat = {
   balance: { target: 'low' | 'moderate' | 'high'; note: string } | null;
   /** The campaign's knockdown house rule. */
   knockdownRule: 'none' | 'exhaustion' | 'rising_dc';
+  offhandAttacks: boolean;
   /** The decided outcome the DM chose to play on through. */
   outcomeAck: string | null;
   /** How the fight ended (shown until the DM closes it). */
@@ -328,6 +329,7 @@ export async function loadCombat(
         : null,
     combatants: inOrder(combatants),
     knockdownRule: await knockdownRule(db, campaignId),
+    offhandAttacks: await offhandAttacks(db, campaignId),
     outcomeAck: e.outcome_ack,
     aftermath: (AFTERMATHS as readonly string[]).includes(e.aftermath ?? '')
       ? (e.aftermath as Aftermath)
@@ -438,6 +440,7 @@ export function projectCombat(
     canUndo: manage && c.canUndo,
     balance: manage ? c.balance : null,
     knockdownRule: c.knockdownRule,
+    offhandAttacks: c.offhandAttacks,
     ...(() => {
       const outcome = fightOutcome(c);
       return {
@@ -633,7 +636,8 @@ async function act(
       )
     ).rows[0]?.id;
     if (p.addSceneTokens && activeSceneId) {
-      // Every token on the scene in play; ones players cannot see join hidden.
+      // Every token on the scene in play; ones players cannot see join hidden. Creatures
+      // defeated in an earlier fight stay where they fell.
       await tx.query(
         `INSERT INTO combatants (encounter_id, campaign_id, token_id, actor_id, name, is_hidden)
          SELECT $1, t.campaign_id, t.id, t.actor_id,
@@ -643,6 +647,7 @@ async function act(
            JOIN scene_layers l ON l.id = t.layer_id
            LEFT JOIN actors a ON a.id = t.actor_id
           WHERE t.campaign_id = $2 AND t.scene_id = $3
+            AND NOT COALESCE((t.render_settings->>'down')::boolean, false)
           ORDER BY t.created_at, t.id`,
         [id, campaignId, activeSceneId],
       );
@@ -761,6 +766,11 @@ async function act(
         ).rows[0];
         if (!t) return reject('NOT_FOUND', 'That token was not found.');
         actorId = t.actor_id;
+        // Back in a fight: no longer lying defeated.
+        await tx.query(
+          `UPDATE tokens SET render_settings = render_settings - 'down' WHERE id = $1`,
+          [p.tokenId],
+        );
       }
       // A second "Goblin" becomes "Goblin B" (and the first one "Goblin A").
       let name = p.name;
@@ -1107,6 +1117,16 @@ async function act(
       );
       break;
     }
+    case 'offhandRule': {
+      if (!manage) return DM_ONLY;
+      await tx.query(
+        `UPDATE campaigns SET settings = jsonb_set(settings, '{offhandAttacks}', to_jsonb($2::boolean)),
+                version = version + 1, updated_at = now()
+          WHERE id = $1`,
+        [campaignId, p.allowed],
+      );
+      break;
+    }
     case 'tempHp': {
       const x = find(p.combatantId);
       if (!x || (!manage && x.isHidden)) return NOT_FOUND;
@@ -1220,6 +1240,18 @@ async function act(
     }
     case 'end': {
       if (!manage) return DM_ONLY;
+      // Defeated creatures stay down on the map (playtest 2026-12-20). The token's version is
+      // left alone: nothing the DM could be editing changes.
+      const fallen = combat.combatants.flatMap((x) =>
+        !x.pcOwnerProfileId && x.hpCurrent === 0 && x.tokenId ? [x.tokenId] : [],
+      );
+      if (fallen.length) {
+        await tx.query(
+          `UPDATE tokens SET render_settings = render_settings || '{"down": true}'::jsonb
+            WHERE campaign_id = $1 AND id = ANY($2::uuid[])`,
+          [campaignId, fallen],
+        );
+      }
       await tx.query(`DELETE FROM combat_encounters WHERE id = $1`, [enc.id]);
       return { ok: true };
     }

@@ -153,6 +153,18 @@ export function gridDistanceCells(a: Point, b: Point): number {
 }
 
 /**
+ * Cells between two creatures' nearest edges: 1 = next to each other, however big they are.
+ * (Centre to centre, a Large creature right beside you would count as two cells away.)
+ */
+export function tokenGapCells(a: Point, sizeA: number, b: Point, sizeB: number): number {
+  const cells = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  return Math.max(
+    0,
+    Math.round(cells - (Math.max(1, sizeA) - 1) / 2 - (Math.max(1, sizeB) - 1) / 2),
+  );
+}
+
+/**
  * Canonicalize a requested token position on the server: snap it, then require that the
  * snapped footprint lies inside the scene. Returns null when the move must be refused.
  */

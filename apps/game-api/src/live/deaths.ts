@@ -98,6 +98,15 @@ export async function markRevived(tx: Queryable, actorId: string, how: string): 
   );
 }
 
+/** Whether this campaign allows the Light weapon's extra attack (the official rule: yes). */
+export async function offhandAttacks(tx: Queryable, campaignId: string): Promise<boolean> {
+  const r = await tx.query<{ off: boolean | null }>(
+    `SELECT settings->>'offhandAttacks' = 'false' AS off FROM campaigns WHERE id = $1`,
+    [campaignId],
+  );
+  return r.rows[0]?.off !== true;
+}
+
 /** The campaign's knockdown house rule (settings JSON; anything unknown = 'none'). */
 export async function knockdownRule(
   tx: Queryable,

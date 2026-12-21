@@ -43,7 +43,14 @@ const fakeExpand: typeof expandChapterDraft = async (_cfg, story, chapterId) => 
     chapter: {
       ...c,
       scenes: [
-        { id: 's1', title: 'Scene 1', place: '', description: 'More detail', help: NO_SCENE_HELP },
+        {
+          id: 's1',
+          title: 'Scene 1',
+          place: '',
+          kind: '',
+          description: 'More detail',
+          help: NO_SCENE_HELP,
+        },
       ],
     },
   };

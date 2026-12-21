@@ -16,7 +16,7 @@ import { callModel, type AiConfig } from './story-ai.js';
  * normal story writer.
  *
  * Owner request 2026-12-01: the length, party size, level, experience and play style come from
- * setup buttons (the AI never changes them); a one-shot asks four questions, a campaign seven;
+ * setup buttons (the AI never changes them); a one-shot asks five questions, a campaign seven;
  * every question asks one thing in plain words. The Keeper's lines are read aloud, so they are
  * written for the ear.
  *
@@ -55,7 +55,8 @@ const KEEPER = [
   '- Original content only: never use named settings, characters, places or monsters from',
   '  published games, books or films, and never name a game brand. Inspirations set the mood only.',
   '- brief: return the WHOLE brief every turn. Keep earlier values unless the Traveler changed',
-  "  them; add what you learned, keeping the Traveler's own words where you can. Never change",
+  "  them; add what you learned in the Traveler's own words. Keep EVERY name, place, object and",
+  '  event they mention: never shorten one away; what fits no other field goes in extras. Never change',
   '  players, chapters, levelRange, length, experience, dmExperience or pace: copy them as they are. extras',
   '  holds anything else worth keeping.',
 ].join(NL);
@@ -76,6 +77,8 @@ const TASKS: Record<ForgeQuestionId, (oneShot: boolean) => string> = {
     'Ask what happens if the heroes fail, and how long they have before it happens. Examples: three that fit.',
   heroes: () =>
     'Ask why these heroes are the ones who get pulled in: how they are tied to the threat. Examples: three hooks.',
+  details: () =>
+    'Ask what else they already picture and want in the story: any people, places, objects, scenes or surprises, as many as they like. Say "nothing more" is a fine answer. Examples: three short, specific details that fit, a person, a place and a moment.',
 };
 
 const finishTask = (oneShot: boolean) =>

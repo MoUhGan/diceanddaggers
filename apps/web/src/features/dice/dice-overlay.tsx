@@ -143,11 +143,29 @@ const SHOW_MS = 4200;
 type Live = { roll: RollEntry; landed: boolean; key: number };
 type Stage = DiceStage;
 
+/**
+ * Whether this browser has WebGL, asked once. Every test makes a graphics context and a
+ * browser keeps only about 16: testing on every roll pushed the map's own context out in the
+ * middle of a fight (playtest 2026-12-20: white flash, then "The graphics context was lost").
+ */
+let webgl: boolean | null = null;
+function hasWebgl(): boolean {
+  if (webgl === null) {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      webgl = !!gl;
+      gl?.getExtension('WEBGL_lose_context')?.loseContext(); // give it back at once
+    } catch {
+      webgl = false;
+    }
+  }
+  return webgl;
+}
+
 /** Real 3D dice need WebGL and someone who has not asked for less motion. */
 function can3d(): boolean {
   try {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    return !!document.createElement('canvas').getContext('webgl2');
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches && hasWebgl();
   } catch {
     return false;
   }

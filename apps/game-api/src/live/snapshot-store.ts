@@ -45,6 +45,7 @@ const TOKEN_SQL = `
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          t.render_settings->>'modelId' AS model_id,
+         COALESCE((t.render_settings->>'down')::boolean, false) AS down,
          a.owner_profile_id AS actor_owner_profile_id, a.kind AS actor_kind,
          a.sheet_data #>> '{identity,classLabel}' AS actor_class,
          ${FOGGED_SQL} AS fogged

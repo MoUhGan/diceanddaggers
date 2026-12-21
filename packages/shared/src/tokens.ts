@@ -91,6 +91,8 @@ export const TokenChanges = z
     layer: TokenLayerKey.optional(),
     actorId: z.uuid().nullable().optional(),
     isLocked: z.boolean().optional(),
+    /** DM: lying defeated, or back on its feet. */
+    down: z.boolean().optional(),
   })
   .strict()
   .refine((c) => Object.values(c).some((v) => v !== undefined), { message: 'Nothing to change.' });

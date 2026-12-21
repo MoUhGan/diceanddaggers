@@ -67,6 +67,56 @@ describe('DM help', () => {
     expect(p).toContain('lean toward talking');
   });
 
+  it('the DM’s own answers reach the writer word for word', () => {
+    const p = userPrompt(
+      GenerateStoryRequest.parse(
+        briefToGenerate({ ...EMPTY_BRIEF, genre: 'Pirates' }, [
+          { who: 'keeper', text: 'Splendid. Who is the main threat?' },
+          { who: 'dm', text: 'Old Marrow, a lighthouse keeper who eats names' },
+        ]),
+      ),
+    );
+    expect(p).toContain(
+      '- (Who is the main threat?) Old Marrow, a lighthouse keeper who eats names',
+    );
+    expect(p).toContain('ALL of them must be in the story');
+  });
+
+  it('writes every chapter a second time in full, and keeps the first version if that fails', async () => {
+    const chapter = {
+      ...story.chapters[0],
+      locations: [{ name: 'Pier', encounters: [{ name: 'Fight', monsters: '2 Bandit' }] }],
+    };
+    let calls = 0;
+    const answer = (second: unknown) =>
+      (async () => {
+        const json = calls++ === 0 ? { title: 'T', chapters: [chapter] } : second;
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: JSON.stringify(json) } }] }),
+        );
+      }) as unknown as typeof fetch;
+    const req = GenerateStoryRequest.parse({ theme: 'Pirates', dmExperience: 'first' });
+    const scenes = [
+      { title: 'Dock', kind: 'investigate' },
+      { title: 'Ambush', kind: 'fight' },
+    ];
+    const full = await generateStoryDraft(cfg, req, () => 'id', answer({ ...chapter, scenes }));
+    expect(calls).toBe(2);
+    expect(full.kind === 'ok' && full.story.chapters[0]?.scenes.map((s) => s.kind)).toEqual([
+      'investigate',
+      'fight',
+    ]);
+    calls = 0;
+    // The second pass lost the battle: the first version stays.
+    const thin = await generateStoryDraft(
+      cfg,
+      req,
+      () => 'id',
+      answer({ ...chapter, scenes, locations: [] }),
+    );
+    expect(thin.kind === 'ok' && thin.story.chapters[0]?.scenes).toHaveLength(1);
+  });
+
   it('every DM gets help; one who was not asked gets the most', () => {
     const prompt = (dmExperience?: string) =>
       userPrompt(GenerateStoryRequest.parse({ theme: 'Sky pirates', dmExperience }));

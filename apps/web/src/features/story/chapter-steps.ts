@@ -1,4 +1,4 @@
-import type { StoryChapter } from '@vtt/shared';
+import type { StoryChapter, StorySceneKind } from '@vtt/shared';
 
 type Scene = StoryChapter['scenes'][number];
 type Place = StoryChapter['locations'][number];
@@ -18,6 +18,16 @@ export type ChapterStep = {
   meeting: boolean;
   battles: StepBattle[];
 };
+
+/**
+ * What a step is for. A step that holds the battle is a fight whatever its scene says; an older
+ * story without kinds shows Talk for the meeting and nothing when it cannot tell.
+ */
+export function stepKind(st: ChapterStep): StorySceneKind {
+  if (st.battles.length > 0) return 'fight';
+  if (st.scene?.kind) return st.scene.kind;
+  return st.meeting ? 'talk' : '';
+}
 
 const SMALL = new Set(['the', 'and', 'of', 'at', 'in', 'on', 'to', 'a', 'an', 'old', 'by']);
 const words = (t: string): string[] =>

@@ -119,6 +119,8 @@ export function useCampaignLive(campaignId: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   /** The running combat as this viewer may see it (MVP-3). */
   const [combat, setCombat] = useState<CombatView | null>(null);
+  const combatNow = useRef(combat);
+  combatNow.current = combat;
   /** Pings on screen right now (MVP-5); each fades after a few seconds. */
   const [pings, setPings] = useState<{ id: number; sceneId: string; position: Point }[]>([]);
   const pingSeq = useRef(0);
@@ -283,7 +285,29 @@ export function useCampaignLive(campaignId: string) {
         socket.on(COMBAT_EVENTS.updated, (e: unknown) => {
           const ev = CombatUpdatedEvent.safeParse(e);
           if (cancelled || !ev.success || ev.data.campaignId !== campaignId) return;
+          const was = combatNow.current;
           setCombat(ev.data.combat);
+          // The fight ended: the server keeps defeated creatures down; show them so at once.
+          if (was && !ev.data.combat) {
+            const down = new Set(
+              was.combatants.flatMap((c) =>
+                c.tokenId &&
+                c.movement === null &&
+                c.deathSaves === null &&
+                (c.hp ? c.hp.current <= 0 : c.health === 'down')
+                  ? [c.tokenId]
+                  : [],
+              ),
+            );
+            setSnapshot((s) =>
+              s && down.size
+                ? ({
+                    ...s,
+                    tokens: s.tokens.map((t) => (down.has(t.id) ? { ...t, down: true } : t)),
+                  } as Snapshot)
+                : s,
+            );
+          }
           if (ev.data.initiativeThrow?.length) throwInitiative(ev.data.initiativeThrow);
         });
         socket.on(CHAT_EVENTS.message, (e: unknown) => {

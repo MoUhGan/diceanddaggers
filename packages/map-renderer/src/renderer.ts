@@ -16,12 +16,16 @@ import {
   type RangeRings,
 } from './templates';
 import {
+  brushCells,
   cellAt,
+  cellSet,
+  cellsToRects,
   gridToPixel,
   pixelToGrid,
   screenToMap,
   type Camera,
   type Cell,
+  type CellRect,
   type GridSpec,
   type Point,
   type Viewport,
@@ -90,6 +94,8 @@ export type MapRendererCallbacks = {
   onTokenDrop?: (tokenId: string, target: Point) => void;
   /** Area tool: the DM pressed, dragged and let go; the two corner cells (inclusive). */
   onArea?: (from: Cell, to: Cell, mode: AreaTool) => void;
+  /** The same with a brush: the cells painted, once the DM lets go. */
+  onPaint?: (cells: CellRect[], mode: AreaTool) => void;
   /** The token under the mouse changed (null: none). */
   onTokenHover?: (tokenId: string | null) => void;
   /** A token was set down on the table after being lifted (for the tock). */
@@ -104,7 +110,7 @@ export type MapRendererCallbacks = {
 /** How long a traced line stays before it has faded away. */
 export const TRACE_FADE_MS = 1000;
 
-/** Press-and-drag a box of cells (fog): reveal it or hide it again. */
+/** Press and drag on the map (fog): reveal cells or hide them again, by brush or by box. */
 export type AreaTool = 'reveal' | 'hide';
 
 export type MapRenderer = {
@@ -144,7 +150,8 @@ export type MapRenderer = {
   /** Range rings around a token for the attack or spell being aimed (cells). */
   setRangeRings(r: RangeRings | null): void;
   /** While set, a press and drag draws a box of cells (no panning, no token drags). */
-  setAreaTool(mode: AreaTool | null): void;
+  /** `brush`: cells across, painted freehand; 0 draws a box. */
+  setAreaTool(mode: AreaTool | null, brush?: number): void;
   /** Tracer on: presses trace a glowing line that fades, instead of panning or dragging. */
   setTraceTool(on: boolean): void;
   /** Someone else's traced points (grid units) to show and fade. */
@@ -303,6 +310,9 @@ export async function createMapRenderer(
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let viewLocked = false;
   let areaTool: AreaTool | null = null;
+  let brush = 0;
+  /** Cells under the brush stroke being drawn ("x,y"), or null when not painting. */
+  let painted: Map<string, { x: number; y: number }> | null = null;
   let traceTool = false;
   /** The trace this viewer is drawing right now, if any. */
   let myTrace: string | null = null;
@@ -488,7 +498,14 @@ export async function createMapRenderer(
       startLabelLayer.addChild(word);
     }
     showStartWords();
-    if (area && areaTool) {
+    if (painted && areaTool) {
+      const reveal = areaTool === 'reveal';
+      for (const c of painted.values()) {
+        const a = gridToPixel(c, grid);
+        overlayLayer.rect(a.x, a.y, cell, cell);
+      }
+      overlayLayer.fill({ color: reveal ? 0xffe9a8 : 0x0b0d10, alpha: reveal ? 0.35 : 0.55 });
+    } else if (area && areaTool) {
       const x0 = Math.min(area.from.col, area.to.col);
       const y0 = Math.min(area.from.row, area.to.row);
       const x1 = Math.max(area.from.col, area.to.col) + 1;
@@ -576,11 +593,26 @@ export async function createMapRenderer(
     }
     fogLayer.visible = true;
     const { widthPixels: w, heightPixels: h } = scene;
-    fogShape.rect(0, 0, w, h).fill(0xffffff);
-    for (const r of fog.reveals) {
+    // Drawn as the covered cells, not as holes cut in one sheet: a hole reaching past the map's
+    // edge or over another hole came out wrong, so "Reveal all" revealed nothing (playtest
+    // 2026-12-20).
+    const from = cellAt(pixelToGrid({ x: 0, y: 0 }, grid));
+    const to = cellAt(pixelToGrid({ x: w, y: h }, grid));
+    const bounds = {
+      x: from.col,
+      y: from.row,
+      w: to.col - from.col + 1,
+      h: to.row - from.row + 1,
+    };
+    const seen = cellSet(bounds, fog.reveals);
+    for (const r of cellsToRects(bounds, (x, y) => !seen.has(x, y))) {
       const a = gridToPixel({ x: r.x, y: r.y }, grid);
       const b = gridToPixel({ x: r.x + r.w, y: r.y + r.h }, grid);
-      fogShape.rect(a.x, a.y, b.x - a.x, b.y - a.y).cut();
+      const x0 = Math.max(0, a.x);
+      const y0 = Math.max(0, a.y);
+      const x1 = Math.min(w, b.x);
+      const y1 = Math.min(h, b.y);
+      if (x1 > x0 && y1 > y0) fogShape.rect(x0, y0, x1 - x0, y1 - y0).fill(0xffffff);
     }
     if (fogTexture) {
       // Players: the map out of focus and a little darker. DM: the same, see-through.
@@ -1004,6 +1036,26 @@ export async function createMapRenderer(
       row: Math.min(rows - 1, Math.max(0, Math.floor(g.y))),
     };
   };
+  /** Add the cells the brush passes over (only those on the map). */
+  const paint = (from: Cell, to: Cell) => {
+    if (!painted || !scene?.grid) return;
+    const cols = Math.max(1, Math.ceil(scene.widthPixels / scene.grid.cellPixels));
+    const rows = Math.max(1, Math.ceil(scene.heightPixels / scene.grid.cellPixels));
+    for (const c of brushCells(from, to, brush)) {
+      if (c.x >= 0 && c.y >= 0 && c.x < cols && c.y < rows) painted.set(`${c.x},${c.y}`, c);
+    }
+  };
+  const strokeRects = (cells: ReadonlyMap<string, { x: number; y: number }>): CellRect[] => {
+    const xs = [...cells.values()].map((c) => c.x);
+    const ys = [...cells.values()].map((c) => c.y);
+    if (!xs.length) return [];
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return cellsToRects(
+      { x, y, w: Math.max(...xs) - x + 1, h: Math.max(...ys) - y + 1 },
+      (cx, cy) => cells.has(`${cx},${cy}`),
+    );
+  };
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || press) return;
     const p = local(e);
@@ -1024,6 +1076,10 @@ export async function createMapRenderer(
       const c = cellAtViewportPoint(p);
       if (!c) return;
       area = { from: c, to: c };
+      if (brush > 0) {
+        painted = new Map();
+        paint(c, c);
+      }
       press = { id: e.pointerId, start: p, last: p, moved: false, token: null, grab: null };
       canvas.setPointerCapture(e.pointerId);
       drawOverlay();
@@ -1051,6 +1107,7 @@ export async function createMapRenderer(
     if (press && press.id === e.pointerId && area) {
       const c = clampedCell(p);
       if (c && (c.col !== area.to.col || c.row !== area.to.row)) {
+        if (painted) paint(area.to, c);
         area = { from: area.from, to: c };
         drawOverlay();
       }
@@ -1105,9 +1162,13 @@ export async function createMapRenderer(
     if (traceTool) return;
     if (area) {
       const done = area;
+      const stroke = painted;
       area = null;
+      painted = null;
       drawOverlay();
-      if (e.type === 'pointerup' && areaTool) callbacks.onArea?.(done.from, done.to, areaTool);
+      if (e.type !== 'pointerup' || !areaTool) return;
+      if (stroke) callbacks.onPaint?.(strokeRects(stroke), areaTool);
+      else callbacks.onArea?.(done.from, done.to, areaTool);
       return;
     }
     if (!was.moved) {
@@ -1269,10 +1330,12 @@ export async function createMapRenderer(
     addTrace(traceId, points) {
       pushTrace(`them:${traceId}`, points);
     },
-    setAreaTool(next) {
+    setAreaTool(next, size = 0) {
       areaTool = next;
+      brush = size;
       if (!next && area) {
         area = null;
+        painted = null;
         drawOverlay();
       }
     },

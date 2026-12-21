@@ -59,6 +59,7 @@ const TOKEN_STATE_SQL = `
          t.position_x::text, t.position_y::text, t.width_cells::text, t.height_cells::text,
          t.rotation_degrees::text, t.visibility, t.is_locked, t.version::text AS version,
          t.render_settings->>'modelId' AS model_id,
+         COALESCE((t.render_settings->>'down')::boolean, false) AS down,
          a.owner_profile_id AS actor_owner_profile_id, a.kind AS actor_kind,
          a.sheet_data #>> '{identity,classLabel}' AS actor_class,
          l.layer_key, (l.default_visibility = 'party') AS layer_party, l.is_locked AS layer_locked,
@@ -568,10 +569,12 @@ export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
           SET label = $2, rotation_degrees = $3, width_cells = $4, height_cells = $5,
               position_x = $6, position_y = $7, visibility = $8, layer_id = $9,
               actor_id = $10, is_locked = $11, version = version + 1, updated_at = now(),
-              render_settings = CASE
+              render_settings = (CASE
                 WHEN NOT $12::boolean THEN render_settings
                 WHEN $13::text IS NULL THEN render_settings - 'modelId'
-                ELSE jsonb_set(render_settings, '{modelId}', to_jsonb($13::text)) END
+                ELSE jsonb_set(render_settings, '{modelId}', to_jsonb($13::text)) END)
+                || CASE WHEN $14::boolean IS NULL THEN '{}'::jsonb
+                        ELSE jsonb_build_object('down', $14::boolean) END
         WHERE id = $1`,
       [
         t.id,
@@ -587,6 +590,7 @@ export const tokenUpdate: CommandSpec<TokenUpdateCommand, TokenChange> = {
         ch.isLocked ?? t.is_locked,
         ch.modelId !== undefined,
         ch.modelId ?? null,
+        ch.down ?? null,
       ],
     );
     const after = await readToken(tx, cmd.campaignId, t.id);

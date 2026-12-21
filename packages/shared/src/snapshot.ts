@@ -36,6 +36,8 @@ export const MemberToken = z
     imageAssetId: z.uuid().nullable(),
     /** Its 3D figure from the model library, if one was chosen (shown to all who see it). */
     modelId: z.string().nullable().optional(),
+    /** A defeated creature lying on the map after its fight ended (playtest 2026-12-20). */
+    down: z.boolean().optional(),
     /** True when this viewer may move it (their own PC, not locked). */
     controlledByViewer: z.boolean(),
     /** Present only when `controlledByViewer` — the `expectedVersion` for a move. */
@@ -56,6 +58,8 @@ export const ManagerToken = z
     rotation: z.number(),
     imageAssetId: z.uuid().nullable(),
     modelId: z.string().nullable().optional(),
+    /** A defeated creature lying on the map after its fight ended (playtest 2026-12-20). */
+    down: z.boolean().optional(),
     controlledByViewer: z.boolean(),
     version: z.number().int().nonnegative(),
     actorId: z.uuid().nullable(),

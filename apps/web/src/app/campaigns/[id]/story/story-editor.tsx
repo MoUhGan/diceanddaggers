@@ -5,6 +5,8 @@ import {
   CampaignWishesResponse,
   NO_BATTLE_HELP,
   NO_SCENE_HELP,
+  SCENE_KINDS,
+  StorySceneKind,
   STORY_TEMPLATE,
   StoryResponse,
   parseStoryFile,
@@ -1234,6 +1236,7 @@ function ChapterEditor({
           id: newId(),
           title: 'New scene',
           place: '',
+          kind: '' as const,
           description: '',
           help: NO_SCENE_HELP,
         })}
@@ -1246,6 +1249,20 @@ function ChapterEditor({
               onChange={(v) => put({ ...sc, title: v })}
               max={160}
             />
+            <label className="stack-tight small">
+              What the players do here
+              <select
+                value={sc.kind}
+                onChange={(e) => put({ ...sc, kind: StorySceneKind.parse(e.target.value) })}
+              >
+                <option value="">Not set</option>
+                {Object.entries(SCENE_KINDS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Text
               label="Place (the name of one of the locations below)"
               value={sc.place}

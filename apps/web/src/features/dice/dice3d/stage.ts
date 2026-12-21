@@ -117,6 +117,14 @@ type Live = {
   greyed?: boolean;
 };
 
+/** Free a die's own shapes (its number plates and edges); the body's shape is shared. */
+function freeShapes(group: Group): void {
+  group.traverse((o) => {
+    if (o instanceof Mesh && o.geometry instanceof PlaneGeometry) o.geometry.dispose();
+    if (o instanceof LineSegments) o.geometry.dispose();
+  });
+}
+
 export class DiceStage {
   private renderer: WebGLRenderer;
   private scene = new Scene();
@@ -170,6 +178,11 @@ export class DiceStage {
 
     this.resize();
     window.addEventListener('resize', this.onResize);
+
+    // One die that is never shown or thrown away keeps the shaders built, so a roll does not
+    // stop the page to build them again.
+    const warm = this.buildDie({ kind: 'd6', value: 1 });
+    this.renderer.compile(warm.group, this.camera, this.scene);
   }
 
   private resize() {
@@ -322,6 +335,7 @@ export class DiceStage {
     for (const w of this.waiting) {
       this.scene.remove(w.group);
       for (const m of w.materials) m.dispose();
+      freeShapes(w.group);
     }
     this.waiting = [];
     this.renderer.render(this.scene, this.camera);
@@ -446,10 +460,7 @@ export class DiceStage {
     for (const d of this.dice) {
       this.scene.remove(d.group);
       for (const m of d.materials) m.dispose();
-      d.group.traverse((o) => {
-        if (o instanceof Mesh && o.geometry instanceof PlaneGeometry) o.geometry.dispose();
-        if (o instanceof LineSegments) o.geometry.dispose();
-      });
+      freeShapes(d.group);
     }
     this.dice = [];
     this.landed?.();

@@ -131,4 +131,33 @@ describe('fog lite (MVP-4)', () => {
     await until(() => drewGot.filter((e) => e.name === 'fog.refreshed').length === 3);
     expect(await labels('drew')).toEqual(['Ogre', 'Wren']);
   });
+
+  it('a painted stroke reveals and hides cells, merged into few areas; players cannot paint', async () => {
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const fog = (sock: typeof dm, change: unknown) =>
+      command(sock, A(), 'fog.update', { sceneId: scene, change });
+    await fog(dm, { op: 'enable', enabled: true });
+    expect(await labels('bob')).toEqual(['Wren']);
+    const stroke = (mode: string) => ({
+      op: 'paint',
+      mode,
+      rects: [
+        { x: 5, y: 3, w: 2, h: 2 },
+        { x: 6, y: 3, w: 2, h: 2 },
+      ],
+    });
+    expect(await fog(bob, stroke('reveal'))).toMatchObject({ ok: false });
+    expect((await fog(dm, stroke('reveal'))).ok).toBe(true);
+    expect(await labels('bob')).toEqual(['Ogre', 'Wren']);
+    const rows = await h.pool.query<{ n: number }>(
+      'SELECT jsonb_array_length(fog_reveals) AS n FROM scenes WHERE id = $1',
+      [scene],
+    );
+    expect(rows.rows[0]?.n).toBe(1);
+    expect((await fog(dm, stroke('hide'))).ok).toBe(true);
+    expect(await labels('bob')).toEqual(['Wren']);
+  });
 });

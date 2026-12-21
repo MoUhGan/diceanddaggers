@@ -13,6 +13,7 @@ import {
   secondWindUses,
   spellEffect,
   spellTargeting,
+  trueStrike,
   weaponTargeting,
   type BonusFeature,
   type CharacterBuild,
@@ -43,7 +44,7 @@ export type MenuActor =
   | { kind: 'monster'; name: string; monster: MonsterDef; tokenId: string | null };
 export type MenuUse =
   | { kind: 'weapon'; name: string; offhand?: boolean }
-  | { kind: 'spell'; id: string }
+  | { kind: 'spell'; id: string; weapon?: string }
   | { kind: 'monster'; name: string };
 export type Edge = 'normal' | 'adv' | 'dis';
 export type Cover = 'none' | 'half' | 'three-quarters';
@@ -73,6 +74,13 @@ const readSkip = () => {
     return false;
   }
 };
+/** "5 ft, or thrown 20 ft (60 ft with disadvantage)". */
+function rangeText(t: Targeting | null): string {
+  if (!t?.rangeFt) return '5 ft';
+  if (!t.longFt) return `${t.rangeFt} ft`;
+  const far = `${t.rangeFt} ft (${t.longFt} ft with disadvantage)`;
+  return t.reachFt ? `${t.reachFt} ft, or thrown ${far}` : far;
+}
 /** A feature you use AS a Bonus Action (not one that rides along with another one). */
 const isBonusFeature = (summary: string) =>
   /\bbonus action\b/i.test(summary) &&
@@ -171,7 +179,10 @@ export function TurnPanel({
   targets,
   onTargets,
   onFeature,
+  offhandAllowed = true,
 }: {
+  /** False when the DM switched the Light weapon's extra attack off. */
+  offhandAllowed?: boolean | undefined;
   /** Close the panel (clicking the creature's name in the turn order brings it back). */
   onClose?: (() => void) | undefined;
   /**
@@ -309,6 +320,7 @@ export function TurnPanel({
           facts: [
             ['To hit', signed(a.bonus)],
             ['Damage', a.damage],
+            ['Range', rangeText(weaponTargeting(a.name))],
           ],
         },
         choice: {
@@ -320,6 +332,32 @@ export function TurnPanel({
       });
     }
     for (const s of [...d.spells.cantrips, ...d.spells.prepared, ...d.spells.arcanum]) {
+      if (s.id === 'true-strike') {
+        // An attack with a weapon you carry: one button for each.
+        for (const a of d.attacks) {
+          const hit = trueStrike(d, a.name);
+          if (!hit) continue;
+          const damage = hit.damage.map((x) => `${x.dice} ${x.type}`).join(' + ');
+          chips.spells.push({
+            key: `s:${s.id}:${a.name}`,
+            icon: 'swords',
+            name: `${s.name} (${a.name})`,
+            detail: `cantrip · ${signed(hit.toHit)} · ${damage}`,
+            cost: 'action',
+            tip: spellTip(
+              s,
+              `Attacks with your ${a.name}: ${signed(hit.toHit)} to hit, ${damage}.`,
+            ),
+            choice: {
+              use: { kind: 'spell', id: s.id, weapon: a.name },
+              label: `${s.name} (${a.name})`,
+              targeting: weaponTargeting(a.name) ?? { rangeFt: 5 },
+              heal: false,
+            },
+          });
+        }
+        continue;
+      }
       const fx = spellEffect(s, d.level);
       const left =
         s.level > 0
@@ -391,7 +429,7 @@ export function TurnPanel({
   if (actor.kind === 'pc' && d) {
     // The Light weapon's extra attack (SRD 5.2.1, owner request 2026-11-30): a Bonus Action
     // after attacking with a Light weapon, with a different one; no positive modifier to damage.
-    for (const a of d.attacks.filter((x) => x.offhandDamage)) {
+    for (const a of offhandAllowed ? d.attacks.filter((x) => x.offhandDamage) : []) {
       const why = offhandRefusal(economy.log, d.attacks, a);
       chips.bonus.push({
         key: `o:${a.name}`,
@@ -405,6 +443,7 @@ export function TurnPanel({
           facts: [
             ['To hit', signed(a.bonus)],
             ['Damage', a.offhandDamage ?? ''],
+            ['Range', rangeText(weaponTargeting(a.name))],
           ],
           effect:
             'After you attack with a Light weapon, one extra attack with a different Light weapon. Your ability modifier is not added to its damage (unless it is negative).',

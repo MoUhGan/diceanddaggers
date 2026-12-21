@@ -504,7 +504,7 @@ export function StoryForge({
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            ...briefToGenerate(state.brief),
+            ...briefToGenerate(state.brief, state.lines),
             useWishes: wishes > 0 && useWishes,
           }),
         },

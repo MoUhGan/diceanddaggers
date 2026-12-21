@@ -147,6 +147,8 @@ export const CampaignSettingValues = z
     gridDistanceUnit: z.enum(['ft', 'm']),
     characters: CharacterSettings,
     knockdownRule: z.enum(KNOCKDOWN_RULES),
+    /** The Light weapon's extra attack as a Bonus Action (playtest 2026-12-20: the DM may switch it off). */
+    offhandAttacks: z.boolean(),
   })
   .strict();
 export type CampaignSettingValues = z.infer<typeof CampaignSettingValues>;
@@ -154,6 +156,7 @@ export type CampaignSettingValues = z.infer<typeof CampaignSettingValues>;
 export const DEFAULT_CAMPAIGN_SETTINGS: CampaignSettingValues = {
   gridDistanceUnit: 'ft',
   knockdownRule: 'none',
+  offhandAttacks: true,
   characters: {
     completenessProfile: DEFAULT_COMPLETENESS_PROFILE,
     requiredBeforePlay: true,
@@ -177,6 +180,7 @@ export const CampaignSettingsPatch = z
     gridDistanceUnit: CampaignSettingValues.shape.gridDistanceUnit.optional(),
     characters: CharacterSettings.partial().strict().optional(),
     knockdownRule: CampaignSettingValues.shape.knockdownRule.optional(),
+    offhandAttacks: z.boolean().optional(),
   })
   .strict();
 export type CampaignSettingsPatch = z.infer<typeof CampaignSettingsPatch>;
@@ -199,6 +203,7 @@ export function sanitizeCampaignSettings(stored: unknown): CampaignSettings {
     gridDistanceUnit: unit.success ? unit.data : DEFAULT_CAMPAIGN_SETTINGS.gridDistanceUnit,
     characters,
     knockdownRule: knockdown.success ? knockdown.data : DEFAULT_CAMPAIGN_SETTINGS.knockdownRule,
+    offhandAttacks: src.offhandAttacks !== false,
   };
 }
 
@@ -221,6 +226,7 @@ export function mergeCampaignSettings(
     gridDistanceUnit: patch.gridDistanceUnit ?? current.gridDistanceUnit,
     characters,
     knockdownRule: patch.knockdownRule ?? current.knockdownRule,
+    offhandAttacks: patch.offhandAttacks ?? current.offhandAttacks,
   };
 }
 

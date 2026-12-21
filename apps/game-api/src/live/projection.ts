@@ -49,6 +49,8 @@ export type TokenRow = {
   version: string;
   /** Its 3D figure (render_settings.modelId), if one was chosen. */
   model_id?: string | null;
+  /** Defeated and still lying there (render_settings.down). */
+  down?: boolean;
   /** The linked actor's kind (pc, npc…), joined by the loader; null without an actor. */
   actor_kind?: string | null;
   /** The linked character's class label, from its sheet; picks a hero's figure. */
@@ -170,6 +172,7 @@ const geometry = (t: TokenRow) => ({
   imageAssetId: t.image_asset_id,
   // Its chosen figure, or for a creature the one its name suggests (owner request 2026-12-16).
   modelId: effectiveFigure(t.model_id, t.label, t.actor_kind === 'pc', t.actor_class),
+  ...(t.down ? { down: true } : {}),
 });
 
 export function toManagerToken(t: TokenRow): ManagerToken {

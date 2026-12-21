@@ -282,6 +282,19 @@ export function CombatPanel({
       </select>
     </label>
   );
+  const offhandRule = manage && (
+    <label
+      className="small house-rule"
+      title="The official rule: after attacking with a Light weapon (dagger, shortsword…), a second Light weapon may attack as a Bonus Action, every turn"
+    >
+      <input
+        type="checkbox"
+        checked={combat.offhandAttacks !== false}
+        onChange={(e) => void act({ action: 'offhandRule', allowed: e.target.checked })}
+      />{' '}
+      <Icon name="swords" /> Allow off-hand attacks (second light weapon as a bonus action)
+    </label>
+  );
   const balance = manage && (
     <div className="balance-row small">
       <label>
@@ -347,6 +360,7 @@ export function CombatPanel({
               {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
               {balance}
               {houseRule}
+              {offhandRule}
             </div>
           </details>
         )}
@@ -446,6 +460,7 @@ export function CombatPanel({
               </button>
               {balance}
               {houseRule}
+              {offhandRule}
               {campaignId && <EncounterDifficulty campaignId={campaignId} combat={combat} />}
               <button type="button" className="danger" onClick={() => setShowEnd(true)}>
                 <Icon name="flag" /> End the fight…

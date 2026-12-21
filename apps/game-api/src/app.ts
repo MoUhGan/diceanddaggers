@@ -29,6 +29,7 @@ import {
   type sceneHelperTurn,
 } from './scenes/scene-helper.js';
 import { registerMemorialRoutes } from './live/memorial-routes.js';
+import { registerPartyHealthRoute } from './live/party-health-route.js';
 import { registerHeroPortraitRoutes } from './actors/hero-portrait-routes.js';
 import type { expandChapterDraft, generateStoryDraft } from './story/story-ai.js';
 import type { writeTransition } from './story/story-transition.js';
@@ -287,6 +288,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   if (opts.snapshotStore && opts.accessDb) registerChatRoutes(app, opts.accessDb);
   if (opts.snapshotStore && opts.accessDb) registerCombatRoutes(app, opts.accessDb);
   if (opts.accessDb) registerMemorialRoutes(app, opts.accessDb);
+  if (opts.accessDb) registerPartyHealthRoute(app, opts.accessDb);
   if (opts.accessDb)
     registerStoryRoutes(app, opts.accessDb, env.ai, opts.storyGenerator, opts.storyExpander);
   if (opts.accessDb) registerStoryTableRoutes(app, opts.accessDb, env.ai, opts.storyTransition);

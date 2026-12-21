@@ -102,6 +102,9 @@ describe('migrations on a fresh database (T0.26)', () => {
       '0028_character_wishes',
       '0029_character_library',
       '0030_pending_damage',
+      '0031_combat_log_down',
+      '0032_loot_notices',
+      '0033_story_cards',
     ]);
     const first = await runMigrations({ databaseUrl });
     expect(first).toEqual({ database: 'vtt_test', applied: ALL_TAGS, total: ALL_TAGS.length });
@@ -140,12 +143,15 @@ describe('migrations on a fresh database (T0.26)', () => {
       'game_sessions',
       'game_snapshots',
       'http_idempotency_keys',
+      'loot_notices',
       'profiles',
       'rulesets',
       'scene_layers',
       'scene_objects',
       'scenes',
       'session',
+      'story_card_seen',
+      'story_cards',
       'tokens',
       'user',
       'verification',
@@ -294,6 +300,9 @@ describe('upgrade of a populated Phase 1 database to Phase 2 (T2.24)', () => {
       '0028_character_wishes',
       '0029_character_library',
       '0030_pending_damage',
+      '0031_combat_log_down',
+      '0032_loot_notices',
+      '0033_story_cards',
     ]);
 
     await withClient(async (c) => {
@@ -388,6 +397,9 @@ describe('upgrade of a populated Phase 2a database to Phase 2b (T2.29)', () => {
       '0028_character_wishes',
       '0029_character_library',
       '0030_pending_damage',
+      '0031_combat_log_down',
+      '0032_loot_notices',
+      '0033_story_cards',
     ]);
 
     await withClient(async (c) => {

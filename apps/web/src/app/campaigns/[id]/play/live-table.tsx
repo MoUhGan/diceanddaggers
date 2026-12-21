@@ -10,10 +10,12 @@ import { iconImageUrl } from '../../../../features/ui/icon-image';
 import {
   cellAt,
   gridDistanceCells,
+  tokenGapCells,
   monsterForCombatant,
   sceneGridBounds,
   snapCenter,
   type Cell,
+  type CellRect,
   type Point,
 } from '@vtt/game-engine';
 import type {
@@ -28,6 +30,7 @@ import { templateContains } from '@vtt/map-renderer';
 import {
   ActorListResponse,
   AssetAccess,
+  FOG_PAINT_RECTS_MAX,
   SceneListResponse,
   TOKEN_SIZE_VALUES,
   type ActorSummary,
@@ -69,6 +72,7 @@ import { playTock } from '../../../../features/map/table-sounds';
 import { startSpot } from '@vtt/shared';
 import { useTokenModels } from '../../../../features/map/token-models/use-token-models';
 import type { ModelStageStats } from '../../../../features/map/token-models/stage';
+import { PartyHealth } from '../../../../features/live/party-health';
 import { TabIcon } from '../../../../features/live/tab-icons';
 import { useTableLayout } from '../../../../features/live/table-layout';
 import { setPlace } from '../../../../features/live/place-store';
@@ -407,6 +411,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   // down until three failed death saves).
   const tokenStates = useMemo(() => {
     const m = new Map<string, 'down' | 'dead'>();
+    // Defeated in a fight that is over; a running fight's own word on it wins below.
+    const fighting = new Set(combat?.combatants.map((c) => c.tokenId));
+    for (const t of tokens) if (t.down && !fighting.has(t.id)) m.set(t.id, 'dead');
     for (const c of combat?.combatants ?? []) {
       if (!c.tokenId) continue;
       const zero = c.hp ? c.hp.current <= 0 : c.health === 'down';
@@ -415,7 +422,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       m.set(c.tokenId, !pc || (c.deathSaves?.failures ?? 0) >= 3 ? 'dead' : 'down');
     }
     return m;
-  }, [combat]);
+  }, [combat, tokens]);
   // 3D figures (owner request 2026-12-16): tokens with a model show it, animated by play.
   const tokenModels = useTokenModels(tokens, tokenStates);
   const renderTokens = useMemo<RenderToken[]>(
@@ -819,6 +826,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
     [sceneIdForTrace, sendTrace],
   );
   const [fogBrush, setFogBrush] = useState<'reveal' | 'hide'>('reveal');
+  /** Squares across for the fog brush; 0 = drag a box. */
+  const [fogSize, setFogSize] = useState(3);
   const chooseTool = useCallback((t: MapTool) => {
     setTool((cur) => (cur === t ? 'none' : t));
   }, []);
@@ -839,6 +848,22 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       }).then((r) => {
         if (!r.ok) setNotice(r.message);
       });
+    },
+    [scene, command],
+  );
+  const fogPaint = useCallback(
+    async (cells: CellRect[], mode: 'reveal' | 'hide') => {
+      if (!scene) return;
+      for (let i = 0; i < cells.length; i += FOG_PAINT_RECTS_MAX) {
+        const r = await command('fog.update', {
+          sceneId: scene.id,
+          change: { op: 'paint', mode, rects: cells.slice(i, i + FOG_PAINT_RECTS_MAX) },
+        });
+        if (!r.ok) {
+          setNotice(r.message);
+          return;
+        }
+      }
     },
     [scene, command],
   );
@@ -1043,8 +1068,15 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   );
   /** Feet from the acting token to this token (null when either is not on the map). */
   const distTo = useCallback(
-    (t: { position: Point }) =>
-      actorToken ? gridDistanceCells(actorToken.position, t.position) * upc : null,
+    (t: { position: Point; size: { width: number; height: number } }) =>
+      actorToken
+        ? tokenGapCells(
+            actorToken.position,
+            Math.max(actorToken.size.width, actorToken.size.height),
+            t.position,
+            Math.max(t.size.width, t.size.height),
+          ) * upc
+        : null,
     [actorToken, upc],
   );
   // Which tokens the chosen action can target now (lit up on the map).
@@ -1103,23 +1135,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const pickTargets = useCallback(
     (ids: string[]) => {
       if (!choice) return;
-      let edge = choice.edge;
-      // One target on the map at long range: disadvantage (SRD), as with a map click.
-      const only = ids.length === 1 ? combat?.combatants.find((x) => x.id === ids[0]) : null;
-      const t = only?.tokenId ? tokens.find((x) => x.id === only.tokenId) : undefined;
-      const d = t ? distTo(t) : null;
-      if (
-        !choice.targeting.area &&
-        d !== null &&
-        choice.targeting.rangeFt !== null &&
-        d > choice.targeting.rangeFt &&
-        !(choice.targeting.reachFt !== undefined && d <= choice.targeting.reachFt)
-      ) {
-        edge = choice.edge === 'adv' ? 'normal' : 'dis';
-      }
-      void resolveOn(ids, edge);
+      void resolveOn(ids, choice.edge); // the server adds long range's disadvantage
     },
-    [choice, combat, tokens, distTo, resolveOn],
+    [choice, resolveOn],
   );
   choicePick.current = !choice
     ? null
@@ -1154,14 +1172,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           setNotice(`${c.name} is out of range for ${choice.label}.`);
           return true;
         }
-        // Long range: disadvantage (SRD).
-        const d = distTo(hit);
-        const long =
-          d !== null &&
-          choice.targeting.rangeFt !== null &&
-          d > choice.targeting.rangeFt &&
-          !(choice.targeting.reachFt !== undefined && d <= choice.targeting.reachFt);
-        void resolveOn([c.id], long ? (choice.edge === 'adv' ? 'normal' : 'dis') : choice.edge);
+        void resolveOn([c.id], choice.edge); // the server adds long range's disadvantage
         return true;
       };
   // Tokens as the map draws them: the chosen action's targets light up.
@@ -1235,7 +1246,9 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       // The fog brushes draw on open map only, so token clicks still select while one is on.
       toolActive: (tool !== 'none' && tool !== 'fog' && tool !== 'trace') || !!aim,
       areaTool: tool === 'fog' && canManage && !aim ? fogBrush : null,
+      brushSize: fogSize,
       onArea: fogArea,
+      onPaint: (cells, mode) => void fogPaint(cells, mode),
       traceTool: canManage && tool === 'trace' && !aim,
       onTrace: traceOut,
       traceFeed: onTrace,
@@ -1283,6 +1296,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       tool,
       fogBrush,
       fogArea,
+      fogSize,
+      fogPaint,
       traceOut,
       onTrace,
       aim,
@@ -1414,6 +1429,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
         key={acting.id}
         campaignId={campaignId}
         refreshKey={combat?.version}
+        offhandAllowed={combat?.offhandAttacks}
         actor={menuActor}
         economy={acting.economy}
         hp={acting.hp}
@@ -1710,6 +1726,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                   }}
                 />
               )}
+              <PartyHealth campaignId={campaignId} refreshKey={combat?.version ?? null} />
               <div className="map-wrap">
                 <TokenHoverCard info={hoverInfo} />
                 <MapBoard
@@ -1782,8 +1799,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                       {tool === 'fog' && (
                         <span className="small muted" role="status">
                           {fogBrush === 'reveal'
-                            ? 'Revealing: press and drag over the area to uncover.'
-                            : 'Hiding: press and drag over the area to cover with fog.'}
+                            ? 'Revealing: press and paint over the area to uncover.'
+                            : 'Hiding: press and paint over the area to cover with fog.'}
                         </span>
                       )}
                     </div>
@@ -2207,6 +2224,8 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
                         command={command}
                         onDone={setNotice}
                         brush={tool === 'fog' ? fogBrush : null}
+                        size={fogSize}
+                        setSize={setFogSize}
                         setBrush={(b) => {
                           if (b) setFogBrush(b);
                           if ((b !== null) !== (tool === 'fog')) chooseTool('fog');
@@ -2587,6 +2606,15 @@ function TokenPanel({
               onChange={(e) => void update({ isLocked: e.target.checked })}
             />{' '}
             Locked (players cannot move it)
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!token.down}
+              disabled={busy}
+              onChange={(e) => void update({ down: e.target.checked })}
+            />{' '}
+            Defeated (lies on the map, stays out of the next fight)
           </label>
           <label>
             Belongs to{' '}

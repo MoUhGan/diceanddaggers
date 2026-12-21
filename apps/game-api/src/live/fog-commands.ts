@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { cellSet, cellsToRects } from '@vtt/game-engine';
 import { FOG_REVEALS_MAX, type FogRect, type FogUpdateCommand, type SceneFog } from '@vtt/shared';
 import { can } from '../security/capabilities.js';
 import { lockRows, type CommandSpec } from './command-pipeline.js';
@@ -92,6 +93,27 @@ export const fogUpdate: CommandSpec<FogUpdateCommand, FogChanged> = {
           };
         }
         reveals = next;
+        break;
+      }
+      case 'paint': {
+        // Redrawn from cells, so overlapping strokes do not pile up as separate areas.
+        const cell = Number(s.grid_cell_px) || 50;
+        const bounds = {
+          x: -1,
+          y: -1,
+          w: Math.ceil(s.width_px / cell) + 2,
+          h: Math.ceil(s.height_px / cell) + 2,
+        };
+        const seen = cellSet(bounds, reveals);
+        seen.set(change.rects, change.mode === 'reveal');
+        const next = cellsToRects(bounds, seen.has);
+        if (next.length > FOG_REVEALS_MAX) {
+          return {
+            reject: 'VALIDATION_FAILED',
+            message: 'The fog has too many small holes. Use a bigger brush, or Cover all.',
+          };
+        }
+        reveals = next.map((r) => ({ id: randomUUID().slice(0, 8), ...r }));
         break;
       }
       case 'reset': {

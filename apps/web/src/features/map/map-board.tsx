@@ -1,6 +1,6 @@
 'use client';
 
-import type { Camera, Cell, Point } from '@vtt/game-engine';
+import type { Camera, Cell, CellRect, Point } from '@vtt/game-engine';
 import type {
   AoeTemplate,
   AreaTool,
@@ -49,6 +49,10 @@ export type MapBoardTokens = {
   toolActive?: boolean;
   /** Fog brush (DM): press and drag a box on the map to reveal or hide it. */
   areaTool?: AreaTool | null;
+  /** Cells across for a freehand brush; 0 (the default) draws a box. */
+  brushSize?: number;
+  /** The cells painted with the brush. */
+  onPaint?: ((cells: CellRect[], mode: AreaTool) => void) | undefined;
   /** The box drawn with areaTool, corners inclusive. */
   onArea?: ((from: Cell, to: Cell, mode: AreaTool) => void) | undefined;
   /** Tracer on (DM, owner request 2026-12-19): press and drag leaves a fading line. */
@@ -98,6 +102,7 @@ const readLock = (): boolean => {
 };
 
 type Status = 'starting' | 'ready' | 'unsupported';
+const MAP_LOST = 'The map keeps losing its graphics. Close other tabs, then try again.';
 
 export function MapBoard({
   view,
@@ -144,6 +149,16 @@ export function MapBoard({
     });
   }, []);
 
+  // The browser may take the map's graphics away (too many in use, the graphics card reset).
+  // The map is then built again by itself; after three times in a minute it asks first.
+  const [generation, setGeneration] = useState(0);
+  const lossesRef = useRef<number[]>([]);
+  const rebuild = useCallback(() => {
+    setProblem(null);
+    setStatus('starting');
+    setGeneration((g) => g + 1);
+  }, []);
+
   // One Pixi app per mounted board. Strict-mode double mounts are handled by destroying
   // an app whose effect was already cleaned up by the time its async init finished.
   useEffect(() => {
@@ -171,6 +186,7 @@ export function MapBoard({
           onTokenDrop: (id, t) => liveRef.current?.onDrop(id, t),
           onTokenLand: (id) => liveRef.current?.onLand?.(id),
           onArea: (from, to, mode) => liveRef.current?.onArea?.(from, to, mode),
+          onPaint: (cells, mode) => liveRef.current?.onPaint?.(cells, mode),
           onTrace: (id, points) => liveRef.current?.onTrace?.(id, points),
           onTokenHover: (id) => liveRef.current?.onHoverToken?.(id),
           onPointerCell: (c) => {
@@ -178,12 +194,17 @@ export function MapBoard({
             setCell(c);
             liveRef.current?.onHoverCell?.(c);
           },
-          onProblem: (p) =>
-            setProblem(
-              p === 'background'
-                ? 'The map image could not be loaded right now.'
-                : 'The graphics context was lost. Reload the page to continue.',
-            ),
+          onProblem: (p) => {
+            if (p === 'background') {
+              setProblem('The map image could not be loaded right now.');
+              return;
+            }
+            if (disposed) return;
+            const now = Date.now();
+            lossesRef.current = [...lossesRef.current.filter((t) => now - t < 60_000), now];
+            if (lossesRef.current.length > 3) setProblem(MAP_LOST);
+            else window.setTimeout(() => !disposed && rebuild(), 500);
+          },
         }),
       )
       .then((r) => {
@@ -201,9 +222,13 @@ export function MapBoard({
     return () => {
       disposed = true;
       rendererRef.current = null;
-      renderer?.destroy();
+      try {
+        renderer?.destroy();
+      } catch {
+        // its graphics are already gone
+      }
     };
-  }, []);
+  }, [generation, rebuild]);
 
   useEffect(() => {
     if (status !== 'ready') return;
@@ -259,10 +284,11 @@ export function MapBoard({
     return traceFeed((id, points) => rendererRef.current?.addTrace(id, points));
   }, [status, view, traceFeed]);
   const areaTool = live?.areaTool ?? null;
+  const brushSize = live?.brushSize ?? 0;
   useEffect(() => {
     if (status !== 'ready') return;
-    rendererRef.current?.setAreaTool(areaTool);
-  }, [status, view, areaTool]);
+    rendererRef.current?.setAreaTool(areaTool, brushSize);
+  }, [status, view, areaTool, brushSize]);
   useEffect(() => {
     if (status !== 'ready') return;
     rendererRef.current?.setObjects(objects ?? [], selectedObjectId);
@@ -470,7 +496,18 @@ export function MapBoard({
       )}
       {problem && (
         <p role="alert" className="alert">
-          {problem}
+          {problem}{' '}
+          {problem === MAP_LOST && (
+            <button
+              type="button"
+              onClick={() => {
+                lossesRef.current = [];
+                rebuild();
+              }}
+            >
+              Try again
+            </button>
+          )}
         </p>
       )}
     </div>

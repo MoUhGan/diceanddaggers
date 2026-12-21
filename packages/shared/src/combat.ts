@@ -221,7 +221,14 @@ export const CombatAction = z.discriminatedUnion('action', [
             offhand: z.boolean().optional(),
           })
           .strict(),
-        z.object({ kind: z.literal('spell'), id: z.string().min(1).max(80) }).strict(),
+        z
+          .object({
+            kind: z.literal('spell'),
+            id: z.string().min(1).max(80),
+            /** True Strike: the weapon it is cast with. */
+            weapon: z.string().min(1).max(60).optional(),
+          })
+          .strict(),
         z.object({ kind: z.literal('monster'), name: z.string().min(1).max(80) }).strict(),
       ]),
       edge: z.enum(['normal', 'adv', 'dis']).default('normal'),
@@ -296,6 +303,8 @@ export const CombatAction = z.discriminatedUnion('action', [
       knockdownRule: z.enum(['none', 'exhaustion', 'rising_dc']),
     })
     .strict(),
+  /** DM: whether the Light weapon's extra (off-hand) attack is allowed in this campaign. */
+  z.object({ action: z.literal('offhandRule'), allowed: z.boolean() }).strict(),
   /** DM: undo the HP changes of the last resolved action. */
   z.object({ action: z.literal('undo') }).strict(),
   /** DM: give back a spent action, bonus action or reaction. */
@@ -454,6 +463,8 @@ export const CombatView = z
     victoryXp: z.number().int().nullable().optional(),
     /** The campaign's knockdown house rule (everyone may know it). */
     knockdownRule: z.enum(['none', 'exhaustion', 'rising_dc']).optional(),
+    /** Off-hand attacks are allowed (the official rule) unless the DM switched them off. */
+    offhandAttacks: z.boolean().optional(),
     /** DM: auto-balance setting and what it did. */
     balance: z
       .object({ target: z.enum(['low', 'moderate', 'high']), note: z.string() })

@@ -1,4 +1,5 @@
 export * from './grid';
+export * from './fog';
 export * from './dice';
 export * from './srd/data';
 export * from './srd/builder';
@@ -14,6 +15,7 @@ export * from './srd/homebrew';
 export * from './srd/monster-actions';
 export * from './srd/encounter';
 export * from './srd/targeting';
+export * from './srd/true-strike';
 export * from './srd/spell-actions';
 export * from './srd/action-economy';
 export * from './obituary';

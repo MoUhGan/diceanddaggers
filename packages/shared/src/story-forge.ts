@@ -133,15 +133,17 @@ export const FORGE_QUESTIONS = {
   world: { label: 'The world', fills: ['worldRule'] },
   clock: { label: 'The countdown', fills: ['clock', 'stakes'] },
   heroes: { label: 'The heroes', fills: ['heroHooks'] },
+  // The DM's own people, places and moments (playtest 2026-12-20).
+  details: { label: 'Your details', fills: ['extras'] },
 } as const satisfies Record<string, { label: string; fills: readonly (keyof ForgeBrief)[] }>;
 export type ForgeQuestionId = keyof typeof FORGE_QUESTIONS;
 
-/** Which questions a tale of this length asks: a one-shot gets four, a campaign seven. */
+/** Which questions a tale of this length asks: a one-shot gets five, a campaign seven. */
 export function forgePath(length: ForgeBrief['length']): ForgeQuestionId[] {
-  if (length === 'oneshot') return ['mood', 'idea', 'villain', 'heroes'];
+  if (length === 'oneshot') return ['mood', 'idea', 'villain', 'heroes', 'details'];
   if (length === 'two' || length === 'short')
-    return ['mood', 'avoid', 'idea', 'villain', 'clock', 'heroes'];
-  return ['mood', 'avoid', 'idea', 'villain', 'world', 'clock', 'heroes'];
+    return ['mood', 'avoid', 'idea', 'villain', 'clock', 'heroes', 'details'];
+  return ['mood', 'avoid', 'idea', 'villain', 'world', 'clock', 'heroes', 'details'];
 }
 
 /** The level range: one level for a one-shot, about a level per chapter otherwise. */
@@ -152,8 +154,27 @@ export function forgeLevels(length: ForgeLength, start: number): string {
   return `${from}-${Math.min(20, from + chapters - 1)}`;
 }
 
-/** The finished brief as the story writer's request (theme, tone, sizes and the full brief). */
-export function briefToGenerate(b: ForgeBrief) {
+/** How much of the DM's own words and brief the story writer reads. */
+export const FORGE_IDEAS_MAX = 16_000;
+
+/**
+ * The finished brief as the story writer's request (theme, tone, sizes and the full brief).
+ * With the conversation, the DM's own answers go along word for word: the brief is only the
+ * Keeper's short version, and details got lost in it (playtest 2026-12-20).
+ */
+export function briefToGenerate(b: ForgeBrief, talk: readonly ForgeLine[] = []) {
+  const answers = talk.flatMap((l, i) => {
+    if (l.who !== 'dm') return [];
+    const asked = talk[i - 1];
+    const q =
+      asked?.who === 'keeper'
+        ? asked.text
+            .match(/[^.!?\n]+\?/g)
+            ?.at(-1)
+            ?.trim()
+        : '';
+    return [`${q ? `(${q}) ` : ''}${l.text}`];
+  });
   const lines = [
     // First, so a long brief never cuts it off.
     b.pace &&
@@ -169,6 +190,8 @@ export function briefToGenerate(b: ForgeBrief) {
     b.inspirations && `Mood inspired by (do not copy names): ${b.inspirations}`,
     b.avoid && `Avoid: ${b.avoid}`,
     b.extras && `Also: ${b.extras}`,
+    answers.length > 0 && "The game master's own answers, word for word:",
+    ...answers.map((a) => `- ${a}`),
   ].filter(Boolean);
   return {
     theme: (b.genre || b.title || 'An original fantasy adventure').slice(0, 200),
@@ -179,7 +202,7 @@ export function briefToGenerate(b: ForgeBrief) {
     oneShot: b.length === 'oneshot',
     playerExperience: b.experience,
     dmExperience: b.dmExperience,
-    ideas: lines.join('\n').slice(0, 2000),
+    ideas: lines.join('\n').slice(0, FORGE_IDEAS_MAX),
   };
 }
 

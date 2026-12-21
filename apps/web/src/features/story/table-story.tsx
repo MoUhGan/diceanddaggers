@@ -8,12 +8,14 @@ import {
   type StoryChapter,
   type StoryDoc,
   type StorySceneHelp,
+  type StorySceneKind,
 } from '@vtt/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { callGameApi, describeFailure, GameApiError } from '../../lib/game-api';
 import { Icon } from '../ui/icon';
 import { DmHelp } from './dm-help';
 import { MilestoneButton } from './milestone';
+import { SceneKindChip, SceneKindLine } from './scene-kind';
 
 /**
  * The story at the table (owner request 2026-12-02): what the DM needs to move on after a
@@ -128,6 +130,8 @@ export type TableStory = ReturnType<typeof useTableStory>;
 export type Beat = {
   id: string;
   kind: 'scene' | 'battle';
+  /** What the players do in it. */
+  play: StorySceneKind;
   title: string;
   text: string;
   /** For a battle: where it happens and that place's map, if built. */
@@ -141,7 +145,16 @@ export type Beat = {
 export function chapterBeats(c: StoryChapter): Beat[] {
   const scenes: Beat[] = c.scenes.flatMap((s) =>
     s.id
-      ? [{ id: s.id, kind: 'scene' as const, title: s.title, text: s.description, help: s.help }]
+      ? [
+          {
+            id: s.id,
+            kind: 'scene' as const,
+            play: s.kind,
+            title: s.title,
+            text: s.description,
+            help: s.help,
+          },
+        ]
       : [],
   );
   const battles: Beat[] = c.locations.flatMap((l) =>
@@ -151,6 +164,7 @@ export function chapterBeats(c: StoryChapter): Beat[] {
             {
               id: e.id,
               kind: 'battle' as const,
+              play: 'fight' as const,
               title: e.name || 'Battle',
               text: e.monsters,
               where: l.name,
@@ -557,6 +571,7 @@ export function WhatsNext({
                     {b.title}
                     {b.where && <span className="muted"> · {b.where}</span>}
                   </span>
+                  <SceneKindChip kind={b.play} />
                   {b === next && <span className="chip chip-accent">next</span>}
                 </label>
               </li>
@@ -571,6 +586,7 @@ export function WhatsNext({
             <p className="story-card-tag">
               <Icon name="compass" /> Up next: {next.title}
             </p>
+            <SceneKindLine kind={next.play} />
             {next.kind === 'scene' && next.text && <p className="story-text">{next.text}</p>}
             {next.kind === 'battle' && (
               <p className="small">

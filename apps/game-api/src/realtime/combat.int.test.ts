@@ -1290,4 +1290,107 @@ describe('dying, death and the Memorial (owner request 2026-11-20)', () => {
     ).toMatchObject({ ok: false });
     expect((await command(dm, A(), 'combat.act', { action: 'end' })).ok).toBe(true);
   });
+
+  it('playtest 2026-12-20: weapon range, True Strike, the off-hand switch, defeated tokens, party health', async () => {
+    const wizard = {
+      ruleset: 'srd-5.2.1',
+      classId: 'wizard',
+      classSkills: ['investigation', 'medicine'],
+      classEquipment: 'A',
+      backgroundId: 'sage',
+      backgroundEquipment: 'A',
+      abilityBonus: { mode: 'two-one', plus2: 'int', plus1: 'con' },
+      abilityMethod: 'standard',
+      baseScores: { str: 8, dex: 12, con: 13, int: 15, wis: 14, cha: 10 },
+      speciesId: 'dwarf',
+      languages: ['Dwarvish', 'Orc'],
+      cantrips: ['true-strike', 'light', 'mage-hand'],
+      spellbook: ['magic-missile', 'shield', 'sleep', 'detect-magic', 'feather-fall', 'mage-armor'],
+      spells: ['magic-missile', 'shield', 'sleep', 'mage-armor'],
+      magicInitiate: {
+        list: 'wizard',
+        cantrips: ['ray-of-frost', 'prestidigitation'],
+        spell: 'thunderwave',
+        ability: 'int',
+      },
+    };
+    await h.pool.query(
+      `UPDATE actors SET sheet_data = jsonb_build_object('build', $2::jsonb) WHERE id = $1`,
+      [pc, JSON.stringify(wizard)],
+    );
+    await h.pool.query(
+      `UPDATE campaign_members SET selected_actor_id = $2 WHERE campaign_id = $1 AND profile_id = $3`,
+      [A(), pc, w.people.bob.profileId],
+    );
+    await h.pool.query(
+      `UPDATE tokens SET label = 'Goblin Warrior', visibility = 'party' WHERE campaign_id = $1 AND label = 'Lurking ghoul'`,
+      [A()],
+    );
+    const dm = await clients.connect('alice');
+    const bob = await clients.connect('bob');
+    await join(dm, A());
+    await join(bob, A());
+    const act = (sock: typeof dm, payload: unknown) => command(sock, A(), 'combat.act', payload);
+    expect((await act(dm, { action: 'start', addSceneTokens: true })).ok).toBe(true);
+    const c = must(await view('alice'));
+    const gob = must(c.combatants.find((x) => x.name === 'Goblin Warrior'));
+    const wren = must(c.combatants.find((x) => x.name === 'Wren')).id;
+    await act(dm, { action: 'update', combatantId: gob.id, hpMax: 200, initiative: 1 });
+    await h.pool.query(
+      'UPDATE combat_encounters SET active_combatant_id = $2 WHERE campaign_id = $1',
+      [A(), wren],
+    );
+    const at = (x: number) =>
+      h.pool.query('UPDATE tokens SET position_x = $2, position_y = 1.5 WHERE id = $1', [
+        gob.tokenId,
+        x,
+      ]);
+    const use = (u: unknown) =>
+      act(bob, { action: 'resolve', attackerId: wren, targetIds: [gob.id], use: u });
+    const dagger = { kind: 'weapon', name: 'Dagger' };
+    await at(20.5); // 95 ft
+    expect(await use(dagger)).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining('95 ft away') },
+    });
+    await at(9.5); // 40 ft: a throw at long range, not a stab with the staff
+    expect(await use({ kind: 'weapon', name: 'Quarterstaff' })).toMatchObject({ ok: false });
+    expect((await use(dagger)).ok).toBe(true);
+    await at(2.5);
+    await act(dm, { action: 'restore', combatantId: wren, kind: 'action' });
+    expect((await use({ kind: 'spell', id: 'true-strike', weapon: 'Dagger' })).ok).toBe(true);
+    const log = await h.pool.query<{ t: string }>(
+      `SELECT reason AS t FROM dice_rolls WHERE campaign_id = $1`,
+      [A()],
+    );
+    expect(log.rows.some((r) => r.t.includes('True Strike (Dagger)'))).toBe(true);
+
+    // The DM's switch for off-hand attacks.
+    expect(await act(bob, { action: 'offhandRule', allowed: false })).toMatchObject({ ok: false });
+    expect((await act(dm, { action: 'offhandRule', allowed: false })).ok).toBe(true);
+    expect((await view('bob'))?.offhandAttacks).toBe(false);
+    expect(await use({ ...dagger, offhand: true })).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining('switched off-hand') },
+    });
+
+    // The party's health: for members, and only the heroes.
+    const health = (who: IdentityName) =>
+      w.as(h.app, who, 'GET', `/api/campaigns/${A()}/party-health`);
+    expect((await health('drew')).json()).toMatchObject({
+      data: [{ name: 'Wren', isMine: false, hp: { current: 20, max: 20, temp: 0 } }],
+    });
+    expect(JSON.stringify((await health('bob')).json())).not.toMatch(/goblin/i);
+
+    // Defeated creatures lie where they fell after the fight, and sit out the next one.
+    await act(dm, { action: 'hp', combatantId: gob.id, delta: -200 });
+    expect((await act(dm, { action: 'end' })).ok).toBe(true);
+    const snap = (await w.as(h.app, 'bob', 'GET', `/api/campaigns/${A()}/snapshot`)).json() as {
+      data: { tokens: { label: string; down?: boolean }[] };
+    };
+    expect(snap.data.tokens.find((t) => t.label === 'Goblin Warrior')?.down).toBe(true);
+    expect(snap.data.tokens.find((t) => t.label === 'Wren')?.down).toBeUndefined();
+    await act(dm, { action: 'start', addSceneTokens: true });
+    expect((await view('alice'))?.combatants.map((x) => x.name)).toEqual(['Wren']);
+  });
 });

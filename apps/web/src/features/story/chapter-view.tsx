@@ -5,7 +5,8 @@ import { crValue, parseMonsterList } from '@vtt/game-engine';
 import type { StoryChapter, StoryDoc, StoryLoot } from '@vtt/shared';
 import { useState, type ReactNode } from 'react';
 import { GiveLootButton } from '../characters/give-loot';
-import { chapterSteps, type StepBattle } from './chapter-steps';
+import { chapterSteps, stepKind, type StepBattle } from './chapter-steps';
+import { SceneKindChip, SceneKindLine } from './scene-kind';
 import { DmHelp } from './dm-help';
 import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
@@ -335,6 +336,7 @@ export function ChapterView({
                     {tickBox(scene?.id, title)}
                     {/* The number is shown beside it; the AI often writes one too. */}
                     <h4>{title.replace(/^(scene\s*)?\d+\s*[.:)-]\s*/i, '')}</h4>
+                    <SceneKindChip kind={stepKind(st)} />
                     {place && (
                       <span className="muted small">
                         {scene && (
@@ -353,6 +355,7 @@ export function ChapterView({
                       </span>
                     )}
                   </div>
+                  <SceneKindLine kind={stepKind(st)} />
                   {scene?.description && <p className="story-text">{hl(scene.description)}</p>}
                   {place && !st.samePlace && (
                     <>
