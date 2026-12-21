@@ -33,6 +33,14 @@ export type SpeakResult =
   | { kind: 'unavailable'; message: string }
   | { kind: 'failed'; message: string };
 
+/**
+ * The line as sent to the voice (owner request 2026-12-20: he spoke too slowly). Line breaks and
+ * "..." each cost him up to a second of silence, so they become spaces and a comma. The length
+ * stays the same, so the timings still match the text on screen.
+ */
+export const spokenText = (text: string): string =>
+  text.replace(/\.{2,}/g, (d) => ','.padEnd(d.length, ' ')).replace(/\s/g, ' ');
+
 /** Ask ElevenLabs to speak `text`; the timings line up with `text` character by character. */
 export async function speakKeeper(
   cfg: VoiceConfig,
@@ -48,7 +56,7 @@ export async function speakKeeper(
         method: 'POST',
         signal: controller.signal,
         headers: { 'xi-api-key': cfg.apiKey, 'content-type': 'application/json' },
-        body: JSON.stringify({ text, model_id: cfg.model }),
+        body: JSON.stringify({ text: spokenText(text), model_id: cfg.model }),
       },
     );
     if (res.status === 401 || res.status === 403) {
