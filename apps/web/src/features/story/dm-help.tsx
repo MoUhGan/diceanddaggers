@@ -1,4 +1,5 @@
 import type { StoryBattleHelp, StorySceneHelp } from '@vtt/shared';
+import type { ReactNode } from 'react';
 import { Icon } from '../ui/icon';
 
 /** The parts of the DM help, in the order a DM needs them. */
@@ -19,9 +20,12 @@ type HelpKey = keyof typeof HELP_LABELS;
 export function DmHelp({
   help,
   open = false,
+  mark = (text) => text,
 }: {
   help: StorySceneHelp | StoryBattleHelp;
   open?: boolean;
+  /** Marks names in the text. */
+  mark?: (text: string) => ReactNode;
 }) {
   const parts = (Object.entries(help) as [HelpKey, string][]).filter(([, text]) => text);
   if (parts.length === 0) return null;
@@ -34,7 +38,7 @@ export function DmHelp({
         {parts.map(([k, text]) => (
           <div key={k}>
             <dt>{HELP_LABELS[k]}</dt>
-            <dd>{text}</dd>
+            <dd>{mark(text)}</dd>
           </div>
         ))}
       </dl>

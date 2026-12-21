@@ -11,6 +11,7 @@ import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
 import { creatureName } from './run-encounter';
 import { EncounterMonsters } from './stat-block';
+import { StoryWords } from './story-words';
 
 /**
  * A chapter of the campaign story, read-only, in reading order (owner request 2026-12-20): the
@@ -60,11 +61,15 @@ export function ChapterView({
         onChange={(e) => onToggleBeat(id, e.target.checked)}
       />
     ) : null;
-  const npcs = [...c.npcs, ...recurringNpcs];
+  // Someone listed both in the chapter and campaign-wide is one person.
+  const npcs = [...c.npcs, ...recurringNpcs.filter((r) => !c.npcs.some((n) => n.name === r.name))];
+  const people = [...npcs.map((n) => n.name), c.meeting.npc];
   const magic = c.items.filter((it) => it.magic);
   const plain = c.items.filter((it) => !it.magic);
-  // Magic item names are highlighted wherever the DM text mentions them.
-  const hl = (text: string) => <Highlight text={text} names={magic.map((m) => m.name)} />;
+  // People and magic items are marked wherever the story mentions them.
+  const hl = (text: string) => (
+    <StoryWords text={text} people={people} magic={magic.map((m) => m.name)} />
+  );
   const isBattle = (monsters: string) =>
     parseMonsterList(monsters, partyLevel).some((m) => m.monster);
   const encounters = c.locations.flatMap((l) => l.encounters.map((e) => ({ ...e, where: l.name })));
@@ -94,13 +99,13 @@ export function ChapterView({
           </span>
         )}
       </p>
-      {c.meeting.setup && <ReadAloud>{c.meeting.setup}</ReadAloud>}
+      {c.meeting.setup && <ReadAloud>{hl(c.meeting.setup)}</ReadAloud>}
       {c.meeting.setup && sendAction?.(c.meeting.where || c.meeting.npc, c.meeting.setup)}
       <dl className="meeting-facts">
         {c.meeting.wants && (
           <>
             <dt>Wants</dt>
-            <dd>{c.meeting.wants}</dd>
+            <dd>{hl(c.meeting.wants)}</dd>
           </>
         )}
         {c.meeting.knows && (
@@ -118,7 +123,7 @@ export function ChapterView({
         {c.meeting.howToGet && (
           <>
             <dt>How to get it</dt>
-            <dd>{c.meeting.howToGet}</dd>
+            <dd>{hl(c.meeting.howToGet)}</dd>
           </>
         )}
       </dl>
@@ -141,7 +146,7 @@ export function ChapterView({
       {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
       {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId, e.id)}
       {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
-      <DmHelp help={e.help} />
+      <DmHelp help={e.help} mark={hl} />
       {e.loot.length > 0 && <LootList loot={e.loot} campaignId={campaignId} magic={magic} />}
     </section>
   );
@@ -207,12 +212,12 @@ export function ChapterView({
                 {it.description && <p>{it.description}</p>}
                 {it.effect && (
                   <p>
-                    <strong>Effect:</strong> {it.effect}
+                    <strong className="story-label">Effect:</strong> {it.effect}
                   </p>
                 )}
                 {it.foundHow && (
                   <p className="story-magic-found">
-                    <strong>Found:</strong> {it.foundHow}
+                    <strong className="story-label">Found:</strong> {it.foundHow}
                   </p>
                 )}
                 {it.purpose && <p className="muted">Why it matters: {it.purpose}</p>}
@@ -300,12 +305,13 @@ export function ChapterView({
         {c.summary && <p className="story-text">{hl(c.summary)}</p>}
         {c.goal && (
           <p>
-            <strong>The heroes&rsquo; goal:</strong> {c.goal}
+            <strong className="story-label">The heroes&rsquo; goal:</strong> {hl(c.goal)}
           </p>
         )}
         {c.hook && (
           <p>
-            <strong>How it starts:</strong> {c.hook} {sendAction?.('', c.hook)}
+            <strong className="story-label">How it starts:</strong> {hl(c.hook)}{' '}
+            {sendAction?.('', c.hook)}
           </p>
         )}
       </section>
@@ -350,11 +356,12 @@ export function ChapterView({
                   {scene?.description && <p className="story-text">{hl(scene.description)}</p>}
                   {place && !st.samePlace && (
                     <>
-                      {place.readAloud && <ReadAloud>{place.readAloud}</ReadAloud>}
+                      {place.readAloud && <ReadAloud>{hl(place.readAloud)}</ReadAloud>}
                       {place.readAloud && sendAction?.(place.name, place.readAloud)}
                       {place.description && (
                         <p>
-                          <strong>The place:</strong> {place.description}
+                          <strong className="story-label">The place:</strong>{' '}
+                          {hl(place.description)}
                         </p>
                       )}
                       {place.dmNotes && <DmNote>{hl(place.dmNotes)}</DmNote>}
@@ -362,11 +369,11 @@ export function ChapterView({
                   )}
                   {st.people.length > 0 && (
                     <p>
-                      <strong>Who&rsquo;s here:</strong>{' '}
+                      <strong className="story-label">Who&rsquo;s here:</strong>{' '}
                       {st.people.map((p) => (p.role ? `${p.name} (${p.role})` : p.name)).join(', ')}
                     </p>
                   )}
-                  {scene && <DmHelp help={scene.help} />}
+                  {scene && <DmHelp help={scene.help} mark={hl} />}
                   {st.meeting && meeting}
                   {st.battles.map(battle)}
                 </li>
@@ -382,19 +389,19 @@ export function ChapterView({
           <h3 className="story-part-title">How it ends</h3>
           {c.outcomes.success && (
             <p>
-              <strong>If they succeed:</strong> {c.outcomes.success}{' '}
+              <strong className="story-label">If they succeed:</strong> {hl(c.outcomes.success)}{' '}
               {sendAction?.('Victory', c.outcomes.success)}
             </p>
           )}
           {c.outcomes.failure && (
             <p>
-              <strong>If they fail:</strong> {c.outcomes.failure}
+              <strong className="story-label">If they fail:</strong> {hl(c.outcomes.failure)}
             </p>
           )}
           {c.milestoneLevel && (
             <p className="milestone-line">
-              <strong>Milestone:</strong> the party reaches level {c.milestoneLevel} when this
-              chapter ends.{' '}
+              <strong className="story-label">Milestone:</strong> the party reaches level{' '}
+              {c.milestoneLevel} when this chapter ends.{' '}
               {campaignId && <MilestoneButton campaignId={campaignId} level={c.milestoneLevel} />}
             </p>
           )}
@@ -412,7 +419,7 @@ export function ChapterView({
 }
 
 /** Words to read to the players, marked so the DM never has to guess which they are. */
-function ReadAloud({ children }: { children: string }) {
+function ReadAloud({ children }: { children: ReactNode }) {
   return (
     <blockquote className="read-aloud">
       <span className="read-aloud-tag">
@@ -456,29 +463,6 @@ function StoryParts({
         {shown.body}
       </section>
     </div>
-  );
-}
-
-/** The text with each of these names marked (case-insensitive), for the DM's eye. */
-function Highlight({ text, names }: { text: string; names: string[] }) {
-  const wanted = names.map((n) => n.trim()).filter((n) => n.length >= 3);
-  if (!wanted.length) return <>{text}</>;
-  const esc = (n: string) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`(${wanted.map(esc).join('|')})`, 'gi');
-  const parts = text.split(re);
-  return (
-    <>
-      {parts.map((p, i) =>
-        i % 2 === 1 ? (
-          <mark key={i} className="story-magic-mark" title="Magic item">
-            <Icon name="sparkles" />
-            {p}
-          </mark>
-        ) : (
-          p
-        ),
-      )}
-    </>
   );
 }
 

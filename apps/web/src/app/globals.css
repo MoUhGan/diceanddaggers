@@ -10495,6 +10495,17 @@ main.auth-page {
   color: var(--bg);
   font-weight: 700;
 }
+/* Labels inside the story ("The place:") and people's names (owner request 2026-12-20). */
+.story-label,
+.dm-help dt {
+  color: var(--focus);
+}
+.story-npc {
+  text-decoration: underline;
+  text-decoration-color: var(--focus);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
 .read-aloud {
   margin: 0;
   padding: 0.6rem 0.9rem;

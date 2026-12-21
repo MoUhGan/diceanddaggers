@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
 import { HELP_LABELS } from '../../../../features/story/dm-help';
+import { StoryWords } from '../../../../features/story/story-words';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 import { Popup } from '../../../../features/ui/popup';
 import { SlidingPill } from '../../../../features/ui/sliding-pill';
@@ -532,10 +533,14 @@ export function StoryEditor({
             {preview.premise && (
               <section aria-label="The story">
                 <h3 className="story-part-title">The story</h3>
-                <p className="story-text">{preview.premise}</p>
+                <p className="story-text">
+                  <StoryWords text={preview.premise} people={everyone(preview)} />
+                </p>
               </section>
             )}
-            {preview.playerIntro && <StoryIntro text={preview.playerIntro} />}
+            {preview.playerIntro && (
+              <StoryIntro text={preview.playerIntro} people={everyone(preview)} />
+            )}
             <div className="stack">
               {preview.chapters.map((c, i) => (
                 <details key={c.id ?? i} className="fold story-chapter-preview" open={i === 0}>
@@ -546,7 +551,11 @@ export function StoryEditor({
                     </span>
                   </summary>
                   <div className="fold-body">
-                    <ChapterView chapter={c} partyLevel={chapterPartyLevel(preview, c.id)} />
+                    <ChapterView
+                      chapter={c}
+                      recurringNpcs={preview.npcs}
+                      partyLevel={chapterPartyLevel(preview, c.id)}
+                    />
                   </div>
                 </details>
               ))}
@@ -578,7 +587,7 @@ export function StoryEditor({
               {expanded.npcs.length} NPCs · {expanded.items.length} items ·{' '}
               {expanded.secrets.length} secrets
             </p>
-            <ChapterView chapter={expanded} />
+            <ChapterView chapter={expanded} recurringNpcs={story.npcs} />
             <div className="row">
               <button
                 type="button"
@@ -958,6 +967,7 @@ function StoryBody({
               ) : (
                 <ChapterView
                   chapter={chapter}
+                  recurringNpcs={story.npcs}
                   campaignId={campaignId}
                   partyLevel={chapterPartyLevel(story, chapter.id)}
                 />
@@ -1058,14 +1068,22 @@ function MoreMenu({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
+/** Everyone the story names, to mark them in the text. */
+const everyone = (s: StoryDoc): string[] => [
+  ...s.npcs.map((n) => n.name),
+  ...s.chapters.flatMap((c) => [...c.npcs.map((n) => n.name), c.meeting.npc]),
+];
+
 /** The opening words, read to the players at the very start. */
-function StoryIntro({ text }: { text: string }) {
+function StoryIntro({ text, people }: { text: string; people: string[] }) {
   return (
     <section className="story-cover-intro" aria-label="Read to the players at the start">
       <span className="story-cover-label">
         <Icon name="speech" /> Read to the players at the start
       </span>
-      <p className="story-text">{text}</p>
+      <p className="story-text">
+        <StoryWords text={text} people={people} />
+      </p>
     </section>
   );
 }
@@ -1111,10 +1129,12 @@ function StoryCover({ story }: { story: StoryDoc }) {
       {story.premise && (
         <section aria-label="The story">
           <h3 className="story-part-title">The story</h3>
-          <p className="story-text">{story.premise}</p>
+          <p className="story-text">
+            <StoryWords text={story.premise} people={everyone(story)} />
+          </p>
         </section>
       )}
-      {story.playerIntro && <StoryIntro text={story.playerIntro} />}
+      {story.playerIntro && <StoryIntro text={story.playerIntro} people={everyone(story)} />}
       {(story.theme || story.tone) && (
         <div className="story-cover-facts">
           {story.theme && (
