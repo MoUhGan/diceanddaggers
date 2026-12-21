@@ -7,6 +7,7 @@ import { withTestDb } from './fixtures/db';
 /** DM help (owner request 2026-12-20): the builder asks the DM; help shows folded at the table. */
 const STORY = {
   title: 'The Drowned Lamp',
+  premise: 'A cursed lamp wrecks ships.',
   currentChapterId: 'c1',
   dmExperience: 'first',
   chapters: [
@@ -18,6 +19,7 @@ const STORY = {
         {
           id: 's1',
           title: 'Broken Steps',
+          place: 'Cliff path',
           description: 'The heroes land below the tower.',
           help: {
             now: 'Read the intro aloud, then ask who climbs first.',
@@ -28,6 +30,7 @@ const STORY = {
         },
       ],
       locations: [
+        { id: 'l0', name: 'Cliff path', readAloud: 'Rain lashes the steps.' },
         {
           id: 'l1',
           name: 'Lamp room',
@@ -74,6 +77,23 @@ test('the builder asks the DM’s experience, and help is folded beside scenes a
     'aria-pressed',
     'true',
   );
+
+  // The finished story reads top to bottom: the story, then each scene with all it needs.
+  await page.goto(`/campaigns/${id}/story`);
+  await page.getByRole('button', { name: /^(Upload a story file|Story files)/ }).click();
+  await page.getByTestId('story-upload').setInputFiles({
+    name: 'story.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(STORY)),
+  });
+  const preview = page.getByTestId('story-preview');
+  await expect(preview.getByText('A cursed lamp wrecks ships.')).toBeVisible();
+  const steps = preview.locator('.story-step');
+  await expect(steps).toHaveCount(2);
+  await expect(steps.nth(0)).toContainText('Broken Steps');
+  await expect(steps.nth(0)).toContainText('Cliff path');
+  await expect(steps.nth(0).getByText('Rain lashes the steps.')).toBeVisible();
+  await expect(steps.nth(1).locator('.story-battle')).toContainText('The dead glow');
 
   await withTestDb((c) =>
     c.query(

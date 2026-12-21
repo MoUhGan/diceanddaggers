@@ -63,6 +63,7 @@ const CHAPTER = obj({
     type: 'array',
     items: obj({
       title: str,
+      place: str,
       description: str,
       help: obj({ now: str, stuck: str, offTrack: str, rolls: str }),
     }),
@@ -158,6 +159,8 @@ const RULES = [
   'and foundHow: the exact place, creature, NPC or moment in that chapter where the party finds, loots or earns it. Tie each one to the story.',
   'Ordinary items have magic=false with an empty rarity, effect and foundHow and attunement=false.',
   'Keep it practical for a game master to run at the table.',
+  'Every scene has place: the exact name of the one location of this chapter where it happens. Every location is used by at least one scene,',
+  'and the battle and the meeting happen at a location that a scene uses.',
   'Every scene and the battle also carry help: coaching spoken straight to the game master ("Read this aloud, then ask what they do."),',
   'in plain everyday words, specific to THIS moment (name the people, places and clues), never general advice and never a repeat of the',
   'story text. Scene help: now (what to do or say first), stuck (a hint or nudge if the players get stuck), offTrack (an easy way back if',

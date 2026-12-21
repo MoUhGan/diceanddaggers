@@ -166,6 +166,8 @@ export const StoryScene = z
   .object({
     id: Id,
     title: z.string().trim().min(1).max(160),
+    /** Where it happens: the name of one of the chapter's locations. */
+    place: T(120),
     description: T(6000),
     help: StorySceneHelp.default(NO_SCENE_HELP),
   })
@@ -278,6 +280,7 @@ export const STORY_TEMPLATE = {
     'Fill it in (or ask an AI chat: "Using this template, write a <theme> campaign with a <tone> tone, N chapters, for levels X-Y. Reply with ONLY the JSON.").',
     'Keep exactly these field names. Text fields are plain text. "required": true marks items the party needs to progress.',
     'Each chapter has encounters inside its locations: "monsters" is a count and name list ("4 Bandit, 1 Bandit Captain"; SRD names show their stats) and "loot" lists what the defeated enemies drop (name, amount, droppedBy; "magic": true for a magic item for a hero).',
+    'Each scene may have "place": the exact name of the location where it happens.',
     'Optional DM help: each scene may have "help" ({"now", "stuck", "offTrack", "rolls"}) and each encounter "help" ({"run", "adjust"}), a sentence or two each.',
     'Use your own original story; do not copy published adventures. Delete this _instructions field or leave it — it is ignored on upload.',
   ],

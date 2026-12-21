@@ -24,7 +24,6 @@ import {
 } from 'react';
 import { ChapterView, chapterPartyLevel } from '../../../../features/story/chapter-view';
 import { HELP_LABELS } from '../../../../features/story/dm-help';
-import { DmNote } from '../../../../features/story/dm-note';
 import { callGameApi, describeFailure, GameApiError } from '../../../../lib/game-api';
 import { Popup } from '../../../../features/ui/popup';
 import { SlidingPill } from '../../../../features/ui/sliding-pill';
@@ -525,14 +524,21 @@ export function StoryEditor({
           <div className="stack story-preview" data-testid="story-preview">
             <h2>{preview.title}</h2>
             <p className="small muted">
-              {preview.chapters.length} chapter{preview.chapters.length === 1 ? '' : 's'}
+              {preview.chapters.length === 1
+                ? 'One chapter'
+                : `${preview.chapters.length} chapters`}
               {preview.theme ? ` · ${preview.theme}` : ''}
-              {preview.tone ? ` · ${preview.tone}` : ''}
             </p>
-            {preview.premise && <p className="story-text small">{preview.premise}</p>}
+            {preview.premise && (
+              <section aria-label="The story">
+                <h3 className="story-part-title">The story</h3>
+                <p className="story-text">{preview.premise}</p>
+              </section>
+            )}
+            {preview.playerIntro && <StoryIntro text={preview.playerIntro} />}
             <div className="stack">
               {preview.chapters.map((c, i) => (
-                <details key={c.id ?? i} className="fold story-chapter-preview">
+                <details key={c.id ?? i} className="fold story-chapter-preview" open={i === 0}>
                   <summary>
                     <strong>{c.title}</strong>
                     <span className="fold-badge">
@@ -545,8 +551,8 @@ export function StoryEditor({
                 </details>
               ))}
             </div>
-            {story && <p className="small alert">Using it replaces your current story.</p>}
-            <div className="row">
+            <div className="row story-preview-actions">
+              {story && <p className="small alert">Using it replaces your current story.</p>}
               <button
                 type="button"
                 className="primary"
@@ -1052,6 +1058,18 @@ function MoreMenu({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
+/** The opening words, read to the players at the very start. */
+function StoryIntro({ text }: { text: string }) {
+  return (
+    <section className="story-cover-intro" aria-label="Read to the players at the start">
+      <span className="story-cover-label">
+        <Icon name="speech" /> Read to the players at the start
+      </span>
+      <p className="story-text">{text}</p>
+    </section>
+  );
+}
+
 /** The story's cover page: the Overview as something to read; ✏️ Edit opens the form. */
 function StoryCover({ story }: { story: StoryDoc }) {
   const current = story.chapters.find((c) => c.id === story.currentChapterId);
@@ -1090,6 +1108,13 @@ function StoryCover({ story }: { story: StoryDoc }) {
           </span>
         )}
       </div>
+      {story.premise && (
+        <section aria-label="The story">
+          <h3 className="story-part-title">The story</h3>
+          <p className="story-text">{story.premise}</p>
+        </section>
+      )}
+      {story.playerIntro && <StoryIntro text={story.playerIntro} />}
       {(story.theme || story.tone) && (
         <div className="story-cover-facts">
           {story.theme && (
@@ -1105,19 +1130,6 @@ function StoryCover({ story }: { story: StoryDoc }) {
             </div>
           )}
         </div>
-      )}
-      {story.playerIntro && (
-        <section className="story-cover-intro" aria-label="Read to the players at the start">
-          <span className="story-cover-label">
-            <Icon name="speech" /> Read to the players at the start
-          </span>
-          <p className="story-text">{story.playerIntro}</p>
-        </section>
-      )}
-      {story.premise && (
-        <DmNote label="Premise">
-          <p className="story-text">{story.premise}</p>
-        </DmNote>
       )}
       {!story.premise && !story.playerIntro && !story.theme && !story.tone && (
         <p className="muted">
@@ -1198,7 +1210,13 @@ function ChapterEditor({
       <Rows
         items={c.scenes}
         onChange={(scenes) => set({ scenes })}
-        blank={() => ({ id: newId(), title: 'New scene', description: '', help: NO_SCENE_HELP })}
+        blank={() => ({
+          id: newId(),
+          title: 'New scene',
+          place: '',
+          description: '',
+          help: NO_SCENE_HELP,
+        })}
         addLabel="+ Scene"
         render={(sc, put) => (
           <>
@@ -1207,6 +1225,12 @@ function ChapterEditor({
               value={sc.title}
               onChange={(v) => put({ ...sc, title: v })}
               max={160}
+            />
+            <Text
+              label="Place (the name of one of the locations below)"
+              value={sc.place}
+              onChange={(v) => put({ ...sc, place: v })}
+              max={120}
             />
             <Text
               label="What happens"

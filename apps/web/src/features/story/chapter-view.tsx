@@ -5,6 +5,7 @@ import { crValue, parseMonsterList } from '@vtt/game-engine';
 import type { StoryChapter, StoryDoc, StoryLoot } from '@vtt/shared';
 import { useState, type ReactNode } from 'react';
 import { GiveLootButton } from '../characters/give-loot';
+import { chapterSteps, type StepBattle } from './chapter-steps';
 import { DmHelp } from './dm-help';
 import { DmNote } from './dm-note';
 import { MilestoneButton } from './milestone';
@@ -12,13 +13,13 @@ import { creatureName } from './run-encounter';
 import { EncounterMonsters } from './stat-block';
 
 /**
- * A chapter of the campaign story, read-only, with each part in its own fold-out section.
+ * A chapter of the campaign story, read-only, in reading order (owner request 2026-12-20): the
+ * story, then each scene with everything it needs, how it ends, and lists to look things up in.
  * Used by the story previews, the story editor and the DM's Story tab at the table.
  */
 export function ChapterView({
   chapter: c,
   recurringNpcs = [],
-  openParts = false,
   campaignId,
   encounterAction,
   partyLevel,
@@ -46,8 +47,6 @@ export function ChapterView({
   chapter: StoryChapter;
   /** Campaign-wide NPCs to list with this chapter's (the table view wants them). */
   recurringNpcs?: StoryDoc['npcs'];
-  /** Open every part (handy when there is room). */
-  openParts?: boolean;
 }) {
   const doneSet = new Set(done ?? []);
   const tickBox = (id: string | undefined, label: string) =>
@@ -66,17 +65,13 @@ export function ChapterView({
   const plain = c.items.filter((it) => !it.magic);
   // Magic item names are highlighted wherever the DM text mentions them.
   const hl = (text: string) => <Highlight text={text} names={magic.map((m) => m.name)} />;
-  // Every encounter of the chapter in one list, with the place it happens (owner request
-  // 2026-11-22): the DM sees what to prepare and what each fight drops.
-  const encounters = c.locations.flatMap((l) =>
-    l.encounters.map((e) => ({ ...e, where: l.name, sceneId: l.sceneId })),
-  );
-  // A battle has creatures; an old "encounter" without any (a crowd, a skill challenge) goes
-  // under More details instead.
-  const battles = encounters.filter((e) =>
-    parseMonsterList(e.monsters, partyLevel).some((m) => m.monster),
-  );
-  const calm = encounters.filter((e) => !battles.includes(e));
+  const isBattle = (monsters: string) =>
+    parseMonsterList(monsters, partyLevel).some((m) => m.monster);
+  const encounters = c.locations.flatMap((l) => l.encounters.map((e) => ({ ...e, where: l.name })));
+  // A battle has creatures; an old "encounter" without any (a crowd, a skill challenge) is
+  // listed at the end instead.
+  const battles = encounters.filter((e) => isBattle(e.monsters));
+  const calm = encounters.filter((e) => !isBattle(e.monsters));
   const empty =
     !c.goal &&
     !c.hook &&
@@ -84,58 +79,75 @@ export function ChapterView({
     !c.meeting.npc &&
     c.scenes.length + c.locations.length + npcs.length + c.items.length + c.secrets.length === 0;
   if (empty) return <p className="muted small">Nothing written for this chapter yet.</p>;
-  // "More details", one part per tab (owner request 2026-11-24): scenes, places, NPCs and the
-  // rest each in their own box instead of one long mixed list.
+  const steps = chapterSteps({ ...c, npcs }, isBattle);
+
+  const meeting = (
+    <section className="story-card story-meeting" aria-label="The meeting">
+      <p className="story-card-tag">
+        <Icon name="speech" /> The meeting
+      </p>
+      <p className="story-encounter-head">
+        <strong>{c.meeting.npc}</strong>
+        {c.meeting.where && (
+          <span className="muted">
+            <Icon name="pin" /> {c.meeting.where}
+          </span>
+        )}
+      </p>
+      {c.meeting.setup && <ReadAloud>{c.meeting.setup}</ReadAloud>}
+      {c.meeting.setup && sendAction?.(c.meeting.where || c.meeting.npc, c.meeting.setup)}
+      <dl className="meeting-facts">
+        {c.meeting.wants && (
+          <>
+            <dt>Wants</dt>
+            <dd>{c.meeting.wants}</dd>
+          </>
+        )}
+        {c.meeting.knows && (
+          <>
+            <dt>Knows</dt>
+            <dd>{hl(c.meeting.knows)}</dd>
+          </>
+        )}
+        {c.meeting.gives && (
+          <>
+            <dt>Can give</dt>
+            <dd>{hl(c.meeting.gives)}</dd>
+          </>
+        )}
+        {c.meeting.howToGet && (
+          <>
+            <dt>How to get it</dt>
+            <dd>{c.meeting.howToGet}</dd>
+          </>
+        )}
+      </dl>
+    </section>
+  );
+  const battle = (e: StepBattle, n: number) => (
+    <section
+      key={e.id ?? `${e.where}-${n}`}
+      className={`story-card story-battle${e.id && doneSet.has(e.id) ? ' is-done' : ''}`}
+      aria-label="The battle"
+    >
+      <p className="story-card-tag">
+        <Icon name="sword" /> The battle
+      </p>
+      <p className="story-encounter-head">
+        {tickBox(e.id, e.name || 'Battle')}
+        <strong>{e.name || 'Battle'}</strong>
+        {e.difficulty && <span className="chip">{e.difficulty}</span>}
+      </p>
+      {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
+      {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId, e.id)}
+      {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
+      <DmHelp help={e.help} />
+      {e.loot.length > 0 && <LootList loot={e.loot} campaignId={campaignId} magic={magic} />}
+    </section>
+  );
+
+  // Lists to look things up in, after the story: one box at a time.
   const parts: { id: string; icon: string; label: string; count: number; body: ReactNode }[] = [
-    {
-      id: 'scenes',
-      icon: 'clapperboard',
-      label: 'Scenes',
-      count: c.scenes.length,
-      body: (
-        <>
-          <ol className="story-list story-scenes">
-            {c.scenes.map((sc) => (
-              <li key={sc.id ?? sc.title} className={sc.id && doneSet.has(sc.id) ? 'is-done' : ''}>
-                {tickBox(sc.id, sc.title)}
-                <strong>{sc.title}</strong>
-                {sc.description && <p className="story-text">{hl(sc.description)}</p>}
-                <DmHelp help={sc.help} />
-              </li>
-            ))}
-          </ol>
-        </>
-      ),
-    },
-    {
-      id: 'places',
-      icon: 'pin',
-      label: 'Places',
-      count: c.locations.length,
-      body: (
-        <>
-          <ul className="plain story-list">
-            {c.locations.map((l) => (
-              <li key={l.id ?? l.name}>
-                <strong>{l.name}</strong>
-                {campaignId && l.sceneId && (
-                  <a
-                    className="story-map-link small"
-                    href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${encodeURIComponent(l.sceneId)}`}
-                  >
-                    <Icon name="map" /> Open map
-                  </a>
-                )}
-                {l.description && <p>{l.description}</p>}
-                {l.readAloud && <blockquote className="read-aloud">{l.readAloud}</blockquote>}
-                {l.readAloud && sendAction?.(l.name, l.readAloud)}
-                {l.dmNotes && <DmNote>{hl(l.dmNotes)}</DmNote>}
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
-    },
     {
       id: 'npcs',
       icon: 'drama',
@@ -158,119 +170,12 @@ export function ChapterView({
       ),
     },
     {
-      id: 'secrets',
-      icon: 'search',
-      label: 'Secrets & clues',
-      count: c.secrets.length,
+      id: 'magic',
+      icon: 'sparkles',
+      label: 'Magic items',
+      count: magic.length,
       body: (
-        <>
-          <ul className="plain story-list">
-            {c.secrets.map((x) => (
-              <li key={x.id ?? x.text}>
-                <DmNote label="Secret">
-                  <p>{hl(x.text)}</p>
-                  {x.howToFind && <p className="muted">Found by: {hl(x.howToFind)}</p>}
-                </DmNote>
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
-    },
-    {
-      id: 'items',
-      icon: 'backpack',
-      label: 'Items',
-      count: plain.length,
-      body: (
-        <>
-          <ul className="plain story-list">
-            {plain.map((it) => (
-              <li key={it.id ?? it.name}>
-                <strong>{it.name}</strong>
-                {it.required && <span className="chip chip-accent">needed</span>}
-                {it.description && <p>{it.description}</p>}
-                {it.purpose && <DmNote label="Purpose">{it.purpose}</DmNote>}
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
-    },
-    {
-      id: 'encounters',
-      icon: 'swords',
-      label: 'Other encounters',
-      count: calm.length,
-      body: (
-        <>
-          <ul className="plain story-list">
-            {calm.map((e, n) => (
-              <li key={e.id ?? `calm-${n}`}>
-                <strong>{e.name || 'Encounter'}</strong>
-                <span className="muted">
-                  {' '}
-                  · <Icon name="pin" /> {e.where}
-                </span>
-                {e.monsters && <p className="muted">{e.monsters}</p>}
-                {e.notes && <DmNote label="Notes">{hl(e.notes)}</DmNote>}
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
-    },
-    {
-      id: 'outcomes',
-      icon: 'scale',
-      label: 'Outcomes',
-      count: (c.outcomes.success ? 1 : 0) + (c.outcomes.failure ? 1 : 0),
-      body: (
-        <>
-          {c.outcomes.success && (
-            <p>
-              <strong>Success:</strong> {c.outcomes.success}{' '}
-              {sendAction?.('Victory', c.outcomes.success)}
-            </p>
-          )}
-          {c.outcomes.failure && (
-            <p>
-              <strong>Failure:</strong> {c.outcomes.failure}
-            </p>
-          )}
-        </>
-      ),
-    },
-  ].filter((p) => p.count > 0);
-
-  return (
-    <div className="chapter-view stack small">
-      {c.milestoneLevel && (
-        <p className="milestone-line">
-          <strong>Milestone:</strong> the party reaches level {c.milestoneLevel} when this chapter
-          ends. {campaignId && <MilestoneButton campaignId={campaignId} level={c.milestoneLevel} />}
-        </p>
-      )}
-      {c.goal && (
-        <p>
-          <strong>Goal:</strong> {c.goal}
-        </p>
-      )}
-      {c.hook && (
-        <p>
-          <strong>Hook:</strong> {c.hook} {sendAction?.('', c.hook)}
-        </p>
-      )}
-      {c.summary && <p className="story-text">{hl(c.summary)}</p>}
-
-      {magic.length > 0 && (
         <section className="story-magic" aria-label="Magic items to find (DM only)">
-          <p className="story-magic-tag">
-            <span aria-hidden="true">
-              <Icon name="sparkles" />
-            </span>{' '}
-            Magic items to find · DM only
-          </p>
           <ul className="plain story-magic-list">
             {magic.map((it) => (
               <li key={it.id ?? it.name} className="story-magic-item">
@@ -315,100 +220,206 @@ export function ChapterView({
             ))}
           </ul>
         </section>
-      )}
-
-      {battles.length > 0 && (
-        <section className="story-card story-battle" aria-label="The battle">
-          <p className="story-card-tag">
-            <Icon name="sword" />{' '}
-            {battles.length === 1 ? 'The battle' : `Battles (${battles.length})`}
-          </p>
-          {battles.length > 1 && (
-            <EnemyRoster texts={battles.map((e) => e.monsters)} partyLevel={partyLevel} />
-          )}
-          {battles.map((e, n) => (
-            <div
-              key={e.id ?? `${e.where}-${n}`}
-              className={`story-encounter${e.id && doneSet.has(e.id) ? ' is-done' : ''}`}
-            >
-              <p className="story-encounter-head">
-                {tickBox(e.id, e.name || 'Battle')}
-                <strong>
-                  {battles.length > 1 ? `${n + 1}. ` : ''}
-                  {e.name || 'Battle'}
-                </strong>
-                {e.difficulty && <span className="chip">{e.difficulty}</span>}
+      ),
+    },
+    {
+      id: 'secrets',
+      icon: 'search',
+      label: 'Secrets & clues',
+      count: c.secrets.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {c.secrets.map((x) => (
+              <li key={x.id ?? x.text}>
+                <DmNote label="Secret">
+                  <p>{hl(x.text)}</p>
+                  {x.howToFind && <p className="muted">Found by: {hl(x.howToFind)}</p>}
+                </DmNote>
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'items',
+      icon: 'backpack',
+      label: 'Items',
+      count: plain.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {plain.map((it) => (
+              <li key={it.id ?? it.name}>
+                <strong>{it.name}</strong>
+                {it.required && <span className="chip chip-accent">needed</span>}
+                {it.description && <p>{it.description}</p>}
+                {it.purpose && <DmNote label="Purpose">{it.purpose}</DmNote>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'enemies',
+      icon: 'skull',
+      label: 'Enemies',
+      count: battles.length > 1 ? battles.length : 0,
+      body: <EnemyRoster texts={battles.map((e) => e.monsters)} partyLevel={partyLevel} />,
+    },
+    {
+      id: 'encounters',
+      icon: 'swords',
+      label: 'Other encounters',
+      count: calm.length,
+      body: (
+        <>
+          <ul className="plain story-list">
+            {calm.map((e, n) => (
+              <li key={e.id ?? `calm-${n}`}>
+                <strong>{e.name || 'Encounter'}</strong>
                 <span className="muted">
-                  <Icon name="pin" /> {e.where}
+                  {' '}
+                  · <Icon name="pin" /> {e.where}
                 </span>
-              </p>
-              {e.monsters && <EncounterMonsters text={e.monsters} partyLevel={partyLevel} />}
-              {e.monsters && encounterAction?.(e.monsters, partyLevel, e.sceneId, e.id)}
-              {e.notes && <DmNote label="Tactics">{hl(e.notes)}</DmNote>}
-              <DmHelp help={e.help} />
-              {e.loot.length > 0 && (
-                <LootList loot={e.loot} campaignId={campaignId} magic={magic} />
-              )}
-            </div>
-          ))}
+                {e.monsters && <p className="muted">{e.monsters}</p>}
+                {e.notes && <DmNote label="Notes">{hl(e.notes)}</DmNote>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+    },
+  ].filter((p) => p.count > 0);
+
+  return (
+    <div className="chapter-view stack">
+      <section className="story-lead" aria-label="The story">
+        {c.summary && <p className="story-text">{hl(c.summary)}</p>}
+        {c.goal && (
+          <p>
+            <strong>The heroes&rsquo; goal:</strong> {c.goal}
+          </p>
+        )}
+        {c.hook && (
+          <p>
+            <strong>How it starts:</strong> {c.hook} {sendAction?.('', c.hook)}
+          </p>
+        )}
+      </section>
+
+      {steps.length > 0 && (
+        <section aria-label="Scene by scene">
+          <h3 className="story-part-title">Scene by scene</h3>
+          <ol className="plain story-steps">
+            {steps.map((st, n) => {
+              const { scene, place } = st;
+              const title = scene?.title ?? place?.name ?? '';
+              return (
+                <li
+                  key={scene?.id ?? place?.id ?? `${title}-${n}`}
+                  className={`story-step${scene?.id && doneSet.has(scene.id) ? ' is-done' : ''}`}
+                >
+                  <div className="story-step-head">
+                    <span className="story-step-n" aria-hidden="true">
+                      {n + 1}
+                    </span>
+                    {tickBox(scene?.id, title)}
+                    {/* The number is shown beside it; the AI often writes one too. */}
+                    <h4>{title.replace(/^(scene\s*)?\d+\s*[.:)-]\s*/i, '')}</h4>
+                    {place && (
+                      <span className="muted small">
+                        {scene && (
+                          <>
+                            <Icon name="pin" /> {place.name}
+                          </>
+                        )}
+                        {campaignId && place.sceneId && (
+                          <a
+                            className="story-map-link"
+                            href={`/campaigns/${encodeURIComponent(campaignId)}/scenes/${encodeURIComponent(place.sceneId)}`}
+                          >
+                            <Icon name="map" /> Open map
+                          </a>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {scene?.description && <p className="story-text">{hl(scene.description)}</p>}
+                  {place && !st.samePlace && (
+                    <>
+                      {place.readAloud && <ReadAloud>{place.readAloud}</ReadAloud>}
+                      {place.readAloud && sendAction?.(place.name, place.readAloud)}
+                      {place.description && (
+                        <p>
+                          <strong>The place:</strong> {place.description}
+                        </p>
+                      )}
+                      {place.dmNotes && <DmNote>{hl(place.dmNotes)}</DmNote>}
+                    </>
+                  )}
+                  {st.people.length > 0 && (
+                    <p>
+                      <strong>Who&rsquo;s here:</strong>{' '}
+                      {st.people.map((p) => (p.role ? `${p.name} (${p.role})` : p.name)).join(', ')}
+                    </p>
+                  )}
+                  {scene && <DmHelp help={scene.help} />}
+                  {st.meeting && meeting}
+                  {st.battles.map(battle)}
+                </li>
+              );
+            })}
+          </ol>
         </section>
       )}
+      {steps.length === 0 && c.meeting.npc && meeting}
 
-      {c.meeting.npc && (
-        <section className="story-card story-meeting" aria-label="The meeting">
-          <p className="story-card-tag">
-            <Icon name="speech" /> The meeting
-          </p>
-          <p className="story-encounter-head">
-            <strong>{c.meeting.npc}</strong>
-            {c.meeting.where && (
-              <span className="muted">
-                <Icon name="pin" /> {c.meeting.where}
-              </span>
-            )}
-          </p>
-          {c.meeting.setup && <blockquote className="read-aloud">{c.meeting.setup}</blockquote>}
-          {c.meeting.setup && sendAction?.(c.meeting.where || c.meeting.npc, c.meeting.setup)}
-          <dl className="meeting-facts">
-            {c.meeting.wants && (
-              <>
-                <dt>Wants</dt>
-                <dd>{c.meeting.wants}</dd>
-              </>
-            )}
-            {c.meeting.knows && (
-              <>
-                <dt>Knows</dt>
-                <dd>{hl(c.meeting.knows)}</dd>
-              </>
-            )}
-            {c.meeting.gives && (
-              <>
-                <dt>Can give</dt>
-                <dd>{hl(c.meeting.gives)}</dd>
-              </>
-            )}
-            {c.meeting.howToGet && (
-              <>
-                <dt>How to get it</dt>
-                <dd>{c.meeting.howToGet}</dd>
-              </>
-            )}
-          </dl>
+      {(c.outcomes.success || c.outcomes.failure || c.milestoneLevel) && (
+        <section aria-label="How it ends">
+          <h3 className="story-part-title">How it ends</h3>
+          {c.outcomes.success && (
+            <p>
+              <strong>If they succeed:</strong> {c.outcomes.success}{' '}
+              {sendAction?.('Victory', c.outcomes.success)}
+            </p>
+          )}
+          {c.outcomes.failure && (
+            <p>
+              <strong>If they fail:</strong> {c.outcomes.failure}
+            </p>
+          )}
+          {c.milestoneLevel && (
+            <p className="milestone-line">
+              <strong>Milestone:</strong> the party reaches level {c.milestoneLevel} when this
+              chapter ends.{' '}
+              {campaignId && <MilestoneButton campaignId={campaignId} level={c.milestoneLevel} />}
+            </p>
+          )}
         </section>
       )}
 
       {parts.length > 0 && (
-        <details className="fold story-more" open={openParts}>
-          <summary>
-            <Icon name="book" /> More details
-          </summary>
-          <div className="fold-body">
-            <StoryParts parts={parts} />
-          </div>
-        </details>
+        <section aria-label="Look things up">
+          <h3 className="story-part-title">Look things up</h3>
+          <StoryParts parts={parts} />
+        </section>
       )}
     </div>
+  );
+}
+
+/** Words to read to the players, marked so the DM never has to guess which they are. */
+function ReadAloud({ children }: { children: string }) {
+  return (
+    <blockquote className="read-aloud">
+      <span className="read-aloud-tag">
+        <Icon name="speech" /> Read aloud
+      </span>
+      {children}
+    </blockquote>
   );
 }
 
