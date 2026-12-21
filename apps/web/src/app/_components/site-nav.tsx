@@ -100,11 +100,13 @@ export function SiteNav({ name }: { name: string }) {
     ? [{ href: '/characters', label: 'Your characters', icon: 'shield' }]
     : campaign
       ? [
-          { href: base, label: 'Overview', exact: true },
+          // The DM's campaign page is the Story (owner request 2026-12-21); players have no Story.
+          dmSide
+            ? { href: `${base}/story`, label: 'Story' }
+            : { href: base, label: 'Overview', exact: true },
           { href: `${base}/characters`, label: 'Characters', badge: toReview },
           { href: `${base}/play`, label: 'Table' },
           ...(campaign.canManageScenes ? [{ href: `${base}/scenes`, label: 'Scenes' }] : []),
-          ...(dmSide ? [{ href: `${base}/story`, label: 'Story' }] : []),
           { href: `${base}/homebrew`, label: 'Homebrew' },
           { href: `${base}/memorial`, label: 'Memorial' },
         ]

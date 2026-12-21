@@ -150,3 +150,63 @@ test('outsider opening a campaign URL sees "not found", not the campaign', async
   await expect(outsider.page.getByText(name)).toHaveCount(0);
   await outsider.context.close();
 });
+
+test('one campaign page: the DM has Story and no Overview, players keep Overview', async ({
+  page,
+  browser,
+}) => {
+  const ownerEmail = await register(page, 'Owner Four');
+  const name = `Single ${randomUUID().slice(0, 6)}`;
+  const id = await createCampaign(page, name, ownerEmail);
+  const menu = async (p: Page) => {
+    await p.getByRole('button', { name: 'Menu' }).click();
+    await expect(p.locator('.site-menu-item', { hasText: 'Homebrew' })).toBeVisible();
+    return p.locator('.site-menu-item').allTextContents();
+  };
+
+  // The campaign's own address opens the Story page; without a story it shows everything.
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}/story$`));
+  await expect(page.getByTestId('story-start-blank')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Members' }).first()).toContainText('Owner Four');
+  const dmItems = await menu(page);
+  expect(dmItems).toContain('Story');
+  expect(dmItems).not.toContain('Overview');
+  await page.reload();
+
+  // With a story, the same things are in the outline.
+  await page.getByTestId('story-start-blank').click();
+  const outline = page.getByRole('navigation', { name: 'Story outline' });
+  await outline.getByRole('button', { name: 'Players', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Story part' })).toContainText('Owner Four');
+  await outline.getByRole('button', { name: 'About and rules' }).click();
+  await expect(page.getByRole('list', { name: 'Character rules' })).toBeVisible();
+  await outline.getByRole('button', { name: 'Campaign settings' }).click();
+  await expect(page.getByRole('region', { name: 'Manage campaign' })).toBeVisible();
+
+  const other = await newPlayer(browser);
+  const profile = await withTestDb(async (db) => {
+    const pid = await profileIdForEmail(db, other.email);
+    await seedMember(db, id, pid, 'player');
+    return pid;
+  });
+  await other.page.goto(`/campaigns/${id}`);
+  await expect(other.page.getByTestId('your-character')).toBeVisible();
+  const playerItems = await menu(other.page);
+  expect(playerItems).toContain('Overview');
+  expect(playerItems).not.toContain('Story');
+
+  // A co-DM who may not read the DM notes still gets the campaign page, without the story.
+  await withTestDb((db) =>
+    db.query(
+      `UPDATE campaign_members SET role = 'co_dm' WHERE campaign_id = $1 AND profile_id = $2`,
+      [id, profile],
+    ),
+  );
+  await other.page.goto(`/campaigns/${id}`);
+  await expect(other.page.getByText('has not shared the story with you')).toBeVisible();
+  await expect(other.page.getByRole('region', { name: 'Members' }).first()).toContainText(
+    'Owner Four',
+  );
+  await expect(other.page.getByTestId('story-start-blank')).toHaveCount(0);
+  await other.context.close();
+});

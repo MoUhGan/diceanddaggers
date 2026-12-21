@@ -18,6 +18,6 @@ export async function createCampaign(page: Page, name: string): Promise<string> 
   const id = /\/campaigns\/([0-9a-f-]{36})\//.exec(page.url())?.[1] ?? '';
   await withTestDb((c) => c.query(`UPDATE campaigns SET name = $2 WHERE id = $1`, [id, name]));
   await page.goto(`/campaigns/${id}`);
-  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}/story$`));
   return id;
 }

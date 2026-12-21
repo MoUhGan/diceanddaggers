@@ -2,6 +2,7 @@
 
 import { Icon } from '../../../../features/ui/icon';
 import {
+  type CampaignDetail,
   CampaignWishesResponse,
   NO_BATTLE_HELP,
   NO_SCENE_HELP,
@@ -34,6 +35,12 @@ import { WishPicker } from '../../../../features/characters/wish-picker';
 import { type StoryStartChoice } from '../../../../features/story/story-start';
 import { StoryForge } from '../../../../features/story/story-forge';
 import { StartBar } from './start-bar';
+import { CampaignAbout, OwnerControls, STATUS_TEXT, parseDetail } from '../campaign-parts';
+import { InvitePanel } from '../invite-panel';
+import { Lobby } from '../lobby/lobby';
+import { MemberPanel } from '../member-panel';
+import { roleLabel } from '../../../../lib/campaign-labels';
+import Link from 'next/link';
 import { paintScenes } from '../../../../features/scenes/paint-scenes';
 import { StoryStartCards } from '../../../../features/story/story-start-cards';
 import {
@@ -43,10 +50,13 @@ import {
 } from '../../../../features/story/name-from-story';
 
 /**
- * The DM's campaign story (owner request 2026-11-17): overview + chapters (phases), each with
+ * The DM's campaign story (owner request 2026-11-17): summary + chapters (phases), each with
  * locations, encounters, NPCs, items and secrets. Download a template to fill in (or hand to
  * an AI chat), upload the result, edit here, and see the current chapter on the play page.
  * DM-only: the server refuses everyone else.
+ *
+ * Also the DM's campaign page (owner request 2026-12-21, instead of a separate Overview): the
+ * players, the rules and the campaign settings are in the outline under Campaign.
  */
 
 type Load =
@@ -166,7 +176,7 @@ export function StoryEditor({
   const [expanded, setExpanded] = useState<StoryChapter | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   /** Files and AI open as pop-ups (owner request 2026-11-20); AI starts open from Create Campaign. */
-  const [popup, setPopup] = useState<'files' | 'ai' | null>(null);
+  const [popup, setPopup] = useState<'files' | 'ai' | 'settings' | 'invites' | null>(null);
   /** The Story Forge stays mounted once opened, so a draft being written is not lost. */
   const [forgeMounted, setForgeMounted] = useState(false);
   useEffect(() => {
@@ -174,6 +184,26 @@ export function StoryEditor({
   }, [popup]);
   /** The story as last stored, to tell whether the DM changed its title (name-from-story.ts). */
   const savedHead = useRef<StoryHead>(null);
+
+  /** The campaign itself: name, rules, and what this person may change. */
+  const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
+  /** Bumped when settings or invitations closed, so the players and the start bar look again. */
+  const [campaignRev, setCampaignRev] = useState(0);
+  const loadCampaign = useCallback(async () => {
+    try {
+      const { json } = await callGameApi(`/api/campaigns/${encodeURIComponent(campaignId)}`);
+      setCampaign(parseDetail(json));
+    } catch {
+      /* the story still works without the campaign's own details */
+    }
+  }, [campaignId]);
+  useEffect(() => {
+    void loadCampaign();
+  }, [loadCampaign]);
+  const closeCampaignPopup = useCallback(() => {
+    setPopup(null);
+    setCampaignRev((n) => n + 1);
+  }, []);
 
   // Only the latest load counts: a stale one finishing late must not wipe a story the DM has
   // just started (e.g. "Write it myself" from New campaign).
@@ -298,6 +328,7 @@ export function StoryEditor({
       setPreview(null);
       const renamed = await nameCampaignFromStory(campaignId, doc, savedHead.current);
       savedHead.current = storyHead(d.story);
+      if (renamed) void loadCampaign();
       setNotice({
         ok: true,
         text: renamed ? 'Story saved. The campaign now goes by its title.' : 'Story saved.',
@@ -344,8 +375,102 @@ export function StoryEditor({
     }
   };
 
+  // Shown while there is no story to read: the campaign's name and actions, and three panels.
+  const campaignTop = (
+    <header className="home-top">
+      <div className="home-top-title">
+        <h1 data-testid="campaign-title">{campaign?.name ?? 'Campaign story'}</h1>
+        {campaign && (
+          <>
+            <span className="chip">{roleLabel(campaign)}</span>
+            <span className="chip chip-muted" data-testid="campaign-status">
+              {STATUS_TEXT[campaign.status]}
+            </span>
+          </>
+        )}
+      </div>
+      {campaign && (
+        <div className="home-top-actions">
+          {campaign.canEdit && (
+            <button type="button" onClick={() => setPopup('settings')}>
+              <Icon name="settings" /> Campaign settings
+            </button>
+          )}
+          {campaign.canInvite && (
+            <button type="button" onClick={() => setPopup('invites')}>
+              <Icon name="mail" /> Invite players
+            </button>
+          )}
+          <Link
+            href={`/campaigns/${encodeURIComponent(campaign.id)}/play`}
+            className="button-link primary join-table"
+          >
+            <Icon name="play" /> Join the table
+          </Link>
+        </div>
+      )}
+    </header>
+  );
+  const campaignPanels = campaign && (
+    <div className="home-panels">
+      <section className="dash-panel" aria-labelledby="ready-panel">
+        <h2 id="ready-panel" className="dash-panel-title">
+          <Icon name="dice" /> Ready check
+        </h2>
+        <div className="dash-panel-body">
+          <Lobby key={campaignRev} campaignId={campaignId} embedded />
+        </div>
+      </section>
+      <section className="dash-panel" aria-labelledby="members-panel">
+        <h2 id="members-panel" className="dash-panel-title">
+          <Icon name="users" /> Members
+        </h2>
+        <div className="dash-panel-body">
+          <MemberPanel campaignId={campaignId} archived={campaign.status === 'archived'} />
+        </div>
+      </section>
+      <section className="dash-panel" aria-labelledby="about-panel">
+        <h2 id="about-panel" className="dash-panel-title">
+          <Icon name="scroll" /> About
+        </h2>
+        <div className="dash-panel-body">
+          <CampaignAbout campaign={campaign} />
+        </div>
+      </section>
+    </div>
+  );
+  const campaignPopups = (
+    <>
+      {popup === 'settings' && campaign?.canEdit && (
+        <Popup label="Campaign settings" onClose={closeCampaignPopup}>
+          <OwnerControls campaign={campaign} onChange={setCampaign} onReload={loadCampaign} />
+        </Popup>
+      )}
+      {popup === 'invites' && campaign?.canInvite && (
+        <Popup label="Invite players" onClose={closeCampaignPopup}>
+          <InvitePanel
+            campaignId={campaignId}
+            isOwner={campaign.isOwner}
+            archived={campaign.status === 'archived'}
+          />
+        </Popup>
+      )}
+    </>
+  );
+
   if (load.kind === 'loading') return <p className="muted">Loading the story…</p>;
   if (load.kind === 'forbidden') {
+    // A co-DM who may not read the DM notes still runs the campaign from here.
+    if (campaign?.myRole === 'co_dm') {
+      return (
+        <div className="home-dash">
+          {campaignTop}
+          <p className="muted">The campaign owner has not shared the story with you.</p>
+          {campaignPanels}
+          {campaignPopups}
+        </div>
+      );
+    }
     return (
       <div>
         <h1>Story</h1>
@@ -420,13 +545,7 @@ export function StoryEditor({
   return (
     <div className="home-dash story-dash">
       {/* No story yet: a title over the three start cards, which are the only way in. */}
-      {!story && (
-        <header className="home-top">
-          <div className="home-top-title">
-            <h1>Campaign story</h1>
-          </div>
-        </header>
-      )}
+      {!story && campaignTop}
       {!story && notice && (
         <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'notice' : 'alert'}>
           {notice.text}
@@ -445,14 +564,20 @@ export function StoryEditor({
         </p>
       )}
 
-      {!story ? (
+      {!story && campaign?.status !== 'archived' && (
         <StoryStartCards
           onPick={(c) =>
             c === 'ai' ? setPopup('ai') : c === 'upload' ? setPopup('files') : change(blankStory())
           }
         />
-      ) : (
+      )}
+      {!story && campaignPanels}
+      {story && (
         <StoryBody
+          campaign={campaign}
+          campaignRev={campaignRev}
+          onSettings={() => setPopup('settings')}
+          onInvite={() => setPopup('invites')}
           campaignId={campaignId}
           story={story}
           onChange={change}
@@ -496,6 +621,7 @@ export function StoryEditor({
 
       {story && version > 0 && (
         <StartBar
+          key={campaignRev}
           campaignId={campaignId}
           story={story}
           building={building}
@@ -505,6 +631,7 @@ export function StoryEditor({
         />
       )}
 
+      {campaignPopups}
       {popup === 'files' && (
         <Popup label="Story files" onClose={() => setPopup(null)}>
           {fileTools}
@@ -656,12 +783,21 @@ function Text({
 
 function StoryBody({
   campaignId,
+  campaign,
+  campaignRev,
+  onSettings,
+  onInvite,
   story,
   onChange,
   onExpand,
   tools,
 }: {
   campaignId: string;
+  /** Null until loaded (or when it could not be): its parts are left out. */
+  campaign: CampaignDetail | null;
+  campaignRev: number;
+  onSettings: () => void;
+  onInvite: () => void;
   story: StoryDoc;
   /** Save, files, build scenes…: shown in every part's header, after its own buttons. */
   tools: ReactNode;
@@ -670,8 +806,8 @@ function StoryBody({
   onExpand: (chapterId: string) => void;
 }) {
   const set = (patch: Partial<StoryDoc>) => onChange({ ...story, ...patch });
-  /** Which part is open: 'overview', 'npcs', 'notes', 'wishes' or a chapter id. Starts on the current chapter. */
-  const [open, setOpen] = useState<string>(story.currentChapterId ?? 'overview');
+  /** Which part is open: 'summary', 'npcs', 'notes', 'wishes', 'players', 'rules' or a chapter id. Starts on the current chapter. */
+  const [open, setOpen] = useState<string>(story.currentChapterId ?? 'summary');
   // Chapters open as a readable view; Edit switches one to the form.
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const toggleEdit = (id: string) =>
@@ -711,10 +847,10 @@ function StoryBody({
             <SlidingPill />
             <button
               type="button"
-              aria-current={open === 'overview' ? 'page' : undefined}
-              onClick={() => pick('overview')}
+              aria-current={open === 'summary' ? 'page' : undefined}
+              onClick={() => pick('summary')}
             >
-              <Icon name="compass" /> Overview
+              <Icon name="compass" /> Summary
             </button>
             <span className="story-outline-heading">Chapters</span>
             {story.chapters.map((c, i) => {
@@ -797,6 +933,30 @@ function StoryBody({
             >
               <Icon name="gift" /> Players' wishes
             </button>
+            {campaign && (
+              <>
+                <span className="story-outline-heading">Campaign</span>
+                <button
+                  type="button"
+                  aria-current={open === 'players' ? 'page' : undefined}
+                  onClick={() => pick('players')}
+                >
+                  <Icon name="users" /> Players
+                </button>
+                <button
+                  type="button"
+                  aria-current={open === 'rules' ? 'page' : undefined}
+                  onClick={() => pick('rules')}
+                >
+                  <Icon name="scroll" /> About and rules
+                </button>
+                {campaign.canEdit && (
+                  <button type="button" onClick={onSettings}>
+                    <Icon name="settings" /> Campaign settings
+                  </button>
+                )}
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -817,24 +977,24 @@ function StoryBody({
       </nav>
 
       <section className="story-main dash-panel" aria-label="Story part">
-        {open === 'overview' && (
+        {open === 'summary' && (
           <>
             <div className="dash-panel-title story-chapter-head">
-              <h2 id="overview-heading" className="story-head-label">
-                <Icon name="compass" /> Overview
+              <h2 id="summary-heading" className="story-head-label">
+                <Icon name="compass" /> Summary
               </h2>
               <span className="story-chapter-tools">
                 <IconButton
-                  tip={editing.has('overview') ? 'Done editing' : 'Edit'}
-                  aria-pressed={editing.has('overview')}
-                  onClick={() => toggleEdit('overview')}
+                  tip={editing.has('summary') ? 'Done editing' : 'Edit'}
+                  aria-pressed={editing.has('summary')}
+                  onClick={() => toggleEdit('summary')}
                 >
-                  <Icon name={editing.has('overview') ? 'check' : 'pencil'} />
+                  <Icon name={editing.has('summary') ? 'check' : 'pencil'} />
                 </IconButton>
                 {tools}
               </span>
             </div>
-            {!editing.has('overview') ? (
+            {!editing.has('summary') ? (
               <div className="dash-panel-body">
                 <StoryCover story={story} />
               </div>
@@ -949,7 +1109,7 @@ function StoryBody({
                             ? (chapters[0]?.id ?? null)
                             : story.currentChapterId,
                       });
-                      pick('overview');
+                      pick('summary');
                     }}
                   >
                     <Icon name="trash" /> Delete chapter
@@ -1023,6 +1183,47 @@ function StoryBody({
             </div>
           </>
         )}
+        {open === 'players' && campaign && (
+          <>
+            <div className="dash-panel-title story-chapter-head">
+              <h2 className="story-head-label">
+                <Icon name="users" /> Players
+              </h2>
+              <span className="story-chapter-tools">
+                {campaign.canInvite && (
+                  <button type="button" onClick={onInvite}>
+                    <Icon name="mail" /> Invite players
+                  </button>
+                )}
+                {tools}
+              </span>
+            </div>
+            <div className="dash-panel-body">
+              <Lobby key={campaignRev} campaignId={campaignId} embedded />
+              <h2>Members</h2>
+              <MemberPanel campaignId={campaignId} archived={campaign.status === 'archived'} />
+            </div>
+          </>
+        )}
+        {open === 'rules' && campaign && (
+          <>
+            <div className="dash-panel-title story-chapter-head">
+              <h2 className="story-head-label">
+                <Icon name="scroll" /> About and rules
+              </h2>
+              <span className="story-chapter-tools">{tools}</span>
+            </div>
+            <div className="dash-panel-body">
+              <p>
+                <strong>{campaign.name}</strong> <span className="chip">{roleLabel(campaign)}</span>{' '}
+                <span className="chip chip-muted" data-testid="campaign-status">
+                  {STATUS_TEXT[campaign.status]}
+                </span>
+              </p>
+              <CampaignAbout campaign={campaign} />
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
@@ -1090,7 +1291,7 @@ function StoryIntro({ text, people }: { text: string; people: string[] }) {
   );
 }
 
-/** The story's cover page: the Overview as something to read; ✏️ Edit opens the form. */
+/** The story's cover page: the summary as something to read; ✏️ Edit opens the form. */
 function StoryCover({ story }: { story: StoryDoc }) {
   const current = story.chapters.find((c) => c.id === story.currentChapterId);
   const n = story.chapters.length;

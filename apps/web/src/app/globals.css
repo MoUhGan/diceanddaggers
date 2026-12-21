@@ -8984,23 +8984,6 @@ main.new-campaign-page {
     animation-duration: 3s;
   }
 }
-.home-story-start {
-  padding: 0.9rem 1rem 1rem;
-  border-radius: 0.9rem;
-  border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
-  background: color-mix(in srgb, var(--focus) 6%, var(--surface));
-}
-.home-story-start h2 {
-  margin: 0 0 0.2rem;
-  font-size: 1.1rem;
-}
-.home-story-start .story-start-card {
-  color: inherit;
-  padding: 0.8rem;
-}
-.home-story-start .story-start-icon {
-  font-size: 1.5rem;
-}
 @media (min-width: 40rem) {
   .story-start-pick {
     grid-template-columns: repeat(3, 1fr);
