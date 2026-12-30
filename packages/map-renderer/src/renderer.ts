@@ -1085,6 +1085,9 @@ export async function createMapRenderer(
       drawOverlay();
       return;
     }
+    // A finger never moves before it taps, and the map may have shifted under a still mouse:
+    // say which square was pressed, so aiming at a target works from the press alone.
+    callbacks.onPointerCell?.(cellAtViewportPoint(p));
     press = { id: e.pointerId, start: p, last: p, moved: false, token: hit, grab: g };
     canvas.setPointerCapture(e.pointerId);
   };
