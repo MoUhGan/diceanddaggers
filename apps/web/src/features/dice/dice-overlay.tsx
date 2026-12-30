@@ -42,6 +42,8 @@ type ArmRequest = {
   colors?: readonly number[] | undefined;
   /** Wait for dice already being thrown to land first (a hit's damage after its d20). */
   afterThrows?: boolean | undefined;
+  /** What a good roll is, in plain words. */
+  goal?: string | undefined;
   done: (go: boolean) => void;
 };
 const ARM_EVENT = 'vtt:dice-arm';
@@ -57,6 +59,7 @@ export function armDice(
   expression?: string,
   colors?: readonly number[],
   afterThrows?: boolean,
+  goal?: string,
 ): Promise<boolean> {
   if (!overlayMounted || !diceAnimationOn() || !can3d() || !kinds.length) {
     return Promise.resolve(true);
@@ -64,7 +67,7 @@ export function armDice(
   return new Promise((done) => {
     window.dispatchEvent(
       new CustomEvent<ArmRequest>(ARM_EVENT, {
-        detail: { label, kinds, expression, colors, afterThrows, done },
+        detail: { label, kinds, expression, colors, afterThrows, goal, done },
       }),
     );
   });
@@ -450,6 +453,7 @@ export function DiceOverlay({
                 for <strong>{armed.label}</strong>
               </span>
             )}
+            {armed.goal && <span className="dice-armed-goal">{armed.goal}</span>}
             <button type="button" className="link-button small" onClick={() => settle(false)}>
               Cancel (Esc)
             </button>

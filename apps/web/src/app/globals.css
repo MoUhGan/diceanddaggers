@@ -12083,3 +12083,35 @@ section[aria-labelledby='fog-heading'] button[aria-pressed='true'] {
     height: 100%;
   }
 }
+
+/* Little dice on the attack buttons, and what to roll for on the roll screen (2026-12-30). */
+.dice-line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0.15rem 0;
+}
+.dice-line-roll,
+.dice-line-die {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.dice-line-die .die-face {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  padding: 0;
+}
+.dice-line-for {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+.dice-armed-goal {
+  font-weight: 800;
+  color: var(--focus);
+}

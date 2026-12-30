@@ -30,6 +30,7 @@ import { CharacterHover, HoverCard } from '../characters/character-card';
 import { canUse, EconomyPips, type Economy, type EconomyKind } from './economy';
 import { MonsterCard } from './monster-card';
 import { SlidingPill } from '../ui/sliding-pill';
+import { DiceLine, type DiceRoll } from '../dice/dice-line';
 import { ActionTip, spellTip, type ActionTipInfo } from './action-tip';
 
 /**
@@ -59,6 +60,15 @@ export type Choice = {
   cover: Cover;
   /** Healing: aim at allies. */
   heal: boolean;
+  /** What is rolled, for the roll screen: the d20 to hit first, else the damage or healing. */
+  rolls?: {
+    /** Null when nobody rolls to hit (Magic Missile, a saving throw). */
+    toHit: number | null;
+    /** "DC 13 Dexterity": the target rolls to resist. */
+    save?: string | undefined;
+    /** Damage or healing dice, e.g. "1d6+3"; '' for none. */
+    dice: string;
+  };
   /** Its short card, shown on hovering its name while choosing a target (owner request 2026-12-02). */
   tip?: ActionTipInfo | undefined;
 };
@@ -145,6 +155,8 @@ type Chip = {
   icon: string;
   name: string;
   detail: string;
+  /** The dice it rolls, drawn as little dice (owner request 2026-12-30). */
+  dice?: DiceRoll[];
   cost: EconomyKind | null;
   choice: Omit<Choice, 'edge' | 'secret' | 'cover'>;
   disabledWhy?: string | undefined;
@@ -155,6 +167,20 @@ type Chip = {
   /** What it does, shown on hover (owner request 2026-11-20). */
   tip?: ActionTipInfo;
 };
+/** "1d6+3 Slashing" → the dice and what they are for. */
+const damageRoll = (text: string): DiceRoll => {
+  const i = text.indexOf(' ');
+  return i < 0
+    ? { dice: text, label: 'damage' }
+    : { dice: text.slice(0, i), label: text.slice(i + 1) };
+};
+const toHitRoll = (bonus: number): DiceRoll => ({
+  dice: `1d20${bonus ? signed(bonus) : ''}`,
+  label: 'to hit',
+});
+/** Rolling with Advantage or Disadvantage takes two d20s. */
+const withEdge = (r: DiceRoll, edge: Edge): DiceRoll =>
+  r.label === 'to hit' && edge !== 'normal' ? { ...r, dice: r.dice.replace('1d20', '2d20') } : r;
 type Tab = 'attacks' | 'spells' | 'bonus' | 'actions';
 
 export function TurnPanel({
@@ -312,7 +338,8 @@ export function TurnPanel({
         key: `w:${a.name}`,
         icon: 'swords',
         name: a.name,
-        detail: `${signed(a.bonus)} · ${a.damage}`,
+        detail: '',
+        dice: [toHitRoll(a.bonus), damageRoll(a.damage)],
         cost: 'attack',
         tip: {
           title: a.name,
@@ -328,6 +355,7 @@ export function TurnPanel({
           label: a.name,
           targeting: weaponTargeting(a.name) ?? { rangeFt: 5 },
           heal: false,
+          rolls: { toHit: a.bonus, dice: damageRoll(a.damage).dice },
         },
       });
     }
@@ -342,7 +370,11 @@ export function TurnPanel({
             key: `s:${s.id}:${a.name}`,
             icon: 'swords',
             name: `${s.name} (${a.name})`,
-            detail: `cantrip · ${signed(hit.toHit)} · ${damage}`,
+            detail: 'cantrip',
+            dice: [
+              toHitRoll(hit.toHit),
+              ...hit.damage.map((x) => ({ dice: x.dice, label: x.type })),
+            ],
             cost: 'action',
             tip: spellTip(
               s,
@@ -353,12 +385,20 @@ export function TurnPanel({
               label: `${s.name} (${a.name})`,
               targeting: weaponTargeting(a.name) ?? { rangeFt: 5 },
               heal: false,
+              rolls: { toHit: hit.toHit, dice: hit.damage.map((x) => x.dice).join('+') },
             },
           });
         }
         continue;
       }
       const fx = spellEffect(s, d.level);
+      const sc = d.spellcasting;
+      const toHit = fx.attack && sc ? sc.attackBonus : null;
+      const save = !fx.attack && fx.save && sc ? `DC ${sc.saveDc} ${fx.save}` : undefined;
+      const healMod = fx.heal?.addModifier && sc ? sc.attackBonus - d.proficiencyBonus : 0;
+      const rolled = fx.heal
+        ? `${fx.heal.dice}${healMod ? signed(healMod) : ''}`
+        : (fx.damage?.dice ?? '');
       const left =
         s.level > 0
           ? (d.spellcasting?.slotsByLevel[s.level - 1] ?? 0) -
@@ -368,7 +408,13 @@ export function TurnPanel({
         key: `s:${s.id}`,
         icon: fx.heal ? 'heal' : 'sparkle',
         name: s.name,
-        detail: `${s.level === 0 ? 'cantrip' : `L${s.level} · ${left ?? 0} left`}${fx.damage ? ` · ${fx.damage.dice} ${fx.damage.type}` : fx.heal ? ` · heals ${fx.heal.dice}` : ''}`,
+        detail: `${s.level === 0 ? 'cantrip' : `L${s.level} · ${left ?? 0} left`}${save ? ` · they save: ${save}` : ''}`,
+        dice: [
+          ...(toHit !== null ? [toHitRoll(toHit)] : []),
+          ...(rolled
+            ? [{ dice: rolled, label: fx.heal ? 'healing' : (fx.damage?.type ?? '') }]
+            : []),
+        ],
         cost: spellCost(s),
         tip: spellTip(
           s,
@@ -383,6 +429,7 @@ export function TurnPanel({
           label: s.name,
           targeting: spellTargeting(s),
           heal: !!fx.heal,
+          rolls: { toHit, save, dice: rolled },
         },
         disabledWhy: left !== null && left <= 0 ? 'No slots of this level left' : undefined,
       });
@@ -396,15 +443,17 @@ export function TurnPanel({
         key: `m:${a.name}`,
         icon: a.toHit !== null ? 'swords' : 'sparkle',
         name: a.name,
-        detail:
-          (a.toHit !== null
-            ? `${signed(a.toHit)}`
-            : a.save
-              ? `DC ${a.save.dc} ${a.save.ability}`
-              : '') +
-          (a.damage.length ? ` · ${a.damage.map((x) => `${x.dice} ${x.type}`).join(' + ')}` : '') +
-          conditionalDamageLabel(a) +
-          (a.section !== 'action' ? ` · ${a.section}` : ''),
+        detail: [
+          a.toHit === null && a.save ? `they save: DC ${a.save.dc} ${a.save.ability}` : '',
+          conditionalDamageLabel(a).trim(),
+          a.section !== 'action' ? a.section : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        dice: [
+          ...(a.toHit !== null ? [toHitRoll(a.toHit)] : []),
+          ...a.damage.map((x) => ({ dice: x.dice, label: x.type })),
+        ],
         cost: monsterCost(a.section, a.toHit !== null),
         tip: {
           title: a.name,
@@ -419,6 +468,11 @@ export function TurnPanel({
           label: `${actor.name}: ${a.name}`,
           targeting: monsterActionTargeting(a.text) ?? { rangeFt: 5 },
           heal: false,
+          rolls: {
+            toHit: a.toHit,
+            save: a.toHit === null && a.save ? `DC ${a.save.dc} ${a.save.ability}` : undefined,
+            dice: a.damage.map((x) => x.dice).join('+'),
+          },
         },
       });
     }
@@ -435,7 +489,8 @@ export function TurnPanel({
         key: `o:${a.name}`,
         icon: 'sword',
         name: `${a.name} (off-hand)`,
-        detail: `${signed(a.bonus)} · ${a.offhandDamage ?? ''}`,
+        detail: '',
+        dice: [toHitRoll(a.bonus), damageRoll(a.offhandDamage ?? '')],
         cost: 'bonus',
         tip: {
           title: `${a.name} (off-hand)`,
@@ -453,6 +508,7 @@ export function TurnPanel({
           label: `${a.name} (off-hand)`,
           targeting: weaponTargeting(a.name) ?? { rangeFt: 5 },
           heal: false,
+          rolls: { toHit: a.bonus, dice: damageRoll(a.offhandDamage ?? '').dice },
         },
         disabledWhy: why ?? undefined,
       });
@@ -1059,7 +1115,10 @@ export function TurnPanel({
                       ) : (
                         <strong>{c.name}</strong>
                       )}
-                      <small>{c.detail}</small>
+                      {!!c.dice?.length && (
+                        <DiceLine rolls={c.dice.map((r) => withEdge(r, edge))} />
+                      )}
+                      {c.detail && <small>{c.detail}</small>}
                     </span>
                   </button>
                 );

@@ -1099,7 +1099,9 @@ describe('combat lite (MVP-3)', () => {
       ).rows[0],
     );
     expect(r.expression).toContain('2d20kh1');
-    expect(r.reason).toContain('AC 12');
+    // Everyone sees the roll's own line, so the Armor Class is only in the DM's log.
+    expect(r.reason).not.toMatch(/AC \d/);
+    expect(must(await view('alice')).log[0]?.text).toContain('vs AC 12');
     expect(must(await view('alice')).log[0]?.text).toMatch(/advantage: Wren is restrained/);
   });
   it('a stable character stays at 0 HP until the DM revives them with 1 HP', async () => {

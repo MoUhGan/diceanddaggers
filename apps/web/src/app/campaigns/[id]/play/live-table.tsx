@@ -9,6 +9,7 @@ import { Icon } from '../../../../features/ui/icon';
 import { iconImageUrl } from '../../../../features/ui/icon-image';
 import {
   cellAt,
+  deriveSheet,
   gridDistanceCells,
   tokenGapCells,
   monsterForCombatant,
@@ -16,8 +17,11 @@ import {
   snapCenter,
   type Cell,
   type CellRect,
+  type CharacterBuild,
+  type LevelEntry,
   type Point,
 } from '@vtt/game-engine';
+import type { CharacterSheet } from '@vtt/shared';
 import type {
   MapSceneView,
   RenderObject,
@@ -176,7 +180,27 @@ function rollsFor(c: { isMine: boolean; pc: unknown }, manage: boolean): boolean
   return c.isMine || (manage && !c.pc);
 }
 
+/** A target's Armor Class for the DM's roll screen, or null when it is not known here. */
+function armorOf(
+  c: { tokenId: string | null; statBlock?: string | null | undefined; name: string; pc?: unknown },
+  tokens: readonly AnyToken[],
+  sheets: ReadonlyMap<string, CharacterSheet>,
+): number | null {
+  const actorId = tokens.find((t) => t.id === c.tokenId)?.actorId;
+  const sheet = actorId ? sheets.get(actorId) : undefined;
+  if (!sheet) return c.pc ? null : (monsterForCombatant(c.statBlock ?? c.name)?.ac ?? null);
+  try {
+    const b = sheet.build as CharacterBuild | null | undefined;
+    if (b) return deriveSheet(b, (sheet.levels ?? []) as LevelEntry[]).armorClass;
+  } catch {
+    // an unfinished build: use the number typed on the sheet
+  }
+  return sheet.armorClass ?? null;
+}
+
 export function LiveTable({ campaignId }: { campaignId: string }) {
+  /** What the picked action rolls, for the roll screen of the command being sent. */
+  const rollHint = useRef<{ label: string; expression: string; goal: string } | null>(null);
   const layout = useTableLayout();
   const {
     status,
@@ -211,13 +235,24 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       let kinds: DieKind[] | null = null;
       let label = '';
       let expression: string | undefined;
+      let goal: string | undefined;
       if (type === 'roll.request' && p.expression) {
         kinds = diceKinds(p.expression);
         label = p.reason ?? '';
         expression = p.expression;
       } else if (type === 'combat.act' && p.action === 'resolve') {
-        kinds = ['d20'];
-        label = p.use?.name ?? p.use?.id?.replace(/-/g, ' ') ?? 'Attack';
+        const hint = rollHint.current;
+        rollHint.current = null;
+        if (hint) {
+          // What the button said you would roll; no dice (Light, Shield) means no roll screen.
+          kinds = hint.expression ? diceKinds(hint.expression) : null;
+          label = hint.label;
+          expression = hint.expression;
+          goal = hint.goal;
+        } else {
+          kinds = ['d20'];
+          label = p.use?.name ?? p.use?.id?.replace(/-/g, ' ') ?? 'Attack';
+        }
       } else if (type === 'combat.act' && p.action === 'damage') {
         // A hit's damage, rolled with its own click (owner request 2026-12-01).
         const h = combatRef.current?.combatants.find((c) => c.id === p.combatantId)
@@ -226,6 +261,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           kinds = diceKinds(h.dice);
           expression = h.dice;
           label = `${h.with} damage to ${h.target}${h.crit ? ' (critical!)' : ''}`;
+          goal = h.crit ? 'Critical hit: twice the dice!' : 'You hit! Now roll the damage.';
         }
       } else if (type === 'combat.act' && p.action === 'deathSave') {
         kinds = ['d20'];
@@ -261,6 +297,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
           expression,
           colors,
           type === 'combat.act' && p.action === 'damage',
+          goal,
         ))
       ) {
         return { ok: false, code: 'VALIDATION_FAILED', message: 'Roll cancelled.' };
@@ -1103,6 +1140,38 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
   const resolveOn = useCallback(
     async (targetIds: string[], edge: Choice['edge']) => {
       if (!choice || !acting) return;
+      const rolls = choice.rolls;
+      if (rolls) {
+        const targets = (combat?.combatants ?? []).filter((c) => targetIds.includes(c.id));
+        const one = targets.length === 1 ? targets[0] : undefined;
+        const at = one ? ` at ${one.name}` : '';
+        const plus = (n: number) => (n ? (n > 0 ? `+${n}` : `${n}`) : '');
+        if (rolls.toHit !== null) {
+          // Only the DM is told the number to beat: a creature's armor is the DM's to give away.
+          const armor = canManage && one ? armorOf(one, tokens, tokenPortraits.sheets) : null;
+          const cover = choice.cover === 'half' ? 2 : choice.cover === 'three-quarters' ? 5 : 0;
+          const need =
+            armor === null ? null : Math.min(20, Math.max(2, armor + cover - rolls.toHit));
+          rollHint.current = {
+            label: `${choice.label}${at}`,
+            expression: `${edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : '1d20'}${plus(rolls.toHit)}`,
+            goal:
+              need !== null
+                ? `Roll ${need} or higher on the d20 to hit`
+                : 'Roll high to hit! A 20 always hits.',
+          };
+        } else {
+          rollHint.current = {
+            label: `${choice.label}${at}`,
+            expression: rolls.dice,
+            goal: rolls.save
+              ? `Roll the damage. They roll to resist (${rolls.save}).`
+              : choice.heal
+                ? 'Roll the healing.'
+                : 'No roll to hit: just roll the damage.',
+          };
+        }
+      }
       const r = await command('combat.act', {
         action: 'resolve',
         attackerId: acting.id,
@@ -1115,7 +1184,7 @@ export function LiveTable({ campaignId }: { campaignId: string }) {
       if (!r.ok) setNotice(r.message);
       choose(null);
     },
-    [choice, acting, command, choose],
+    [choice, acting, command, choose, combat, canManage, tokens, tokenPortraits.sheets],
   );
   // The same choice as buttons in the turn panel (owner request 2026-11-30): with no map, or
   // a target without a token on it, a click on the map is impossible. On the map, only those

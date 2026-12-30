@@ -678,7 +678,8 @@ export async function resolveAction(args: {
       const die = edge === 'adv' ? '2d20kh1' : edge === 'dis' ? '2d20kl1' : '1d20';
       const r = await roll(
         `${die}${signed(plan.toHit)}`,
-        `${attacker.name} attacks ${t.name} with ${plan.name} (AC ${ac}${edge === 'adv' ? ', advantage' : edge === 'dis' ? ', disadvantage' : ''})`,
+        // Everyone sees this line, so no Armor Class here: the DM's own log line has it.
+        `${attacker.name} attacks ${t.name} with ${plan.name}${edge === 'adv' ? ' (advantage)' : edge === 'dis' ? ' (disadvantage)' : ''}`,
       );
       const hit = r.nat === 20 || (r.nat !== 1 && r.total >= ac);
       // Paralyzed / Unconscious (SRD): a hit from within 5 feet is a Critical Hit.
